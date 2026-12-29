@@ -126,26 +126,44 @@ Open `.env` and fill in the keys you need. `.env` (along with `.env*.local`, and
 | Variable | Category | Required? | What It Enables |
 | --- | --- | --- | --- |
 | `EXPO_PUBLIC_GEMINI_API_KEY` | Gemini API (BYOK) | Optional *(can also be entered in Settings)* | Pre-populates your Gemini API key for Talk voice/text turns, organic recasts, Fluency/Vibe Meter, Concept & Idiom Notes, mouth-feel speech coaching, Level Check-In, Camera Lens translation, and Gemini TTS voice replies. Stays local on-device and is never uploaded to Firestore. |
-| `EXPO_PUBLIC_FIREBASE_API_KEY` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase project Web API key used to initialize Firebase Auth & Cloud Firestore. |
-| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase Web SDK | Optional *(defaults to `<projectId>.firebaseapp.com`)* | Firebase Auth domain used during Google Sign-In OAuth redirects. |
-| `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase project ID targeting your Auth and per-dialect Cloud Firestore database. |
-| `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase Web SDK | Optional | Firebase storage bucket from your Firebase Web app configuration. |
-| `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase Web SDK | Optional | Firebase messaging sender ID from your Firebase Web app configuration. |
-| `EXPO_PUBLIC_FIREBASE_APP_ID` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase Web app ID. Required together with `EXPO_PUBLIC_FIREBASE_API_KEY` and `EXPO_PUBLIC_FIREBASE_PROJECT_ID` to enable Google Sign-In & Cloud Firestore sync. |
-| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Native Google OAuth | Optional *(iOS/Android Google Sign-In)* | Google OAuth Web Client ID used by `expo-auth-session` on iOS/Android (also acts as fallback if platform-specific IDs are unset; Web uses Firebase Auth directly). |
-| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Native Google OAuth | Optional *(iOS Google Sign-In)* | Google OAuth iOS Client ID for native iOS Google Sign-In. |
-| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | Native Google OAuth | Optional *(Android / APK Google Sign-In)* | Google OAuth Android Client ID for native Android & sideloaded APK Google Sign-In. |
+| `EXPO_PUBLIC_FIREBASE_API_KEY` | Firebase SDK | Optional *(needed for Cloud Sync)* | Shared Firebase project API key (used as fallback when per-platform keys below aren't set). |
+| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase SDK | Optional *(defaults to `<projectId>.firebaseapp.com`)* | Firebase Auth domain used during Web Google Sign-In OAuth redirects. |
+| `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Firebase SDK | Optional *(needed for Cloud Sync)* | Firebase project ID targeting your Auth and per-dialect Cloud Firestore database. |
+| `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase SDK | Optional | Firebase storage bucket from your Firebase project configuration. |
+| `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase SDK | Optional | Firebase messaging sender ID (project number). |
+| `EXPO_PUBLIC_FIREBASE_APP_ID` | Firebase SDK | Optional *(needed for Cloud Sync)* | Shared Firebase App ID fallback (can be left blank when using per-platform App IDs below). |
+| `EXPO_PUBLIC_FIREBASE_{WEB,ANDROID,IOS}_API_KEY` | Firebase Per-Platform | Optional | Platform-specific Firebase API key overrides (useful when restricting API keys per platform in Google Cloud Console). |
+| `EXPO_PUBLIC_FIREBASE_{WEB,ANDROID,IOS}_APP_ID` | Firebase Per-Platform | Optional | Platform-specific Firebase App IDs (`1:...:web:...`, `1:...:android:...`, `1:...:ios:...`) from each registered app in Firebase Console. |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google OAuth | Optional *(required for Android/iOS native Google Sign-In)* | Firebase's auto-created Web OAuth Client ID (required by `@react-native-google-signin/google-signin` on Android/iOS so Google issues an ID token for Firebase Auth). |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Google OAuth | Optional *(iOS Google Sign-In)* | Google OAuth iOS Client ID for native iOS Google Sign-In. |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | Google OAuth | Optional *(Android / Expo Go fallback)* | Google OAuth Android Client ID (linked to package `com.penpal.app` + signing keystore SHA-1). |
 
 ### Setting Up Firebase Google Sign-In & Per-Dialect Cloud Sync (Optional)
 
 Penpal works 100% offline/locally out of the box. To retain your letters, phrasebook familiarity, flashcard progress, and per-dialect comfort levels across devices with your Google account:
 
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/) and register a Web app.
-2. Enable **Authentication → Sign-in method → Google**.
-3. Create a **Cloud Firestore** database and deploy [firestore.rules](firestore.rules) so each user can only access their own `users/{uid}/**` documents (including per-dialect `users/{uid}/dialects/{dialectCode}/...` partitions).
-4. Paste the Firebase Web SDK values (`EXPO_PUBLIC_FIREBASE_*`) into your single `.env` file.
-5. For **iOS / Android**, also add your Google OAuth Client IDs (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`) to `.env`. On **Web**, Firebase Auth handles Google Sign-In directly with no extra OAuth client ID needed.
-6. Open **Settings → Account & Cloud Sync** and tap **Continue with Google**. Your Gemini API key is intentionally kept local on each device and never uploaded to Firestore.
+1. **Create a Firebase project & register your apps** in the [Firebase Console](https://console.firebase.google.com/):
+   - For **Android**, register an Android app with package name `com.penpal.app` and add your signing keystore's **SHA-1** fingerprint (`keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android -keypass android`).
+   - For **Web** or **iOS**, register a Web app and/or iOS app (`com.penpal.app`) in the same Firebase project.
+2. **Enable Google Authentication**: go to **Build → Authentication → Sign-in method → Google**, toggle it **On**, and copy the **Web client ID** (from the Web SDK configuration dropdown) into `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+3. **Create the Cloud Firestore database** *(required — otherwise sync fails with `"Failed to get document because the client is offline"`)*:
+   - Go to **Build → Firestore Database** and click **Create database**.
+   - Choose **Standard edition**, keep the default database ID **`(default)`**, select a region near you, and start in **Production mode**.
+   - Open the **Rules** tab, paste the rules from [firestore.rules](firestore.rules) (or the concise equivalent below), and click **Publish**:
+
+   ```firestore
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /users/{userId}/{document=**} {
+         allow read, write: if request.auth != null && request.auth.uid == userId;
+       }
+     }
+   }
+   ```
+
+4. **Fill in `.env`**: paste your shared project values (`EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`), per-platform API keys & App IDs (`EXPO_PUBLIC_FIREBASE_{ANDROID,WEB,IOS}_{API_KEY,APP_ID}`), and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+5. **Sign in**: open **Settings → Account & Cloud Sync** and tap **Continue with Google**. On standalone Android APKs, Penpal uses the native Google Play Services account sheet (`@react-native-google-signin/google-signin`) and Firestore long-polling automatically. Your Gemini API key is intentionally kept local on each device and never uploaded to Firestore.
 
 ### Building a Standalone Android APK
 

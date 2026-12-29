@@ -2,7 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import type { Auth, Persistence } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 export interface GoogleOAuthClientIds {
@@ -126,6 +130,22 @@ export function getFirebaseDb(): Firestore | null {
   const app = getFirebaseApp();
   if (!app) return null;
 
-  cachedDb = getFirestore(app);
-  return cachedDb;
+  if (Platform.OS === 'web') {
+    cachedDb = getFirestore(app);
+    return cachedDb;
+  }
+
+  // On React Native (Android/iOS), Firestore's default WebChannel streaming fails on RN's
+  // fetch/XHR stack with "Failed to get document because the client is offline".
+  // Long polling is Firebase's recommended transport for React Native.
+  try {
+    cachedDb = initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+    });
+    return cachedDb;
+  } catch {
+    // Falls back to existing Firestore instance during Fast Refresh / hot reload.
+    cachedDb = getFirestore(app);
+    return cachedDb;
+  }
 }

@@ -108,7 +108,7 @@ test('zh-CL (Moqing · 墨卿) pack is registered in CORE_LANGUAGES with exact p
   assert.equal(moqing.name, 'Moqing');
   assert.equal(moqing.nativeName, '墨卿');
   assert.equal(moqing.languageLabel, 'Imperial Chinese');
-  assert.equal(moqing.nativeLanguageLabel, '古风文言');
+  assert.equal(moqing.nativeLanguageLabel, '古風文言');
   assert.equal(moqing.city, 'Chang’an');
   assert.equal(moqing.speechLocale, 'zh-CN');
   assert.equal(moqing.geminiVoiceName, 'Orus');
@@ -124,7 +124,7 @@ test('zh-CL (Moqing · 墨卿) pack is registered in CORE_LANGUAGES with exact p
   assert.equal(DEFAULT_SETTINGS.levels['zh-CL'], 'seedling');
   assert.ok(DEFAULT_SETTINGS.enabledLanguages.includes('zh-CL'));
 
-  assert.match(ZH_CL_PACK.ttsDialectCue, /古风文言/);
+  assert.match(ZH_CL_PACK.ttsDialectCue, /古風文言/);
   assert.match(ZH_CL_PACK.ttsDialectCue, /Tang-dynasty/);
 
   assertValidPinyinSegments(moqing.greeting.text, moqing.greeting.segments, 'greeting');
@@ -144,10 +144,10 @@ test('zh-CL prompts propagate Moqing persona, idiom lore rules, mouth-feel caden
   const talkPrompt = buildPenpalSystemInstruction('zh-CL', 'growing', undefined, 'en');
   assert.match(talkPrompt, /Moqing/);
   assert.match(talkPrompt, /墨卿/);
-  assert.match(talkPrompt, /古风文言/);
+  assert.match(talkPrompt, /古風文言/);
   assert.match(talkPrompt, /literalMeaning/);
   assert.match(talkPrompt, /everydayEquivalent/);
-  assert.match(talkPrompt, /chéngyǔ|成语/);
+  assert.match(talkPrompt, /chéngyǔ|成語/);
   assert.match(talkPrompt, /2\+2/);
   assert.match(talkPrompt, /A touch modern for Chang’an/i);
   assert.match(talkPrompt, /Pinyin/i);
@@ -157,7 +157,7 @@ test('zh-CL prompts propagate Moqing persona, idiom lore rules, mouth-feel caden
 
   const echoPrompt = buildEchoCoachPrompt(
     'zh-CL',
-    '今日天朗气清，岂不美哉？',
+    '今日天朗氣清，豈不美哉？',
     'Today the sky is clear and the air crisp — how delightful!',
     'echo',
   );
@@ -166,59 +166,59 @@ test('zh-CL prompts propagate Moqing persona, idiom lore rules, mouth-feel caden
   assert.match(echoPrompt, /soundSpotlights/);
 
   const camPrompt = buildCameraTranslationPrompt('zh-CL', 'capture');
-  assert.match(camPrompt, /古风文言/);
-  assert.match(camPrompt, /清风茶肆/);
+  assert.match(camPrompt, /古風文言/);
+  assert.match(camPrompt, /清風茶肆/);
   assert.match(camPrompt, /Pinyin/i);
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum.includes('zh-CL'));
 
   // Segment normalization keeps tone-marked Pinyin on CJK and strips non-CJK readings
   const normalized = normalizeSegments(
     [
-      { text: '塞翁失马', reading: 'sài wēng shī mǎ' },
+      { text: '塞翁失馬', reading: 'sài wēng shī mǎ' },
       { text: '，', reading: ',' },
       { text: ' oolong ', reading: 'oolong' },
-      { text: '岂不美哉', reading: 'qǐ bù měi zāi' },
+      { text: '豈不美哉', reading: 'qǐ bù měi zāi' },
     ],
-    '塞翁失马， oolong 岂不美哉',
+    '塞翁失馬， oolong 豈不美哉',
     'zh-CL',
   );
   assert.deepEqual(normalized, [
-    { text: '塞翁失马', reading: 'sài wēng shī mǎ' },
+    { text: '塞翁失馬', reading: 'sài wēng shī mǎ' },
     { text: '，' },
     { text: ' oolong ' },
-    { text: '岂不美哉', reading: 'qǐ bù měi zāi' },
+    { text: '豈不美哉', reading: 'qǐ bù měi zāi' },
   ]);
 
   // Turn response parser handles fluency upgrade + idiom expressionNotes cleanly
   const parsedTurn = parseGeminiTurnResponse(
     JSON.stringify({
-      heardText: '今天天气真好',
+      heardText: '今天天氣真好',
       heardSegments: [
         { text: '今天', reading: 'jīntiān' },
-        { text: '天气', reading: 'tiānqì' },
+        { text: '天氣', reading: 'tiānqì' },
         { text: '真好', reading: 'zhēn hǎo' },
       ],
       mixedLanguageBridges: [],
-      penpalReplyText: '善哉！今日天朗气清，岂不美哉？',
+      penpalReplyText: '善哉！今日天朗氣清，豈不美哉？',
       penpalReplySegments: [
         { text: '善哉', reading: 'shànzāi' },
         { text: '！' },
         { text: '今日', reading: 'jīnrì' },
-        { text: '天朗气清', reading: 'tiān lǎng qì qīng' },
+        { text: '天朗氣清', reading: 'tiān lǎng qì qīng' },
         { text: '，' },
-        { text: '岂不美哉', reading: 'qǐ bù měi zāi' },
+        { text: '豈不美哉', reading: 'qǐ bù měi zāi' },
         { text: '？' },
       ],
       penpalReplyMeaning: 'Splendid! Bright sky and crisp air today — how delightful!',
-      keyPhrases: [{ text: '天朗气清', meaning: 'clear sky and crisp air' }],
+      keyPhrases: [{ text: '天朗氣清', meaning: 'clear sky and crisp air' }],
       fluency: {
         tier: 2,
         vibeLabel: 'A touch modern for Chang’an!',
         upgradeSuggestion: {
-          text: '今日天朗气清，甚好甚好！',
+          text: '今日天朗氣清，甚好甚好！',
           segments: [
             { text: '今日', reading: 'jīnrì' },
-            { text: '天朗气清', reading: 'tiān lǎng qì qīng' },
+            { text: '天朗氣清', reading: 'tiān lǎng qì qīng' },
             { text: '，' },
             { text: '甚好甚好', reading: 'shènhǎo shènhǎo' },
             { text: '！' },
@@ -228,12 +228,12 @@ test('zh-CL prompts propagate Moqing persona, idiom lore rules, mouth-feel caden
       },
       expressionNotes: [
         {
-          expression: '天朗气清',
-          segments: [{ text: '天朗气清', reading: 'tiān lǎng qì qīng' }],
+          expression: '天朗氣清',
+          segments: [{ text: '天朗氣清', reading: 'tiān lǎng qì qīng' }],
           kind: 'idiom',
           literalMeaning: 'Literally: “The sky is bright and the air is pure”',
           explanation: 'From Wang Xizhi’s 353 CE Orchid Pavilion Preface.',
-          everydayEquivalent: '今天天气晴朗清爽',
+          everydayEquivalent: '今天天氣晴朗清爽',
         },
       ],
     }),
@@ -244,7 +244,7 @@ test('zh-CL prompts propagate Moqing persona, idiom lore rules, mouth-feel caden
   assert.equal(parsedTurn.expressionNotes?.length, 1);
   assert.equal(parsedTurn.expressionNotes?.[0].kind, 'idiom');
   assert.ok(parsedTurn.expressionNotes?.[0].literalMeaning?.includes('bright'));
-  assert.ok(parsedTurn.expressionNotes?.[0].everydayEquivalent?.includes('天气晴朗'));
+  assert.ok(parsedTurn.expressionNotes?.[0].everydayEquivalent?.includes('天氣晴朗'));
 
   // Camera translation parser handles zh-CL cleanly
   const camParsed = parseCameraTranslationResponse(
@@ -276,7 +276,7 @@ test('zh-CL prompts propagate Moqing persona, idiom lore rules, mouth-feel caden
   ]);
 });
 
-test('sample_zh_cl_changan_tea has Fluency upgrade, mouth-feel cue, and rich idiom expressionNotes for 天朗气清 & 不亦乐乎', () => {
+test('sample_zh_cl_changan_tea has Fluency upgrade, mouth-feel cue, and rich idiom expressionNotes for 天朗氣清 & 不亦樂乎', () => {
   const { conversations, phrases } = createSampleConversations();
   const sampleConv = conversations.find((c) => c.id === 'sample_zh_cl_changan_tea');
   assert.ok(sampleConv, 'Expected sample_zh_cl_changan_tea in createSampleConversations()');
@@ -292,7 +292,7 @@ test('sample_zh_cl_changan_tea has Fluency upgrade, mouth-feel cue, and rich idi
   // User turn: modern Mandarin recast to classical phrasing + bridges + fluency + mouth-feel cue
   assert.ok(userTurn.recast, 'sample userTurn must include classical recast');
   assertValidPinyinSegments(userTurn.recast.text, userTurn.recast.segments, 'sample.userTurn.recast');
-  assert.ok(userTurn.recast.text.includes('天朗气清'));
+  assert.ok(userTurn.recast.text.includes('天朗氣清'));
   assert.ok(userTurn.mixedLanguageBridges && userTurn.mixedLanguageBridges.length >= 2);
   for (const bridge of userTurn.mixedLanguageBridges) {
     assert.ok(bridge.segments);
@@ -312,7 +312,7 @@ test('sample_zh_cl_changan_tea has Fluency upgrade, mouth-feel cue, and rich idi
     'sample.fluency.upgradeSuggestion',
   );
 
-  // Penpal reply: rich idiom lore notes unpacking 天朗气清 & 不亦乐乎
+  // Penpal reply: rich idiom lore notes unpacking 天朗氣清 & 不亦樂乎
   const notes = penpalReply.expressionNotes ?? [];
   assert.ok(notes.length >= 2, 'sample penpal reply must include at least 2 idiom expressionNotes');
   for (const note of notes) {
@@ -323,8 +323,8 @@ test('sample_zh_cl_changan_tea has Fluency upgrade, mouth-feel cue, and rich idi
     assert.ok(note.everydayEquivalent && note.everydayEquivalent.trim().length > 0);
   }
   const noteExpressions = notes.map((n) => n.expression);
-  assert.ok(noteExpressions.includes('天朗气清'));
-  assert.ok(noteExpressions.includes('不亦乐乎'));
+  assert.ok(noteExpressions.includes('天朗氣清'));
+  assert.ok(noteExpressions.includes('不亦樂乎'));
 
   // Sample phrase
   const samplePhrase = phrases.find((p) => p.language === 'zh-CL');
@@ -336,7 +336,7 @@ test('zh-CL Everyday Moments (4), Curated Echo Items (5), Flashcards (7), Sparks
   const moments = EVERYDAY_MOMENTS['zh-CL'];
   assert.equal(moments.length, 4);
   const momentTitles = moments.map((m) => m.title).join(' | ');
-  for (const expected of ['曲江品茶', '长安西市', '飞花令·对成语', '城门偶遇']) {
+  for (const expected of ['曲江品茶', '長安西市', '飛花令·對成語', '城門偶遇']) {
     assert.ok(momentTitles.includes(expected), `Expected moment title containing "${expected}"`);
   }
   for (const moment of moments) {
@@ -405,21 +405,21 @@ test('zh-CL Everyday Moments (4), Curated Echo Items (5), Flashcards (7), Sparks
   ].join(' ');
   for (const marker of [
     '在下',
-    '阁下',
-    '敢问',
+    '閣下',
+    '敢問',
     '甚好',
     '善哉',
-    '岂不美哉',
+    '豈不美哉',
     '然也',
-    '幸会',
+    '幸會',
     '久仰',
-    '不亦乐乎',
-    '天朗气清',
-    '画龙点睛',
-    '塞翁失马',
-    '一举两得',
+    '不亦樂乎',
+    '天朗氣清',
+    '畫龍點睛',
+    '塞翁失馬',
+    '一舉兩得',
     '世外桃源',
-    '曲径通幽',
+    '曲徑通幽',
   ]) {
     assert.ok(
       combinedCorpus.includes(marker),
@@ -428,13 +428,13 @@ test('zh-CL Everyday Moments (4), Curated Echo Items (5), Flashcards (7), Sparks
   }
 
   // Critical classical polyphone Pinyin accuracy checks
-  const saiwengCard = flashcards.find((c) => c.frontText === '塞翁失马');
+  const saiwengCard = flashcards.find((c) => c.frontText === '塞翁失馬');
   assert.equal(saiwengCard?.frontSegments[0].reading, 'sài wēng shī mǎ');
-  const qujingCard = flashcards.find((c) => c.frontText === '曲径通幽');
+  const qujingCard = flashcards.find((c) => c.frontText === '曲徑通幽');
   assert.equal(qujingCard?.frontSegments[0].reading, 'qū jìng tōng yōu');
-  const changanSeg = ZH_CL_PACK.profile.greeting.segments.find((s) => s.text === '长安');
+  const changanSeg = ZH_CL_PACK.profile.greeting.segments.find((s) => s.text === '長安');
   assert.equal(changanSeg?.reading, 'Cháng’ān');
-  const buYiLeHuSeg = ZH_CL_PACK.profile.greeting.segments.find((s) => s.text === '不亦乐乎');
+  const buYiLeHuSeg = ZH_CL_PACK.profile.greeting.segments.find((s) => s.text === '不亦樂乎');
   assert.equal(buYiLeHuSeg?.reading, 'bù yì lè hū');
 });
 
@@ -445,7 +445,7 @@ test('zh-CL Camera Sample Signs (2) have aligned 0..1000 boxes, hit-testing, and
   const allSignText = signs
     .flatMap((s) => [s.title, s.subtitle, ...s.result.blocks.map((b) => b.originalText)])
     .join(' ');
-  for (const expected of ['清风茶肆', '烹茶待客', '岂不美哉', '温故知新', '学而时习', '不亦乐乎']) {
+  for (const expected of ['清風茶肆', '烹茶待客', '豈不美哉', '溫故知新', '學而時習', '不亦樂乎']) {
     assert.ok(allSignText.includes(expected), `Expected camera sample sign text "${expected}"`);
   }
 
@@ -484,16 +484,16 @@ test('zh-CL Camera Sample Signs (2) have aligned 0..1000 boxes, hit-testing, and
   }
 });
 
-test('zh-CL Clarification Hints use 「<X>」作何解？, 敢问阁下可否再言一遍？, 请缓言之 and slot greeting words dynamically', () => {
+test('zh-CL Clarification Hints use 「<X>」作何解？, 敢問閣下可否再言一遍？, 請緩言之 and slot greeting words dynamically', () => {
   const fallbackHints = buildClarificationHints('zh-CL');
   assert.equal(fallbackHints.length, 3);
   assert.deepEqual(
     fallbackHints.map((h) => h.kind),
     ['meaning', 'repeat', 'slower'],
   );
-  assert.equal(fallbackHints[0].text, '「此语」作何解？');
-  assert.equal(fallbackHints[1].text, '敢问阁下可否再言一遍？');
-  assert.equal(fallbackHints[2].text, '请缓言之');
+  assert.equal(fallbackHints[0].text, '「此語」作何解？');
+  assert.equal(fallbackHints[1].text, '敢問閣下可否再言一遍？');
+  assert.equal(fallbackHints[2].text, '請緩言之');
   for (const hint of fallbackHints) {
     assertValidPinyinSegments(hint.text, hint.segments, `clarify.fallback.${hint.id}`);
   }
@@ -505,19 +505,19 @@ test('zh-CL Clarification Hints use 「<X>」作何解？, 敢问阁下可否再
   };
   const extracted = extractClarificationWords(greetingMsg);
   assert.ok(extracted.length >= 2);
-  assert.equal(extracted[0].text, '不亦乐乎');
+  assert.equal(extracted[0].text, '不亦樂乎');
   assert.equal(extracted[0].reading, 'bù yì lè hū');
 
   const fromGreeting = buildClarificationHints('zh-CL', greetingMsg);
-  assert.equal(fromGreeting[0].text, '「不亦乐乎」作何解？');
+  assert.equal(fromGreeting[0].text, '「不亦樂乎」作何解？');
   assertValidPinyinSegments(fromGreeting[0].text, fromGreeting[0].segments, 'clarify.greeting');
 
   const customSlotted = buildClarificationHints('zh-CL', greetingMsg, {
-    text: '画龙点睛',
+    text: '畫龍點睛',
     reading: 'huà lóng diǎn jīng',
   });
-  assert.equal(customSlotted[0].text, '「画龙点睛」作何解？');
-  assert.equal(customSlotted[0].meaning, 'What does “画龙点睛” mean?');
+  assert.equal(customSlotted[0].text, '「畫龍點睛」作何解？');
+  assert.equal(customSlotted[0].meaning, 'What does “畫龍點睛” mean?');
   assertValidPinyinSegments(customSlotted[0].text, customSlotted[0].segments, 'clarify.custom');
 });
 
@@ -537,7 +537,7 @@ test('zh-CL Level Check-In has 3 escalating prompts and works with buildLevelChe
 
   const checkPrompt = buildLevelCheckPrompt('zh-CL', prompts, 'en');
   assert.match(checkPrompt, /Moqing/);
-  assert.match(checkPrompt, /古风文言/);
+  assert.match(checkPrompt, /古風文言/);
   assert.match(checkPrompt, /NEVER a graded placement test/i);
 
   const convEstimate = estimateLevelOffline('zh-CL', [
@@ -545,14 +545,14 @@ test('zh-CL Level Check-In has 3 escalating prompts and works with buildLevelChe
       promptId: 'level_zh_cl_1',
       tier: 'seedling',
       promptText: prompts[0].promptText,
-      spokenText: '幸会墨卿！在下甚喜清茶，今日甚好！',
+      spokenText: '幸會墨卿！在下甚喜清茶，今日甚好！',
       durationMs: 4200,
     },
     {
       promptId: 'level_zh_cl_2',
       tier: 'growing',
       promptText: prompts[1].promptText,
-      spokenText: '前几日在下漫步公园，天朗气清，曲径通幽，心旷神怡。',
+      spokenText: '前幾日在下漫步公園，天朗氣清，曲徑通幽，心曠神怡。',
       durationMs: 5600,
     },
     {
@@ -560,7 +560,7 @@ test('zh-CL Level Check-In has 3 escalating prompts and works with buildLevelChe
       tier: 'conversational',
       promptText: prompts[2].promptText,
       spokenText:
-        '若得闲游历长安一日，在下欲先于曲江品茶赏花，再往西市品尝胡饼与寻觅好墨，可谓一举两得，不亦乐乎！',
+        '若得閒遊歷長安一日，在下欲先於曲江品茶賞花，再往西市品嘗胡餅與尋覓好墨，可謂一舉兩得，不亦樂乎！',
       durationMs: 8200,
     },
   ]);

@@ -4,7 +4,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  serverTimestamp,
   setDoc,
   writeBatch,
   type DocumentReference,
@@ -173,21 +172,17 @@ async function commitBatchedSets(
   }
 }
 
-export async function upsertCloudUserProfile(profile: CloudUserProfile): Promise<void> {
+/**
+ * Removes any legacy `users/{uid}` root document that previously stored Google profile PII
+ * (displayName, email, photoURL, uid). Penpal never stores user PII in Firestore — Firebase Auth
+ * already holds session profile info on-device, and Firestore only stores learning data under
+ * `users/{uid}/meta/*` and `users/{uid}/dialects/*` (keyed by Auth UID solely for Security Rules).
+ */
+export async function purgeLegacyCloudUserProfileDoc(uid: string): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
 
-  await setDoc(
-    userRootRef(profile.uid),
-    stripUndefinedDeep({
-      uid: profile.uid,
-      displayName: profile.displayName ?? null,
-      email: profile.email ?? null,
-      photoURL: profile.photoURL ?? null,
-      lastSeenAt: serverTimestamp(),
-    }),
-    { merge: true },
-  );
+  await deleteDoc(userRootRef(uid)).catch(() => {});
 }
 
 export async function pushDialectProgressToCloud(

@@ -19,7 +19,10 @@ import {
   hasNativeGoogleOAuthConfig,
   isFirebaseConfigured,
 } from '@/services/firebase';
-import { upsertCloudUserProfile, type CloudUserProfile } from '@/services/firebaseSync';
+import {
+  purgeLegacyCloudUserProfileDoc,
+  type CloudUserProfile,
+} from '@/services/firebaseSync';
 import {
   configureNativeGoogleSignIn,
   isNativeGoogleSignInAvailable,
@@ -165,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (firebaseUser) {
         const profile = toUserProfile(firebaseUser);
         setUser(profile);
-        upsertCloudUserProfile(profile).catch(() => {});
+        purgeLegacyCloudUserProfileDoc(profile.uid).catch(() => {});
       } else {
         setUser(null);
       }

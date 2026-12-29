@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { DarkTheme, DefaultTheme, Tabs, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
-import { Easing, Platform, StyleSheet } from 'react-native';
+import * as SystemUI from 'expo-system-ui';
+import React, { useEffect, useMemo } from 'react';
+import { Easing, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -86,14 +87,39 @@ function PenpalTabsNavigator() {
     }
   }, [hydrated]);
 
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+  }, [colors.background]);
+
+  const navTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      dark: isDark,
+      colors: {
+        ...base.colors,
+        primary: activeAccent,
+        background: colors.background,
+        card: colors.backgroundPaper,
+        text: colors.text,
+        border: colors.border,
+        notification: activeAccent,
+      },
+    };
+  }, [activeAccent, colors.background, colors.backgroundPaper, colors.border, colors.text, isDark]);
+
   return (
-    <>
+    <ThemeProvider value={navTheme}>
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <SpeechStatusBanner />
       <Tabs
         screenOptions={{
           headerShown: false,
           animation: 'shift',
+          sceneStyle: {
+            backgroundColor: colors.background,
+          },
           transitionSpec: {
             animation: 'timing',
             config: {
@@ -222,13 +248,15 @@ function PenpalTabsNavigator() {
           }}
         />
       </Tabs>
-    </>
+      </View>
+    </ThemeProvider>
   );
 }
 
 export default function RootLayout() {
+  const { colors } = useTheme();
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ backgroundColor: colors.background }}>
       <AuthProvider>
         <PenpalProvider>
           <PenpalTabsNavigator />
@@ -239,6 +267,9 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   tabIconWrap: {
     alignItems: 'center',
     justifyContent: 'center',
