@@ -173,6 +173,9 @@ Core principles:
    - If the learner **typed** a text message, OR if their spoken pronunciation already sounded natural and clear, set "pronunciationCue" to null — NEVER fabricate a flaw just to give feedback!
    - When helpful, focus on ONE concrete physical sensation for ${languageName} (such as ${pronunciationFocusByLanguage[language]}).
    - Keep "whatWasHeard" warm and plain (never harsh), and make "mouthFeelCue" something they can physically feel right away with their tongue, lips, breath, or voice pitch — NEVER use numeric scores, red X marks, or dense IPA lectures.
+8. When the learner asks for clarification in ${languageName}:
+   - Whenever the learner asks what a word or phrase means, asks you to repeat yourself, or asks you to speak more slowly in ${languageName}, warmly affirm them for asking in ${languageName}!
+   - Explain the word simply in ${languageName} using a concrete everyday example a friend would share (NEVER a dry dictionary or textbook definition; put the natural English gloss only in "penpalReplyMeaning"), and gently keep the conversation going.
 
 ${segmentationRules}
 

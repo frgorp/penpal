@@ -14,6 +14,7 @@ interface TurnCardProps {
   language: LanguageCode;
   showFurigana: boolean;
   showMeaningByDefault: boolean;
+  showPronunciationTips?: boolean;
   isPhraseSaved: (text: string) => boolean;
   onToggleSavePhrase: (phrase: {
     text: string;
@@ -37,6 +38,7 @@ export function TurnCard({
   language,
   showFurigana,
   showMeaningByDefault,
+  showPronunciationTips = true,
   isPhraseSaved,
   onToggleSavePhrase,
 }: TurnCardProps) {
@@ -44,10 +46,17 @@ export function TurnCard({
   const penpal = PENPALS[language];
   const [meaningVisible, setMeaningVisible] = useState(showMeaningByDefault);
   const [playingMode, setPlayingMode] = useState<'none' | 'normal' | 'slow'>('none');
+  const [pronunciationExpanded, setPronunciationExpanded] = useState(false);
+  const [playingCueWord, setPlayingCueWord] = useState(false);
 
   useEffect(() => {
     setMeaningVisible(showMeaningByDefault);
   }, [showMeaningByDefault]);
+
+  useEffect(() => {
+    setPronunciationExpanded(false);
+    setPlayingCueWord(false);
+  }, [message.id]);
 
   const handlePlayMessage = async (slow = false) => {
     const requestedMode = slow ? 'slow' : 'normal';
@@ -82,6 +91,31 @@ export function TurnCard({
 
   if (message.role === 'user') {
     const recastSaved = message.recast ? isPhraseSaved(message.recast.text) : false;
+    const pronunciationCue =
+      showPronunciationTips && message.inputMode === 'voice'
+        ? message.pronunciationCue
+        : undefined;
+    const cueBg = isDark ? '#25202B' : '#F3EFF7';
+    const cueBorder = isDark ? '#3C3347' : '#DDD3E8';
+    const cueAccent = isDark ? '#C3B1DC' : '#6B5785';
+    const cuePillBg = isDark ? '#322B3B' : '#E7DFF1';
+
+    const handleSpeakCueWord = async (targetWord: string) => {
+      if (playingCueWord) {
+        await stopAllAudioPlayback();
+        setPlayingCueWord(false);
+        return;
+      }
+      setPlayingCueWord(true);
+      try {
+        await speakWithDeviceVoice(targetWord, language, {
+          rate: 0.8,
+          onFinish: () => setPlayingCueWord(false),
+        });
+      } catch {
+        setPlayingCueWord(false);
+      }
+    };
 
     return (
       <View style={styles.userWrapper}>
@@ -231,6 +265,106 @@ export function TurnCard({
                 </Text>
               ) : null}
             </View>
+          ) : null}
+
+          {pronunciationCue ? (
+            pronunciationExpanded ? (
+              <View
+                style={[
+                  styles.pronunciationCard,
+                  {
+                    backgroundColor: cueBg,
+                    borderColor: cueBorder,
+                  },
+                ]}>
+                <Pressable
+                  onPress={() => setPronunciationExpanded(false)}
+                  style={styles.pronunciationHeader}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: true }}
+                  accessibilityLabel="Collapse sound and mouth feel cue">
+                  <View style={styles.pronunciationHeaderLeft}>
+                    <Ionicons name="ear-outline" size={14} color={cueAccent} />
+                    <Text
+                      style={[styles.pronunciationTitle, { color: cueAccent }]}
+                      numberOfLines={1}>
+                      Sound & mouth feel · {pronunciationCue.soundLabel}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-up" size={15} color={cueAccent} />
+                </Pressable>
+
+                <View style={styles.pronunciationWordRow}>
+                  <Text style={[styles.pronunciationWord, { color: colors.text }]}>
+                    {pronunciationCue.targetWord}
+                  </Text>
+                  <Pressable
+                    onPress={() => void handleSpeakCueWord(pronunciationCue.targetWord)}
+                    style={[
+                      styles.pronunciationHearBtn,
+                      {
+                        backgroundColor: playingCueWord ? cueAccent : cuePillBg,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Hear ${pronunciationCue.targetWord} slowly`}>
+                    <Ionicons
+                      name={playingCueWord ? 'stop' : 'volume-high-outline'}
+                      size={13}
+                      color={playingCueWord ? '#FFFFFF' : cueAccent}
+                    />
+                    <Text
+                      style={[
+                        styles.pronunciationHearText,
+                        { color: playingCueWord ? '#FFFFFF' : cueAccent },
+                      ]}>
+                      {playingCueWord ? 'Stop' : 'Hear 0.8×'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text style={[styles.pronunciationObserved, { color: colors.textSecondary }]}>
+                  {pronunciationCue.whatWasHeard}
+                </Text>
+
+                <View
+                  style={[
+                    styles.mouthFeelBox,
+                    {
+                      backgroundColor: colors.backgroundPaper,
+                      borderColor: cueBorder,
+                    },
+                  ]}>
+                  <Text style={[styles.mouthFeelLabel, { color: cueAccent }]}>
+                    Try feeling
+                  </Text>
+                  <Text style={[styles.mouthFeelText, { color: colors.text }]}>
+                    {pronunciationCue.mouthFeelCue}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setPronunciationExpanded(true)}
+                style={[
+                  styles.pronunciationCollapsedPill,
+                  {
+                    backgroundColor: cueBg,
+                    borderColor: cueBorder,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: false }}
+                accessibilityLabel={`Expand sound and mouth feel cue for ${pronunciationCue.soundLabel}`}>
+                <Ionicons name="ear-outline" size={13} color={cueAccent} />
+                <Text
+                  style={[styles.pronunciationPillLabel, { color: cueAccent }]}
+                  numberOfLines={1}>
+                  Sound & mouth feel · {pronunciationCue.soundLabel}
+                </Text>
+                <Ionicons name="chevron-down" size={13} color={cueAccent} />
+              </Pressable>
+            )
           ) : null}
         </View>
       </View>
@@ -544,6 +678,93 @@ const styles = StyleSheet.create({
   recastNote: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  pronunciationCollapsedPill: {
+    marginTop: 2,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  pronunciationPillLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  pronunciationCard: {
+    marginTop: Spacing.xs,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.md,
+    gap: 8,
+  },
+  pronunciationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  pronunciationHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  pronunciationTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.15,
+    flexShrink: 1,
+  },
+  pronunciationWordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  pronunciationWord: {
+    fontSize: 16,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  pronunciationHearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  pronunciationHearText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  pronunciationObserved: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  mouthFeelBox: {
+    borderRadius: Radius.sm + 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 3,
+  },
+  mouthFeelLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  mouthFeelText: {
+    fontSize: 13,
+    lineHeight: 19,
   },
   meaningSection: {
     marginTop: 2,

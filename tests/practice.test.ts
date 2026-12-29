@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createSampleConversations, DEFAULT_SETTINGS } from '../src/constants/penpals.ts';
+import { createSampleConversations, DEFAULT_SETTINGS, PENPALS } from '../src/constants/penpals.ts';
 import {
+  buildClarificationHints,
   buildPracticeDeck,
   CURATED_ECHO_ITEMS,
   EVERYDAY_MOMENTS,
+  extractClarificationWords,
   getOfflineEchoDemoCoach,
   OFFLINE_REPLY_SPARKS,
 } from '../src/constants/practiceData.ts';
@@ -956,5 +958,143 @@ test('showPronunciationTips defaults to true, syncs via syncMerge, and sample co
       const text = `${cue.targetWord} ${cue.whatWasHeard} ${cue.mouthFeelCue}`;
       assert.equal(SIMPLIFIED_ONLY_CHARS_REGEX.test(text), false);
     }
+  }
+});
+
+test('extractClarificationWords extracts up to 5 clean, deduplicated words prioritizing keyPhrases with readings', () => {
+  assert.deepEqual(extractClarificationWords(undefined), []);
+
+  for (const lang of LANGUAGES) {
+    const greetingMessage: TurnMessage = {
+      ...PENPALS[lang].greeting,
+      id: `test_greet_${lang}`,
+      createdAt: '2026-12-29T00:00:00Z',
+    };
+    const words = extractClarificationWords(greetingMessage);
+    assert.ok(words.length >= 2 && words.length <= 5, `${lang}: expected 2-5 clarification words`);
+
+    const seen = new Set<string>();
+    for (const w of words) {
+      assert.ok(w.text.trim().length > 0);
+      assert.doesNotMatch(w.text, /^[.,!?;:()「」『』、。！？…—–-]+$/);
+      const key = w.text.trim().toLowerCase();
+      assert.equal(seen.has(key), false, `${lang}: duplicate clarification word "${w.text}"`);
+      seen.add(key);
+    }
+  }
+
+  // Japanese greeting prioritizes keyPhrase first and preserves kanji readings
+  const jaMessage: TurnMessage = {
+    ...PENPALS.ja.greeting,
+    id: 'ja_m',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const jaWords = extractClarificationWords(jaMessage);
+  assert.equal(jaWords[0].text, 'どんな一日だった');
+  assert.equal(jaWords[0].reading, 'どんないちにちだった');
+  assert.equal(jaWords[1].text, '大丈夫だよ');
+  assert.equal(jaWords[1].reading, 'だいじょうぶだよ');
+
+  // zh-TW preserves tone-marked Pinyin and strictly Traditional Chinese
+  const zhTwMessage: TurnMessage = {
+    ...PENPALS['zh-TW'].greeting,
+    id: 'zhtw_m',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const zhTwWords = extractClarificationWords(zhTwMessage);
+  assert.equal(zhTwWords[0].text, '你今天過得怎麼樣');
+  assert.ok(zhTwWords[0].reading && PINYIN_TONE_MARK_REGEX.test(zhTwWords[0].reading));
+  assert.equal(SIMPLIFIED_ONLY_CHARS_REGEX.test(zhTwWords.map((w) => w.text).join('')), false);
+
+  // zh-HEN preserves authentic Henan expressions & Pinyin
+  const zhHenMessage: TurnMessage = {
+    ...PENPALS['zh-HEN'].greeting,
+    id: 'zhhen_m',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const zhHenWords = extractClarificationWords(zhHenMessage);
+  assert.equal(zhHenWords[0].text, '弄啥嘞');
+  assert.equal(zhHenWords[0].reading, 'nòng shá lei');
+});
+
+test('buildClarificationHints builds 3 target-language clarification prompts with dynamic slotting across all 4 languages', () => {
+  // Fallback words when there is no prior penpal message
+  const expectedFallbacks: Record<LanguageCode, string> = {
+    ja: '「それ」ってどういう意味？',
+    fr: 'Ça veut dire quoi, « ce mot » ?',
+    'zh-TW': '「這個詞」是什麼意思？',
+    'zh-HEN': '「这个词」是啥意思嘞？',
+  };
+
+  for (const lang of LANGUAGES) {
+    const fallbackHints = buildClarificationHints(lang);
+    assert.equal(fallbackHints.length, 3);
+    assert.deepEqual(
+      fallbackHints.map((h) => h.kind),
+      ['meaning', 'repeat', 'slower'],
+    );
+    assert.equal(fallbackHints[0].text, expectedFallbacks[lang]);
+    for (const hint of fallbackHints) {
+      assert.ok(hint.id.length > 0);
+      assert.ok(hint.label.length > 0);
+      assert.ok(hint.meaning.length > 0);
+      assertSegmentsValid(hint.text, hint.segments, lang, `fallback.${hint.id}`);
+    }
+  }
+
+  // Dynamic word slotting with explicit TextSegment (preserving Furigana/Pinyin)
+  const jaCustom = buildClarificationHints('ja', undefined, { text: '散歩', reading: 'さんぽ' });
+  assert.equal(jaCustom[0].text, '「散歩」ってどういう意味？');
+  assert.equal(jaCustom[0].meaning, 'What does “散歩” mean?');
+  assert.equal(jaCustom[1].text, 'もう一回言ってもらえる？');
+  assert.equal(jaCustom[2].text, 'もう少しゆっくり話してくれる？');
+  for (const hint of jaCustom) {
+    assertSegmentsValid(hint.text, hint.segments, 'ja', `jaCustom.${hint.id}`);
+  }
+
+  const frCustom = buildClarificationHints('fr', undefined, 'boulangerie');
+  assert.equal(frCustom[0].text, 'Ça veut dire quoi, « boulangerie » ?');
+  assert.equal(frCustom[1].text, 'Tu peux répéter, s’il te plaît ?');
+  assert.equal(frCustom[2].text, 'Tu peux parler un peu plus lentement ?');
+  for (const hint of frCustom) {
+    assertSegmentsValid(hint.text, hint.segments, 'fr', `frCustom.${hint.id}`);
+  }
+
+  // Dynamic word slotting from a message via plain string automatically preserves reading
+  const zhTwMsg: TurnMessage = {
+    ...PENPALS['zh-TW'].greeting,
+    id: 'zhtw_slot',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const zhTwSlotted = buildClarificationHints('zh-TW', zhTwMsg, '卡住');
+  assert.equal(zhTwSlotted[0].text, '「卡住」是什麼意思？');
+  assert.equal(zhTwSlotted[1].text, '可以再說一次嗎？');
+  assert.equal(zhTwSlotted[2].text, '可以說慢一點嗎？');
+  for (const hint of zhTwSlotted) {
+    assertSegmentsValid(hint.text, hint.segments, 'zh-TW', `zhTwSlotted.${hint.id}`);
+  }
+
+  // Authentic Henan dialect hints & default extraction from greeting
+  const zhHenMsg: TurnMessage = {
+    ...PENPALS['zh-HEN'].greeting,
+    id: 'zhhen_slot',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const zhHenDefault = buildClarificationHints('zh-HEN', zhHenMsg);
+  assert.equal(zhHenDefault[0].text, '「弄啥嘞」是啥意思嘞？');
+  assert.equal(zhHenDefault[1].text, '能再说一遍不？');
+  assert.equal(zhHenDefault[2].text, '慢点儿说中不中？');
+  for (const hint of zhHenDefault) {
+    assertSegmentsValid(hint.text, hint.segments, 'zh-HEN', `zhHenDefault.${hint.id}`);
+  }
+});
+
+test('buildPenpalSystemInstruction guides penpals to affirm and explain simply when asked for clarification', () => {
+  for (const lang of LANGUAGES) {
+    const prompt = buildPenpalSystemInstruction(lang, 'seedling');
+    assert.match(prompt, /asks for clarification/i);
+    assert.match(prompt, /warmly affirm/i);
+    assert.match(prompt, /concrete everyday example/i);
+    assert.match(prompt, /penpalReplyMeaning/);
   }
 });

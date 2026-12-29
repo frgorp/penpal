@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { type Href, useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -12,7 +12,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FuriganaText } from '@/components/FuriganaText';
+import { LetterTakeawaysModal } from '@/components/LetterTakeawaysModal';
+import { MomentBanner } from '@/components/MomentBanner';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
+import { ReplySparksDrawer } from '@/components/ReplySparksDrawer';
 import { TurnCard } from '@/components/TurnCard';
 import { LEVEL_DESCRIPTIONS, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -28,8 +32,10 @@ import {
   sendVoiceTurnToGemini,
   synthesizePenpalSpeech,
 } from '@/services/gemini';
+import { fallbackSegmentText } from '@/services/penpalPrompt';
+import { extractLetterTakeaways } from '@/services/practicePrompt';
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
-import type { LanguageCode, TurnMessage } from '@/types/penpal';
+import type { LanguageCode, PendingTalkPrompt, TurnMessage } from '@/types/penpal';
 
 const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
@@ -46,17 +52,47 @@ export default function TalkScreen() {
     appendExchange,
     isPhraseSaved,
     toggleSavedPhrase,
+    pendingTalkPrompt,
+    setPendingTalkPrompt,
     loadSampleJournal,
   } = usePenpal();
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [sparksOpen, setSparksOpen] = useState(false);
+  const [takeawaysOpen, setTakeawaysOpen] = useState(false);
   const listRef = useRef<FlatList<TurnMessage>>(null);
+  const handledPendingPromptRef = useRef<PendingTalkPrompt | null>(null);
+  const pendingTalkPromptRef = useRef<PendingTalkPrompt | null>(pendingTalkPrompt);
+  pendingTalkPromptRef.current = pendingTalkPrompt;
 
   const penpal = PENPALS[activeLanguage];
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
   const currentLevel = settings.levels[activeLanguage];
+
+  const takeaways = useMemo(
+    () => extractLetterTakeaways(activeConversation.messages),
+    [activeConversation.messages],
+  );
+
+  useEffect(() => {
+    if (!pendingTalkPrompt) {
+      handledPendingPromptRef.current = null;
+      return;
+    }
+    if (handledPendingPromptRef.current !== pendingTalkPrompt) {
+      handledPendingPromptRef.current = pendingTalkPrompt;
+      if (pendingTalkPrompt.language !== activeLanguage) {
+        setActiveLanguage(pendingTalkPrompt.language);
+      }
+    }
+  }, [activeLanguage, pendingTalkPrompt, setActiveLanguage]);
+
+  useEffect(() => {
+    setSparksOpen(false);
+    setTakeawaysOpen(false);
+  }, [activeConversation.id, activeLanguage]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -114,6 +150,7 @@ export default function TalkScreen() {
 
   const handleAudioRecorded = async ({ uri, durationMs }: { uri: string; durationMs: number }) => {
     setErrorBanner(null);
+    setSparksOpen(false);
     if (!hasApiKey) {
       setErrorBanner('Add your Gemini API key in Settings so your penpal can listen and reply.');
       return;
@@ -122,6 +159,8 @@ export default function TalkScreen() {
     const conversationId = activeConversation.id;
     const language = activeLanguage;
     const turnStamp = `${Date.now()}`;
+    const capturedPendingPrompt =
+      pendingTalkPrompt && pendingTalkPrompt.language === language ? pendingTalkPrompt : null;
 
     setIsProcessing(true);
     setStatusMessage(`${penpal.name} is listening & writing down what you said...`);
@@ -140,6 +179,7 @@ export default function TalkScreen() {
         history: activeConversation.messages,
         audioBase64: encoded.base64,
         audioMimeType: encoded.mimeType,
+        scenarioContext: activeConversation.scenarioContext,
       });
 
       const userTurnId = `msg_user_${turnStamp}`;
@@ -161,6 +201,7 @@ export default function TalkScreen() {
         meaning: geminiResult.heardMeaning,
         recast: geminiResult.recast,
         mixedLanguageBridges: geminiResult.mixedLanguageBridges,
+        pronunciationCue: geminiResult.pronunciationCue,
         audioUri: persistedUserUri,
         durationMs,
         inputMode: 'voice',
@@ -178,6 +219,9 @@ export default function TalkScreen() {
       };
 
       appendExchange(conversationId, userTurn, penpalTurn, geminiResult.letterTitle);
+      if (capturedPendingPrompt && pendingTalkPromptRef.current === capturedPendingPrompt) {
+        setPendingTalkPrompt(null);
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Something went wrong talking to Gemini.';
@@ -190,6 +234,7 @@ export default function TalkScreen() {
 
   const handleSendText = async (userText: string) => {
     setErrorBanner(null);
+    setSparksOpen(false);
     if (!hasApiKey) {
       setErrorBanner('Add your Gemini API key in Settings so your penpal can reply.');
       return;
@@ -198,6 +243,8 @@ export default function TalkScreen() {
     const conversationId = activeConversation.id;
     const language = activeLanguage;
     const turnStamp = `${Date.now()}`;
+    const capturedPendingPrompt =
+      pendingTalkPrompt && pendingTalkPrompt.language === language ? pendingTalkPrompt : null;
 
     setIsProcessing(true);
     setStatusMessage(`${penpal.name} is writing back...`);
@@ -210,6 +257,7 @@ export default function TalkScreen() {
         level: settings.levels[language],
         history: activeConversation.messages,
         userText,
+        scenarioContext: activeConversation.scenarioContext,
       });
 
       const userTurnId = `msg_user_${turnStamp}`;
@@ -246,6 +294,9 @@ export default function TalkScreen() {
       };
 
       appendExchange(conversationId, userTurn, penpalTurn, geminiResult.letterTitle);
+      if (capturedPendingPrompt && pendingTalkPromptRef.current === capturedPendingPrompt) {
+        setPendingTalkPrompt(null);
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Something went wrong talking to Gemini.';
@@ -286,6 +337,8 @@ export default function TalkScreen() {
                     key={lang}
                     onPress={() => {
                       void stopAllAudioPlayback();
+                      setSparksOpen(false);
+                      setTakeawaysOpen(false);
                       setActiveLanguage(lang);
                     }}
                     style={[
@@ -344,6 +397,28 @@ export default function TalkScreen() {
                 </Text>
               </Pressable>
 
+              {takeaways.totalCount >= 1 ? (
+                <Pressable
+                  onPress={() => {
+                    void stopAllAudioPlayback();
+                    setTakeawaysOpen(true);
+                  }}
+                  style={[
+                    styles.takeawaysPill,
+                    {
+                      backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
+                      borderColor: `${penpal.accent}40`,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${takeaways.totalCount} letter takeaways`}>
+                  <Ionicons name="bookmarks-outline" size={13} color={penpal.accent} />
+                  <Text style={[styles.takeawaysCountText, { color: penpal.accent }]}>
+                    {takeaways.totalCount}
+                  </Text>
+                </Pressable>
+              ) : null}
+
               {activeLanguage === 'ja' ||
               activeLanguage === 'zh-TW' ||
               activeLanguage === 'zh-HEN' ? (
@@ -379,6 +454,8 @@ export default function TalkScreen() {
               <Pressable
                 onPress={() => {
                   void stopAllAudioPlayback();
+                  setSparksOpen(false);
+                  setTakeawaysOpen(false);
                   startNewConversation(activeLanguage);
                 }}
                 style={[styles.iconPill, { backgroundColor: colors.backgroundElement }]}
@@ -387,6 +464,98 @@ export default function TalkScreen() {
               </Pressable>
             </View>
           </View>
+
+          {/* Everyday Moment Postcard Banner (when started from Practice -> Everyday Moments) */}
+          {activeConversation.scenarioTitle ? (
+            <MomentBanner
+              language={activeLanguage}
+              scenarioTitle={activeConversation.scenarioTitle}
+              pocketPhrases={activeConversation.scenarioPocketPhrases}
+              showFurigana={settings.showFurigana}
+              onStartFreeChat={() => {
+                setSparksOpen(false);
+                startNewConversation(activeLanguage);
+              }}
+            />
+          ) : null}
+
+          {/* Camera Lens -> Talk Handoff Banner */}
+          {pendingTalkPrompt && pendingTalkPrompt.language === activeLanguage ? (
+            <View
+              style={[
+                styles.lensPromptBanner,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: `${penpal.accent}48`,
+                },
+              ]}>
+              <View style={styles.lensPromptHeader}>
+                <View
+                  style={[
+                    styles.lensBadge,
+                    {
+                      backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
+                    },
+                  ]}>
+                  <Ionicons name="scan-outline" size={12} color={penpal.accent} />
+                  <Text style={[styles.lensBadgeText, { color: penpal.accent }]}>
+                    {pendingTalkPrompt.contextLabel || 'Spotted with Lens'}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => setPendingTalkPrompt(null)}
+                  hitSlop={8}
+                  style={[styles.lensDismissBtn, { backgroundColor: colors.backgroundElement }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss Lens prompt">
+                  <Ionicons name="close" size={15} color={colors.textSecondary} />
+                </Pressable>
+              </View>
+
+              <View style={styles.lensPromptWordWrap}>
+                <FuriganaText
+                  segments={
+                    pendingTalkPrompt.segments && pendingTalkPrompt.segments.length > 0
+                      ? pendingTalkPrompt.segments
+                      : fallbackSegmentText(pendingTalkPrompt.promptText, activeLanguage)
+                  }
+                  language={activeLanguage}
+                  showFurigana={settings.showFurigana}
+                  fontSize={16}
+                  accentColor={penpal.accent}
+                />
+                {pendingTalkPrompt.meaning ? (
+                  <Text style={[styles.lensPromptMeaning, { color: colors.textSecondary }]}>
+                    {pendingTalkPrompt.meaning}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={styles.lensPromptFooter}>
+                <Text style={[styles.lensNudgeText, { color: colors.textMuted }]}>
+                  Talk about it into the mic, or send right away:
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    void handleSendText(pendingTalkPrompt.promptText);
+                  }}
+                  disabled={isProcessing}
+                  style={[
+                    styles.lensAskBtn,
+                    {
+                      backgroundColor: penpal.accent,
+                      opacity: isProcessing ? 0.6 : 1,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ask ${penpal.name} about this`}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={13} color="#FFFFFF" />
+                  <Text style={styles.lensAskBtnText}>Ask {penpal.name}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
 
           {/* First-run / Missing API Key Setup Banner */}
           {!hasApiKey ? (
@@ -470,6 +639,7 @@ export default function TalkScreen() {
                 language={activeLanguage}
                 showFurigana={settings.showFurigana}
                 showMeaningByDefault={settings.showMeaningByDefault}
+                showPronunciationTips={settings.showPronunciationTips}
                 isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
                 onToggleSavePhrase={(phrase) =>
                   toggleSavedPhrase({
@@ -482,16 +652,54 @@ export default function TalkScreen() {
             )}
           />
 
+          {/* Collapsible Hint Responses Drawer above Mic Dock */}
+          <ReplySparksDrawer
+            visible={sparksOpen}
+            conversationId={activeConversation.id}
+            language={activeLanguage}
+            level={currentLevel}
+            messages={activeConversation.messages}
+            scenarioContext={activeConversation.scenarioContext}
+            apiKey={settings.geminiApiKey}
+            chatModel={settings.chatModel}
+            showFurigana={settings.showFurigana}
+            showMeaningByDefault={settings.showMeaningByDefault}
+            onClose={() => setSparksOpen(false)}
+          />
+
           {/* Bottom Push-to-Talk Mic Dock */}
           <PushToTalkDock
             language={activeLanguage}
             isProcessing={isProcessing}
             statusMessage={statusMessage}
+            sparksOpen={sparksOpen}
+            onToggleSparks={() => setSparksOpen((prev) => !prev)}
             onAudioRecorded={handleAudioRecorded}
             onSendText={handleSendText}
             onError={(msg) => setErrorBanner(msg)}
           />
         </View>
+
+        <LetterTakeawaysModal
+          visible={takeawaysOpen}
+          letterTitle={activeConversation.title}
+          language={activeLanguage}
+          takeaways={takeaways}
+          showFurigana={settings.showFurigana}
+          isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
+          onToggleSavePhrase={(phrase) =>
+            toggleSavedPhrase({
+              ...phrase,
+              language: activeLanguage,
+              conversationId: activeConversation.id,
+            })
+          }
+          onPracticeAloud={() => {
+            setTakeawaysOpen(false);
+            router.push('/practice' as Href);
+          }}
+          onClose={() => setTakeawaysOpen(false)}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -592,6 +800,88 @@ const styles = StyleSheet.create({
   levelPillText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  takeawaysPill: {
+    height: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  takeawaysCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  lensPromptBanner: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    gap: 8,
+  },
+  lensPromptHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  lensBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  lensBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+  },
+  lensDismissBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lensPromptWordWrap: {
+    gap: 2,
+  },
+  lensPromptMeaning: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  lensPromptFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    flexWrap: 'wrap',
+  },
+  lensNudgeText: {
+    fontSize: 11,
+    flex: 1,
+    minWidth: 140,
+  },
+  lensAskBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.pill,
+  },
+  lensAskBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   setupBanner: {
     marginHorizontal: Spacing.lg,

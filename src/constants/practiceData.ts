@@ -7,6 +7,7 @@ import type {
   SavedPhrase,
   SoundSpotlight,
   TextSegment,
+  TurnMessage,
 } from '@/types/penpal';
 
 function frSegments(text: string): TextSegment[] {
@@ -2278,4 +2279,488 @@ export function getOfflineEchoDemoCoach(item: EchoPracticeItem): EchoCoachRespon
     rhythmTip: chosen.rhythmTip,
     soundSpotlights: chosen.soundSpotlights,
   };
+}
+
+export interface ClarificationHint {
+  id: string;
+  label: string;
+  text: string;
+  segments: TextSegment[];
+  meaning: string;
+  kind: 'meaning' | 'repeat' | 'slower';
+}
+
+const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
+const HIRAGANA_ONLY_REGEX = /^[\u3040-\u309fー]+$/;
+const EDGE_PUNCTUATION_REGEX =
+  /^[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+|[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+$/g;
+const PURE_PUNCTUATION_REGEX = /^[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+$/;
+
+const LOW_PRIORITY_CLARIFICATION_TOKENS = new Set([
+  // Japanese single-char particles
+  'は',
+  'が',
+  'を',
+  'に',
+  'の',
+  'で',
+  'と',
+  'も',
+  'へ',
+  'か',
+  'ね',
+  'よ',
+  'な',
+  // Common short French function words
+  'a',
+  'à',
+  'au',
+  'ce',
+  'de',
+  'du',
+  'en',
+  'et',
+  'il',
+  'je',
+  'la',
+  'le',
+  'ma',
+  'me',
+  'on',
+  'ou',
+  'sa',
+  'se',
+  'si',
+  'ta',
+  'te',
+  'tu',
+  'un',
+  'y',
+  // Bare Chinese grammatical/filler single chars (keep rich dialect words like 中, 俺, 啥)
+  '的',
+  '了',
+  '嗎',
+  '吗',
+  '呢',
+  '喔',
+  '哦',
+  '啊',
+  '啦',
+  '吧',
+  '也',
+  '是',
+  '在',
+  '我',
+  '你',
+  '他',
+  '她',
+  '哇',
+  '嗨',
+]);
+
+function trimEdgePunctuation(raw: string): string {
+  return raw.replace(EDGE_PUNCTUATION_REGEX, '').trim();
+}
+
+const KANA_ONLY_REGEX = /^[\u3040-\u309f\u30a0-\u30ffー]+$/;
+const LATIN_LETTER_REGEX = /[A-Za-z]/;
+
+function katakanaToHiragana(text: string): string {
+  return text.replace(/[\u30a1-\u30f6]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0x60),
+  );
+}
+
+function derivePhraseReading(
+  cleanedText: string,
+  segments: TextSegment[] | undefined,
+): string | undefined {
+  if (!segments || segments.length === 0 || !CJK_IDEOGRAPH_REGEX.test(cleanedText)) {
+    return undefined;
+  }
+
+  const contentSegs = segments
+    .map((seg) => ({
+      text: trimEdgePunctuation(seg.text),
+      reading: seg.reading?.trim(),
+    }))
+    .filter((seg) => seg.text.length > 0 && !PURE_PUNCTUATION_REGEX.test(seg.text));
+
+  if (contentSegs.length === 0) {
+    return undefined;
+  }
+
+  if (contentSegs.length === 1 && contentSegs[0].reading) {
+    return contentSegs[0].reading;
+  }
+
+  const anyReading = contentSegs.some((seg) => Boolean(seg.reading));
+  if (!anyReading) {
+    return undefined;
+  }
+
+  const isJapaneseReading = contentSegs.every(
+    (seg) =>
+      (seg.reading && HIRAGANA_ONLY_REGEX.test(seg.reading)) ||
+      (!seg.reading && KANA_ONLY_REGEX.test(seg.text)),
+  );
+  if (isJapaneseReading) {
+    const joined = contentSegs
+      .map((seg) => seg.reading ?? katakanaToHiragana(seg.text))
+      .join('');
+    return HIRAGANA_ONLY_REGEX.test(joined) ? joined : undefined;
+  }
+
+  const hasPinyinReading = contentSegs.some(
+    (seg) => Boolean(seg.reading && LATIN_LETTER_REGEX.test(seg.reading)),
+  );
+  const allCjkHavePinyin =
+    hasPinyinReading &&
+    contentSegs.every((seg) => !CJK_IDEOGRAPH_REGEX.test(seg.text) || Boolean(seg.reading));
+  if (allCjkHavePinyin) {
+    const joined = contentSegs
+      .map((seg) => seg.reading ?? seg.text)
+      .filter((part) => part.length > 0)
+      .join(' ')
+      .trim();
+    return joined.length > 0 ? joined : undefined;
+  }
+
+  return undefined;
+}
+
+function cleanSegmentForClarification(seg: TextSegment): TextSegment | null {
+  const cleaned = trimEdgePunctuation(seg.text);
+  if (!cleaned || PURE_PUNCTUATION_REGEX.test(cleaned)) {
+    return null;
+  }
+  const reading = seg.reading?.trim();
+  const shouldKeepReading = Boolean(
+    reading && CJK_IDEOGRAPH_REGEX.test(cleaned) && reading !== cleaned,
+  );
+  return shouldKeepReading ? { text: cleaned, reading } : { text: cleaned };
+}
+
+/**
+ * Picks up to 5 clean, tappable words/phrases (preserving ruby readings) from
+ * the penpal's latest message so the learner can ask what any of them means.
+ */
+export function extractClarificationWords(lastPenpalMessage?: TurnMessage): TextSegment[] {
+  if (!lastPenpalMessage) {
+    return [];
+  }
+
+  const results: TextSegment[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (seg: TextSegment | null) => {
+    if (!seg || results.length >= 5) return;
+    const key = normalizePhraseKey(seg.text);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    results.push(seg);
+  };
+
+  // 1. Prioritize memorable keyPhrases first.
+  if (Array.isArray(lastPenpalMessage.keyPhrases)) {
+    for (const kp of lastPenpalMessage.keyPhrases) {
+      const cleaned = trimEdgePunctuation(kp.text ?? '');
+      if (!cleaned || PURE_PUNCTUATION_REGEX.test(cleaned)) continue;
+      const reading = derivePhraseReading(cleaned, kp.segments);
+      pushUnique(reading ? { text: cleaned, reading } : { text: cleaned });
+      if (results.length >= 5) return results;
+    }
+  }
+
+  // 2. Then add rich content segments from the penpal's message.
+  const fallbackSegments: TextSegment[] = [];
+  if (Array.isArray(lastPenpalMessage.segments)) {
+    for (const seg of lastPenpalMessage.segments) {
+      const cleanedSeg = cleanSegmentForClarification(seg);
+      if (!cleanedSeg) continue;
+      const lowerKey = normalizePhraseKey(cleanedSeg.text);
+      const isLowPriority =
+        LOW_PRIORITY_CLARIFICATION_TOKENS.has(lowerKey) ||
+        (!CJK_IDEOGRAPH_REGEX.test(cleanedSeg.text) && cleanedSeg.text.length <= 1);
+      if (isLowPriority) {
+        fallbackSegments.push(cleanedSeg);
+        continue;
+      }
+      pushUnique(cleanedSeg);
+      if (results.length >= 5) return results;
+    }
+  }
+
+  // 3. If the message was very short, backfill with any remaining spoken segments.
+  for (const seg of fallbackSegments) {
+    pushUnique(seg);
+    if (results.length >= 5) break;
+  }
+
+  return results;
+}
+
+const DEFAULT_CLARIFICATION_WORD: Record<LanguageCode, TextSegment> = {
+  ja: { text: 'それ' },
+  fr: { text: 'ce mot' },
+  'zh-TW': { text: '這個詞', reading: 'zhège cí' },
+  'zh-HEN': { text: '这个词', reading: 'zhège cí' },
+};
+
+function sanitizeWordForLanguage(
+  word: TextSegment,
+  language: LanguageCode,
+): TextSegment {
+  const cleaned = trimEdgePunctuation(word.text) || word.text.trim();
+  if (language === 'fr') {
+    return { text: cleaned };
+  }
+  const reading = word.reading?.trim();
+  const keepReading = Boolean(
+    reading &&
+      CJK_IDEOGRAPH_REGEX.test(cleaned) &&
+      reading !== cleaned &&
+      (language !== 'ja' || HIRAGANA_ONLY_REGEX.test(reading)),
+  );
+  return keepReading ? { text: cleaned, reading } : { text: cleaned };
+}
+
+function resolveTargetWord(
+  language: LanguageCode,
+  lastPenpalMessage?: TurnMessage,
+  selectedWord?: TextSegment | string,
+): { word: TextSegment; isFallback: boolean } {
+  const extracted = extractClarificationWords(lastPenpalMessage);
+
+  if (selectedWord !== undefined) {
+    if (typeof selectedWord === 'string') {
+      const cleaned = trimEdgePunctuation(selectedWord);
+      if (cleaned) {
+        const key = normalizePhraseKey(cleaned);
+        const matched =
+          extracted.find((item) => normalizePhraseKey(item.text) === key) ??
+          lastPenpalMessage?.segments
+            ?.map(cleanSegmentForClarification)
+            .find((item) => item !== null && normalizePhraseKey(item.text) === key);
+        if (matched) {
+          return { word: sanitizeWordForLanguage(matched, language), isFallback: false };
+        }
+        return { word: sanitizeWordForLanguage({ text: cleaned }, language), isFallback: false };
+      }
+    } else {
+      const cleaned = trimEdgePunctuation(selectedWord.text);
+      if (cleaned) {
+        return {
+          word: sanitizeWordForLanguage(
+            { text: cleaned, reading: selectedWord.reading },
+            language,
+          ),
+          isFallback: false,
+        };
+      }
+    }
+  }
+
+  if (extracted.length > 0) {
+    return { word: sanitizeWordForLanguage(extracted[0], language), isFallback: false };
+  }
+
+  return { word: DEFAULT_CLARIFICATION_WORD[language], isFallback: true };
+}
+
+/**
+ * Builds 3 natural target-language clarification hints ("What does X mean?",
+ * "Can you repeat that?", "Could you speak more slowly?") dynamically slotting
+ * a word from the penpal's latest reply so learners stay in the target language.
+ */
+export function buildClarificationHints(
+  language: LanguageCode,
+  lastPenpalMessage?: TurnMessage,
+  selectedWord?: TextSegment | string,
+): ClarificationHint[] {
+  const { word, isFallback } = resolveTargetWord(language, lastPenpalMessage, selectedWord);
+  const meaningEnglish = isFallback
+    ? 'What does that word mean?'
+    : `What does “${word.text}” mean?`;
+
+  if (language === 'ja') {
+    const meaningText = `「${word.text}」ってどういう意味？`;
+    return [
+      {
+        id: 'clarify_ja_meaning',
+        kind: 'meaning',
+        label: 'Ask what it means',
+        text: meaningText,
+        segments: [
+          { text: '「' },
+          word,
+          { text: '」' },
+          { text: 'って' },
+          { text: 'どういう' },
+          { text: '意味', reading: 'いみ' },
+          { text: '？' },
+        ],
+        meaning: meaningEnglish,
+      },
+      {
+        id: 'clarify_ja_repeat',
+        kind: 'repeat',
+        label: 'Hear it again',
+        text: 'もう一回言ってもらえる？',
+        segments: [
+          { text: 'もう' },
+          { text: '一回', reading: 'いっかい' },
+          { text: '言', reading: 'い' },
+          { text: 'ってもらえる？' },
+        ],
+        meaning: 'Could you say that one more time?',
+      },
+      {
+        id: 'clarify_ja_slower',
+        kind: 'slower',
+        label: 'Ask to slow down',
+        text: 'もう少しゆっくり話してくれる？',
+        segments: [
+          { text: 'もう' },
+          { text: '少', reading: 'すこ' },
+          { text: 'し' },
+          { text: 'ゆっくり' },
+          { text: '話', reading: 'はな' },
+          { text: 'してくれる？' },
+        ],
+        meaning: 'Could you speak a little more slowly?',
+      },
+    ];
+  }
+
+  if (language === 'fr') {
+    const meaningText = `Ça veut dire quoi, « ${word.text} » ?`;
+    const repeatText = 'Tu peux répéter, s’il te plaît ?';
+    const slowerText = 'Tu peux parler un peu plus lentement ?';
+    return [
+      {
+        id: 'clarify_fr_meaning',
+        kind: 'meaning',
+        label: 'Ask what it means',
+        text: meaningText,
+        segments: frSegments(meaningText),
+        meaning: meaningEnglish,
+      },
+      {
+        id: 'clarify_fr_repeat',
+        kind: 'repeat',
+        label: 'Hear it again',
+        text: repeatText,
+        segments: frSegments(repeatText),
+        meaning: 'Could you repeat that, please?',
+      },
+      {
+        id: 'clarify_fr_slower',
+        kind: 'slower',
+        label: 'Ask to slow down',
+        text: slowerText,
+        segments: frSegments(slowerText),
+        meaning: 'Could you speak a little more slowly?',
+      },
+    ];
+  }
+
+  if (language === 'zh-TW') {
+    const meaningText = `「${word.text}」是什麼意思？`;
+    return [
+      {
+        id: 'clarify_zh_tw_meaning',
+        kind: 'meaning',
+        label: 'Ask what it means',
+        text: meaningText,
+        segments: [
+          { text: '「' },
+          word,
+          { text: '」' },
+          { text: '是', reading: 'shì' },
+          { text: '什麼', reading: 'shénme' },
+          { text: '意思', reading: 'yìsi' },
+          { text: '？' },
+        ],
+        meaning: meaningEnglish,
+      },
+      {
+        id: 'clarify_zh_tw_repeat',
+        kind: 'repeat',
+        label: 'Hear it again',
+        text: '可以再說一次嗎？',
+        segments: [
+          { text: '可以', reading: 'kěyǐ' },
+          { text: '再說', reading: 'zài shuō' },
+          { text: '一次', reading: 'yí cì' },
+          { text: '嗎', reading: 'ma' },
+          { text: '？' },
+        ],
+        meaning: 'Could you say that one more time?',
+      },
+      {
+        id: 'clarify_zh_tw_slower',
+        kind: 'slower',
+        label: 'Ask to slow down',
+        text: '可以說慢一點嗎？',
+        segments: [
+          { text: '可以', reading: 'kěyǐ' },
+          { text: '說', reading: 'shuō' },
+          { text: '慢', reading: 'màn' },
+          { text: '一點', reading: 'yìdiǎn' },
+          { text: '嗎', reading: 'ma' },
+          { text: '？' },
+        ],
+        meaning: 'Could you speak a little more slowly?',
+      },
+    ];
+  }
+
+  const meaningText = `「${word.text}」是啥意思嘞？`;
+  return [
+    {
+      id: 'clarify_zh_hen_meaning',
+      kind: 'meaning',
+      label: 'Ask what it means',
+      text: meaningText,
+      segments: [
+        { text: '「' },
+        word,
+        { text: '」' },
+        { text: '是', reading: 'shì' },
+        { text: '啥', reading: 'shá' },
+        { text: '意思', reading: 'yìsi' },
+        { text: '嘞', reading: 'lei' },
+        { text: '？' },
+      ],
+      meaning: meaningEnglish,
+    },
+    {
+      id: 'clarify_zh_hen_repeat',
+      kind: 'repeat',
+      label: 'Hear it again',
+      text: '能再说一遍不？',
+      segments: [
+        { text: '能', reading: 'néng' },
+        { text: '再说', reading: 'zài shuō' },
+        { text: '一遍', reading: 'yí biàn' },
+        { text: '不', reading: 'bu' },
+        { text: '？' },
+      ],
+      meaning: 'Could you say that one more time?',
+    },
+    {
+      id: 'clarify_zh_hen_slower',
+      kind: 'slower',
+      label: 'Ask to slow down',
+      text: '慢点儿说中不中？',
+      segments: [
+        { text: '慢点儿', reading: 'màndiǎnr' },
+        { text: '说', reading: 'shuō' },
+        { text: '中不中', reading: 'zhōng bu zhōng' },
+        { text: '？' },
+      ],
+      meaning: 'Could you speak a little more slowly?',
+    },
+  ];
 }

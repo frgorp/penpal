@@ -1,0 +1,1263 @@
+import { Ionicons } from '@expo/vector-icons';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { PracticeCoachingCard } from '@/components/EchoStudio';
+import { FuriganaText } from '@/components/FuriganaText';
+import { PENPALS } from '@/constants/penpals';
+import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { usePenpal } from '@/context/PenpalContext';
+import { useTheme } from '@/hooks/use-theme';
+import { readAudioUriAsBase64 } from '@/services/audioFiles';
+import { evaluateSpokenPracticeWithGemini } from '@/services/geminiPractice';
+import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
+import type {
+  EchoCoachResponse,
+  EchoPracticeItem,
+  LanguageCode,
+  PhraseFamiliarity,
+  TextSegment,
+} from '@/types/penpal';
+
+const NON_SPOKEN_REGEX = /^[\s.,!?;:()「」『』、。！？…—–-]+$/;
+
+function formatTimer(millis: number): string {
+  const totalSeconds = Math.max(0, Math.floor(millis / 1000));
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+function phraseKey(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Extracts a gentle opening chunk (first word or short phrase opening) for the Recall hint.
+ */
+function getOpeningHintSegments(item: EchoPracticeItem): TextSegment[] {
+  const segments = item.segments.length > 0 ? item.segments : [{ text: item.text }];
+  const meaningfulIndices: number[] = [];
+  for (let i = 0; i < segments.length; i += 1) {
+    if (!NON_SPOKEN_REGEX.test(segments[i].text)) {
+      meaningfulIndices.push(i);
+    }
+  }
+  if (meaningfulIndices.length <= 1) {
+    const first = item.text.trim();
+    const sliceLen = Math.max(1, Math.min(2, Math.ceil(first.length / 3)));
+    return [{ text: first.slice(0, sliceLen) }];
+  }
+
+  const firstIdx = meaningfulIndices[0];
+  const firstText = segments[firstIdx].text.trim();
+  const takeSecond =
+    meaningfulIndices.length >= 4 &&
+    ((item.language === 'fr' && firstText.length <= 3) ||
+      (item.language !== 'fr' && firstText.length === 1));
+
+  const endIdx = takeSecond ? meaningfulIndices[1] : firstIdx;
+  return segments.slice(0, endIdx + 1);
+}
+
+const RECALL_FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] = [
+  { value: 'new', label: 'Still new' },
+  { value: 'warming_up', label: 'Warming up' },
+  { value: 'natural', label: 'Feels natural' },
+];
+
+export function RecallDeck() {
+  const { colors, isDark } = useTheme();
+  const {
+    settings,
+    activeLanguage,
+    phrases,
+    isPhraseSaved,
+    toggleSavedPhrase,
+    updatePhraseFamiliarity,
+  } = usePenpal();
+
+  const penpal = PENPALS[activeLanguage];
+  const hasApiKey = settings.geminiApiKey.trim().length > 0;
+
+  const liveDeck = useMemo(
+    () => buildPracticeDeck(activeLanguage, phrases),
+    [activeLanguage, phrases],
+  );
+
+  // Stabilize order by normalized text key so saving or updating familiarity keeps the card pinned.
+  const [orderedKeys, setOrderedKeys] = useState<string[]>(() =>
+    liveDeck.map((item) => phraseKey(item.text)),
+  );
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [localFamiliarity, setLocalFamiliarity] = useState<Record<string, PhraseFamiliarity>>({});
+  const lastLanguageRef = useRef<LanguageCode>(activeLanguage);
+
+  const liveByKey = useMemo(() => {
+    const map = new Map<string, EchoPracticeItem>();
+    for (const item of liveDeck) {
+      map.set(phraseKey(item.text), item);
+    }
+    return map;
+  }, [liveDeck]);
+
+  useEffect(() => {
+    const liveKeys = liveDeck.map((item) => phraseKey(item.text));
+    if (lastLanguageRef.current !== activeLanguage) {
+      lastLanguageRef.current = activeLanguage;
+      setOrderedKeys(liveKeys);
+      setCurrentIndex(0);
+      return;
+    }
+
+    setOrderedKeys((prev) => {
+      const liveKeySet = new Set(liveKeys);
+      const kept = prev.filter((k) => liveKeySet.has(k));
+      const keptSet = new Set(kept);
+      const added = liveKeys.filter((k) => !keptSet.has(k));
+      if (added.length === 0 && kept.length === prev.length) {
+        return prev;
+      }
+      return [...added, ...kept];
+    });
+  }, [activeLanguage, liveDeck]);
+
+  const deck = useMemo(() => {
+    const ordered: EchoPracticeItem[] = [];
+    for (const key of orderedKeys) {
+      const found = liveByKey.get(key);
+      if (found) ordered.push(found);
+    }
+    return ordered.length > 0 ? ordered : liveDeck;
+  }, [liveByKey, liveDeck, orderedKeys]);
+
+  const safeIndex = deck.length > 0 ? Math.min(currentIndex, deck.length - 1) : 0;
+  const currentItem = deck[safeIndex] ?? liveDeck[0];
+  const currentItemKey = currentItem ? phraseKey(currentItem.text) : '';
+
+  const matchedSavedPhrase = useMemo(() => {
+    if (!currentItem) return undefined;
+    if (currentItem.phraseId) {
+      const byId = phrases.find((p) => p.id === currentItem.phraseId);
+      if (byId) return byId;
+    }
+    const normalized = currentItem.text.trim();
+    return phrases.find(
+      (p) => p.language === activeLanguage && p.text.trim() === normalized,
+    );
+  }, [activeLanguage, currentItem, phrases]);
+
+  const [revealStage, setRevealStage] = useState<'hidden' | 'hint' | 'revealed'>('hidden');
+  const [playingMode, setPlayingMode] = useState<'none' | 'penpal' | 'slow' | 'user'>('none');
+  const [userRecordingUri, setUserRecordingUri] = useState<string | null>(null);
+  const [userDurationMs, setUserDurationMs] = useState(0);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [coachResponse, setCoachResponse] = useState<EchoCoachResponse | null>(null);
+  const [isOfflinePreview, setIsOfflinePreview] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 120);
+  const [isRecordingLocal, setIsRecordingLocal] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  const isRecording = isRecordingLocal || recorderState.isRecording;
+  const isRecordingRef = useRef(false);
+  isRecordingRef.current = isRecording;
+
+  const isMountedRef = useRef(true);
+  const recordingStartRef = useRef(0);
+  const requestSeqRef = useRef(0);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      requestSeqRef.current += 1;
+      void stopAllAudioPlayback();
+      if (isRecordingRef.current) {
+        void recorder.stop().catch(() => {});
+        if (Platform.OS !== 'web') {
+          void setAudioModeAsync({
+            allowsRecording: false,
+            playsInSilentMode: true,
+          }).catch(() => {});
+        }
+      }
+    };
+  }, [recorder]);
+
+  useEffect(() => {
+    requestSeqRef.current += 1;
+    setRevealStage('hidden');
+    setPlayingMode('none');
+    setUserRecordingUri(null);
+    setUserDurationMs(0);
+    setIsEvaluating(false);
+    setCoachResponse(null);
+    setIsOfflinePreview(false);
+    setErrorBanner(null);
+  }, [currentItemKey, activeLanguage]);
+
+  useEffect(() => {
+    if (!isRecording) {
+      setElapsedMs(0);
+      pulseAnim.setValue(1);
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const stateDuration = recorderState.durationMillis;
+      if (stateDuration && stateDuration > 0) {
+        setElapsedMs(stateDuration);
+      } else {
+        setElapsedMs(Date.now() - recordingStartRef.current);
+      }
+    }, 150);
+
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.18,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulseLoop.start();
+
+    return () => {
+      clearInterval(interval);
+      pulseLoop.stop();
+    };
+  }, [isRecording, pulseAnim, recorderState.durationMillis]);
+
+  const hintSegments = useMemo(
+    () => (currentItem ? getOpeningHintSegments(currentItem) : []),
+    [currentItem],
+  );
+
+  const handlePlayPenpal = async (slow = false) => {
+    if (!currentItem) return;
+    const requested = slow ? 'slow' : 'penpal';
+    if (playingMode === requested) {
+      await stopAllAudioPlayback();
+      setPlayingMode('none');
+      return;
+    }
+
+    setPlayingMode(requested);
+    await speakWithDeviceVoice(currentItem.text, activeLanguage, {
+      rate: slow ? 0.72 : 0.94,
+      onFinish: () => {
+        if (isMountedRef.current) {
+          setPlayingMode((prev) => (prev === requested ? 'none' : prev));
+        }
+      },
+    }).catch(() => {
+      if (isMountedRef.current) setPlayingMode('none');
+    });
+  };
+
+  const handlePlayUserRecording = async () => {
+    if (!userRecordingUri) return;
+    if (playingMode === 'user') {
+      await stopAllAudioPlayback();
+      setPlayingMode('none');
+      return;
+    }
+
+    setPlayingMode('user');
+    await playAudioUri(userRecordingUri, {
+      rate: 1.0,
+      onFinish: () => {
+        if (isMountedRef.current) {
+          setPlayingMode((prev) => (prev === 'user' ? 'none' : prev));
+        }
+      },
+    }).catch(() => {
+      if (isMountedRef.current) setPlayingMode('none');
+    });
+  };
+
+  const handleHint = () => {
+    if (!currentItem || revealStage === 'revealed') return;
+    setRevealStage('hint');
+    const hintText = hintSegments.map((s) => s.text).join('').trim();
+    if (hintText) {
+      void speakWithDeviceVoice(hintText, activeLanguage, { rate: 0.84 });
+    }
+  };
+
+  const handleRevealAndHear = () => {
+    if (!currentItem) return;
+    setRevealStage('revealed');
+    void handlePlayPenpal(false);
+  };
+
+  const startRecording = async () => {
+    if (isEvaluating || isRecording || !currentItem) return;
+    setErrorBanner(null);
+
+    try {
+      await stopAllAudioPlayback();
+      setPlayingMode('none');
+
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        setErrorBanner(
+          'Microphone access is needed so you can speak your answer aloud. Enable microphone permission in your device or browser settings.',
+        );
+        return;
+      }
+
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
+        });
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      }
+
+      await recorder.prepareToRecordAsync();
+      recordingStartRef.current = Date.now();
+      recorder.record();
+      setIsRecordingLocal(true);
+    } catch (err) {
+      setIsRecordingLocal(false);
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        }).catch(() => {});
+      }
+      const msg = err instanceof Error ? err.message : 'Could not start microphone recording.';
+      setErrorBanner(msg);
+    }
+  };
+
+  const stopRecording = async (discard = false) => {
+    if (!isRecording) return;
+
+    const measuredDuration = Math.max(
+      recorderState.durationMillis || 0,
+      Date.now() - recordingStartRef.current,
+    );
+
+    setIsRecordingLocal(false);
+    try {
+      await recorder.stop();
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        }).catch(() => {});
+        await Haptics.notificationAsync(
+          discard
+            ? Haptics.NotificationFeedbackType.Warning
+            : Haptics.NotificationFeedbackType.Success,
+        ).catch(() => {});
+      }
+
+      if (discard || !currentItem) return;
+
+      const uri = recorder.uri;
+      if (!uri) {
+        setErrorBanner('Recording finished without an audio clip. Give it another try.');
+        return;
+      }
+
+      if (measuredDuration < 350) {
+        setErrorBanner('That recording was very brief — tap the mic and try saying it aloud.');
+        return;
+      }
+
+      setUserRecordingUri(uri);
+      setUserDurationMs(measuredDuration);
+      setErrorBanner(null);
+
+      if (!hasApiKey) {
+        return;
+      }
+
+      const seq = ++requestSeqRef.current;
+      setIsEvaluating(true);
+      setIsOfflinePreview(false);
+
+      try {
+        const encoded = await readAudioUriAsBase64(uri);
+        const result = await evaluateSpokenPracticeWithGemini({
+          apiKey: settings.geminiApiKey,
+          model: settings.chatModel,
+          language: activeLanguage,
+          targetText: currentItem.text,
+          targetMeaning: currentItem.meaning,
+          mode: 'recall',
+          audioBase64: encoded.base64,
+          audioMimeType: encoded.mimeType,
+        });
+
+        if (!isMountedRef.current || requestSeqRef.current !== seq) return;
+        setCoachResponse(result);
+        setIsOfflinePreview(false);
+      } catch (err) {
+        if (!isMountedRef.current || requestSeqRef.current !== seq) return;
+        const msg =
+          err instanceof Error ? err.message : 'Could not get spoken feedback from Gemini.';
+        setErrorBanner(msg);
+      } finally {
+        if (isMountedRef.current && requestSeqRef.current === seq) {
+          setIsEvaluating(false);
+        }
+      }
+    } catch (err) {
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        }).catch(() => {});
+      }
+      const msg = err instanceof Error ? err.message : 'Could not finish audio recording.';
+      setErrorBanner(msg);
+    }
+  };
+
+  const handleSelectFamiliarity = (familiarity: PhraseFamiliarity) => {
+    if (!currentItem) return;
+    if (matchedSavedPhrase) {
+      updatePhraseFamiliarity(matchedSavedPhrase.id, familiarity);
+    } else {
+      setLocalFamiliarity((prev) => ({ ...prev, [currentItemKey]: familiarity }));
+    }
+  };
+
+  const handleStep = async (delta: number) => {
+    if (deck.length <= 1) return;
+    if (isRecording) {
+      await stopRecording(true);
+    }
+    await stopAllAudioPlayback();
+    setCurrentIndex((prev) => (prev + delta + deck.length) % deck.length);
+  };
+
+  if (!currentItem) {
+    return null;
+  }
+
+  const currentFamiliarity: PhraseFamiliarity =
+    matchedSavedPhrase?.familiarity ?? localFamiliarity[currentItemKey] ?? 'new';
+
+  const naturalVariantSaved = coachResponse?.naturalVariant
+    ? isPhraseSaved(activeLanguage, coachResponse.naturalVariant.text)
+    : false;
+
+  return (
+    <View style={styles.container}>
+      {/* Meta Row */}
+      <View style={styles.metaRow}>
+        <View
+          style={[
+            styles.eyebrowPill,
+            { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+          ]}>
+          <Ionicons name="bulb-outline" size={12} color={penpal.accent} />
+          <Text style={[styles.eyebrowPillText, { color: penpal.accent }]}>
+            Say it your way
+          </Text>
+        </View>
+        <Text style={[styles.counterText, { color: colors.textMuted }]}>
+          {safeIndex + 1} of {deck.length}
+        </Text>
+      </View>
+
+      {/* English Cue Card */}
+      <View
+        style={[
+          styles.cueCard,
+          {
+            backgroundColor: colors.backgroundPaper,
+            borderColor: colors.border,
+            borderLeftColor: penpal.accent,
+          },
+        ]}>
+        <Text style={[styles.cueHeading, { color: colors.textMuted }]}>
+          HOW WOULD YOU SAY THIS TO {penpal.name.toUpperCase()}?
+        </Text>
+
+        <Text style={[styles.englishMeaning, { color: colors.text }]}>
+          “{currentItem.meaning}”
+        </Text>
+
+        <Text style={[styles.contextHint, { color: colors.textSecondary }]}>
+          {currentItem.contextHint}
+        </Text>
+
+        {/* Veiled / Hint / Revealed Target Phrase Area */}
+        <View
+          style={[
+            styles.veilBox,
+            {
+              backgroundColor:
+                revealStage === 'revealed'
+                  ? colors.background
+                  : colors.backgroundElement,
+              borderColor:
+                revealStage === 'revealed' ? `${penpal.accent}40` : colors.border,
+            },
+          ]}>
+          {revealStage === 'hidden' ? (
+            <View style={styles.hiddenContent}>
+              <Ionicons name="sparkles-outline" size={18} color={colors.textMuted} />
+              <Text style={[styles.hiddenPrompt, { color: colors.textSecondary }]}>
+                Speak it aloud in your own words first — there’s more than one natural way to say
+                it!
+              </Text>
+            </View>
+          ) : revealStage === 'hint' ? (
+            <View style={styles.hintContent}>
+              <Text style={[styles.hintEyebrow, { color: penpal.accent }]}>
+                OPENING HINT
+              </Text>
+              <View style={styles.hintPhraseRow}>
+                <FuriganaText
+                  segments={hintSegments}
+                  language={activeLanguage}
+                  showFurigana={settings.showFurigana}
+                  fontSize={19}
+                  accentColor={penpal.accent}
+                />
+                <Text style={[styles.hintEllipsis, { color: colors.textMuted }]}>…</Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.revealedContent}>
+              <View style={styles.revealedHeaderRow}>
+                <Text style={[styles.hintEyebrow, { color: penpal.accent }]}>
+                  ONE NATURAL WAY · TAP WORDS
+                </Text>
+                {!matchedSavedPhrase ? (
+                  <Pressable
+                    onPress={() =>
+                      toggleSavedPhrase({
+                        language: activeLanguage,
+                        text: currentItem.text,
+                        segments: currentItem.segments,
+                        meaning: currentItem.meaning,
+                        note: currentItem.contextHint,
+                        source: 'practice',
+                      })
+                    }
+                    style={[
+                      styles.saveMiniBtn,
+                      { backgroundColor: colors.backgroundElement },
+                    ]}>
+                    <Ionicons name="bookmark-outline" size={13} color={colors.textSecondary} />
+                    <Text style={[styles.saveMiniText, { color: colors.textSecondary }]}>
+                      Save
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <FuriganaText
+                segments={currentItem.segments}
+                language={activeLanguage}
+                showFurigana={settings.showFurigana}
+                fontSize={20}
+                accentColor={penpal.accent}
+              />
+
+              <View style={styles.revealedAudioRow}>
+                <Pressable
+                  onPress={() => void handlePlayPenpal(false)}
+                  style={[
+                    styles.audioChip,
+                    {
+                      backgroundColor:
+                        playingMode === 'penpal'
+                          ? penpal.accent
+                          : isDark
+                            ? penpal.accentSoftDark
+                            : penpal.accentSoft,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={playingMode === 'penpal' ? 'stop' : 'volume-high'}
+                    size={14}
+                    color={playingMode === 'penpal' ? '#FFFFFF' : penpal.accent}
+                  />
+                  <Text
+                    style={[
+                      styles.audioChipText,
+                      { color: playingMode === 'penpal' ? '#FFFFFF' : penpal.accent },
+                    ]}>
+                    {playingMode === 'penpal' ? 'Stop' : '1.0× Listen'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => void handlePlayPenpal(true)}
+                  style={[
+                    styles.audioChip,
+                    {
+                      backgroundColor:
+                        playingMode === 'slow' ? penpal.accent : colors.backgroundElement,
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.audioChipText,
+                      { color: playingMode === 'slow' ? '#FFFFFF' : colors.textSecondary },
+                    ]}>
+                    {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Hint & Reveal Controls */}
+        {revealStage !== 'revealed' ? (
+          <View style={styles.revealActionsRow}>
+            <Pressable
+              onPress={handleHint}
+              style={[
+                styles.hintBtn,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Ionicons name="bulb-outline" size={15} color={colors.text} />
+              <Text style={[styles.hintBtnText, { color: colors.text }]}>
+                {revealStage === 'hint' ? 'Hear hint again' : 'Hint'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleRevealAndHear}
+              style={[
+                styles.revealBtn,
+                {
+                  backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
+                  borderColor: `${penpal.accent}40`,
+                },
+              ]}>
+              <Ionicons name="eye-outline" size={15} color={penpal.accent} />
+              <Text style={[styles.revealBtnText, { color: penpal.accent }]}>
+                Reveal & hear
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Error Banner */}
+      {errorBanner ? (
+        <View
+          style={[
+            styles.errorBanner,
+            {
+              backgroundColor: colors.dangerSoft,
+              borderColor: `${colors.danger}45`,
+            },
+          ]}>
+          <Ionicons name="alert-circle-outline" size={17} color={colors.danger} />
+          <Text style={[styles.errorBannerText, { color: colors.danger }]}>{errorBanner}</Text>
+          <Pressable onPress={() => setErrorBanner(null)} hitSlop={8}>
+            <Ionicons name="close" size={17} color={colors.danger} />
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* Voice Recall Recorder Card */}
+      <View
+        style={[
+          styles.recorderCard,
+          {
+            backgroundColor: colors.backgroundPaper,
+            borderColor: colors.border,
+          },
+        ]}>
+        <View style={styles.recorderRow}>
+          <View style={styles.recorderSideSlot}>
+            {isRecording ? (
+              <Pressable
+                onPress={() => void stopRecording(true)}
+                style={[styles.cancelBtn, { backgroundColor: colors.dangerSoft }]}
+                accessibilityLabel="Cancel recording">
+                <Ionicons name="close" size={20} color={colors.danger} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.micCenter}>
+            <View style={styles.micHaloWrapper}>
+              {isRecording ? (
+                <Animated.View
+                  style={[
+                    styles.pulseRing,
+                    {
+                      backgroundColor: `${penpal.accent}28`,
+                      transform: [{ scale: pulseAnim }],
+                    },
+                  ]}
+                />
+              ) : null}
+              <Pressable
+                onPress={() => {
+                  if (isEvaluating) return;
+                  if (isRecording) {
+                    void stopRecording(false);
+                  } else {
+                    void startRecording();
+                  }
+                }}
+                disabled={isEvaluating}
+                accessibilityRole="button"
+                accessibilityLabel={isRecording ? 'Stop recording' : 'Speak it aloud'}
+                style={({ pressed }) => [
+                  styles.micButton,
+                  {
+                    backgroundColor: isRecording
+                      ? colors.danger
+                      : isEvaluating
+                        ? colors.backgroundSelected
+                        : penpal.accent,
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                  },
+                ]}>
+                {isEvaluating ? (
+                  <ActivityIndicator size="small" color={penpal.accent} />
+                ) : (
+                  <Ionicons name={isRecording ? 'stop' : 'mic'} size={24} color="#FFFFFF" />
+                )}
+              </Pressable>
+            </View>
+
+            <Text
+              style={[
+                styles.micHint,
+                { color: isRecording ? colors.danger : colors.textSecondary },
+              ]}>
+              {isRecording
+                ? `Listening · ${formatTimer(elapsedMs)} · Tap to finish`
+                : isEvaluating
+                  ? `${penpal.name} is listening to how you said it...`
+                  : 'Tap to say it aloud in your own voice'}
+            </Text>
+          </View>
+
+          <View style={styles.recorderSideSlot} />
+        </View>
+
+        {userRecordingUri ? (
+          <View style={[styles.replayRow, { borderTopColor: colors.border }]}>
+            <Pressable
+              onPress={() => void handlePlayUserRecording()}
+              style={[
+                styles.replayBtn,
+                {
+                  backgroundColor:
+                    playingMode === 'user' ? penpal.accent : colors.backgroundElement,
+                },
+              ]}>
+              <Ionicons
+                name={playingMode === 'user' ? 'stop' : 'play'}
+                size={14}
+                color={playingMode === 'user' ? '#FFFFFF' : colors.text}
+              />
+              <Text
+                style={[
+                  styles.replayBtnText,
+                  { color: playingMode === 'user' ? '#FFFFFF' : colors.text },
+                ]}>
+                {playingMode === 'user'
+                  ? 'Stop your recording'
+                  : `Replay yours (${formatTimer(userDurationMs)})`}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {!hasApiKey ? (
+          <View style={[styles.offlineRow, { borderTopColor: colors.border }]}>
+            <Pressable
+              onPress={() => {
+                setErrorBanner(null);
+                setCoachResponse(getOfflineEchoDemoCoach(currentItem));
+                setIsOfflinePreview(true);
+              }}
+              style={[
+                styles.offlinePreviewBtn,
+                {
+                  backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
+                  borderColor: `${penpal.accent}35`,
+                },
+              ]}>
+              <Ionicons name="sparkles-outline" size={14} color={penpal.accent} />
+              <Text style={[styles.offlinePreviewText, { color: penpal.accent }]}>
+                Preview mouth-feel coaching
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Coaching Card */}
+      {coachResponse ? (
+        <PracticeCoachingCard
+          coach={coachResponse}
+          language={activeLanguage}
+          showFurigana={settings.showFurigana}
+          isOfflinePreview={isOfflinePreview}
+          isNaturalVariantSaved={naturalVariantSaved}
+          onSaveNaturalVariant={
+            coachResponse.naturalVariant
+              ? () =>
+                  toggleSavedPhrase({
+                    language: activeLanguage,
+                    text: coachResponse.naturalVariant!.text,
+                    segments: coachResponse.naturalVariant!.segments,
+                    meaning: coachResponse.naturalVariant!.meaning || currentItem.meaning,
+                    note: coachResponse.naturalVariant!.note,
+                    source: 'practice',
+                  })
+              : undefined
+          }
+        />
+      ) : null}
+
+      {/* Soft Non-Punitive Familiarity Selector */}
+      <View
+        style={[
+          styles.familiarityCard,
+          {
+            backgroundColor: colors.backgroundPaper,
+            borderColor: colors.border,
+          },
+        ]}>
+        <Text style={[styles.familiarityLabel, { color: colors.textSecondary }]}>
+          How did that feel?
+        </Text>
+        <View style={styles.familiarityRow}>
+          {RECALL_FAMILIARITY_OPTIONS.map((opt) => {
+            const selected = currentFamiliarity === opt.value;
+            const activeBg =
+              opt.value === 'natural'
+                ? colors.sageSoft
+                : opt.value === 'warming_up'
+                  ? colors.amberSoft
+                  : isDark
+                    ? penpal.accentSoftDark
+                    : penpal.accentSoft;
+            const activeFg =
+              opt.value === 'natural'
+                ? colors.sage
+                : opt.value === 'warming_up'
+                  ? colors.amber
+                  : penpal.accent;
+
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => handleSelectFamiliarity(opt.value)}
+                style={[
+                  styles.familiarityPill,
+                  {
+                    backgroundColor: selected ? activeBg : colors.backgroundElement,
+                    borderColor: selected ? `${activeFg}55` : 'transparent',
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.familiarityPillText,
+                    { color: selected ? activeFg : colors.textSecondary },
+                  ]}
+                  numberOfLines={1}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Prev / Next Navigation */}
+      <View style={styles.stepperRow}>
+        <Pressable
+          onPress={() => void handleStep(-1)}
+          style={[
+            styles.stepperBtn,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Ionicons name="chevron-back" size={16} color={colors.text} />
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Previous</Text>
+        </Pressable>
+
+        <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
+          {safeIndex + 1} / {deck.length}
+        </Text>
+
+        <Pressable
+          onPress={() => void handleStep(1)}
+          style={[
+            styles.stepperBtn,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Next</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.text} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: Spacing.md,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  eyebrowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  eyebrowPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  counterText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cueCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  cueHeading: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  englishMeaning: {
+    fontSize: 20,
+    fontWeight: '700',
+    fontFamily: Fonts?.serif,
+    lineHeight: 28,
+  },
+  contextHint: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  veilBox: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.md,
+    minHeight: 78,
+    justifyContent: 'center',
+  },
+  hiddenContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  hiddenPrompt: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  hintContent: {
+    gap: 6,
+  },
+  hintEyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  hintPhraseRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  hintEllipsis: {
+    fontSize: 20,
+    fontWeight: '600',
+    paddingBottom: 2,
+  },
+  revealedContent: {
+    gap: Spacing.sm,
+  },
+  revealedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  saveMiniBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+  },
+  saveMiniText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  revealedAudioRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: 2,
+  },
+  audioChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.pill,
+  },
+  audioChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  revealActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  hintBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  hintBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  revealBtn: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  revealBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  errorBanner: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  recorderCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  recorderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  recorderSideSlot: {
+    width: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micCenter: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  micHaloWrapper: {
+    width: 68,
+    height: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulseRing: {
+    position: 'absolute',
+    width: 68,
+    height: 68,
+    borderRadius: Radius.pill,
+  },
+  micButton: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  micHint: {
+    fontSize: 12,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  replayRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.sm,
+    alignItems: 'center',
+  },
+  replayBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+  },
+  replayBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  offlineRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.sm,
+    alignItems: 'center',
+  },
+  offlinePreviewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  offlinePreviewText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  familiarityCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  familiarityLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  familiarityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  familiarityPill: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  familiarityPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+  },
+  stepperBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  stepperBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  stepperCounter: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});

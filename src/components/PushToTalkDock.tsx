@@ -30,6 +30,8 @@ interface PushToTalkDockProps {
   isProcessing: boolean;
   statusMessage?: string | null;
   disabled?: boolean;
+  sparksOpen?: boolean;
+  onToggleSparks?: () => void;
   onAudioRecorded: (payload: { uri: string; durationMs: number }) => void;
   onSendText: (text: string) => void;
   onError: (message: string) => void;
@@ -47,6 +49,8 @@ export function PushToTalkDock({
   isProcessing,
   statusMessage,
   disabled,
+  sparksOpen,
+  onToggleSparks,
   onAudioRecorded,
   onSendText,
   onError,
@@ -353,7 +357,36 @@ export function PushToTalkDock({
             </Text>
           </View>
 
-          <View style={styles.sideSlot} />
+          <View style={styles.sideSlot}>
+            {!isRecording && onToggleSparks ? (
+              <Pressable
+                onPress={onToggleSparks}
+                disabled={isProcessing}
+                style={[
+                  styles.sideButton,
+                  {
+                    backgroundColor: sparksOpen
+                      ? isDark
+                        ? penpal.accentSoftDark
+                        : penpal.accentSoft
+                      : colors.backgroundElement,
+                    borderWidth: sparksOpen ? 1 : 0,
+                    borderColor: sparksOpen ? `${penpal.accent}55` : 'transparent',
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: Boolean(sparksOpen) }}
+                accessibilityLabel={
+                  sparksOpen ? 'Hide hint responses' : 'Show hint responses if stuck'
+                }>
+                <Ionicons
+                  name={sparksOpen ? 'bulb' : 'bulb-outline'}
+                  size={19}
+                  color={sparksOpen ? penpal.accent : colors.textSecondary}
+                />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       )}
     </View>

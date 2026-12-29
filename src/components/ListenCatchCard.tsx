@@ -1,0 +1,658 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { FuriganaText } from '@/components/FuriganaText';
+import { PENPALS } from '@/constants/penpals';
+import { buildPracticeDeck } from '@/constants/practiceData';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { usePenpal } from '@/context/PenpalContext';
+import { useTheme } from '@/hooks/use-theme';
+import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
+import type { EchoPracticeItem, LanguageCode } from '@/types/penpal';
+
+function phraseKey(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function ListenCatchCard() {
+  const { colors, isDark } = useTheme();
+  const {
+    settings,
+    activeLanguage,
+    phrases,
+    isPhraseSaved,
+    toggleSavedPhrase,
+  } = usePenpal();
+
+  const penpal = PENPALS[activeLanguage];
+
+  const liveDeck = useMemo(
+    () => buildPracticeDeck(activeLanguage, phrases),
+    [activeLanguage, phrases],
+  );
+
+  const [orderedKeys, setOrderedKeys] = useState<string[]>(() =>
+    liveDeck.map((item) => phraseKey(item.text)),
+  );
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const lastLanguageRef = useRef<LanguageCode>(activeLanguage);
+
+  const liveByKey = useMemo(() => {
+    const map = new Map<string, EchoPracticeItem>();
+    for (const item of liveDeck) {
+      map.set(phraseKey(item.text), item);
+    }
+    return map;
+  }, [liveDeck]);
+
+  useEffect(() => {
+    const liveKeys = liveDeck.map((item) => phraseKey(item.text));
+    if (lastLanguageRef.current !== activeLanguage) {
+      lastLanguageRef.current = activeLanguage;
+      setOrderedKeys(liveKeys);
+      setCurrentIndex(0);
+      return;
+    }
+
+    setOrderedKeys((prev) => {
+      const liveKeySet = new Set(liveKeys);
+      const kept = prev.filter((k) => liveKeySet.has(k));
+      const keptSet = new Set(kept);
+      const added = liveKeys.filter((k) => !keptSet.has(k));
+      if (added.length === 0 && kept.length === prev.length) {
+        return prev;
+      }
+      return [...added, ...kept];
+    });
+  }, [activeLanguage, liveDeck]);
+
+  const deck = useMemo(() => {
+    const ordered: EchoPracticeItem[] = [];
+    for (const key of orderedKeys) {
+      const found = liveByKey.get(key);
+      if (found) ordered.push(found);
+    }
+    return ordered.length > 0 ? ordered : liveDeck;
+  }, [liveByKey, liveDeck, orderedKeys]);
+
+  const safeIndex = deck.length > 0 ? Math.min(currentIndex, deck.length - 1) : 0;
+  const currentItem = deck[safeIndex] ?? liveDeck[0];
+  const currentItemKey = currentItem ? phraseKey(currentItem.text) : '';
+
+  const [revealed, setRevealed] = useState(false);
+  const [meaningVisible, setMeaningVisible] = useState(settings.showMeaningByDefault);
+  const [playingMode, setPlayingMode] = useState<'none' | 'normal' | 'slow'>('none');
+
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      void stopAllAudioPlayback();
+    };
+  }, []);
+
+  useEffect(() => {
+    setRevealed(false);
+    setMeaningVisible(settings.showMeaningByDefault);
+    setPlayingMode('none');
+  }, [currentItemKey, activeLanguage, settings.showMeaningByDefault]);
+
+  const handlePlay = async (slow = false) => {
+    if (!currentItem) return;
+    const requested = slow ? 'slow' : 'normal';
+    if (playingMode === requested) {
+      await stopAllAudioPlayback();
+      setPlayingMode('none');
+      return;
+    }
+
+    setPlayingMode(requested);
+    await speakWithDeviceVoice(currentItem.text, activeLanguage, {
+      rate: slow ? 0.72 : 0.94,
+      onFinish: () => {
+        if (isMountedRef.current) {
+          setPlayingMode((prev) => (prev === requested ? 'none' : prev));
+        }
+      },
+    }).catch(() => {
+      if (isMountedRef.current) setPlayingMode('none');
+    });
+  };
+
+  const handleStep = async (delta: number) => {
+    if (deck.length <= 1) return;
+    await stopAllAudioPlayback();
+    setCurrentIndex((prev) => (prev + delta + deck.length) % deck.length);
+  };
+
+  if (!currentItem) {
+    return null;
+  }
+
+  const saved = isPhraseSaved(activeLanguage, currentItem.text);
+
+  return (
+    <View style={styles.container}>
+      {/* Top Meta Row */}
+      <View style={styles.metaRow}>
+        <View
+          style={[
+            styles.eyebrowPill,
+            { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+          ]}>
+          <Ionicons name="ear-outline" size={12} color={penpal.accent} />
+          <Text style={[styles.eyebrowPillText, { color: penpal.accent }]}>
+            Ear first · listen before reading
+          </Text>
+        </View>
+        <Text style={[styles.counterText, { color: colors.textMuted }]}>
+          {safeIndex + 1} of {deck.length}
+        </Text>
+      </View>
+
+      {/* Large Audio Controls Card */}
+      <View
+        style={[
+          styles.audioHeroCard,
+          {
+            backgroundColor: colors.backgroundPaper,
+            borderColor: colors.border,
+          },
+        ]}>
+        <View style={styles.penpalRow}>
+          <View
+            style={[
+              styles.avatarCircle,
+              { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+            ]}>
+            <Text style={[styles.avatarText, { color: penpal.accent }]}>{penpal.monogram}</Text>
+          </View>
+          <View style={styles.penpalCopy}>
+            <Text style={[styles.audioTitle, { color: colors.text }]}>
+              Catch what {penpal.name} is saying
+            </Text>
+            <Text style={[styles.audioSubtitle, { color: colors.textSecondary }]}>
+              Let the rhythm land first — try slow speed anytime.
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.bigControlsRow}>
+          <Pressable
+            onPress={() => void handlePlay(false)}
+            accessibilityRole="button"
+            accessibilityLabel={playingMode === 'normal' ? 'Stop audio' : 'Listen at normal speed'}
+            style={({ pressed }) => [
+              styles.bigListenBtn,
+              {
+                backgroundColor: penpal.accent,
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}>
+            <Ionicons
+              name={playingMode === 'normal' ? 'stop' : 'volume-high'}
+              size={22}
+              color="#FFFFFF"
+            />
+            <View>
+              <Text style={styles.bigListenTitle}>
+                {playingMode === 'normal' ? 'Stop' : 'Listen'}
+              </Text>
+              <Text style={styles.bigListenSub}>1.0× natural</Text>
+            </View>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handlePlay(true)}
+            accessibilityRole="button"
+            accessibilityLabel={playingMode === 'slow' ? 'Stop slow audio' : 'Listen slowly'}
+            style={({ pressed }) => [
+              styles.bigSlowBtn,
+              {
+                backgroundColor:
+                  playingMode === 'slow'
+                    ? penpal.accent
+                    : isDark
+                      ? penpal.accentSoftDark
+                      : penpal.accentSoft,
+                borderColor: `${penpal.accent}40`,
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}>
+            <Ionicons
+              name={playingMode === 'slow' ? 'stop' : 'ear-outline'}
+              size={20}
+              color={playingMode === 'slow' ? '#FFFFFF' : penpal.accent}
+            />
+            <View>
+              <Text
+                style={[
+                  styles.bigSlowTitle,
+                  { color: playingMode === 'slow' ? '#FFFFFF' : penpal.accent },
+                ]}>
+                {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
+              </Text>
+              <Text
+                style={[
+                  styles.bigSlowSub,
+                  {
+                    color:
+                      playingMode === 'slow' ? 'rgba(255,255,255,0.85)' : colors.textSecondary,
+                  },
+                ]}>
+                Gentle pace
+              </Text>
+            </View>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Veiled / Revealed Stationery Card */}
+      <View
+        style={[
+          styles.paperCard,
+          {
+            backgroundColor: colors.backgroundPaper,
+            borderColor: revealed ? `${penpal.accent}45` : colors.border,
+            borderLeftColor: revealed ? penpal.accent : colors.borderStrong,
+          },
+        ]}>
+        {!revealed ? (
+          <View style={styles.veiledState}>
+            <View
+              style={[
+                styles.veilIconWrap,
+                { backgroundColor: colors.backgroundElement },
+              ]}>
+              <Ionicons name="ear-outline" size={24} color={penpal.accent} />
+            </View>
+            <Text style={[styles.veiledTitle, { color: colors.text }]}>
+              Words gently hidden
+            </Text>
+            <Text style={[styles.veiledCopy, { color: colors.textSecondary }]}>
+              Listen once or twice — reveal the words when you’re ready
+            </Text>
+            <Pressable
+              onPress={() => setRevealed(true)}
+              style={({ pressed }) => [
+                styles.revealBtn,
+                {
+                  backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
+                  borderColor: `${penpal.accent}45`,
+                  opacity: pressed ? 0.88 : 1,
+                },
+              ]}>
+              <Ionicons name="eye-outline" size={16} color={penpal.accent} />
+              <Text style={[styles.revealBtnText, { color: penpal.accent }]}>
+                Reveal words
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.revealedState}>
+            <View style={styles.revealedHeader}>
+              <Text style={[styles.revealedEyebrow, { color: colors.textMuted }]}>
+                TAP ANY WORD TO HEAR IT
+              </Text>
+              <Pressable
+                onPress={() => setRevealed(false)}
+                hitSlop={6}
+                style={styles.hideLink}>
+                <Ionicons name="eye-off-outline" size={14} color={colors.textMuted} />
+                <Text style={[styles.hideLinkText, { color: colors.textMuted }]}>Veil</Text>
+              </Pressable>
+            </View>
+
+            <FuriganaText
+              segments={currentItem.segments}
+              language={activeLanguage}
+              showFurigana={settings.showFurigana}
+              fontSize={21}
+              accentColor={penpal.accent}
+            />
+
+            <Text style={[styles.contextHint, { color: colors.textSecondary }]}>
+              {currentItem.contextHint}
+            </Text>
+
+            {/* Collapsible Peek Meaning */}
+            <View style={styles.meaningSection}>
+              <Pressable
+                onPress={() => setMeaningVisible((v) => !v)}
+                style={styles.meaningToggle}
+                hitSlop={6}>
+                <Ionicons
+                  name={meaningVisible ? 'eye-off-outline' : 'eye-outline'}
+                  size={14}
+                  color={colors.textMuted}
+                />
+                <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
+                  {meaningVisible ? 'Hide meaning' : 'Peek meaning'}
+                </Text>
+              </Pressable>
+              {meaningVisible ? (
+                <Text style={[styles.meaningText, { color: colors.text }]}>
+                  {currentItem.meaning}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Save to Phrasebook Button */}
+            <View style={[styles.saveFooter, { borderTopColor: colors.border }]}>
+              <Pressable
+                onPress={() =>
+                  toggleSavedPhrase({
+                    language: activeLanguage,
+                    text: currentItem.text,
+                    segments: currentItem.segments,
+                    meaning: currentItem.meaning,
+                    note: currentItem.contextHint,
+                    source: 'practice',
+                  })
+                }
+                style={[
+                  styles.bookmarkBtn,
+                  {
+                    backgroundColor: saved
+                      ? isDark
+                        ? penpal.accentSoftDark
+                        : penpal.accentSoft
+                      : colors.backgroundElement,
+                    borderColor: saved ? `${penpal.accent}50` : 'transparent',
+                  },
+                ]}>
+                <Ionicons
+                  name={saved ? 'bookmark' : 'bookmark-outline'}
+                  size={15}
+                  color={saved ? penpal.accent : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.bookmarkBtnText,
+                    { color: saved ? penpal.accent : colors.textSecondary },
+                  ]}>
+                  {saved ? 'Saved in phrasebook' : 'Save phrase to phrasebook'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+      </View>
+
+      {/* Prev / Next Navigation */}
+      <View style={styles.stepperRow}>
+        <Pressable
+          onPress={() => void handleStep(-1)}
+          style={[
+            styles.stepperBtn,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Ionicons name="chevron-back" size={16} color={colors.text} />
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Previous</Text>
+        </Pressable>
+
+        <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
+          {safeIndex + 1} / {deck.length}
+        </Text>
+
+        <Pressable
+          onPress={() => void handleStep(1)}
+          style={[
+            styles.stepperBtn,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Next</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.text} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: Spacing.md,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  eyebrowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  eyebrowPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  counterText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  audioHeroCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  penpalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  avatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 16,
+    fontWeight: '700',
+    fontFamily: Fonts?.serif,
+  },
+  penpalCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  audioTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    fontFamily: Fonts?.serif,
+  },
+  audioSubtitle: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  bigControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: Spacing.sm,
+  },
+  bigListenBtn: {
+    flex: 1.15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 14,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.md,
+  },
+  bigListenTitle: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  bigListenSub: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  bigSlowBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 14,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  bigSlowTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  bigSlowSub: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  paperCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    padding: Spacing.lg,
+  },
+  veiledState: {
+    alignItems: 'center',
+    paddingVertical: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  veilIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  veiledTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    fontFamily: Fonts?.serif,
+  },
+  veiledCopy: {
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    maxWidth: 280,
+  },
+  revealBtn: {
+    marginTop: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  revealBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  revealedState: {
+    gap: Spacing.sm,
+  },
+  revealedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  revealedEyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  hideLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  hideLinkText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  contextHint: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  meaningSection: {
+    marginTop: 2,
+    gap: 4,
+  },
+  meaningToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+  },
+  meaningToggleText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  meaningText: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontStyle: 'italic',
+  },
+  saveFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.md,
+    marginTop: Spacing.xs,
+  },
+  bookmarkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  bookmarkBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+  },
+  stepperBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  stepperBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  stepperCounter: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});
