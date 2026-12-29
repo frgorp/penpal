@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -118,15 +119,7 @@ export function PracticeCoachingCard({
       ]}>
       <View style={coachingStyles.headerRow}>
         <View style={coachingStyles.headerLeft}>
-          <View
-            style={[
-              coachingStyles.avatarBadge,
-              { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
-            ]}>
-            <Text style={[coachingStyles.avatarText, { color: accent }]}>
-              {penpal.monogram}
-            </Text>
-          </View>
+          <PenpalAvatar language={language} size={36} />
           <Text style={[coachingStyles.headerTitle, { color: colors.text }]}>
             {penpal.name}’s ear
           </Text>

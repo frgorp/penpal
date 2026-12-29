@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -165,13 +166,7 @@ export function ListenCatchCard() {
           },
         ]}>
         <View style={styles.penpalRow}>
-          <View
-            style={[
-              styles.avatarCircle,
-              { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
-            ]}>
-            <Text style={[styles.avatarText, { color: accent }]}>{penpal.monogram}</Text>
-          </View>
+          <PenpalAvatar language={activeLanguage} size={42} />
           <View style={styles.penpalCopy}>
             <Text style={[styles.audioTitle, { color: colors.text }]}>
               Catch what {penpal.name} is saying

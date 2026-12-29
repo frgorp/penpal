@@ -23,6 +23,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CameraWordOverlay } from '@/components/CameraWordOverlay';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { SampleSignCanvas } from '@/components/SampleSignCanvas';
 import { WordInspectorCard } from '@/components/WordInspectorCard';
@@ -1017,23 +1018,7 @@ export default function CameraLensScreen() {
                               borderColor: pressed ? activeAccent : colors.border,
                             },
                           ]}>
-                          <View
-                            style={[
-                              styles.sampleColorSwatch,
-                              {
-                                backgroundColor: sample.palette.background,
-                                borderColor: sample.palette.border,
-                              },
-                            ]}>
-                            <Text
-                              style={[
-                                styles.sampleSwatchTag,
-                                { color: sample.palette.ink },
-                              ]}
-                              numberOfLines={1}>
-                              {penpal.monogram}
-                            </Text>
-                          </View>
+                          <PenpalAvatar language={activeLanguage} size={38} />
                           <View style={styles.samplePreviewCopy}>
                             <Text
                               style={[styles.samplePreviewTitle, { color: colors.text }]}

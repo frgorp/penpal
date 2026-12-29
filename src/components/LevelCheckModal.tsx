@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { LEVEL_DESCRIPTIONS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -565,11 +566,7 @@ export function LevelCheckModal({
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <View style={styles.headerIdentity}>
-              <View style={[styles.avatarBadge, { backgroundColor: softAccentBg }]}>
-                <Text style={[styles.avatarMonogram, { color: accent }]}>
-                  {profile.monogram}
-                </Text>
-              </View>
+              <PenpalAvatar language={language} size={44} />
               <View style={styles.headerCopy}>
                 <Text style={[styles.kicker, { color: accent }]}>
                   1-Min Voice Check-In
@@ -618,6 +615,7 @@ export function LevelCheckModal({
                     },
                   ]}>
                   <View style={styles.recommendationTopRow}>
+                    <PenpalAvatar language={language} size={44} />
                     <View
                       style={[
                         styles.recommendedBadge,
@@ -1509,6 +1507,8 @@ const styles = StyleSheet.create({
   recommendationTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
   },
   recommendedBadge: {
     flexDirection: 'row',

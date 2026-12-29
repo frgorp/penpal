@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -610,13 +611,7 @@ export function TurnCard({
         ]}>
         <View style={styles.cardHeader}>
           <View style={styles.penpalIdentity}>
-            <View
-              style={[
-                styles.avatarCircle,
-                { backgroundColor: softAccentBg },
-              ]}>
-              <Text style={[styles.avatarText, { color: accent }]}>{penpal.monogram}</Text>
-            </View>
+            <PenpalAvatar language={language} size={40} />
             <View style={styles.penpalIdentityText}>
               <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
                 {penpal.name}
@@ -850,7 +845,12 @@ export function TurnCard({
 
                   {note.literalMeaning ? (
                     <Text style={[styles.expressionLiteral, { color: colors.textMuted }]}>
-                      Literally “{note.literalMeaning}”
+                      Literally “
+                      {note.literalMeaning
+                        .trim()
+                        .replace(/^literally:?\s*/i, '')
+                        .replace(/^[“”"']+|[“”"']+$/g, '')}
+                      ”
                     </Text>
                   ) : null}
 

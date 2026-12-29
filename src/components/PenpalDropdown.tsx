@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { LEVEL_DESCRIPTIONS, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -152,12 +153,7 @@ export function PenpalDropdown({
             opacity: pressed ? 0.86 : 1,
           },
         ]}>
-        <View style={[styles.triggerDot, { backgroundColor: activeAccent }]} />
-        <View style={[styles.triggerMonogramBadge, { backgroundColor: activeSoftBg }]}>
-          <Text style={[styles.triggerMonogramText, { color: activeAccent }]}>
-            {activeProfile.monogram}
-          </Text>
-        </View>
+        <PenpalAvatar language={activeLanguage} size={26} />
         <Text
           style={[styles.triggerLabel, { color: colors.text }]}
           numberOfLines={1}
@@ -316,20 +312,7 @@ export function PenpalDropdown({
                                 opacity: pressed ? 0.88 : 1,
                               },
                             ]}>
-                            <View
-                              style={[
-                                styles.avatarCircle,
-                                {
-                                  backgroundColor: isSelected
-                                    ? colors.backgroundPaper
-                                    : packSoftBg,
-                                  borderColor: `${packAccent}45`,
-                                },
-                              ]}>
-                              <Text style={[styles.avatarMonogram, { color: packAccent }]}>
-                                {pack.profile.monogram}
-                              </Text>
-                            </View>
+                            <PenpalAvatar language={pack.code} size={44} />
 
                             <View style={styles.packMeta}>
                               <View style={styles.packTitleRow}>
@@ -437,19 +420,7 @@ export function PenpalDropdown({
                                 opacity: isEnabled ? 1 : 0.78,
                               },
                             ]}>
-                            <View
-                              style={[
-                                styles.avatarCircleSmall,
-                                {
-                                  backgroundColor: packSoftBg,
-                                  borderColor: `${packAccent}40`,
-                                },
-                              ]}>
-                              <Text
-                                style={[styles.avatarMonogramSmall, { color: packAccent }]}>
-                                {pack.profile.monogram}
-                              </Text>
-                            </View>
+                            <PenpalAvatar language={pack.code} size={44} />
 
                             <View style={styles.packMeta}>
                               <View style={styles.packTitleRow}>

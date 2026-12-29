@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LevelCheckModal } from '@/components/LevelCheckModal';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_TTS_MODEL,
@@ -528,15 +529,7 @@ export default function SettingsScreen() {
             <View style={styles.languageLevelBlock}>
               <View style={styles.activeLangHeaderRow}>
                 <View style={styles.activeLangIdentity}>
-                  <View
-                    style={[
-                      styles.dialectAvatarSmall,
-                      { backgroundColor: activeSoftBg },
-                    ]}>
-                    <Text style={[styles.dialectMonogramSmall, { color: activeAccent }]}>
-                      {activePenpal.monogram}
-                    </Text>
-                  </View>
+                  <PenpalAvatar language={settings.activeLanguage} size={40} />
                   <View style={styles.activeLangCopy}>
                     <Text style={[styles.langHeading, { color: activeAccent }]}>
                       {activePenpal.name} · {activePenpal.languageLabel} (
@@ -655,20 +648,7 @@ export default function SettingsScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Focus ${pack.profile.name} (${pack.profile.languageLabel})`}
                         style={styles.dialectRowMain}>
-                        <View
-                          style={[
-                            styles.dialectAvatarSmall,
-                            {
-                              backgroundColor: isFocused
-                                ? colors.backgroundPaper
-                                : packSoftBg,
-                            },
-                          ]}>
-                          <Text
-                            style={[styles.dialectMonogramSmall, { color: packAccent }]}>
-                            {pack.profile.monogram}
-                          </Text>
-                        </View>
+                        <PenpalAvatar language={pack.code} size={34} />
 
                         <View style={styles.dialectRowMeta}>
                           <View style={styles.dialectTitleRow}>
@@ -1003,6 +983,7 @@ export default function SettingsScreen() {
               </View>
 
               <View style={styles.switchRow}>
+                <PenpalAvatar language="zh-LM" size={42} />
                 <View style={styles.switchCopy}>
                   <Text style={[styles.switchLabel, { color: colors.text }]}>
                     {fei.nativeLanguageLabel} · {fei.name} ({fei.nativeName})

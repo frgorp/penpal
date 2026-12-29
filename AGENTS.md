@@ -125,8 +125,10 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - **Single unified gitignored `.env` file:** All local config (`EXPO_PUBLIC_GEMINI_API_KEY`, `EXPO_PUBLIC_FIREBASE_*`, and `EXPO_PUBLIC_GOOGLE_*`) lives in one `.env` file (bootstrapped via `make env-init` from `.env.example`). `.gitignore` ignores `.env`, `.env*.local`, `google-services.json`, and `GoogleService-Info.plist`. Both Expo dev/export (`npm start`, `npx expo export`) and `scripts/build-apk.sh` (`load_local_env_file`) automatically read non-empty `EXPO_PUBLIC_*` vars from `.env` without overriding already-exported shell env vars. Both `make apk-check` and `make apk` print redacted configuration status lines and **never** echo raw API key values.
 - **CNG & permission invariants:** Never commit generated `android/`, `ios/`, `*.apk`, or `dist/` (all gitignored). Keep `expo.android.package` & `expo.ios.bundleIdentifier` (`com.penpal.app`) in `app.json`, and keep a valid `microphonePermission` string on the `expo-image-picker` plugin (never `false`, which injects `tools:node="remove"` and strips `RECORD_AUDIO` from the generated Android manifest).
 
-### Visual Design System
-- Warm stationery palette in `src/constants/theme.ts`: cream paper (`#FAF6F0`), paper cards (`#FFFFFF`), dark mode espresso (`#161412`), serif titles, sage (`#4F775A`) for natural recasts, amber (`#B97828`) for mixed-language bridges, and distinct accent colors per penpal.
+### Visual Design System & Character Portraits
+- Warm stationery palette in `src/constants/theme.ts`: cream paper (`#FAF6F0`), paper cards (`#FFFFFF`), dark mode espresso (`#161412`), serif titles, sage (`#4F775A`) for natural recasts, amber (`#B97828`) for mixed-language bridges, and distinct light/dark accent colors per penpal.
+- **Ghibli-style penpal sprites (`PenpalAvatar`):** All 13 penpals have bundled `320×320` circular watercolor portraits in `assets/images/penpals/<penpalId>.jpg`, mapped in `src/constants/penpalAvatars.ts` (`PENPAL_AVATARS`) and rendered via `src/components/PenpalAvatar.tsx` (`expo-image` with accent ring and monogram fallback).
+- **Pure-TS registry separation invariant:** Keep all static image `require(...)` calls strictly inside `src/constants/penpalAvatars.ts` — **never** inside `src/languages/` — so the modular language registry stays 100% pure TypeScript for direct `node --test` execution without Metro asset loaders.
 - Design for **390px mobile width** first (avoid horizontal clipping in headers/cards), centered at `MaxContentWidth = 680` on wider screens.
 
 ---
@@ -142,6 +144,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - `src/app/settings.tsx` — Firebase Google Sign-In & Cloud Sync, Gemini API key & models, Native/Explanation Language picker, active penpal comfort level + 1-min Voice Level Check-In + Languages & Dialects Swap list, reading/voice/Echo-First/Lens toggles, About Penpal AI-generated project card, and hidden Back-Alley Bonus (`zh-LM`) Easter egg
 
 ### UI Components (`src/components/`)
+- `src/components/PenpalAvatar.tsx` — Circular Ghibli-inspired penpal character portrait (`expo-image`, accent ring via `getPenpalAccent`, graceful monogram fallback) wired across Talk, Dropdown, Practice, Level Check-In, Lens, and Settings
 - `src/components/PenpalDropdown.tsx` — Compact 390px-safe dropdown trigger pill (`{name} · {nativeLanguageLabel}`) & warm modal sheet with family-grouped **Choose penpal** (level badges, phrase counts, 1-min check footer) and **Swap dialects** toggle manager
 - `src/components/LevelCheckModal.tsx` — 3-step organic 1-minute voice level check-in modal (`expo-audio` with iOS speaker routing reset, quiet text fallback, guilt-free skip, Gemini multimodal assessment + `estimateLevelOffline` fallback, and warm pace recommendation card)
 - `src/components/FlashcardsStudio.tsx` — Tactile flip-card Vocab & Phrases deck plus conditional **Conjugation Muscle** spoken-reflex deck (for inflected languages like French) with tappable `miniPattern` audio chips and non-regressing familiarity tracking
@@ -169,6 +172,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 ### Constants, Context, Hooks & Types
 - `src/types/penpal.ts` — Core TypeScript contracts for turns, `FluencyAssessment`, `ExpressionNote`, `SoundSpotlight`, `LevelCheckPrompt`/`LevelCheckAssessment`, `DialectProgress`, `VocabFlashcard`, `ConjugationCard`, conversations, phrases, settings (`nativeLanguage`, `enabledLanguages`, `levelCheckedAt`, `echoBeforeReply`), Camera Lens, and Practice Studio
 - `src/constants/penpals.ts` — Dynamic `PENPALS`, `DEFAULT_SETTINGS`, starter/sample conversation builders derived from `src/languages/registry.ts`
+- `src/constants/penpalAvatars.ts` & `assets/images/penpals/*.jpg` — Static Metro image `require(...)` map for all 13 `320×320` Ghibli-style penpal portraits (kept outside `src/languages/` so language packs remain pure TS)
 - `src/constants/cameraSamples.ts` — Dynamic offline Camera Lens sample signs derived from `LANGUAGE_PACKS`
 - `src/constants/practiceData.ts` — Dynamic Everyday Moments, curated Echo items, Level Check prompts, Vocab Flashcards, Conjugation Cards, clarification hint builders, offline reply sparks, and offline mouth-feel demos derived from `LANGUAGE_PACKS`
 - `src/constants/theme.ts` — Warm stationery color tokens, typography, radii, and spacing

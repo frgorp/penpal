@@ -1,10 +1,30 @@
 # Penpal
 
-> **AI-Generated Project Disclaimer:** This project — including its source code, UI design, and sample language content — is **AI-generated**, guided by human product direction and review. At runtime, Penpal also relies on the **Google Gemini API** for speech transcription, organic recasts, pronunciation coaching, replies, camera sign translation, and voice synthesis, so translations, cultural notes, and dialect phrasing may occasionally contain inaccuracies and should be treated as an informal learning companion rather than an authoritative reference.
+> **AI-Generated Project Disclaimer:** This project — including its source code, UI design, character art, and offline sample language content — is **AI-generated**, guided by human product direction and review (**Google Antigravity** / **Gemini**). At runtime, Penpal also relies on the **Google Gemini API** for speech transcription, organic recasts, fluency/vibe reflections, concept & idiom notes, pronunciation coaching, level check-ins, replies, camera sign translation, and voice synthesis, so translations, readings, and dialect phrasing may occasionally contain inaccuracies and should be treated as an informal learning companion rather than an authoritative reference.
 
-An organic, mobile-first voice language-learning app for **Japanese (日本語)**, **French (Français)**, **Traditional Chinese (繁體中文)**, and **Henan Dialect (河南话)** built with **Expo (React Native + TypeScript)** and the **Gemini API**.
+An organic, mobile-first voice language-learning app for **13 languages, dialects & regional accents** — **Japanese**, **French**, **Traditional Chinese**, **Henan Dialect**, **Cantonese**, **Korean**, **Spanish**, **German**, **English (US)**, **English (UK)**, **Cajun English**, **Imperial Chinese (古风文言)**, plus a hidden **Back-Alley Bonus (Street Chinese · 流氓中文)** — built with **Expo (React Native + TypeScript)** and the **Gemini API**.
 
-Instead of grammar drills, streaks, or textbooks, Penpal lets you acquire languages the way a child does: **Talk** freely into your microphone with a friendly penpal (**Haru** in Kyoto, **Camille** in Lyon, **An / 安安** in Taipei, or **Lei / 小磊** in Luoyang), **Practice** speaking aloud with gentle physical mouth-feel coaching and everyday roleplays, point **Camera Lens** at real-world signs and menus to tap any word, and keep a searchable **Journal** of your letters and phrases.
+Instead of grammar drills, streaks, or textbooks, Penpal lets you acquire languages the way a child does: **Talk** freely into your microphone with whimsical Ghibli-inspired penpals, **Practice** speaking aloud with gentle physical mouth-feel coaching, Vocab Flashcards, Conjugation Muscle, and Everyday Moments roleplays, point **Camera Lens** at real-world signs and menus to tap any word, and keep a searchable **Journal** of your letters and phrases — all with explanations in your chosen **Native Language** (`en`, `zh-TW`, `zh-CN`, `ja`, `fr`, `ko`, `es`, `de`, or `yue`).
+
+## Supported Languages, Dialects & Penpals
+
+Switch between penpals effortlessly via the compact **Penpal Dropdown**, or toggle dialects in and out anytime with **Swap Dialects** — your per-dialect letters, phrases, and flashcard mastery always stay safely preserved locally and in Cloud Firestore.
+
+| Code | Language / Dialect | Penpal | City | Reading Aid & Signature Focus |
+| --- | --- | --- | --- | --- |
+| `ja` | Japanese (`日本語`) | Haru (`ハル`) | Kyoto | Hiragana **Furigana** above kanji · everyday Kyoto warmth |
+| `fr` | French (`Français`) | Camille | Lyon | Word-level tap-to-hear + **Conjugation Muscle** spoken verbs |
+| `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | Taipei | Tone-marked **Pinyin** · strictly Traditional Chinese & Taipei phrasing |
+| `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | Luoyang | Tone-marked **Pinyin** · warm Zhongyuan dialect (`中`, `俺`, `得劲`) |
+| `yue` | Cantonese (`粵語`) | Wing (`阿Wing`) | Hong Kong | Tone-numbered **Jyutping (`粵拼`, 1–6)** · strictly Traditional HK Cantonese |
+| `ko` | Korean (`한국어`) | Minji (`민지`) | Seoul | Word-level Hangul · friendly Seoul `해요체` & everyday slang |
+| `es` | Spanish (`Español`) | Sofía | Mexico City | Word-level tap-to-hear + **Conjugation Muscle** · CDMX warmth |
+| `de` | German (`Deutsch`) | Lukas | Berlin | Word-level tap-to-hear + **Conjugation Muscle** · Berlin concepts (`Feierabend`, `Späti`) |
+| `en-US` | English · US (`English · US`) | Maya | Brooklyn | General American / Brooklyn accent coaching (flap-`t`, rhotic `r`) |
+| `en-GB` | English · UK (`English · UK`) | Oliver | London | Southern British / London accent coaching (crisp `t`, non-rhotic `r`) |
+| `en-CAJ` | Cajun English (`Cajun English`) | Beau | Lafayette, LA | Warm Acadiana bayou cadence & Cajun-French heritage (`lagniappe`, `cher`) |
+| `zh-CL` | Imperial Chinese (`古风文言`) | Moqing (`墨卿`) | Chang’an | Tone-marked **Pinyin (`拼音`)** · chéngyǔ **Idiom & Lore** cards |
+| `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | Back-Alley BBQ | Tone-marked **Pinyin** · playful urban skewer-stall banter *(unlock via Settings footer Easter egg)* |
 
 ## Screenshots
 
@@ -18,7 +38,7 @@ Instead of grammar drills, streaks, or textbooks, Penpal lets you acquire langua
 
 | Henan Dialect · Lei (河南话 & Pinyin) | French · Camille (Tap-to-Hear) | Journal · Searchable Letters |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/talk-henan.png" alt="Henan dialect conversation with Lei in Luoyang showing Pinyin and gentle recast" width="260" /> | <img src="docs/screenshots/talk-french.png" alt="French conversation with Camille showing tappable words and recast" width="260" /> | <img src="docs/screenshots/journal-letters.png" alt="Searchable Journal showing saved penpal letters and Everyday Moment badges across all 4 languages" width="260" /> |
+| <img src="docs/screenshots/talk-henan.png" alt="Henan dialect conversation with Lei in Luoyang showing Pinyin and gentle recast" width="260" /> | <img src="docs/screenshots/talk-french.png" alt="French conversation with Camille showing tappable words and recast" width="260" /> | <img src="docs/screenshots/journal-letters.png" alt="Searchable Journal showing saved penpal letters and Everyday Moment badges" width="260" /> |
 
 | Journal · Phrasebook & Familiarity | Settings · Comfort Levels, Cloud Sync & Aids |
 | :---: | :---: |
@@ -27,27 +47,30 @@ Instead of grammar drills, streaks, or textbooks, Penpal lets you acquire langua
 ## Features
 
 - **Talk — Organic Voice Conversations (`expo-audio`)**:
-  - **Dual push-to-talk & tap-to-talk** with cancel (`✕`), quiet-place keyboard fallback, and replay of your own voice.
-  - **Faithful transcription + Furigana & Pinyin**: Gemini writes down what you actually said — with toggleable hiragana **Furigana** above Japanese kanji and tone-marked **Pinyin** above Traditional Chinese and Henan dialect characters — and every individual word is tappable to hear pronounced aloud.
-  - **Gentle natural recasts & mixed-language bridges**: Slip into English (or Standard Mandarin when practicing Henan dialect) whenever you get stuck. Your penpal shows compact bridge pills, offers a sage *"Naturally:"* phrasing only when helpful, and weaves the word organically into their reply.
-  - **2-level collapsed clarification hints**: Stays hidden behind the dock lightbulb button so you try speaking first. **Level 1** helps you stay in-language by slotting words from your penpal's last message into *"What does X mean?"*, repeat, and slower prompts; **Level 2** sits behind a second toggle for spoken inspiration only (never one-tap auto-send).
-  - **Voice-only Sound & mouth-feel cues**: Optional collapsed physical tongue, lip, breath, and tone pointers when Gemini hears a helpful articulation opportunity in your voice — never on typed messages, never with numeric scores or red X marks.
-  - **Natural voice replies & Letter Takeaways**: Gemini TTS (`gemini-2.5-flash-preview-tts`) wrapped as playable WAV with `1.0×` and `0.75×` slow playback (falling back seamlessly to `expo-speech`), plus a **Letter Takeaways** sheet collecting words you bridged, natural recasts, and memorable phrases to bookmark or practice aloud.
-- **Practice Studio — 4 Calm, Non-Gamified Modes**:
-  - **Echo & Shadow**: Listen (`1.0×` / `0.75×`), record yourself, compare your voice side-by-side against native playback, and receive warm Gemini multimodal **mouth-feel coaching** (`soundSpotlights`) — plus an offline coaching preview.
-  - **16 Everyday Moments** (4 per penpal): Immersive everyday scenes (Kyoto rainy-day café, Lyon boulangerie, Taipei night market, Luoyang hulatang breakfast, and more) with tap-to-hear **Pocket Phrases** that step directly into a Talk conversation with a collapsible scenario banner.
-  - **Gentle Recall (*Say It Your Way*)**: Cue-first spoken recall with progressive hints and soft familiarity states (`New` → `Warming up` → `Feels natural`).
+  - **Scalable Penpal Dropdown & Ghibli-Style Portraits (`PenpalAvatar`)**: Family-grouped penpal selector with circular hand-painted character portraits, level badges, phrase counts, and a **Swap Dialects** toggle manager that keeps hidden dialects' history intact.
+  - **Dual push-to-talk & tap-to-talk + Optional Echo-First Mode (`Echo 1st`)**: Hold or tap to speak, cancel (`✕`), use the quiet-place keyboard fallback, or enable **Echo Before Reply** to shadow your penpal's sentence aloud before recording your own response.
+  - **Faithful transcription + Furigana, Pinyin & Jyutping (`粵拼`)**: Gemini writes down what you actually said — with toggleable hiragana **Furigana** above Japanese kanji, tone-marked **Pinyin** above Chinese characters, and tone-numbered **Jyutping (1–6)** above Cantonese — and every word is individually tappable to hear aloud.
+  - **4-Step Organic Fluency / Vibe Meter & Universal Concept / Idiom Notes**: Warm persona-aware naturalness reflections (`Finding words` → `Textbook/Formal` → `Conversational` → `Like a local`, with optional local-flavor upgrade ideas — zero numeric scores or red X marks) plus collapsible **Concept / Idiom / Dialect / Slang / Accent** cards written in your chosen **Native / Explanation Language**.
+  - **Gentle natural recasts & mixed-language bridges**: Mix in your native language whenever you get stuck. Your penpal displays compact bridge pills, offers a sage *"Naturally:"* phrasing only when helpful, and weaves the word organically into their reply.
+  - **2-level collapsed clarification hints**: Stays hidden behind the dock lightbulb button so you try speaking first. **Level 1** lets you stay in-language by slotting words from your penpal's last message into *"What does X mean?"*, repeat, and slower prompts; **Level 2** sits behind a second toggle for spoken inspiration only (never one-tap auto-send).
+  - **Voice-only Sound & mouth-feel cues**: Optional collapsed physical tongue, lip, breath, and tone pointers when Gemini hears an actionable articulation opportunity in your voice — never on typed messages, never with numeric scores or IPA lectures.
+  - **1-Minute Organic Voice Level Check-In (`LevelCheckModal`)**: Three escalating, zero-pressure voice prompts (with quiet text fallback and guilt-free skip) assessed by Gemini (or offline) to match each penpal's pace automatically.
+  - **Natural voice replies & Letter Takeaways**: Gemini TTS (`gemini-2.5-flash-preview-tts`) with dialect-specific tone cues wrapped as playable WAV (`1.0×` and `0.75×` slow playback, with automatic `expo-speech` fallback), plus a **Letter Takeaways** sheet collecting bridged words, recasts, and key phrases.
+- **Practice Studio — 5 Calm, Non-Gamified Modes**:
+  - **Echo & Shadow**: Listen (`1.0×` / `0.75×`), record yourself, compare side-by-side against native playback, and receive warm Gemini multimodal **mouth-feel coaching** (`soundSpotlights`) — plus an offline coaching preview.
+  - **Vocab Flashcards & Conjugation Muscle (`Cards`)**: Tactile flip-card decks (7 high-frequency phrases per penpal) plus a spoken **Conjugation Muscle** reflex deck with tappable 4-form audio chips for inflected languages (**French**, **Spanish**, and **German**), tracked with non-regressing familiarity (`New` → `Warming up` → `Feels natural`).
+  - **52 Everyday Moments** (4 per penpal): Immersive everyday scenes (Kyoto café, Lyon boulangerie, Taipei night market, Luoyang hulatang, Hong Kong dim sum, Seoul pocha, CDMX taquería, Berlin Späti, Brooklyn bagel run, London pub, Louisiana crawfish boil, Chang’an tea pavilion, and more) with tap-to-hear **Pocket Phrases** launching directly into Talk.
+  - **Gentle Recall (*Say It Your Way*)**: Cue-first spoken recall with progressive hints and soft familiarity tracking.
   - **Listen & Catch**: Ear-first listening practice with normal/slow playback and veiled script + meaning reveal.
 - **Camera Lens — Real-World Signs & Tap-to-Select Words (`expo-camera` + `expo-image-picker`)**:
   - **Live instant translation** in the camera viewfinder (toggleable on/off) with floating translation pills.
-  - **Capture & pick any word** (or choose a photo from your library): Freeze the frame and tap any highlighted word on the image for Furigana/Pinyin, `1.0×` / `0.75×` audio, cultural notes, Phrasebook saving, and *"Ask [Penpal] about this"* handoff straight into Talk.
-  - **8 offline interactive sample signs** (2 per language) so you can explore Lens immediately on Web, simulators, or without an API key.
+  - **Capture & pick any word** (or pick a photo from your library): Freeze the frame and tap any highlighted word for Furigana/Pinyin/Jyutping, `1.0×` / `0.75×` audio, cultural notes in your native language, Phrasebook saving, and *"Ask [Penpal] about this"* handoff straight into Talk.
+  - **26 offline interactive sample signs** (2 per language/dialect) so you can explore Lens immediately on Web, simulators, or without an API key.
 - **Searchable Journal & Familiarity Phrasebook**:
-  - Search across past letters (with **Moment** roleplay badges) and saved phrases by script, reading, or meaning.
-  - Filter phrases by language and soft familiarity (`New`, `Warming up`, `Feels natural`), see where each phrase came from (`Talk`, `Lens`, `Practice`), cycle familiarity gently on tap, or tap **Practice aloud** to jump straight into Echo Studio.
-- **Settings, Comfort Levels & Optional Cloud Sync**:
-  - Independent comfort levels (*Seedling*, *Growing*, *Conversational*) per language, toggles for Furigana/Pinyin, default meaning peek, mouth-feel tips, and Camera Lens live scan.
-  - 100% local-first via `AsyncStorage`, with optional **Firebase Authentication (Google Sign-In)** and **Cloud Firestore** sync across devices while keeping your Gemini API key private on-device.
+  - Filter across all active penpals, search past letters (with **Moment** roleplay badges) and saved phrases by script, reading, or meaning, cycle familiarity gently on tap, or jump straight into **Practice aloud**.
+- **Settings, Native Language & Optional Per-Dialect Cloud Sync**:
+  - Choose from **9 Native / Explanation Languages** (`English`, `繁體中文`, `简体中文`, `日本語`, `Français`, `한국어`, `Español`, `Deutsch`, `廣東話`), manage per-dialect comfort levels, run a **1-Minute Voice Level Check-In**, toggle reading/voice/Echo-First/Lens aids, inspect the **About Penpal · AI-Generated Project** card, and discover the discreet **Back-Alley Bonus** Easter egg.
+  - 100% local-first via `AsyncStorage`, with optional **Firebase Authentication (Google Sign-In)** and **per-dialect Cloud Firestore sync** (`users/{uid}/dialects/{code}/...`) so swapping dialects never loses progress while keeping your Gemini API key strictly local on-device.
 
 ## Getting Started
 
@@ -77,7 +100,7 @@ npm run android
 npm run web
 ```
 
-> **Tip for testing without an API key yet:** Tap **Load sample chat** on the Talk screen (or in Settings), open **Samples** in Camera Lens, or try **Preview mouth-feel coaching** and **Moments** in Practice to explore Furigana, Pinyin, 2-level clarification hints, interactive word overlays, recasts, and the Journal immediately offline.
+> **Tip for testing without an API key yet:** Tap **Load sample chat** on the Talk screen (or in Settings), open **Samples** in Camera Lens, or try **Flashcards**, **Preview mouth-feel coaching**, **1-Min Voice Check-In**, and **Moments** in Practice to explore all 13 penpals immediately offline.
 
 ## Configuration & Local Secrets
 
@@ -98,7 +121,7 @@ Open `.env` and fill in the keys you need. `.env` (along with `.env*.local`, and
 
 | Variable | Category | Required? | What It Enables |
 | --- | --- | --- | --- |
-| `EXPO_PUBLIC_GEMINI_API_KEY` | Gemini API (BYOK) | Optional *(can also be entered in Settings)* | Pre-populates your Gemini API key for Talk voice/text turns, organic recasts, Fluency/Vibe Meter, Concept Notes, mouth-feel speech coaching, Level Check-In, Camera Lens translation, and Gemini TTS voice replies. Stays local on-device and is never uploaded to Firestore. |
+| `EXPO_PUBLIC_GEMINI_API_KEY` | Gemini API (BYOK) | Optional *(can also be entered in Settings)* | Pre-populates your Gemini API key for Talk voice/text turns, organic recasts, Fluency/Vibe Meter, Concept & Idiom Notes, mouth-feel speech coaching, Level Check-In, Camera Lens translation, and Gemini TTS voice replies. Stays local on-device and is never uploaded to Firestore. |
 | `EXPO_PUBLIC_FIREBASE_API_KEY` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase project Web API key used to initialize Firebase Auth & Cloud Firestore. |
 | `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase Web SDK | Optional *(defaults to `<projectId>.firebaseapp.com`)* | Firebase Auth domain used during Google Sign-In OAuth redirects. |
 | `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase project ID targeting your Auth and per-dialect Cloud Firestore database. |
@@ -109,13 +132,13 @@ Open `.env` and fill in the keys you need. `.env` (along with `.env*.local`, and
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Native Google OAuth | Optional *(iOS Google Sign-In)* | Google OAuth iOS Client ID for native iOS Google Sign-In. |
 | `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | Native Google OAuth | Optional *(Android / APK Google Sign-In)* | Google OAuth Android Client ID for native Android & sideloaded APK Google Sign-In. |
 
-### Setting Up Firebase Google Sign-In & Cloud Sync (Optional)
+### Setting Up Firebase Google Sign-In & Per-Dialect Cloud Sync (Optional)
 
 Penpal works 100% offline/locally out of the box. To retain your letters, phrasebook familiarity, flashcard progress, and per-dialect comfort levels across devices with your Google account:
 
 1. Create a project in the [Firebase Console](https://console.firebase.google.com/) and register a Web app.
 2. Enable **Authentication → Sign-in method → Google**.
-3. Create a **Cloud Firestore** database and deploy [firestore.rules](firestore.rules) so each user can only access their own `users/{uid}/**` documents.
+3. Create a **Cloud Firestore** database and deploy [firestore.rules](firestore.rules) so each user can only access their own `users/{uid}/**` documents (including per-dialect `users/{uid}/dialects/{dialectCode}/...` partitions).
 4. Paste the Firebase Web SDK values (`EXPO_PUBLIC_FIREBASE_*`) into your single `.env` file.
 5. For **iOS / Android**, also add your Google OAuth Client IDs (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`) to `.env`. On **Web**, Firebase Auth handles Google Sign-In directly with no extra OAuth client ID needed.
 6. Open **Settings → Account & Cloud Sync** and tap **Continue with Google**. Your Gemini API key is intentionally kept local on each device and never uploaded to Firestore.
@@ -155,46 +178,52 @@ npm test
 ## Project Structure
 
 ### Screens (`src/app/`)
-- `src/app/_layout.tsx` — Mobile-first 5-tab navigator (**Talk**, **Practice**, **Lens**, **Journal**, **Settings**)
-- `src/app/index.tsx` — Talk screen with 4-language penpal switcher, voice/text flow, Moment banner, Lens handoff, Takeaways modal, and 2-level hints
-- `src/app/practice.tsx` — Practice Studio screen (**Echo**, **Moments**, **Recall**, **Listen**)
-- `src/app/camera.tsx` — Camera Lens screen (live instant translation, photo capture/library picker, interactive word overlays, offline samples)
-- `src/app/journal.tsx` — Searchable saved penpal letters and familiarity-tracked personal phrasebook
-- `src/app/settings.tsx` — Account & Cloud Sync, Gemini API key & models, comfort levels, and reading/voice/Lens toggles
+- `src/app/_layout.tsx` — Mobile-first 5-tab navigator (**Talk**, **Practice**, **Lens**, **Journal**, **Settings**) with dark-mode high-contrast penpal accents
+- `src/app/index.tsx` — Talk screen with `PenpalDropdown`, `LevelCheckModal`, 2-step `Echo 1st` mode, voice/text flow (`fluency`, `expressionNotes`, `nativeLanguage`), Moment banner, Lens handoff, Takeaways modal, and 2-level hints
+- `src/app/practice.tsx` — Practice Studio screen (**Echo**, **Cards**, **Moments**, **Recall**, **Listen**)
+- `src/app/camera.tsx` — Camera Lens screen (live instant translation, photo capture/library picker, interactive word overlays, 26 offline sample signs)
+- `src/app/journal.tsx` — Searchable saved penpal letters and familiarity-tracked personal phrasebook across all dialects
+- `src/app/settings.tsx` — Account & Cloud Sync, Gemini API key & models, Native/Explanation Language picker, active penpal level + 1-min Level Check-In + Swap Dialects manager, reading/voice/Echo-First/Lens toggles, AI-generated project disclosure, and hidden Back-Alley Bonus (`zh-LM`) Easter egg
+
+### Modular Language Registry (`src/languages/`)
+- `src/languages/types.ts` — Plug-and-play `LanguagePack`, `PenpalProfile`, `CameraSampleSign`, and `ClarificationTemplates` contracts
+- `src/languages/nativeLanguages.ts` — 9 selectable user `NativeLanguageCode` definitions
+- `src/languages/helpers.ts` — Shared pure-TS language pack helpers
+- `src/languages/registry.ts` — Central `LANGUAGE_PACKS` registry (`ALL_LANGUAGES`, `CORE_LANGUAGES`, `BONUS_LANGUAGES`, `getVisibleLanguages`, `getRubyLabel`, `getPenpalAccent`)
+- `src/languages/packs/{ja,fr,zh-TW,zh-HEN,yue,ko,es,de,en-US,en-GB,en-CAJ,zh-CL,zh-LM}.ts` — 13 self-contained pure-TS language & dialect packs
 
 ### UI Components (`src/components/`)
-- `src/components/FuriganaText.tsx` — Interactive word-tap, Japanese Furigana, and Chinese/Henan Pinyin ruby renderer
-- `src/components/TurnCard.tsx` — User transcript, bridge pills, gentle recast, collapsible voice mouth-feel cue, and penpal reply cards
+- `src/components/PenpalAvatar.tsx` — Circular Ghibli-inspired penpal character portrait (`expo-image` + accent ring + monogram fallback)
+- `src/components/PenpalDropdown.tsx` — Compact 390px-safe family-grouped penpal selector & **Swap Dialects** manager
+- `src/components/LevelCheckModal.tsx` — 3-step 1-minute organic voice level check-in modal with Gemini & offline pace recommendation
+- `src/components/FlashcardsStudio.tsx` — Flip-card Vocab & Phrases deck + spoken **Conjugation Muscle** deck (`fr`, `es`, `de`)
+- `src/components/FuriganaText.tsx` — Interactive word-tap + Japanese Furigana, Chinese Pinyin, and Cantonese Jyutping (`粵拼`) ruby renderer
+- `src/components/TurnCard.tsx` — User transcript, 4-step Fluency/Vibe Meter, bridge pills, gentle recast, voice-only mouth-feel cue, and penpal replies with collapsible Concept/Idiom/Dialect/Slang/Accent Notes
 - `src/components/PushToTalkDock.tsx` — Dual push-to-talk / tap-to-talk microphone dock (`expo-audio` + `expo-haptics`) with hints toggle
 - `src/components/ReplySparksDrawer.tsx` — Collapsed 2-level progressive hint drawer (target-language clarification + spoken-inspiration reply ideas)
 - `src/components/MomentBanner.tsx` — Collapsible Everyday Moment scenario header and tap-to-hear Pocket Phrases in Talk
 - `src/components/LetterTakeawaysModal.tsx` — Modal collecting bridged words, natural recasts, and memorable phrases from a conversation
 - `src/components/EchoStudio.tsx` — Echo & Shadow voice practice with side-by-side playback and mouth-feel coaching (`PracticeCoachingCard`)
-- `src/components/MomentsGrid.tsx` — Everyday Moments roleplay cards across all 4 penpals
+- `src/components/MomentsGrid.tsx` — Everyday Moments roleplay cards across all 13 penpals
 - `src/components/RecallDeck.tsx` — Gentle Recall (*Say It Your Way*) deck with spoken evaluation and soft familiarity pills
 - `src/components/ListenCatchCard.tsx` — Ear-first Listen & Catch comprehension cards
 - `src/components/CameraWordOverlay.tsx` — Live translation pills and frozen captured/sample tap-to-select word overlays
-- `src/components/WordInspectorCard.tsx` — Tapped word inspector with Furigana/Pinyin, audio, save to phrasebook, and *"Ask [Penpal]"* handoff
+- `src/components/WordInspectorCard.tsx` — Tapped word inspector with Furigana/Pinyin/Jyutping, audio, save to phrasebook, and *"Ask [Penpal]"* handoff
 - `src/components/SampleSignCanvas.tsx` — Offline tactile sign/menu canvas aligned to `0..1000` word boxes
 
-### Core Engine, Data, Context & Tests
-- `src/types/penpal.ts` — Shared TypeScript types across Talk, Practice, Camera Lens, Journal, and Sync
-- `src/constants/penpals.ts` — Penpal personas, starter greetings, defaults, and sample conversations
-- `src/constants/practiceData.ts` — 16 Everyday Moments, curated Echo phrases, clarification hint builders, and offline coaching demos
-- `src/constants/cameraSamples.ts` — 8 offline 4-language Camera Lens sample signs with aligned bounding boxes
+### Core Engine, Assets, Context & Tests
+- `src/types/penpal.ts` — Shared TypeScript types across Talk, Practice, Camera Lens, Journal, and Per-Dialect Sync
+- `src/constants/penpals.ts`, `src/constants/practiceData.ts`, & `src/constants/cameraSamples.ts` — Registry-derived penpals, 52 Moments, flashcards, conjugation decks, and 26 offline sample signs
+- `src/constants/penpalAvatars.ts` & `assets/images/penpals/*.jpg` — Static image map & 13 bundled `320×320` Ghibli-style penpal portraits
 - `src/constants/theme.ts` — Warm stationery design tokens (light & dark themes)
-- `src/context/AuthContext.tsx` & `src/context/PenpalContext.tsx` — Firebase Google Sign-In, local persistence, cross-tab handoffs, and automatic cloud sync
-- `src/hooks/use-theme.ts`, `src/hooks/use-color-scheme.ts`, & `src/hooks/use-color-scheme.web.ts` — Theme & color-scheme hooks
-- `src/services/gemini.ts` & `src/services/penpalPrompt.ts` — Talk multimodal audio/text turns, TTS synthesis, system prompts, and JSON parser
-- `src/services/geminiPractice.ts` & `src/services/practicePrompt.ts` — Practice mouth-feel coaching, Level 2 reply sparks, and letter takeaway extraction
-- `src/services/cameraTranslation.ts` — Gemini Vision camera translation schema, prompts, parser, and REST client
-- `src/services/audioFiles.ts`, `src/services/speech.ts`, & `src/services/storage.ts` — Local audio files, unified playback coordinator, and `AsyncStorage` helpers
-- `src/services/firebase.ts`, `src/services/firebaseSync.ts`, & `firestore.rules` — Optional Firebase Auth, bidirectional Firestore sync, and per-user security rules
-- `src/utils/audioWav.ts`, `src/utils/cameraGeometry.ts`, & `src/utils/syncMerge.ts` — Pure-TS base64/WAV wrapping, `0..1000` box projection & hit-testing, and cloud merge/sanitization utilities
-- `tests/ts-loader.mjs`, `tests/penpal.test.ts`, `tests/camera.test.ts`, & `tests/practice.test.ts` — Node 24 TypeScript test loader and unit test suites
+- `src/context/AuthContext.tsx` & `src/context/PenpalContext.tsx` — Firebase Google Sign-In, local persistence, dialect swapping, cross-tab handoffs, and per-dialect cloud sync
+- `src/services/gemini.ts`, `src/services/penpalPrompt.ts`, `src/services/geminiPractice.ts`, `src/services/practicePrompt.ts`, & `src/services/cameraTranslation.ts` — Multimodal Talk, Practice, Level Check-In, TTS, and Camera Lens Vision clients & pure-TS prompt engines
+- `src/services/audioFiles.ts`, `src/services/speech.ts`, `src/services/storage.ts`, `src/services/firebase.ts`, `src/services/firebaseSync.ts`, & `firestore.rules` — Local audio, unified playback, `AsyncStorage`, and per-dialect Cloud Firestore sync
+- `src/utils/audioWav.ts`, `src/utils/cameraGeometry.ts`, & `src/utils/syncMerge.ts` — Pure-TS base64/WAV wrapping, `0..1000` box projection & hit-testing, and non-regressing cloud merge utilities
+- `tests/ts-loader.mjs`, `tests/penpal.test.ts`, `tests/camera.test.ts`, `tests/practice.test.ts`, & `tests/pack-*.test.ts` — Node 24 TypeScript test loader and unit test suites (91 tests)
 
 ## AI-Generated Project & Runtime AI Disclosure
 
-This project — including its source code, architecture, UI design, and offline sample language content — is **AI-generated**, guided by human product direction and review (**Google Antigravity** / **Gemini**).
+This project — including its source code, architecture, UI design, character portraits, and offline sample language content — is **AI-generated**, guided by human product direction and review (**Google Antigravity** / **Gemini**).
 
 At runtime, Penpal uses the **Google Gemini API** for multimodal audio transcription, organic language recasts, fluency/vibe reflections, cultural/idiom notes, mouth-feel speech coaching, level check-ins, conversational replies, Camera Lens vision sign translation, and text-to-speech synthesis. Because both the project and its live conversational feedback are AI-generated, translations, readings, and dialect expressions may occasionally be imperfect — always verify critical translations independently.
