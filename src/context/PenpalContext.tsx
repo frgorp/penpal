@@ -55,6 +55,7 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+import { detectSystemNativeLanguage } from '@/utils/systemLocale';
 import {
   buildDialectProgressSummary,
   mergeCardFamiliarity,
@@ -176,7 +177,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const { user, firebaseConfigured } = useAuth();
 
   const [hydrated, setHydrated] = useState(false);
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<AppSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    nativeLanguage: detectSystemNativeLanguage(),
+  }));
   const [conversations, setConversations] = useState<PenpalConversation[]>(() =>
     ALL_LANGUAGES.map((lang) => createStarterConversation(lang)),
   );

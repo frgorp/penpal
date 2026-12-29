@@ -96,3 +96,81 @@ export function getNativeLanguageOption(
 export function getNativeLanguagePromptName(code: NativeLanguageCode = 'en'): string {
   return getNativeLanguageOption(code).promptName;
 }
+
+/**
+ * Maps a single BCP-47 or Android/Java locale tag (e.g. "zh_TW", "zh_TW_#Hant",
+ * "zh-Hans-CN", "ja-JP", "fr_CA", "yue-HK") to a supported NativeLanguageCode.
+ * Returns null if the locale is not one of Penpal's supported UI/native languages.
+ */
+export function inferNativeLanguageFromLocale(
+  localeTag?: string | null,
+): NativeLanguageCode | null {
+  if (!localeTag || typeof localeTag !== 'string') {
+    return null;
+  }
+
+  // Strip Android "#Script" prefix markers and normalize separators/casing
+  const cleaned = localeTag.trim().replace(/#/g, '').replace(/_/g, '-').toLowerCase();
+  if (!cleaned) {
+    return null;
+  }
+
+  const subtags = cleaned.split('-').filter(Boolean);
+  const primary = subtags[0];
+  if (!primary) {
+    return null;
+  }
+
+  if (primary === 'yue') {
+    return 'yue';
+  }
+
+  if (primary === 'zh') {
+    const hasTraditional = subtags.some(
+      (tag) => tag === 'hant' || tag === 'tw' || tag === 'hk' || tag === 'mo',
+    );
+    const hasSimplified = subtags.some(
+      (tag) => tag === 'hans' || tag === 'cn' || tag === 'sg',
+    );
+    if (hasTraditional && !hasSimplified) {
+      return 'zh-TW';
+    }
+    if (hasTraditional && subtags.includes('hant')) {
+      return 'zh-TW';
+    }
+    return 'zh-CN';
+  }
+
+  switch (primary) {
+    case 'en':
+      return 'en';
+    case 'ja':
+      return 'ja';
+    case 'fr':
+      return 'fr';
+    case 'ko':
+      return 'ko';
+    case 'es':
+      return 'es';
+    case 'de':
+      return 'de';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Resolves the best supported NativeLanguageCode from an ordered list of system locales,
+ * falling back to 'en' when none match.
+ */
+export function inferNativeLanguageFromLocales(
+  localeTags: readonly (string | null | undefined)[],
+): NativeLanguageCode {
+  for (const tag of localeTags) {
+    const match = inferNativeLanguageFromLocale(tag);
+    if (match) {
+      return match;
+    }
+  }
+  return 'en';
+}

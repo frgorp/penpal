@@ -12,6 +12,7 @@ import type {
   SavedPhrase,
   SyncableSettingField,
 } from '@/types/penpal';
+import { detectSystemNativeLanguage } from '@/utils/systemLocale';
 import {
   migrateChatModel,
   migrateTtsModel,
@@ -144,8 +145,11 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
     AsyncStorage.getItem(STORAGE_KEYS.cardFamiliarity),
   ]);
 
+  const inferredFirstLaunchLanguage = rawSettings ? DEFAULT_SETTINGS.nativeLanguage : detectSystemNativeLanguage();
+
   let settings: AppSettings = {
     ...DEFAULT_SETTINGS,
+    nativeLanguage: inferredFirstLaunchLanguage,
     enabledLanguages: [...DEFAULT_SETTINGS.enabledLanguages],
     levels: { ...DEFAULT_SETTINGS.levels },
   };
@@ -184,7 +188,7 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
             : DEFAULT_SETTINGS.unlockBonusLanguages,
         nativeLanguage: isValidNativeLanguageCode(parsed.nativeLanguage)
           ? parsed.nativeLanguage
-          : DEFAULT_SETTINGS.nativeLanguage,
+          : detectSystemNativeLanguage(),
         enabledLanguages: sanitizeEnabledLanguages(parsed.enabledLanguages),
         ...(levelCheckedAt ? { levelCheckedAt } : { levelCheckedAt: undefined }),
         ...(settingUpdatedAt ? { settingUpdatedAt } : { settingUpdatedAt: undefined }),
