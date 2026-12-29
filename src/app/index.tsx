@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -37,6 +38,7 @@ import {
   PENPALS,
   supportsRubyReadings,
 } from '@/constants/penpals';
+import { getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import {
   Fonts,
   getPaperCardShadow,
@@ -64,13 +66,17 @@ import { extractLetterTakeaways } from '@/services/practicePrompt';
 import {
   playAudioUri,
   reportSpeechError,
+  speakWithDeviceVoice,
   stopAllAudioPlayback,
 } from '@/services/speech';
 import type {
+  EchoCoachResponse,
+  EchoPracticeItem,
   GeminiTurnResponse,
   GentleRecast,
   LanguageCode,
   PendingTalkPrompt,
+  PracticeTarget,
   SoundSpotlight,
   TextSegment,
   TurnMessage,
@@ -155,6 +161,14 @@ export default function TalkScreen() {
   const [echoedMessageId, setEchoedMessageId] = useState<string | null>(null);
   const [echoReview, setEchoReview] = useState<EchoReviewState | null>(null);
   const [echoStep2Ready, setEchoStep2Ready] = useState(false);
+  const [activePracticeTarget, setActivePracticeTarget] = useState<{
+    target: PracticeTarget;
+    messageId: string;
+  } | null>(null);
+  const [practiceReview, setPracticeReview] = useState<EchoReviewState | null>(null);
+  const [practiceDoneNotice, setPracticeDoneNotice] = useState(false);
+  const [playingPracticeStripAudio, setPlayingPracticeStripAudio] = useState(false);
+  const [askHowToSayDraft, setAskHowToSayDraft] = useState<string | null>(null);
   const [pendingVoiceReview, setPendingVoiceReview] = useState<PendingVoiceReview | null>(null);
   const [focusedDrill, setFocusedDrill] = useState<FocusedDrillTarget | null>(null);
   const [focusedDrillAttempt, setFocusedDrillAttempt] = useState<FocusedDrillAttempt | null>(null);
@@ -202,6 +216,13 @@ export default function TalkScreen() {
       ? activeConversation.messages[activeConversation.messages.length - 1]
       : undefined;
   const latestPenpalMessage = lastMessage?.role === 'penpal' ? lastMessage : undefined;
+  const latestEchoTargetText =
+    latestPenpalMessage?.practiceTarget?.text ?? latestPenpalMessage?.text;
+  const latestEchoTargetSegments = latestPenpalMessage?.practiceTarget
+    ? latestPenpalMessage.practiceTarget.segments.length > 0
+      ? latestPenpalMessage.practiceTarget.segments
+      : fallbackSegmentText(latestPenpalMessage.practiceTarget.text, activeLanguage)
+    : latestPenpalMessage?.segments;
   const needsEchoStep =
     settings.echoBeforeReply &&
     Boolean(latestPenpalMessage) &&
@@ -213,7 +234,9 @@ export default function TalkScreen() {
         isRecording,
         isProcessing,
         isPlayingAudio:
-          playingEchoAudio === 'prompt-normal' || playingEchoAudio === 'prompt-slow',
+          playingEchoAudio === 'prompt-normal' ||
+          playingEchoAudio === 'prompt-slow' ||
+          playingPracticeStripAudio,
         hintsOpen: sparksOpen,
         spottedWord: Boolean(pendingTalkPrompt && pendingTalkPrompt.language === activeLanguage),
         messageMood: latestPenpalMessage?.mood,
@@ -225,6 +248,7 @@ export default function TalkScreen() {
       latestPenpalMessage?.mood,
       pendingTalkPrompt,
       playingEchoAudio,
+      playingPracticeStripAudio,
       sparksOpen,
     ],
   );
@@ -261,6 +285,11 @@ export default function TalkScreen() {
     setEchoedMessageId(null);
     setEchoReview(null);
     setEchoStep2Ready(false);
+    setActivePracticeTarget(null);
+    setPracticeReview(null);
+    setPracticeDoneNotice(false);
+    setPlayingPracticeStripAudio(false);
+    setAskHowToSayDraft(null);
     setPendingVoiceReview(null);
     setFocusedDrill(null);
     setFocusedDrillAttempt(null);
@@ -417,10 +446,117 @@ export default function TalkScreen() {
     return savedAudioUri;
   };
 
+  const buildEchoReviewFromCoach = (
+    targetMessageId: string,
+    coach: EchoCoachResponse,
+    userAudioUri: string,
+  ): EchoReviewState => {
+    const heardText = coach.heardText || undefined;
+    const heardSegments = coach.heardText ? coach.heardSegments : undefined;
+    const feedback = coach.warmFeedback?.trim() || ui.talk.echoRecordedFallback;
+    const naturalVariant = coach.naturalVariant;
+    let mouthTip: string | undefined;
+    let spotlightWord: string | undefined;
+    let pronunciationCue: SoundSpotlight | undefined;
+    let soundSpotlights: SoundSpotlight[] | undefined;
+
+    const spotlights = coach.soundSpotlights ?? [];
+    if (spotlights.length > 0) {
+      soundSpotlights = spotlights;
+      const [primary, ...extraSpotlights] = spotlights;
+      const extraCueLines = extraSpotlights.map((spot) => {
+        const label = spot.soundLabel
+          ? `${spot.soundLabel} (${spot.targetWord})`
+          : spot.targetWord;
+        const heardPart = spot.whatWasHeard ? `${spot.whatWasHeard} ` : '';
+        return `${fmt(ui.talk.alsoWatch, { label })}: ${heardPart}${spot.mouthFeelCue}`;
+      });
+      const rhythmLine =
+        coach.rhythmTip && !primary.mouthFeelCue.includes(coach.rhythmTip)
+          ? coach.rhythmTip
+          : undefined;
+      const fullMouthFeelCue = [primary.mouthFeelCue, ...extraCueLines, rhythmLine]
+        .filter(Boolean)
+        .join('\n\n');
+      pronunciationCue = {
+        targetWord: primary.targetWord,
+        soundLabel: primary.soundLabel,
+        whatWasHeard: primary.whatWasHeard,
+        mouthFeelCue: fullMouthFeelCue,
+      };
+      spotlightWord = primary.targetWord;
+      mouthTip = fullMouthFeelCue;
+    } else if (coach.rhythmTip) {
+      mouthTip = coach.rhythmTip;
+    }
+
+    return {
+      targetMessageId,
+      heardText,
+      heardSegments,
+      feedback,
+      mouthTip,
+      spotlightWord,
+      pronunciationCue,
+      soundSpotlights,
+      naturalVariant,
+      userAudioUri,
+    };
+  };
+
+  const handlePlayPracticeStripPhrase = async (text: string) => {
+    if (playingPracticeStripAudio) {
+      await stopAllAudioPlayback();
+      setPlayingPracticeStripAudio(false);
+      return;
+    }
+    setPlayingEchoAudio('none');
+    setPlayingPracticeStripAudio(true);
+    try {
+      await speakWithDeviceVoice(text, activeLanguage, {
+        rate: 0.9,
+        onFinish: () => setPlayingPracticeStripAudio(false),
+      });
+    } catch {
+      setPlayingPracticeStripAudio(false);
+    }
+  };
+
+  const handleStartPracticeTarget = (target: PracticeTarget, messageId: string) => {
+    void stopAllAudioPlayback();
+    setPlayingEchoAudio('none');
+    setPlayingPracticeStripAudio(false);
+    setSparksOpen(false);
+    setAskHowToSayDraft(null);
+    setPendingVoiceReview(null);
+    setEchoReview(null);
+    setEchoStep2Ready(false);
+    setFocusedDrill(null);
+    setFocusedDrillAttempt(null);
+    setPracticeReview(null);
+    setPracticeDoneNotice(false);
+    setActivePracticeTarget({ target, messageId });
+  };
+
+  const handleSkipPracticeTarget = () => {
+    void stopAllAudioPlayback();
+    setPlayingPracticeStripAudio(false);
+    if (latestPenpalMessage && activePracticeTarget?.messageId === latestPenpalMessage.id) {
+      setEchoedMessageId(latestPenpalMessage.id);
+    }
+    setActivePracticeTarget(null);
+    setPracticeReview(null);
+    setFocusedDrill(null);
+    setFocusedDrillAttempt(null);
+  };
+
   const handleAudioRecorded = async ({ uri, durationMs }: { uri: string; durationMs: number }) => {
     setErrorBanner(null);
     setSparksOpen(false);
     setPlayingEchoAudio('none');
+    setPlayingPracticeStripAudio(false);
+    setPracticeDoneNotice(false);
+    setAskHowToSayDraft(null);
 
     const conversationId = activeConversation.id;
     const language = activeLanguage;
@@ -510,31 +646,24 @@ export default function TalkScreen() {
       return;
     }
 
-    // Echo-First Step 1: shadow the penpal's latest line aloud, then show immediate feedback
-    // so the learner can retry as many times as they want before advancing to Step 2.
-    if (needsEchoStep && latestPenpalMessage) {
-      const targetMessage = latestPenpalMessage;
-      setEchoReview(null);
+    // Focused single-phrase guided repeat practice (works even when Echo 1st is OFF,
+    // and evaluates ONLY against the taught phrase ZZZ — never the wrapper reply!).
+    if (activePracticeTarget) {
+      const { target, messageId } = activePracticeTarget;
+      setPracticeReview(null);
       setIsProcessing(true);
       setStatusMessage(
         hasApiKey
-          ? fmt(ui.talk.echoListeningStatus, { name: penpal.name })
-          : ui.talk.savingEchoClip,
+          ? fmt(ui.talk.drillListeningStatus, { name: penpal.name, text: target.text })
+          : ui.talk.savingPracticeClip,
       );
 
       try {
-        const persistedUserUri = await persistUserRecording(uri, `echo_${turnStamp}`).catch(
+        const persistedUserUri = await persistUserRecording(uri, `practice_${turnStamp}`).catch(
           () => uri,
         );
 
-        let feedback = ui.talk.echoSavedNoKey;
-        let mouthTip: string | undefined;
-        let spotlightWord: string | undefined;
-        let pronunciationCue: SoundSpotlight | undefined;
-        let soundSpotlights: SoundSpotlight[] | undefined;
-        let naturalVariant: GentleRecast | undefined;
-        let heardText: string | undefined;
-        let heardSegments: TextSegment[] | undefined;
+        let nextReview: EchoReviewState;
 
         if (hasApiKey) {
           try {
@@ -543,71 +672,125 @@ export default function TalkScreen() {
               apiKey: settings.geminiApiKey,
               model: settings.chatModel,
               language,
-              targetText: targetMessage.text,
-              targetMeaning: targetMessage.meaning ?? '',
+              targetText: target.text,
+              targetMeaning: target.meaning,
               mode: 'echo',
               audioBase64: encoded.base64,
               audioMimeType: encoded.mimeType,
               nativeLanguage: settings.nativeLanguage,
             });
-            if (coach.heardText) {
-              heardText = coach.heardText;
-              heardSegments = coach.heardSegments;
-            }
-            feedback = coach.warmFeedback?.trim() || ui.talk.echoRecordedFallback;
-            naturalVariant = coach.naturalVariant;
-
-            const spotlights = coach.soundSpotlights ?? [];
-            if (spotlights.length > 0) {
-              soundSpotlights = spotlights;
-              const [primary, ...extraSpotlights] = spotlights;
-              const extraCueLines = extraSpotlights.map((spot) => {
-                const label = spot.soundLabel
-                  ? `${spot.soundLabel} (${spot.targetWord})`
-                  : spot.targetWord;
-                const heardPart = spot.whatWasHeard ? `${spot.whatWasHeard} ` : '';
-                return `${fmt(ui.talk.alsoWatch, { label })}: ${heardPart}${spot.mouthFeelCue}`;
-              });
-              const rhythmLine =
-                coach.rhythmTip && !primary.mouthFeelCue.includes(coach.rhythmTip)
-                  ? coach.rhythmTip
-                  : undefined;
-              const fullMouthFeelCue = [primary.mouthFeelCue, ...extraCueLines, rhythmLine]
-                .filter(Boolean)
-                .join('\n\n');
-              pronunciationCue = {
-                targetWord: primary.targetWord,
-                soundLabel: primary.soundLabel,
-                whatWasHeard: primary.whatWasHeard,
-                mouthFeelCue: fullMouthFeelCue,
-              };
-              spotlightWord = primary.targetWord;
-              mouthTip = fullMouthFeelCue;
-            } else if (coach.rhythmTip) {
-              mouthTip = coach.rhythmTip;
-            }
+            nextReview = buildEchoReviewFromCoach(messageId, coach, persistedUserUri);
           } catch (err) {
             const reason =
               err instanceof Error && err.message.trim()
                 ? err.message.trim()
                 : ui.talk.echoAnalysisFallbackReason;
-            feedback = fmt(ui.talk.echoAnalysisError, { reason });
+            nextReview = {
+              targetMessageId: messageId,
+              feedback: fmt(ui.talk.echoAnalysisError, { reason }),
+              userAudioUri: persistedUserUri,
+            };
           }
+        } else {
+          const demoItem: EchoPracticeItem = {
+            id: `practice_${messageId}`,
+            language,
+            text: target.text,
+            segments:
+              target.segments.length > 0
+                ? target.segments
+                : fallbackSegmentText(target.text, language),
+            meaning: target.meaning,
+            contextHint: target.tip ?? '',
+            source: 'curated',
+          };
+          const demoCoach = getOfflineEchoDemoCoach(demoItem);
+          nextReview = buildEchoReviewFromCoach(messageId, demoCoach, persistedUserUri);
         }
 
         if (activeConversationIdRef.current === conversationId) {
-          setEchoReview({
-            targetMessageId: targetMessage.id,
-            heardText,
-            heardSegments,
-            feedback,
-            mouthTip,
-            spotlightWord,
-            pronunciationCue,
-            soundSpotlights,
-            naturalVariant,
-            userAudioUri: persistedUserUri,
-          });
+          setPracticeReview(nextReview);
+        }
+      } finally {
+        setIsProcessing(false);
+        setStatusMessage(null);
+      }
+      return;
+    }
+
+    // Echo-First Step 1: shadow the penpal's latest line (or ONLY its practiceTarget when present)
+    // aloud, then show immediate feedback so the learner can retry before advancing to Step 2.
+    if (needsEchoStep && latestPenpalMessage) {
+      const targetMessage = latestPenpalMessage;
+      const echoTarget = targetMessage.practiceTarget;
+      const targetTextForEcho = echoTarget?.text ?? targetMessage.text;
+      const targetMeaningForEcho = echoTarget?.meaning ?? targetMessage.meaning ?? '';
+      setEchoReview(null);
+      setIsProcessing(true);
+      setStatusMessage(
+        hasApiKey
+          ? echoTarget
+            ? fmt(ui.talk.drillListeningStatus, { name: penpal.name, text: echoTarget.text })
+            : fmt(ui.talk.echoListeningStatus, { name: penpal.name })
+          : ui.talk.savingEchoClip,
+      );
+
+      try {
+        const persistedUserUri = await persistUserRecording(uri, `echo_${turnStamp}`).catch(
+          () => uri,
+        );
+
+        let nextReview: EchoReviewState = {
+          targetMessageId: targetMessage.id,
+          feedback: ui.talk.echoSavedNoKey,
+          userAudioUri: persistedUserUri,
+        };
+
+        if (hasApiKey) {
+          try {
+            const encoded = await readAudioUriAsBase64(uri);
+            const coach = await evaluateSpokenPracticeWithGemini({
+              apiKey: settings.geminiApiKey,
+              model: settings.chatModel,
+              language,
+              targetText: targetTextForEcho,
+              targetMeaning: targetMeaningForEcho,
+              mode: 'echo',
+              audioBase64: encoded.base64,
+              audioMimeType: encoded.mimeType,
+              nativeLanguage: settings.nativeLanguage,
+            });
+            nextReview = buildEchoReviewFromCoach(targetMessage.id, coach, persistedUserUri);
+          } catch (err) {
+            const reason =
+              err instanceof Error && err.message.trim()
+                ? err.message.trim()
+                : ui.talk.echoAnalysisFallbackReason;
+            nextReview = {
+              targetMessageId: targetMessage.id,
+              feedback: fmt(ui.talk.echoAnalysisError, { reason }),
+              userAudioUri: persistedUserUri,
+            };
+          }
+        } else if (echoTarget) {
+          const demoItem: EchoPracticeItem = {
+            id: `echo_${targetMessage.id}`,
+            language,
+            text: echoTarget.text,
+            segments:
+              echoTarget.segments.length > 0
+                ? echoTarget.segments
+                : fallbackSegmentText(echoTarget.text, language),
+            meaning: echoTarget.meaning,
+            contextHint: echoTarget.tip ?? '',
+            source: 'curated',
+          };
+          const demoCoach = getOfflineEchoDemoCoach(demoItem);
+          nextReview = buildEchoReviewFromCoach(targetMessage.id, demoCoach, persistedUserUri);
+        }
+
+        if (activeConversationIdRef.current === conversationId) {
+          setEchoReview(nextReview);
         }
       } finally {
         setIsProcessing(false);
@@ -719,6 +902,7 @@ export default function TalkScreen() {
         meaning: review.geminiResult.penpalReplyMeaning,
         keyPhrases: review.geminiResult.keyPhrases,
         expressionNotes: review.geminiResult.expressionNotes,
+        practiceTarget: review.geminiResult.practiceTarget,
         mood: review.geminiResult.penpalMood,
         audioUri: penpalAudioUri,
       };
@@ -739,6 +923,18 @@ export default function TalkScreen() {
       setFocusedDrillAttempt(null);
       setEchoStep2Ready(false);
       setEchoReview(null);
+      if (penpalTurn.practiceTarget && activeConversationIdRef.current === review.conversationId) {
+        setActivePracticeTarget({
+          target: penpalTurn.practiceTarget,
+          messageId: penpalTurnId,
+        });
+        setPracticeReview(null);
+        setPracticeDoneNotice(false);
+      } else {
+        setActivePracticeTarget(null);
+        setPracticeReview(null);
+        setPracticeDoneNotice(false);
+      }
       if (
         review.capturedPendingPrompt &&
         pendingTalkPromptRef.current === review.capturedPendingPrompt
@@ -760,8 +956,13 @@ export default function TalkScreen() {
     setErrorBanner(null);
     setSparksOpen(false);
     setPlayingEchoAudio('none');
+    setPlayingPracticeStripAudio(false);
     setEchoReview(null);
     setEchoStep2Ready(false);
+    setActivePracticeTarget(null);
+    setPracticeReview(null);
+    setPracticeDoneNotice(false);
+    setAskHowToSayDraft(null);
     setPendingVoiceReview(null);
     setFocusedDrill(null);
     setFocusedDrillAttempt(null);
@@ -828,12 +1029,21 @@ export default function TalkScreen() {
         meaning: geminiResult.penpalReplyMeaning,
         keyPhrases: geminiResult.keyPhrases,
         expressionNotes: geminiResult.expressionNotes,
+        practiceTarget: geminiResult.practiceTarget,
         mood: geminiResult.penpalMood,
         audioUri: penpalAudioUri,
       };
 
       appendExchange(conversationId, userTurn, penpalTurn, geminiResult.letterTitle);
       recordLearnerTurnMemory(language, undefined, geminiResult.mixedLanguageBridges);
+      if (penpalTurn.practiceTarget && activeConversationIdRef.current === conversationId) {
+        setActivePracticeTarget({
+          target: penpalTurn.practiceTarget,
+          messageId: penpalTurnId,
+        });
+        setPracticeReview(null);
+        setPracticeDoneNotice(false);
+      }
       if (capturedPendingPrompt && pendingTalkPromptRef.current === capturedPendingPrompt) {
         setPendingTalkPrompt(null);
       }
@@ -1441,6 +1651,8 @@ export default function TalkScreen() {
                       showFurigana={settings.showFurigana}
                       showMeaningByDefault={settings.showMeaningByDefault}
                       showPronunciationTips={settings.showPronunciationTips}
+                      activePracticeMessageId={activePracticeTarget?.messageId ?? null}
+                      onPracticeTarget={handleStartPracticeTarget}
                       isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
                       onToggleSavePhrase={(phrase) =>
                         toggleSavedPhrase({
@@ -1524,10 +1736,20 @@ export default function TalkScreen() {
             chatModel={settings.chatModel}
             showFurigana={settings.showFurigana}
             showMeaningByDefault={settings.showMeaningByDefault}
+            onInsertPrompt={(starter) => {
+              void stopAllAudioPlayback();
+              setPlayingEchoAudio('none');
+              setPlayingPracticeStripAudio(false);
+              setSparksOpen(false);
+              setActivePracticeTarget(null);
+              setPracticeReview(null);
+              setPracticeDoneNotice(false);
+              setAskHowToSayDraft(starter);
+            }}
             onClose={() => setSparksOpen(false)}
           />
 
-          {/* Immediate Feedback & Retry Card for Echo or Spoken Response */}
+          {/* Immediate Feedback & Retry Card for Echo, Practice Phrase, or Spoken Response */}
           {pendingVoiceReview ? (
             <VoiceFeedbackCard
               mode="response"
@@ -1558,12 +1780,208 @@ export default function TalkScreen() {
               }}
               onContinue={() => void handleCommitPendingVoiceReview()}
             />
+          ) : activePracticeTarget && practiceReview ? (
+            <VoiceFeedbackCard
+              mode="echo"
+              language={activeLanguage}
+              showFurigana={settings.showFurigana}
+              echoTargetText={activePracticeTarget.target.text}
+              heardText={practiceReview.heardText}
+              heardSegments={practiceReview.heardSegments}
+              warmFeedback={practiceReview.feedback}
+              recast={practiceReview.naturalVariant}
+              pronunciationCue={practiceReview.pronunciationCue}
+              mouthTip={practiceReview.mouthTip}
+              spotlightWord={practiceReview.spotlightWord}
+              userAudioUri={practiceReview.userAudioUri}
+              focusedDrill={focusedDrill}
+              focusedDrillAttempt={focusedDrillAttempt}
+              onStartFocusedDrill={(target) => {
+                setFocusedDrill(target);
+                setFocusedDrillAttempt(null);
+              }}
+              onExitFocusedDrill={() => {
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
+              }}
+              onRetry={() => {
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
+                setPracticeReview(null);
+              }}
+              onContinue={() => {
+                if (
+                  latestPenpalMessage &&
+                  activePracticeTarget.messageId === latestPenpalMessage.id
+                ) {
+                  setEchoedMessageId(latestPenpalMessage.id);
+                }
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
+                setPracticeReview(null);
+                setActivePracticeTarget(null);
+                setPracticeDoneNotice(true);
+              }}
+            />
+          ) : activePracticeTarget ? (
+            <Animated.View
+              entering={DRAWER_ENTERING}
+              style={[
+                styles.echoStrip,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderTopColor: `${accent}38`,
+                },
+              ]}>
+              <View style={styles.echoStripHeader}>
+                <View style={[styles.echoStepBadge, { backgroundColor: softAccentBg }]}>
+                  <Ionicons name="mic-outline" size={12} color={accent} />
+                  <Text style={[styles.echoStepBadgeText, { color: accent }]} numberOfLines={1}>
+                    {fmt(ui.talk.repeatAfterPenpal, { name: penpal.name })}
+                  </Text>
+                </View>
+
+                <TactilePressable
+                  pressedScale={0.95}
+                  haptic="selection"
+                  onPress={handleSkipPracticeTarget}
+                  hitSlop={6}
+                  style={[styles.echoSkipBtn, { backgroundColor: colors.backgroundElement }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.talk.skipPracticePhrase}>
+                  <Text style={[styles.echoSkipText, { color: colors.textSecondary }]}>
+                    {ui.talk.skipPracticePhrase}
+                  </Text>
+                </TactilePressable>
+              </View>
+
+              <View style={styles.practiceStripBody}>
+                <View style={styles.practiceStripPhraseWrap}>
+                  <FuriganaText
+                    segments={
+                      activePracticeTarget.target.segments.length > 0
+                        ? activePracticeTarget.target.segments
+                        : fallbackSegmentText(activePracticeTarget.target.text, activeLanguage)
+                    }
+                    language={activeLanguage}
+                    showFurigana={settings.showFurigana}
+                    fontSize={16}
+                    accentColor={accent}
+                  />
+                </View>
+
+                <TactilePressable
+                  pressedScale={0.94}
+                  haptic="selection"
+                  onPress={() =>
+                    void handlePlayPracticeStripPhrase(activePracticeTarget.target.text)
+                  }
+                  style={[
+                    styles.practiceStripListenBtn,
+                    {
+                      backgroundColor: playingPracticeStripAudio ? accent : softAccentBg,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    playingPracticeStripAudio
+                      ? ui.common.stop
+                      : `${ui.common.listen} ${activePracticeTarget.target.text}`
+                  }>
+                  <Ionicons
+                    name={playingPracticeStripAudio ? 'stop' : 'volume-high'}
+                    size={14}
+                    color={playingPracticeStripAudio ? onAccentText : accent}
+                  />
+                </TactilePressable>
+              </View>
+            </Animated.View>
+          ) : askHowToSayDraft !== null ? (
+            <Animated.View
+              entering={DRAWER_ENTERING}
+              style={[
+                styles.echoStrip,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderTopColor: `${accent}38`,
+                },
+              ]}>
+              <View style={styles.echoStripHeader}>
+                <View style={[styles.echoStepBadge, { backgroundColor: softAccentBg }]}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={12} color={accent} />
+                  <Text style={[styles.echoStepBadgeText, { color: accent }]} numberOfLines={1}>
+                    {ui.sparks.askHowToSayLabel}
+                  </Text>
+                </View>
+
+                <TactilePressable
+                  pressedScale={0.94}
+                  onPress={() => setAskHowToSayDraft(null)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.common.close}>
+                  <Ionicons name="close" size={16} color={colors.textSecondary} />
+                </TactilePressable>
+              </View>
+
+              <View style={styles.askDraftRow}>
+                <TextInput
+                  value={askHowToSayDraft}
+                  onChangeText={setAskHowToSayDraft}
+                  autoFocus
+                  editable={!isProcessing}
+                  placeholder={ui.talk.typeMessagePlaceholder}
+                  placeholderTextColor={colors.textMuted}
+                  returnKeyType="send"
+                  onSubmitEditing={() => {
+                    const cleaned = askHowToSayDraft.trim();
+                    if (!cleaned || isProcessing) return;
+                    setAskHowToSayDraft(null);
+                    void handleSendText(cleaned);
+                  }}
+                  style={[
+                    styles.askDraftInput,
+                    {
+                      backgroundColor: colors.backgroundElement,
+                      color: colors.text,
+                    },
+                  ]}
+                />
+                <TactilePressable
+                  pressedScale={0.94}
+                  haptic="selection"
+                  onPress={() => {
+                    const cleaned = askHowToSayDraft.trim();
+                    if (!cleaned || isProcessing) return;
+                    setAskHowToSayDraft(null);
+                    void handleSendText(cleaned);
+                  }}
+                  disabled={!askHowToSayDraft.trim() || isProcessing}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.common.send}
+                  style={[
+                    styles.askDraftSendBtn,
+                    {
+                      backgroundColor:
+                        askHowToSayDraft.trim() && !isProcessing
+                          ? accent
+                          : colors.backgroundSelected,
+                    },
+                  ]}>
+                  <Ionicons
+                    name="arrow-up"
+                    size={16}
+                    color={askHowToSayDraft.trim() && !isProcessing ? onAccentText : '#FFFFFF'}
+                  />
+                </TactilePressable>
+              </View>
+            </Animated.View>
           ) : echoReview && needsEchoStep ? (
             <VoiceFeedbackCard
               mode="echo"
               language={activeLanguage}
               showFurigana={settings.showFurigana}
-              echoTargetText={latestPenpalMessage?.text}
+              echoTargetText={latestEchoTargetText}
               heardText={echoReview.heardText}
               heardSegments={echoReview.heardSegments}
               warmFeedback={echoReview.feedback}
@@ -1609,7 +2027,9 @@ export default function TalkScreen() {
                 <View style={[styles.echoStepBadge, { backgroundColor: softAccentBg }]}>
                   <Ionicons name="repeat-outline" size={12} color={accent} />
                   <Text style={[styles.echoStepBadgeText, { color: accent }]} numberOfLines={1}>
-                    {fmt(ui.talk.step1EchoLine, { name: penpal.name })}
+                    {latestPenpalMessage.practiceTarget
+                      ? fmt(ui.talk.repeatAfterPenpal, { name: penpal.name })
+                      : fmt(ui.talk.step1EchoLine, { name: penpal.name })}
                   </Text>
                 </View>
 
@@ -1618,6 +2038,7 @@ export default function TalkScreen() {
                   onPress={() => {
                     void stopAllAudioPlayback();
                     setPlayingEchoAudio('none');
+                    setPlayingPracticeStripAudio(false);
                     setEchoedMessageId(latestPenpalMessage.id);
                     setEchoReview(null);
                     setEchoStep2Ready(true);
@@ -1625,10 +2046,85 @@ export default function TalkScreen() {
                   hitSlop={6}
                   style={[styles.echoSkipBtn, { backgroundColor: colors.backgroundElement }]}
                   accessibilityRole="button"
-                  accessibilityLabel={ui.talk.skipToReply}>
+                  accessibilityLabel={
+                    latestPenpalMessage.practiceTarget
+                      ? ui.talk.skipPracticePhrase
+                      : ui.talk.skipToReply
+                  }>
                   <Text style={[styles.echoSkipText, { color: colors.textSecondary }]}>
-                    {ui.talk.skipToReply}
+                    {latestPenpalMessage.practiceTarget
+                      ? ui.talk.skipPracticePhrase
+                      : ui.talk.skipToReply}
                   </Text>
+                </TactilePressable>
+              </View>
+
+              {latestPenpalMessage.practiceTarget && latestEchoTargetSegments ? (
+                <View style={styles.practiceStripBody}>
+                  <View style={styles.practiceStripPhraseWrap}>
+                    <FuriganaText
+                      segments={latestEchoTargetSegments}
+                      language={activeLanguage}
+                      showFurigana={settings.showFurigana}
+                      fontSize={16}
+                      accentColor={accent}
+                    />
+                  </View>
+
+                  <TactilePressable
+                    pressedScale={0.94}
+                    haptic="selection"
+                    onPress={() =>
+                      void handlePlayPracticeStripPhrase(latestPenpalMessage.practiceTarget!.text)
+                    }
+                    style={[
+                      styles.practiceStripListenBtn,
+                      {
+                        backgroundColor: playingPracticeStripAudio ? accent : softAccentBg,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      playingPracticeStripAudio
+                        ? ui.common.stop
+                        : `${ui.common.listen} ${latestPenpalMessage.practiceTarget.text}`
+                    }>
+                    <Ionicons
+                      name={playingPracticeStripAudio ? 'stop' : 'volume-high'}
+                      size={14}
+                      color={playingPracticeStripAudio ? onAccentText : accent}
+                    />
+                  </TactilePressable>
+                </View>
+              ) : null}
+            </Animated.View>
+          ) : practiceDoneNotice ? (
+            <Animated.View
+              entering={DRAWER_ENTERING}
+              style={[
+                styles.echoStrip,
+                {
+                  backgroundColor: colors.sageSoft,
+                  borderTopColor: `${colors.sage}40`,
+                },
+              ]}>
+              <View style={styles.echoStripHeader}>
+                <View style={styles.echoStep2TitleRow}>
+                  <Ionicons name="checkmark-circle" size={14} color={colors.sage} />
+                  <Text
+                    style={[styles.echoStep2Title, { color: colors.sage }]}
+                    numberOfLines={1}>
+                    {ui.talk.practicePhraseDone}
+                  </Text>
+                </View>
+
+                <TactilePressable
+                  pressedScale={0.94}
+                  onPress={() => setPracticeDoneNotice(false)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.common.close}>
+                  <Ionicons name="close" size={15} color={colors.sage} />
                 </TactilePressable>
               </View>
             </Animated.View>
@@ -1674,17 +2170,35 @@ export default function TalkScreen() {
                 ? fmt(ui.talk.micHintDrill, { text: focusedDrill.text })
                 : pendingVoiceReview
                   ? ui.talk.micHintRetryReply
-                  : echoReview && needsEchoStep
-                    ? ui.talk.micHintRetryEcho
-                    : needsEchoStep
-                      ? fmt(ui.talk.micHintEchoStep1, { name: penpal.name })
-                      : echoStep2Ready
-                        ? fmt(ui.talk.micHintEchoStep2, { name: penpal.name })
-                        : undefined
+                  : activePracticeTarget
+                    ? fmt(ui.talk.micHintPracticePhrase, {
+                        phrase: activePracticeTarget.target.text,
+                      })
+                    : echoReview && needsEchoStep
+                      ? ui.talk.micHintRetryEcho
+                      : needsEchoStep
+                        ? latestPenpalMessage?.practiceTarget
+                          ? fmt(ui.talk.micHintPracticePhrase, {
+                              phrase: latestPenpalMessage.practiceTarget.text,
+                            })
+                          : fmt(ui.talk.micHintEchoStep1, { name: penpal.name })
+                        : echoStep2Ready
+                          ? fmt(ui.talk.micHintEchoStep2, { name: penpal.name })
+                          : undefined
             }
             sparksOpen={sparksOpen}
-            onToggleSparks={() => setSparksOpen((prev) => !prev)}
-            onRecordingChange={setIsRecording}
+            onToggleSparks={() => {
+              setAskHowToSayDraft(null);
+              setSparksOpen((prev) => !prev);
+            }}
+            onRecordingChange={(recording) => {
+              setIsRecording(recording);
+              if (recording) {
+                setPlayingPracticeStripAudio(false);
+                setAskHowToSayDraft(null);
+                setPracticeDoneNotice(false);
+              }
+            }}
             onAudioRecorded={handleAudioRecorded}
             onSendText={handleSendText}
             onError={(msg) => setErrorBanner(msg)}
@@ -2208,5 +2722,43 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11,
     lineHeight: 16,
+  },
+  practiceStripBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  practiceStripPhraseWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  practiceStripListenBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  askDraftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  askDraftInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.md + 2,
+    fontSize: 14,
+  },
+  askDraftSendBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
 });

@@ -13,6 +13,7 @@ import type {
   LanguageCode,
   NativeLanguageCode,
   PenpalExpression,
+  PracticeTarget,
   ProficiencyLevel,
   SoundSpotlight,
   TextSegment,
@@ -548,6 +549,13 @@ ${rule3Section}
    - Return an empty array [] if your reply only used plain everyday basics.
 11. Penpal facial mood ("penpalMood"):
    - Pick the natural facial expression that fits your reply: "happy" (warm/friendly default), "surprised" (delighted/excited/impressed), "talking" (animated storytelling), or "confused" (playfully curious or asking the learner to repeat unclear audio).
+12. Warm, organic Guided Phrase Tutoring ("practiceTarget"):
+   - Whenever the learner asks how to say something (e.g., "I'm not sure how to say XYZ", "How do you say XYZ?", "Teach me a natural way to say..."), asks how to use a phrase or idiom, or gets stuck mid-sentence wanting the natural phrasing in ${languageName} (${pack.profile.city}):
+     - Stay warm and in-character as their supportive local friend/tutor (never stiff, clinical, or textbook-y!).
+     - Share the authentic phrasing in THIS specific dialect/accent (say, ZZZ) inside "penpalReplyText" and warmly invite them to try saying just ZZZ aloud (for example: "Ah! Here we'd say 「ZZZ」 — want to try saying 「ZZZ」?").
+     - Populate "practiceTarget" with ONLY the exact short target word or phrase ZZZ (typically 1–8 words / 2–16 CJK characters — NEVER the full "penpalReplyText" wrapper sentence like "Ah! This is how you say it..., can you repeat after me?"!), along with its natural "meaning" in ${nativeName} and an optional 1-line "tip" (concrete mouth-feel or dialect nuance in ${nativeName}).
+     - If the recent conversation history shows you just invited the learner to practice a phrase and they just tried saying it, warmly react to their attempt and flow naturally back into the conversation (only include a new "practiceTarget" if they ask to learn or drill another specific phrase).
+   - On normal conversational turns where the learner is NOT asking to be taught a phrase and you are NOT inviting them to repeat a specific expression aloud, set "practiceTarget" to null so everyday chat stays calm and uncluttered!
 
 ${segmentationTokenGuidance}
 
@@ -563,7 +571,11 @@ export function buildConversationHistoryContext(messages: TurnMessage[]): string
   return recent
     .map((m) => {
       const speaker = m.role === 'user' ? 'Learner' : 'Penpal';
-      return `${speaker}: ${m.text}`;
+      const practiceNote =
+        m.role === 'penpal' && m.practiceTarget?.text?.trim()
+          ? ` (invited learner to practice saying: "${m.practiceTarget.text.trim()}")`
+          : '';
+      return `${speaker}: ${m.text}${practiceNote}`;
     })
     .join('\n');
 }
@@ -683,6 +695,17 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
         required: ['expression', 'segments', 'kind', 'explanation'],
       },
     },
+    practiceTarget: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        text: { type: 'STRING' },
+        segments: SEGMENT_ARRAY_SCHEMA,
+        meaning: { type: 'STRING' },
+        tip: { type: 'STRING', nullable: true },
+      },
+      required: ['text', 'segments', 'meaning'],
+    },
     penpalMood: {
       type: 'STRING',
       nullable: true,
@@ -801,6 +824,16 @@ export const COMPACT_TURN_RESPONSE_SCHEMA = {
         },
         required: ['expression', 'kind', 'explanation'],
       },
+    },
+    practiceTarget: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        text: { type: 'STRING' },
+        meaning: { type: 'STRING' },
+        tip: { type: 'STRING', nullable: true },
+      },
+      required: ['text', 'meaning'],
     },
     penpalMood: {
       type: 'STRING',
@@ -1038,6 +1071,95 @@ export function parseExpressionNotes(
   return notes.length > 0 ? notes : undefined;
 }
 
+const CJK_SCRIPT_CHAR_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\u{20000}-\u{2a6df}]/u;
+const MULTI_SENTENCE_BREAK_REGEX =
+  /(?<!\b(?:Mr|Mrs|Ms|Dr|St))[.!?。！？]+\s*[\p{L}\p{N}「『“"'‘《〈]/u;
+const MULTI_CLAUSE_PUNCT_REGEX = /[,，、;；:：—–-]\s*\S/;
+const META_TUTORING_WRAPPER_REGEX =
+  /(?:\brepeat\s+after\b|\bhow\s+(?:you|we|to)\s+say\b|\btry\s+saying\b|\b(?:we['’]d|we\s+would|you['’]d|you\s+would|here\s+we)\s+say\b|\bwant\s+to\s+try\b|\bgive\s+it\s+a\s+try\b|跟着我|跟著我|跟住我|试着说|試著說|試下講|跟我[念唸读讀]|这么说|這麼說|咁樣講|[怎点點][么麼樣][说說讲講]|言ってみて|繰り返して|発音してみて|声に出して|って言う|と言います|\brépèt(?:e|er)\s+après\b|\bessaie\s+de\s+dire\b|\brepite\s+después\b|\bintenta\s+decir\b|\bsprich\s+mir\s+nach\b|\bprobier\s+mal\b|따라\s*해|말해\s*봐|말해\s*보세요)/i;
+
+function isMultiSentenceText(text: string): boolean {
+  if (MULTI_SENTENCE_BREAK_REGEX.test(text)) {
+    return true;
+  }
+  const terminalRuns = text.match(/[.!?。！？]+/g);
+  return (terminalRuns?.length ?? 0) >= 2;
+}
+
+function isLongWrapperCandidate(text: string): boolean {
+  return CJK_SCRIPT_CHAR_REGEX.test(text) ? text.length > 20 : text.length > 45;
+}
+
+export function parsePracticeTarget(
+  raw: unknown,
+  language: LanguageCode,
+  penpalReplyText: string,
+): PracticeTarget | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const candidate = raw as Record<string, unknown>;
+  const text = typeof candidate.text === 'string' ? candidate.text.trim() : '';
+  if (!text) {
+    return undefined;
+  }
+
+  const normalizedTarget = normalizeTextForDedupe(text);
+  const normalizedReply = normalizeTextForDedupe(penpalReplyText);
+  if (!normalizedTarget) {
+    return undefined;
+  }
+
+  // Wrapper-sentence safety guard: never force the learner to repeat a long multi-clause
+  // or meta-tutoring wrapper sentence instead of the focused target phrase.
+  const targetHasMultiSentence = isMultiSentenceText(text);
+  const targetHasMetaCue = META_TUTORING_WRAPPER_REGEX.test(text);
+  const targetIsLong = isLongWrapperCandidate(text);
+
+  if (normalizedTarget === normalizedReply) {
+    const replyHasMultiSentence = isMultiSentenceText(penpalReplyText);
+    const replyHasMetaCue = META_TUTORING_WRAPPER_REGEX.test(penpalReplyText);
+    const replyIsLong = isLongWrapperCandidate(penpalReplyText);
+    const replyHasMultiClause = MULTI_CLAUSE_PUNCT_REGEX.test(penpalReplyText);
+    const replyIsExcessivelyLong = CJK_SCRIPT_CHAR_REGEX.test(penpalReplyText)
+      ? penpalReplyText.length > 26
+      : penpalReplyText.length > 60;
+
+    if (
+      replyHasMultiSentence ||
+      replyHasMetaCue ||
+      (replyIsLong && replyHasMultiClause) ||
+      replyIsExcessivelyLong
+    ) {
+      return undefined;
+    }
+  } else if (
+    (targetIsLong && targetHasMetaCue) ||
+    (targetHasMultiSentence && targetHasMetaCue)
+  ) {
+    return undefined;
+  }
+
+  const meaning = typeof candidate.meaning === 'string' ? candidate.meaning.trim() : '';
+  const tip =
+    typeof candidate.tip === 'string' && candidate.tip.trim().length > 0
+      ? candidate.tip.trim()
+      : undefined;
+  const segments =
+    Array.isArray(candidate.segments) && candidate.segments.length > 0
+      ? normalizeSegments(candidate.segments, text, language)
+      : supportsRubyReadings(language)
+        ? fallbackSegmentText(text, language)
+        : wordTokenSegments(text);
+
+  return {
+    text,
+    segments,
+    meaning,
+    ...(tip ? { tip } : {}),
+  };
+}
+
 export function parseGeminiTurnResponse(
   rawText: string,
   language: LanguageCode,
@@ -1125,6 +1247,7 @@ export function parseGeminiTurnResponse(
     };
   }
   const expressionNotes = parseExpressionNotes(parsed.expressionNotes, language);
+  const practiceTarget = parsePracticeTarget(parsed.practiceTarget, language, penpalReplyText);
   const rawMood =
     typeof parsed.penpalMood === 'string' ? parsed.penpalMood.trim().toLowerCase() : '';
   const penpalMood: PenpalExpression | undefined = VALID_PENPAL_MOODS.has(
@@ -1151,6 +1274,7 @@ export function parseGeminiTurnResponse(
     pronunciationCue,
     fluency,
     expressionNotes,
+    ...(practiceTarget ? { practiceTarget } : {}),
     ...(penpalMood ? { penpalMood } : {}),
     letterTitle:
       typeof parsed.letterTitle === 'string' && parsed.letterTitle.trim().length > 0

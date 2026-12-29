@@ -109,6 +109,16 @@ export interface KeyPhrase {
   meaning: string;
 }
 
+export interface PracticeTarget {
+  /** ONLY the short target-language/dialect word or phrase to practice aloud (NEVER the penpal's wrapper sentence!). */
+  text: string;
+  segments: TextSegment[];
+  /** Meaning in settings.nativeLanguage. */
+  meaning: string;
+  /** Optional short physical mouth-feel or dialect usage cue in settings.nativeLanguage. */
+  tip?: string;
+}
+
 export interface SoundSpotlight {
   /** Specific word or sound focused on (e.g. "散歩", "boulangerie", "珍珠", "得劲"). */
   targetWord: string;
@@ -192,6 +202,8 @@ export interface TurnMessage {
   fluency?: FluencyAssessment;
   /** Cultural concepts, idioms, dialect words, slang, or accent notes surfaced on penpal replies. */
   expressionNotes?: ExpressionNote[];
+  /** Short target-language/dialect word or phrase the penpal explicitly invited the learner to try saying aloud. */
+  practiceTarget?: PracticeTarget;
   /** Optional expressive facial mood for the penpal avatar on this turn (gracefully falls back to happy/default). */
   mood?: PenpalExpression;
   /** Local file URI (native) or data/blob URL (web) for replaying user or penpal audio. */
@@ -303,6 +315,7 @@ export interface GeminiTurnResponse {
   pronunciationCue?: SoundSpotlight;
   fluency?: FluencyAssessment;
   expressionNotes?: ExpressionNote[];
+  practiceTarget?: PracticeTarget;
   penpalMood?: PenpalExpression;
   letterTitle?: string;
 }

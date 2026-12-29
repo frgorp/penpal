@@ -10,6 +10,7 @@ import { Fonts, getPaperCardShadow, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
+import { fallbackSegmentText } from '@/services/penpalPrompt';
 import {
   playAudioUri,
   speakWithDeviceVoice,
@@ -23,6 +24,7 @@ import type {
   KeyPhrase,
   LanguageCode,
   NativeLanguageCode,
+  PracticeTarget,
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
@@ -33,6 +35,8 @@ interface TurnCardProps {
   showFurigana: boolean;
   showMeaningByDefault: boolean;
   showPronunciationTips?: boolean;
+  activePracticeMessageId?: string | null;
+  onPracticeTarget?: (target: PracticeTarget, messageId: string) => void;
   isPhraseSaved: (text: string) => boolean;
   onToggleSavePhrase: (phrase: {
     text: string;
@@ -154,6 +158,8 @@ export function TurnCard({
   showFurigana,
   showMeaningByDefault,
   showPronunciationTips = true,
+  activePracticeMessageId = null,
+  onPracticeTarget,
   isPhraseSaved,
   onToggleSavePhrase,
 }: TurnCardProps) {
@@ -166,6 +172,9 @@ export function TurnCard({
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const [meaningVisible, setMeaningVisible] = useState(showMeaningByDefault);
   const [playingMode, setPlayingMode] = useState<'none' | 'normal' | 'slow'>('none');
+  const [playingPracticeMode, setPlayingPracticeMode] = useState<'none' | 'normal' | 'slow'>(
+    'none',
+  );
   const speechStatus = useSpeechStatus();
   const isGeneratingSpeech =
     speechStatus.phase === 'generating' || speechStatus.phase === 'designing_voice';
@@ -183,6 +192,12 @@ export function TurnCard({
         .map((note) => normalizePhraseForDedupe(note.expression))
         .filter(Boolean),
     );
+    const practiceNorm = message.practiceTarget?.text
+      ? normalizePhraseForDedupe(message.practiceTarget.text)
+      : '';
+    if (practiceNorm) {
+      noteExpressions.add(practiceNorm);
+    }
     const seen = new Set<string>();
     return message.keyPhrases.filter((phrase) => {
       const normalized = normalizePhraseForDedupe(phrase.text);
@@ -191,13 +206,15 @@ export function TurnCard({
       seen.add(normalized);
       return true;
     });
-  }, [message.expressionNotes, message.keyPhrases]);
+  }, [message.expressionNotes, message.keyPhrases, message.practiceTarget?.text]);
 
   useEffect(() => {
     setMeaningVisible(showMeaningByDefault);
   }, [showMeaningByDefault]);
 
   useEffect(() => {
+    setPlayingMode('none');
+    setPlayingPracticeMode('none');
     setPronunciationExpanded(false);
     setPlayingCueWord(false);
     setPlayingUpgrade(false);
@@ -214,6 +231,7 @@ export function TurnCard({
       return;
     }
 
+    setPlayingPracticeMode('none');
     setPlayingMode(requestedMode);
     const finish = () => setPlayingMode('none');
 
@@ -234,6 +252,30 @@ export function TurnCard({
         rate: slow ? 0.72 : 0.94,
         onFinish: finish,
       }).catch(finish);
+    }
+  };
+
+  const handlePlayPracticeTarget = async (slow = false) => {
+    if (!message.practiceTarget) return;
+    const requestedMode = slow ? 'slow' : 'normal';
+    if (playingPracticeMode === requestedMode) {
+      await stopAllAudioPlayback();
+      setPlayingPracticeMode('none');
+      return;
+    }
+
+    setPlayingMode('none');
+    setPlayingPracticeMode(requestedMode);
+    const finish = () =>
+      setPlayingPracticeMode((prev) => (prev === requestedMode ? 'none' : prev));
+
+    try {
+      await speakWithDeviceVoice(message.practiceTarget.text, language, {
+        rate: slow ? 0.75 : 0.94,
+        onFinish: finish,
+      });
+    } catch {
+      finish();
     }
   };
 
@@ -814,7 +856,11 @@ export function TurnCard({
             <PenpalAvatar
               language={language}
               size={40}
-              expression={playingMode !== 'none' ? 'talking' : (message.mood ?? 'happy')}
+              expression={
+                playingMode !== 'none' || playingPracticeMode !== 'none'
+                  ? 'talking'
+                  : (message.mood ?? 'happy')
+              }
             />
             <View style={styles.penpalIdentityText}>
               <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
@@ -932,6 +978,193 @@ export function TurnCard({
             ) : null}
           </View>
         ) : null}
+
+        {message.practiceTarget ? (() => {
+          const target = message.practiceTarget;
+          const targetSegments =
+            target.segments && target.segments.length > 0
+              ? target.segments
+              : fallbackSegmentText(target.text, language);
+          const targetSaved = isPhraseSaved(target.text);
+          const isActivePractice = activePracticeMessageId === message.id;
+          const showTargetMeaning = !isRedundantIntraLingualMeaning(
+            target.text,
+            target.meaning,
+            language,
+            settings.nativeLanguage,
+          );
+
+          return (
+            <View
+              style={[
+                styles.practiceTargetCard,
+                {
+                  backgroundColor: softAccentBg,
+                  borderLeftColor: accent,
+                },
+              ]}>
+              <View style={styles.practiceTargetHeader}>
+                <View style={styles.roleBadgeRow}>
+                  <Ionicons name="mic-outline" size={13} color={accent} />
+                  <Text style={[styles.practiceTargetEyebrow, { color: accent }]}>
+                    {ui.talk.trySayingLabel}
+                  </Text>
+                </View>
+
+                <TactilePressable
+                  pressedScale={0.94}
+                  haptic="selection"
+                  onPress={() =>
+                    onToggleSavePhrase({
+                      text: target.text,
+                      segments: targetSegments,
+                      meaning: target.meaning,
+                      note: target.tip,
+                      source: 'penpal',
+                    })
+                  }
+                  hitSlop={6}
+                  style={styles.iconActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    targetSaved ? ui.takeaways.saved : ui.takeaways.savePhrase
+                  }>
+                  <Ionicons
+                    name={targetSaved ? 'bookmark' : 'bookmark-outline'}
+                    size={16}
+                    color={accent}
+                  />
+                </TactilePressable>
+              </View>
+
+              <FuriganaText
+                segments={targetSegments}
+                language={language}
+                showFurigana={showFurigana}
+                fontSize={17}
+                accentColor={accent}
+              />
+
+              {showTargetMeaning ? (
+                <Text style={[styles.practiceTargetMeaning, { color: colors.textSecondary }]}>
+                  {target.meaning}
+                </Text>
+              ) : null}
+
+              {target.tip?.trim() ? (
+                <Text style={[styles.practiceTargetTip, { color: colors.textMuted }]}>
+                  {target.tip.trim()}
+                </Text>
+              ) : null}
+
+              <View style={styles.practiceTargetActions}>
+                <View style={styles.practiceTargetListenRow}>
+                  <TactilePressable
+                    pressedScale={0.95}
+                    haptic="selection"
+                    onPress={() => void handlePlayPracticeTarget(false)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      playingPracticeMode === 'normal'
+                        ? ui.common.stop
+                        : `${ui.common.listen} ${target.text}`
+                    }
+                    style={[
+                      styles.practiceListenPill,
+                      {
+                        backgroundColor:
+                          playingPracticeMode === 'normal' ? accent : colors.backgroundPaper,
+                      },
+                    ]}>
+                    {playingPracticeMode === 'normal' && isGeneratingSpeech ? (
+                      <ActivityIndicator size="small" color={onAccentText} />
+                    ) : (
+                      <Ionicons
+                        name={playingPracticeMode === 'normal' ? 'stop' : 'volume-high'}
+                        size={12}
+                        color={playingPracticeMode === 'normal' ? onAccentText : accent}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.practiceListenLabel,
+                        { color: playingPracticeMode === 'normal' ? onAccentText : accent },
+                      ]}>
+                      {playingPracticeMode === 'normal' ? ui.common.stop : ui.common.listen}
+                    </Text>
+                  </TactilePressable>
+
+                  <TactilePressable
+                    pressedScale={0.95}
+                    haptic="selection"
+                    onPress={() => void handlePlayPracticeTarget(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      playingPracticeMode === 'slow'
+                        ? ui.common.stop
+                        : `${ui.common.slow} 0.75× ${target.text}`
+                    }
+                    style={[
+                      styles.practiceListenPill,
+                      {
+                        backgroundColor:
+                          playingPracticeMode === 'slow' ? accent : colors.backgroundPaper,
+                      },
+                    ]}>
+                    {playingPracticeMode === 'slow' && isGeneratingSpeech ? (
+                      <ActivityIndicator size="small" color={onAccentText} />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.practiceListenLabel,
+                        {
+                          color:
+                            playingPracticeMode === 'slow'
+                              ? onAccentText
+                              : colors.textSecondary,
+                        },
+                      ]}>
+                      0.75×
+                    </Text>
+                  </TactilePressable>
+                </View>
+
+                {onPracticeTarget ? (
+                  <TactilePressable
+                    depth="chunky"
+                    haptic="light"
+                    onPress={() => {
+                      void stopAllAudioPlayback();
+                      setPlayingMode('none');
+                      setPlayingPracticeMode('none');
+                      onPracticeTarget(target, message.id);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActivePractice }}
+                    accessibilityLabel={`${ui.talk.trySayingCta}: ${target.text}`}
+                    style={[
+                      styles.practiceCtaButton,
+                      {
+                        backgroundColor: accent,
+                        opacity: isActivePractice ? 0.92 : 1,
+                      },
+                    ]}>
+                    <Ionicons
+                      name={isActivePractice ? 'radio-button-on' : 'mic'}
+                      size={13}
+                      color={onAccentText}
+                    />
+                    <Text
+                      style={[styles.practiceCtaLabel, { color: onAccentText }]}
+                      numberOfLines={1}>
+                      {ui.talk.trySayingCta}
+                    </Text>
+                  </TactilePressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })() : null}
 
         {message.expressionNotes && message.expressionNotes.length > 0 ? (
           <View style={[styles.expressionNotesSection, { borderTopColor: colors.border }]}>
@@ -1656,5 +1889,71 @@ const styles = StyleSheet.create({
   expressionEquivText: {
     fontSize: 13,
     fontWeight: '600',
+  },
+  practiceTargetCard: {
+    marginTop: Spacing.xs,
+    borderRadius: Radius.md,
+    borderLeftWidth: 3,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  practiceTargetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  practiceTargetEyebrow: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.25,
+    textTransform: 'uppercase',
+  },
+  practiceTargetMeaning: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  practiceTargetTip: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  practiceTargetActions: {
+    marginTop: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  practiceTargetListenRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  practiceListenPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  practiceListenLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  practiceCtaButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+  },
+  practiceCtaLabel: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

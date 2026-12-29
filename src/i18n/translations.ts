@@ -106,6 +106,12 @@ export interface UiTranslations {
     offlineCompactNote: string;
     phrasesToKeep: string;
     phraseToKeepSingle: string;
+    trySayingLabel: string;
+    trySayingCta: string;
+    repeatAfterPenpal: string;
+    micHintPracticePhrase: string;
+    practicePhraseDone: string;
+    skipPracticePhrase: string;
   };
   feedback: {
     echoBadge: string;
@@ -170,6 +176,9 @@ export interface UiTranslations {
     refresh: string;
     level2Subtitle: string;
     loadingSparks: string;
+    askHowToSayLabel: string;
+    askHowToSayPrompt: string;
+    askHowToSayStarter: string;
   };
   dock: {
     micPermissionError: string;
@@ -694,6 +703,12 @@ const EN: UiTranslations = {
     offlineCompactNote: 'Offline preview — add API key',
     phrasesToKeep: '{count} phrases to keep',
     phraseToKeepSingle: '1 phrase to keep',
+    trySayingLabel: 'Try saying',
+    trySayingCta: 'Say it aloud',
+    repeatAfterPenpal: 'Try saying this for {name}',
+    micHintPracticePhrase: 'Say just “{phrase}” aloud',
+    practicePhraseDone: 'Nice! Ready to keep chatting.',
+    skipPracticePhrase: 'Skip',
   },
   feedback: {
     echoBadge: 'Step 1 of 2 · Echo feedback',
@@ -770,6 +785,9 @@ const EN: UiTranslations = {
     refresh: 'Refresh',
     level2Subtitle: 'Use these just for inspiration — say your own reply aloud!',
     loadingSparks: 'Gathering natural ways to reply to {name}...',
+    askHowToSayLabel: 'Ask how to say',
+    askHowToSayPrompt: 'How do you say … in {language}?',
+    askHowToSayStarter: 'I’m not sure how to say…',
   },
   dock: {
     micPermissionError:
@@ -1337,6 +1355,12 @@ const ZH_TW: UiTranslations = {
     offlineCompactNote: '離線預覽 · 加入 API 金鑰',
     phrasesToKeep: '{count} 句可收藏',
     phraseToKeepSingle: '1 句可收藏',
+    trySayingLabel: '試著說說看',
+    trySayingCta: '開口唸出來',
+    repeatAfterPenpal: '唸這句給 {name} 聽聽看',
+    micHintPracticePhrase: '只要大聲唸出「{phrase}」就好',
+    practicePhraseDone: '很棒！可以繼續聊囉。',
+    skipPracticePhrase: '略過',
   },
   feedback: {
     echoBadge: '步驟 1/2 · 跟讀回饋',
@@ -1411,6 +1435,9 @@ const ZH_TW: UiTranslations = {
     refresh: '換一批',
     level2Subtitle: '當作靈感參考就好——用自己的聲音開口回覆吧！',
     loadingSparks: '正在幫你整理回覆 {name} 的自然說法…',
+    askHowToSayLabel: '問怎麼說',
+    askHowToSayPrompt: '「……」用{language}怎麼說？',
+    askHowToSayStarter: '我不太確定怎麼說…',
   },
   dock: {
     micPermissionError:
@@ -1959,6 +1986,12 @@ const ZH_CN: UiTranslations = {
     offlineCompactNote: '离线预览 · 添加 API 密钥',
     phrasesToKeep: '{count} 句可收藏',
     phraseToKeepSingle: '1 句可收藏',
+    trySayingLabel: '试着说说看',
+    trySayingCta: '开口念出来',
+    repeatAfterPenpal: '念这句给 {name} 听听看',
+    micHintPracticePhrase: '只要大声念出“{phrase}”就好',
+    practicePhraseDone: '不错！可以继续聊啦。',
+    skipPracticePhrase: '跳过',
   },
   feedback: {
     echoBadge: '步骤 1/2 · 跟读反馈',
@@ -2033,6 +2066,9 @@ const ZH_CN: UiTranslations = {
     refresh: '换一批',
     level2Subtitle: '当作灵感参考就好——用自己的声音开口回复吧！',
     loadingSparks: '正在帮你整理回复 {name} 的自然说法…',
+    askHowToSayLabel: '问怎么说',
+    askHowToSayPrompt: '“……”用{language}怎么说？',
+    askHowToSayStarter: '我不太确定怎么说…',
   },
   dock: {
     micPermissionError:
@@ -2581,6 +2617,12 @@ const YUE: UiTranslations = {
     offlineCompactNote: '離線預覽 · 加 API 密匙',
     phrasesToKeep: '{count} 句值得留低',
     phraseToKeepSingle: '1 句值得留低',
+    trySayingLabel: '試下講呢句',
+    trySayingCta: '大聲讀出嚟',
+    repeatAfterPenpal: '試下講呢句俾 {name} 聽',
+    micHintPracticePhrase: '淨係大聲讀「{phrase}」就得',
+    practicePhraseDone: '正呀！可以繼續傾啦。',
+    skipPracticePhrase: '跳過',
   },
   feedback: {
     echoBadge: '第 1 步（共 2 步）· 跟讀回饋',
@@ -2655,6 +2697,9 @@ const YUE: UiTranslations = {
     refresh: '換一批',
     level2Subtitle: '當參考靈感就好——用自己把聲講出嚟啦！',
     loadingSparks: '幫你諗緊點樣自然覆 {name}…',
+    askHowToSayLabel: '問點樣講',
+    askHowToSayPrompt: '「……」用{language}點樣講？',
+    askHowToSayStarter: '我唔太確定點樣講…',
   },
   dock: {
     micPermissionError:
@@ -3200,6 +3245,12 @@ const JA: UiTranslations = {
     offlineCompactNote: 'オフライン体験・API キー追加',
     phrasesToKeep: '残したい表現 {count}件',
     phraseToKeepSingle: '残したい表現 1件',
+    trySayingLabel: '声に出してみよう',
+    trySayingCta: '言ってみる',
+    repeatAfterPenpal: '{name} に向けて言ってみよう',
+    micHintPracticePhrase: '「{phrase}」だけ声に出してみよう',
+    practicePhraseDone: 'いいね！このまま会話を続けよう。',
+    skipPracticePhrase: 'スキップ',
   },
   feedback: {
     echoBadge: 'ステップ 1/2・復唱フィードバック',
@@ -3274,6 +3325,9 @@ const JA: UiTranslations = {
     refresh: '入れ替え',
     level2Subtitle: '参考にしつつ、自分の言葉で声に出してみよう！',
     loadingSparks: '{name} への自然な返事を考えています…',
+    askHowToSayLabel: '言い方を聞く',
+    askHowToSayPrompt: '「……」は{language}で何と言いますか？',
+    askHowToSayStarter: '何と言えばいいか分からなくて…',
   },
   dock: {
     micPermissionError:
@@ -3823,6 +3877,12 @@ const FR: UiTranslations = {
     offlineCompactNote: 'Hors ligne — ajoute ta clé API',
     phrasesToKeep: '{count} phrases à garder',
     phraseToKeepSingle: '1 phrase à garder',
+    trySayingLabel: 'Essaie de dire',
+    trySayingCta: 'Dire à voix haute',
+    repeatAfterPenpal: 'Essaie de dire ceci à {name}',
+    micHintPracticePhrase: 'Dis seulement « {phrase} » à voix haute',
+    practicePhraseDone: 'Super ! Prêt à continuer la discussion.',
+    skipPracticePhrase: 'Passer',
   },
   feedback: {
     echoBadge: 'Étape 1/2 · Retour d’écho',
@@ -3899,6 +3959,9 @@ const FR: UiTranslations = {
     refresh: 'Actualiser',
     level2Subtitle: 'Inspire-toi librement — réponds avec ta propre voix !',
     loadingSparks: 'Recherche de réponses naturelles pour {name}…',
+    askHowToSayLabel: 'Demander comment dire',
+    askHowToSayPrompt: 'Comment dit-on … en {language} ?',
+    askHowToSayStarter: 'Je ne sais pas trop comment dire…',
   },
   dock: {
     micPermissionError:
@@ -4458,6 +4521,12 @@ const KO: UiTranslations = {
     offlineCompactNote: '오프라인 미리보기 · API 키 추가',
     phrasesToKeep: '저장할 표현 {count}개',
     phraseToKeepSingle: '저장할 표현 1개',
+    trySayingLabel: '따라 말해 보기',
+    trySayingCta: '소리 내어 말하기',
+    repeatAfterPenpal: '{name}에게 이 표현을 말해 보세요',
+    micHintPracticePhrase: '“{phrase}”만 소리 내어 말해 보세요',
+    practicePhraseDone: '좋아요! 계속 대화를 이어가 볼까요?',
+    skipPracticePhrase: '건너뛰기',
   },
   feedback: {
     echoBadge: '1/2단계 · 따라하기 피드백',
@@ -4532,6 +4601,9 @@ const KO: UiTranslations = {
     refresh: '새로고침',
     level2Subtitle: '아이디어만 참고해서 내 목소리로 자유롭게 답해 보세요!',
     loadingSparks: '{name}에게 자연스럽게 답할 표현을 찾는 중…',
+    askHowToSayLabel: '표현 물어보기',
+    askHowToSayPrompt: '{language} 표현으로 … 어떻게 말해요?',
+    askHowToSayStarter: '어떻게 말해야 할지 잘 모르겠어요…',
   },
   dock: {
     micPermissionError:
@@ -5081,6 +5153,12 @@ const ES: UiTranslations = {
     offlineCompactNote: 'Sin conexión — añade clave API',
     phrasesToKeep: '{count} frases para guardar',
     phraseToKeepSingle: '1 frase para guardar',
+    trySayingLabel: 'Intenta decir',
+    trySayingCta: 'Dilo en voz alta',
+    repeatAfterPenpal: 'Intenta decirle esto a {name}',
+    micHintPracticePhrase: 'Di solo «{phrase}» en voz alta',
+    practicePhraseDone: '¡Genial! Listo para seguir charlando.',
+    skipPracticePhrase: 'Omitir',
   },
   feedback: {
     echoBadge: 'Paso 1 de 2 · Revisión del eco',
@@ -5157,6 +5235,9 @@ const ES: UiTranslations = {
     refresh: 'Actualizar',
     level2Subtitle: 'Úsalas solo de inspiración — ¡di tu propia respuesta en voz alta!',
     loadingSparks: 'Buscando formas naturales de responder a {name}…',
+    askHowToSayLabel: 'Preguntar cómo se dice',
+    askHowToSayPrompt: '¿Cómo se dice … en {language}?',
+    askHowToSayStarter: 'No estoy seguro de cómo decir…',
   },
   dock: {
     micPermissionError:
@@ -5717,6 +5798,12 @@ const DE: UiTranslations = {
     offlineCompactNote: 'Offline-Vorschau · API-Key fehlt',
     phrasesToKeep: '{count} Sätze zum Merken',
     phraseToKeepSingle: '1 Satz zum Merken',
+    trySayingLabel: 'Probier mal zu sagen',
+    trySayingCta: 'Laut aussprechen',
+    repeatAfterPenpal: 'Sag das mal für {name}',
+    micHintPracticePhrase: 'Sprich nur „{phrase}“ laut aus',
+    practicePhraseDone: 'Klasse! Weiter geht’s im Gespräch.',
+    skipPracticePhrase: 'Überspringen',
   },
   feedback: {
     echoBadge: 'Schritt 1/2 · Echo-Feedback',
@@ -5793,6 +5880,9 @@ const DE: UiTranslations = {
     refresh: 'Neu laden',
     level2Subtitle: 'Nur als Inspiration — sprich deine eigene Antwort laut aus!',
     loadingSparks: 'Suche natürliche Antworten für {name}…',
+    askHowToSayLabel: 'Fragen, wie man etwas sagt',
+    askHowToSayPrompt: 'Wie sagt man … auf {language}?',
+    askHowToSayStarter: 'Ich bin nicht sicher, wie man sagt…',
   },
   dock: {
     micPermissionError:

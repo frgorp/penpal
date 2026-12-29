@@ -42,6 +42,7 @@ interface ReplySparksDrawerProps {
   chatModel: string;
   showFurigana: boolean;
   showMeaningByDefault: boolean;
+  onInsertPrompt?: (text: string) => void;
   onClose: () => void;
 }
 
@@ -70,6 +71,7 @@ export function ReplySparksDrawer({
   chatModel,
   showFurigana,
   showMeaningByDefault,
+  onInsertPrompt,
   onClose,
 }: ReplySparksDrawerProps) {
   const { colors, isDark } = useTheme();
@@ -296,6 +298,10 @@ export function ReplySparksDrawer({
     : ui.sparks.showReplyIdeas;
   const level2TitleLabel = ui.sparks.replyInspiration;
   const refreshLabel = ui.sparks.refresh;
+  const askHowToSayPromptText = fmt(ui.sparks.askHowToSayPrompt, {
+    language: ui.languageNames[language],
+  });
+  const askHowToSayStarterText = `${ui.sparks.askHowToSayStarter.replace(/[…]+$/, '').trimEnd()} `;
 
   return (
     <Animated.View
@@ -343,6 +349,71 @@ export function ReplySparksDrawer({
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled>
+        {/* Level 1: Compact Tutoring Chip ("Ask how to say … in <Language>?") */}
+        {onInsertPrompt ? (
+          <TactilePressable
+            pressedScale={0.98}
+            haptic="selection"
+            onPress={() => {
+              void stopAllAudioPlayback();
+              setLevel2Open(false);
+              onInsertPrompt(askHowToSayStarterText);
+            }}
+            style={[
+              styles.askHowToSayChip,
+              {
+                backgroundColor: softAccentBg,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`${ui.sparks.askHowToSayLabel}: ${askHowToSayPromptText}`}>
+            <View
+              style={[
+                styles.askHowToSayIconWrap,
+                { backgroundColor: colors.backgroundPaper },
+              ]}>
+              <Ionicons name="chatbubble-ellipses-outline" size={14} color={accent} />
+            </View>
+            <View style={styles.askHowToSayTextWrap}>
+              <Text style={[styles.askHowToSayLabel, { color: accent }]} numberOfLines={1}>
+                {ui.sparks.askHowToSayLabel}
+              </Text>
+              <Text
+                style={[styles.askHowToSayPrompt, { color: colors.textSecondary }]}
+                numberOfLines={2}>
+                {askHowToSayPromptText}
+              </Text>
+            </View>
+            <Ionicons name="create-outline" size={15} color={accent} />
+          </TactilePressable>
+        ) : (
+          <View
+            style={[
+              styles.askHowToSayChip,
+              {
+                backgroundColor: softAccentBg,
+              },
+            ]}>
+            <View
+              style={[
+                styles.askHowToSayIconWrap,
+                { backgroundColor: colors.backgroundPaper },
+              ]}>
+              <Ionicons name="chatbubble-ellipses-outline" size={14} color={accent} />
+            </View>
+            <View style={styles.askHowToSayTextWrap}>
+              <Text style={[styles.askHowToSayLabel, { color: accent }]} numberOfLines={1}>
+                {ui.sparks.askHowToSayLabel}
+              </Text>
+              <Text
+                style={[styles.askHowToSayPrompt, { color: colors.textSecondary }]}
+                numberOfLines={2}>
+                {askHowToSayPromptText}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* Level 1: Clarification Word Chips */}
         {clarificationWords.length > 0 ? (
           <View style={styles.wordPickerSection}>
@@ -744,6 +815,35 @@ const styles = StyleSheet.create({
   bodyContent: {
     gap: Spacing.sm,
     paddingBottom: 4,
+  },
+  askHowToSayChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 9,
+  },
+  askHowToSayIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  askHowToSayTextWrap: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  askHowToSayLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  askHowToSayPrompt: {
+    fontSize: 11.5,
+    lineHeight: 15,
   },
   wordPickerSection: {
     gap: 5,
