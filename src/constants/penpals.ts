@@ -321,6 +321,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoPlayReply: true,
   showFurigana: true,
   showMeaningByDefault: false,
+  cameraLiveScanEnabled: true,
   levels: {
     ja: 'seedling',
     fr: 'seedling',

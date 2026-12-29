@@ -22,6 +22,7 @@ export function pickSyncableSettings(settings: AppSettings): SyncableSettings {
     autoPlayReply: settings.autoPlayReply,
     showFurigana: settings.showFurigana,
     showMeaningByDefault: settings.showMeaningByDefault,
+    cameraLiveScanEnabled: settings.cameraLiveScanEnabled,
     levels: { ...settings.levels },
     activeLanguage: settings.activeLanguage,
     updatedAt: new Date().toISOString(),
@@ -53,6 +54,10 @@ export function applyRemoteSettings(
       typeof remote.showMeaningByDefault === 'boolean'
         ? remote.showMeaningByDefault
         : local.showMeaningByDefault,
+    cameraLiveScanEnabled:
+      typeof remote.cameraLiveScanEnabled === 'boolean'
+        ? remote.cameraLiveScanEnabled
+        : local.cameraLiveScanEnabled,
     activeLanguage: remote.activeLanguage ?? local.activeLanguage,
     levels: {
       ...local.levels,
@@ -212,15 +217,37 @@ export function mergeConversations(
 
 /**
  * Merges local and remote saved phrases deduplicating by `(language, normalized text)`.
+ * Prefers the more recently practiced or created copy while preserving familiarity metadata.
  */
 export function mergePhrases(local: SavedPhrase[], remote: SavedPhrase[]): SavedPhrase[] {
   const byKey = new Map<string, SavedPhrase>();
 
+  const phraseRecency = (phrase: SavedPhrase): string =>
+    phrase.lastPracticedAt && phrase.lastPracticedAt.localeCompare(phrase.createdAt) > 0
+      ? phrase.lastPracticedAt
+      : phrase.createdAt;
+
   const upsert = (phrase: SavedPhrase) => {
     const key = `${phrase.language}:${phrase.text.trim()}`;
     const existing = byKey.get(key);
-    if (!existing || phrase.createdAt.localeCompare(existing.createdAt) >= 0) {
+    if (!existing) {
       byKey.set(key, phrase);
+      return;
+    }
+
+    if (phraseRecency(phrase).localeCompare(phraseRecency(existing)) >= 0) {
+      byKey.set(key, {
+        ...existing,
+        ...phrase,
+        familiarity: phrase.familiarity ?? existing.familiarity,
+        lastPracticedAt: phrase.lastPracticedAt ?? existing.lastPracticedAt,
+      });
+    } else if (!existing.familiarity && phrase.familiarity) {
+      byKey.set(key, {
+        ...existing,
+        familiarity: phrase.familiarity,
+        lastPracticedAt: existing.lastPracticedAt ?? phrase.lastPracticedAt,
+      });
     }
   };
 

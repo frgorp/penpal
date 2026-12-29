@@ -22,13 +22,17 @@ import {
 } from '@/services/storage';
 import type {
   AppSettings,
+  EverydayMoment,
   LanguageCode,
+  PendingTalkPrompt,
   PenpalConversation,
+  PhraseFamiliarity,
   ProficiencyLevel,
   SavedPhrase,
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+import { PENPALS } from '@/constants/penpals';
 
 const ALL_LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
@@ -59,6 +63,7 @@ interface PenpalContextValue {
   updateSettings: (patch: Partial<AppSettings>) => void;
   setLanguageLevel: (language: LanguageCode, level: ProficiencyLevel) => void;
   startNewConversation: (language?: LanguageCode) => PenpalConversation;
+  startScenarioConversation: (moment: EverydayMoment) => PenpalConversation;
   openConversation: (conversationId: string) => void;
   deleteConversation: (conversationId: string) => void;
   appendExchange: (
@@ -70,6 +75,11 @@ interface PenpalContextValue {
   toggleSavedPhrase: (input: AddPhraseInput) => boolean;
   isPhraseSaved: (language: LanguageCode, text: string) => boolean;
   removeSavedPhrase: (phraseId: string) => void;
+  updatePhraseFamiliarity: (phraseId: string, familiarity: PhraseFamiliarity) => void;
+  pendingTalkPrompt: PendingTalkPrompt | null;
+  setPendingTalkPrompt: (prompt: PendingTalkPrompt | null) => void;
+  focusedPracticePhraseId: string | null;
+  setFocusedPracticePhraseId: (phraseId: string | null) => void;
   loadSampleJournal: () => void;
 }
 
@@ -118,6 +128,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [pendingTalkPrompt, setPendingTalkPrompt] = useState<PendingTalkPrompt | null>(null);
+  const [focusedPracticePhraseId, setFocusedPracticePhraseId] = useState<string | null>(null);
 
   const latestStateRef = useRef({ conversations, phrases, settings });
   latestStateRef.current = { conversations, phrases, settings };
@@ -277,6 +289,35 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     return fresh;
   };
 
+  const startScenarioConversation = (moment: EverydayMoment) => {
+    const profile = PENPALS[moment.language];
+    const now = new Date().toISOString();
+    const id = `moment_${moment.language}_${moment.id}_${Date.now()}`;
+    const scenarioConversation: PenpalConversation = {
+      id,
+      language: moment.language,
+      penpalId: profile.id,
+      title: moment.title,
+      createdAt: now,
+      updatedAt: now,
+      scenarioId: moment.id,
+      scenarioTitle: moment.title,
+      scenarioContext: moment.scenarioPrompt,
+      scenarioPocketPhrases: moment.pocketPhrases,
+      messages: [
+        {
+          ...moment.openingMessage,
+          id: `msg_${Date.now()}_moment_open`,
+          createdAt: now,
+        },
+      ],
+    };
+    setConversations((prev) => [scenarioConversation, ...prev]);
+    setActiveConversationIds((prev) => ({ ...prev, [moment.language]: scenarioConversation.id }));
+    setSettings((prev) => ({ ...prev, activeLanguage: moment.language }));
+    return scenarioConversation;
+  };
+
   const openConversation = (conversationId: string) => {
     const target = conversations.find((c) => c.id === conversationId);
     if (!target) return;
@@ -398,6 +439,31 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updatePhraseFamiliarity = (phraseId: string, familiarity: PhraseFamiliarity) => {
+    let updatedPhrase: SavedPhrase | null = null;
+    const now = new Date().toISOString();
+    setPhrases((prev) =>
+      prev.map((phrase) => {
+        if (phrase.id !== phraseId) return phrase;
+        updatedPhrase = {
+          ...phrase,
+          familiarity,
+          lastPracticedAt: now,
+        };
+        return updatedPhrase;
+      }),
+    );
+
+    if (firebaseConfigured && user?.uid && updatedPhrase) {
+      pushPhraseToCloud(user.uid, updatedPhrase)
+        .then(() => {
+          setLastSyncedAt(new Date().toISOString());
+          setCloudSyncStatus('synced');
+        })
+        .catch(() => {});
+    }
+  };
+
   const loadSampleJournal = () => {
     const sample = createSampleConversations();
     setConversations((prev) => {
@@ -444,12 +510,18 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         updateSettings,
         setLanguageLevel,
         startNewConversation,
+        startScenarioConversation,
         openConversation,
         deleteConversation,
         appendExchange,
         toggleSavedPhrase,
         isPhraseSaved,
         removeSavedPhrase,
+        updatePhraseFamiliarity,
+        pendingTalkPrompt,
+        setPendingTalkPrompt,
+        focusedPracticePhraseId,
+        setFocusedPracticePhraseId,
         loadSampleJournal,
       }}>
       {children}

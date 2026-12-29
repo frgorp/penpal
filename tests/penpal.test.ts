@@ -230,6 +230,7 @@ test('pickSyncableSettings excludes geminiApiKey and applyRemoteSettings preserv
     autoPlayReply: true,
     showFurigana: true,
     showMeaningByDefault: false,
+    cameraLiveScanEnabled: true,
     levels: {
       ja: 'seedling' as const,
       fr: 'seedling' as const,
