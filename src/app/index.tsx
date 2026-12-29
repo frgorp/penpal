@@ -17,16 +17,12 @@ import { FuriganaText } from '@/components/FuriganaText';
 import { LetterTakeawaysModal } from '@/components/LetterTakeawaysModal';
 import { LevelCheckModal } from '@/components/LevelCheckModal';
 import { MomentBanner } from '@/components/MomentBanner';
-import {
-  AnimatedSection,
-  DRAWER_ENTERING,
-  DRAWER_EXITING,
-  LAYOUT_TRANSITION,
-} from '@/components/Motion';
+import { AnimatedSection, DRAWER_ENTERING } from '@/components/Motion';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
 import { ReplySparksDrawer } from '@/components/ReplySparksDrawer';
 import { TurnCard } from '@/components/TurnCard';
+import { VoiceFeedbackCard } from '@/components/VoiceFeedbackCard';
 import {
   getPenpalAccent,
   getRubyLabel,
@@ -54,16 +50,35 @@ import { extractLetterTakeaways } from '@/services/practicePrompt';
 import {
   playAudioUri,
   reportSpeechError,
-  speakWithDeviceVoice,
   stopAllAudioPlayback,
 } from '@/services/speech';
-import type { LanguageCode, PendingTalkPrompt, TurnMessage } from '@/types/penpal';
+import type {
+  GeminiTurnResponse,
+  LanguageCode,
+  PendingTalkPrompt,
+  TextSegment,
+  TurnMessage,
+} from '@/types/penpal';
 import { inferLivePenpalExpression } from '@/utils/avatarExpression';
 
-interface EchoSuccessBanner {
+interface EchoReviewState {
+  targetMessageId: string;
+  heardText?: string;
+  heardSegments?: TextSegment[];
   feedback: string;
   mouthTip?: string;
+  spotlightWord?: string;
   userAudioUri?: string;
+}
+
+interface PendingVoiceReview {
+  conversationId: string;
+  language: LanguageCode;
+  turnStamp: string;
+  durationMs: number;
+  persistedUserUri: string;
+  geminiResult: GeminiTurnResponse;
+  capturedPendingPrompt: PendingTalkPrompt | null;
 }
 
 function getCompactRubyBadge(language: LanguageCode): string {
@@ -103,7 +118,10 @@ export default function TalkScreen() {
     Partial<Record<LanguageCode, boolean>>
   >({});
   const [echoedMessageId, setEchoedMessageId] = useState<string | null>(null);
-  const [echoBanner, setEchoBanner] = useState<EchoSuccessBanner | null>(null);
+  const [echoReview, setEchoReview] = useState<EchoReviewState | null>(null);
+  const [echoStep2Ready, setEchoStep2Ready] = useState(false);
+  const [pendingVoiceReview, setPendingVoiceReview] = useState<PendingVoiceReview | null>(null);
+  const [isCommittingReview, setIsCommittingReview] = useState(false);
   const [playingEchoAudio, setPlayingEchoAudio] = useState<
     'none' | 'prompt-normal' | 'prompt-slow' | 'user'
   >('none');
@@ -182,13 +200,17 @@ export default function TalkScreen() {
     setSparksOpen(false);
     setTakeawaysOpen(false);
     setEchoedMessageId(null);
-    setEchoBanner(null);
+    setEchoReview(null);
+    setEchoStep2Ready(false);
+    setPendingVoiceReview(null);
+    setIsCommittingReview(false);
     setPlayingEchoAudio('none');
   }, [activeConversation.id, activeLanguage]);
 
   useEffect(() => {
     if (!settings.echoBeforeReply) {
-      setEchoBanner(null);
+      setEchoReview(null);
+      setEchoStep2Ready(false);
       setPlayingEchoAudio('none');
     }
   }, [settings.echoBeforeReply]);
@@ -226,59 +248,6 @@ export default function TalkScreen() {
       void stopAllAudioPlayback();
     };
   }, []);
-
-  const handlePlayEchoPrompt = async (slow = false) => {
-    if (!latestPenpalMessage) return;
-    const mode = slow ? 'prompt-slow' : 'prompt-normal';
-    if (playingEchoAudio === mode) {
-      await stopAllAudioPlayback();
-      setPlayingEchoAudio('none');
-      return;
-    }
-    setPlayingEchoAudio(mode);
-    const finish = () => {
-      setPlayingEchoAudio((prev) => (prev === mode ? 'none' : prev));
-    };
-    try {
-      if (latestPenpalMessage.audioUri) {
-        await playAudioUri(latestPenpalMessage.audioUri, {
-          rate: slow ? 0.78 : 1.0,
-          onFinish: finish,
-        });
-      } else {
-        await speakWithDeviceVoice(latestPenpalMessage.text, activeLanguage, {
-          rate: slow ? 0.72 : 0.92,
-          onFinish: finish,
-        });
-      }
-    } catch {
-      await speakWithDeviceVoice(latestPenpalMessage.text, activeLanguage, {
-        rate: slow ? 0.72 : 0.92,
-        onFinish: finish,
-      }).catch(finish);
-    }
-  };
-
-  const handleReplayEchoUserAudio = async () => {
-    const uri = echoBanner?.userAudioUri;
-    if (!uri) return;
-    if (playingEchoAudio === 'user') {
-      await stopAllAudioPlayback();
-      setPlayingEchoAudio('none');
-      return;
-    }
-    setPlayingEchoAudio('user');
-    try {
-      await playAudioUri(uri, {
-        rate: 1.0,
-        onFinish: () => {
-          setPlayingEchoAudio((prev) => (prev === 'user' ? 'none' : prev));
-        },
-      });
-    } catch {
-      setPlayingEchoAudio('none');
-    }
-  };
 
   const synthesizeAndPlayIfEnabled = async (
     replyText: string,
@@ -337,9 +306,11 @@ export default function TalkScreen() {
     const language = activeLanguage;
     const turnStamp = `${Date.now()}`;
 
-    // Echo-First Step 1: shadow the penpal's latest line aloud before recording your own reply.
+    // Echo-First Step 1: shadow the penpal's latest line aloud, then show immediate feedback
+    // so the learner can retry as many times as they want before advancing to Step 2.
     if (needsEchoStep && latestPenpalMessage) {
       const targetMessage = latestPenpalMessage;
+      setEchoReview(null);
       setIsProcessing(true);
       setStatusMessage(
         hasApiKey
@@ -352,8 +323,11 @@ export default function TalkScreen() {
           () => uri,
         );
 
-        let feedback = `Nice echo! Your ear and voice are warmed up — now reply to ${penpal.name} in your own words.`;
+        let feedback = `Nice echo! Try it again to smooth out the rhythm, or continue to reply to ${penpal.name}.`;
         let mouthTip: string | undefined;
+        let spotlightWord: string | undefined;
+        let heardText: string | undefined;
+        let heardSegments: TextSegment[] | undefined;
 
         if (hasApiKey) {
           try {
@@ -369,12 +343,17 @@ export default function TalkScreen() {
               audioMimeType: encoded.mimeType,
               nativeLanguage: settings.nativeLanguage,
             });
+            if (coach.heardText) {
+              heardText = coach.heardText;
+              heardSegments = coach.heardSegments;
+            }
             if (coach.warmFeedback) {
               feedback = coach.warmFeedback;
             }
             const topSpotlight = coach.soundSpotlights?.[0];
             if (topSpotlight) {
-              mouthTip = `${topSpotlight.targetWord}: ${topSpotlight.mouthFeelCue}`;
+              spotlightWord = topSpotlight.targetWord;
+              mouthTip = topSpotlight.mouthFeelCue;
             } else if (coach.rhythmTip) {
               mouthTip = coach.rhythmTip;
             }
@@ -384,10 +363,13 @@ export default function TalkScreen() {
         }
 
         if (activeConversationIdRef.current === conversationId) {
-          setEchoedMessageId(targetMessage.id);
-          setEchoBanner({
+          setEchoReview({
+            targetMessageId: targetMessage.id,
+            heardText,
+            heardSegments,
             feedback,
             mouthTip,
+            spotlightWord,
             userAudioUri: persistedUserUri,
           });
         }
@@ -406,6 +388,7 @@ export default function TalkScreen() {
     const capturedPendingPrompt =
       pendingTalkPrompt && pendingTalkPrompt.language === language ? pendingTalkPrompt : null;
 
+    setPendingVoiceReview(null);
     setIsProcessing(true);
     setStatusMessage(`${penpal.name} is listening & writing down what you said...`);
 
@@ -427,49 +410,16 @@ export default function TalkScreen() {
         nativeLanguage: settings.nativeLanguage,
       });
 
-      const userTurnId = `msg_user_${turnStamp}`;
-      const penpalTurnId = `msg_penpal_${turnStamp}`;
-      const userTime = new Date().toISOString();
-      const penpalAudioUri = await synthesizeAndPlayIfEnabled(
-        geminiResult.penpalReplyText,
-        penpalTurnId,
-        language,
-      );
-      const penpalTime = new Date().toISOString();
-
-      const userTurn: TurnMessage = {
-        id: userTurnId,
-        role: 'user',
-        createdAt: userTime,
-        text: geminiResult.heardText,
-        segments: geminiResult.heardSegments,
-        meaning: geminiResult.heardMeaning,
-        recast: geminiResult.recast,
-        mixedLanguageBridges: geminiResult.mixedLanguageBridges,
-        pronunciationCue: geminiResult.pronunciationCue,
-        fluency: geminiResult.fluency,
-        audioUri: persistedUserUri,
-        durationMs,
-        inputMode: 'voice',
-      };
-
-      const penpalTurn: TurnMessage = {
-        id: penpalTurnId,
-        role: 'penpal',
-        createdAt: penpalTime,
-        text: geminiResult.penpalReplyText,
-        segments: geminiResult.penpalReplySegments,
-        meaning: geminiResult.penpalReplyMeaning,
-        keyPhrases: geminiResult.keyPhrases,
-        expressionNotes: geminiResult.expressionNotes,
-        mood: geminiResult.penpalMood,
-        audioUri: penpalAudioUri,
-      };
-
-      appendExchange(conversationId, userTurn, penpalTurn, geminiResult.letterTitle);
-      setEchoBanner(null);
-      if (capturedPendingPrompt && pendingTalkPromptRef.current === capturedPendingPrompt) {
-        setPendingTalkPrompt(null);
+      if (activeConversationIdRef.current === conversationId) {
+        setPendingVoiceReview({
+          conversationId,
+          language,
+          turnStamp,
+          durationMs,
+          persistedUserUri,
+          geminiResult,
+          capturedPendingPrompt,
+        });
       }
     } catch (err) {
       const message =
@@ -481,11 +431,88 @@ export default function TalkScreen() {
     }
   };
 
+  const handleCommitPendingVoiceReview = async () => {
+    if (!pendingVoiceReview || isCommittingReview) return;
+    const review = pendingVoiceReview;
+    const profile = PENPALS[review.language];
+
+    setIsCommittingReview(true);
+    setIsProcessing(true);
+    setStatusMessage(`Generating ${profile.languageLabel} voice with Gemini...`);
+
+    try {
+      const userTurnId = `msg_user_${review.turnStamp}`;
+      const penpalTurnId = `msg_penpal_${review.turnStamp}`;
+      const userTime = new Date().toISOString();
+      const penpalAudioUri = await synthesizeAndPlayIfEnabled(
+        review.geminiResult.penpalReplyText,
+        penpalTurnId,
+        review.language,
+      );
+      const penpalTime = new Date().toISOString();
+
+      const userTurn: TurnMessage = {
+        id: userTurnId,
+        role: 'user',
+        createdAt: userTime,
+        text: review.geminiResult.heardText,
+        segments: review.geminiResult.heardSegments,
+        meaning: review.geminiResult.heardMeaning,
+        recast: review.geminiResult.recast,
+        mixedLanguageBridges: review.geminiResult.mixedLanguageBridges,
+        pronunciationCue: review.geminiResult.pronunciationCue,
+        fluency: review.geminiResult.fluency,
+        audioUri: review.persistedUserUri,
+        durationMs: review.durationMs,
+        inputMode: 'voice',
+      };
+
+      const penpalTurn: TurnMessage = {
+        id: penpalTurnId,
+        role: 'penpal',
+        createdAt: penpalTime,
+        text: review.geminiResult.penpalReplyText,
+        segments: review.geminiResult.penpalReplySegments,
+        meaning: review.geminiResult.penpalReplyMeaning,
+        keyPhrases: review.geminiResult.keyPhrases,
+        expressionNotes: review.geminiResult.expressionNotes,
+        mood: review.geminiResult.penpalMood,
+        audioUri: penpalAudioUri,
+      };
+
+      appendExchange(
+        review.conversationId,
+        userTurn,
+        penpalTurn,
+        review.geminiResult.letterTitle,
+      );
+      setPendingVoiceReview(null);
+      setEchoStep2Ready(false);
+      setEchoReview(null);
+      if (
+        review.capturedPendingPrompt &&
+        pendingTalkPromptRef.current === review.capturedPendingPrompt
+      ) {
+        setPendingTalkPrompt(null);
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Something went wrong continuing the chat.';
+      setErrorBanner(message);
+    } finally {
+      setIsCommittingReview(false);
+      setIsProcessing(false);
+      setStatusMessage(null);
+    }
+  };
+
   const handleSendText = async (userText: string) => {
     setErrorBanner(null);
     setSparksOpen(false);
     setPlayingEchoAudio('none');
-    setEchoBanner(null);
+    setEchoReview(null);
+    setEchoStep2Ready(false);
+    setPendingVoiceReview(null);
     if (latestPenpalMessage) {
       setEchoedMessageId(latestPenpalMessage.id);
     }
@@ -890,6 +917,7 @@ export default function TalkScreen() {
             <FlatList
               ref={listRef}
               data={activeConversation.messages}
+              removeClippedSubviews={false}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messagesList}
             onScrollToIndexFailed={({ averageItemLength, index }) => {
@@ -984,12 +1012,43 @@ export default function TalkScreen() {
             onClose={() => setSparksOpen(false)}
           />
 
-          {/* Compact Echo-First Step 1 / Step 2 Strip (no duplicated passage text) */}
-          {needsEchoStep && latestPenpalMessage ? (
+          {/* Immediate Feedback & Retry Card for Echo or Spoken Response */}
+          {pendingVoiceReview ? (
+            <VoiceFeedbackCard
+              mode="response"
+              language={pendingVoiceReview.language}
+              showFurigana={settings.showFurigana}
+              heardText={pendingVoiceReview.geminiResult.heardText}
+              heardSegments={pendingVoiceReview.geminiResult.heardSegments}
+              recast={pendingVoiceReview.geminiResult.recast}
+              fluency={pendingVoiceReview.geminiResult.fluency}
+              pronunciationCue={pendingVoiceReview.geminiResult.pronunciationCue}
+              userAudioUri={pendingVoiceReview.persistedUserUri}
+              isCommitting={isCommittingReview}
+              onRetry={() => setPendingVoiceReview(null)}
+              onContinue={() => void handleCommitPendingVoiceReview()}
+            />
+          ) : echoReview && needsEchoStep ? (
+            <VoiceFeedbackCard
+              mode="echo"
+              language={activeLanguage}
+              showFurigana={settings.showFurigana}
+              heardText={echoReview.heardText}
+              heardSegments={echoReview.heardSegments}
+              warmFeedback={echoReview.feedback}
+              mouthTip={echoReview.mouthTip}
+              spotlightWord={echoReview.spotlightWord}
+              userAudioUri={echoReview.userAudioUri}
+              onRetry={() => setEchoReview(null)}
+              onContinue={() => {
+                setEchoedMessageId(echoReview.targetMessageId);
+                setEchoReview(null);
+                setEchoStep2Ready(true);
+              }}
+            />
+          ) : needsEchoStep && latestPenpalMessage ? (
             <Animated.View
               entering={DRAWER_ENTERING}
-              exiting={DRAWER_EXITING}
-              layout={LAYOUT_TRANSITION}
               style={[
                 styles.echoStrip,
                 {
@@ -1010,7 +1069,8 @@ export default function TalkScreen() {
                     void stopAllAudioPlayback();
                     setPlayingEchoAudio('none');
                     setEchoedMessageId(latestPenpalMessage.id);
-                    setEchoBanner(null);
+                    setEchoReview(null);
+                    setEchoStep2Ready(true);
                   }}
                   hitSlop={6}
                   style={[styles.echoSkipBtn, { backgroundColor: colors.backgroundElement }]}
@@ -1022,11 +1082,9 @@ export default function TalkScreen() {
                 </Pressable>
               </View>
             </Animated.View>
-          ) : echoBanner ? (
+          ) : echoStep2Ready ? (
             <Animated.View
               entering={DRAWER_ENTERING}
-              exiting={DRAWER_EXITING}
-              layout={LAYOUT_TRANSITION}
               style={[
                 styles.echoStrip,
                 {
@@ -1040,68 +1098,18 @@ export default function TalkScreen() {
                   <Text
                     style={[styles.echoStep2Title, { color: colors.sage }]}
                     numberOfLines={1}>
-                    Step 2 of 2 · Great echo! Now reply in your own words
+                    Step 2 of 2 · Now reply to {penpal.name} in your own words
                   </Text>
                 </View>
 
-                <View style={styles.echoStep2Actions}>
-                  {echoBanner.userAudioUri ? (
-                    <Pressable
-                      onPress={() => void handleReplayEchoUserAudio()}
-                      style={[
-                        styles.echoMiniBtn,
-                        {
-                          backgroundColor:
-                            playingEchoAudio === 'user'
-                              ? colors.sage
-                              : colors.backgroundPaper,
-                        },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Replay your echo recording">
-                      <Ionicons
-                        name={playingEchoAudio === 'user' ? 'stop' : 'play'}
-                        size={11}
-                        color={playingEchoAudio === 'user' ? '#FFFFFF' : colors.sage}
-                      />
-                      <Text
-                        style={[
-                          styles.echoMiniBtnText,
-                          {
-                            color: playingEchoAudio === 'user' ? '#FFFFFF' : colors.sage,
-                          },
-                        ]}>
-                        {playingEchoAudio === 'user' ? 'Stop' : 'Replay yours'}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-
-                  <Pressable
-                    onPress={() => {
-                      void stopAllAudioPlayback();
-                      setPlayingEchoAudio('none');
-                      setEchoBanner(null);
-                    }}
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityLabel="Dismiss echo feedback banner">
-                    <Ionicons name="close" size={15} color={colors.sage} />
-                  </Pressable>
-                </View>
+                <Pressable
+                  onPress={() => setEchoStep2Ready(false)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss step 2 indicator">
+                  <Ionicons name="close" size={15} color={colors.sage} />
+                </Pressable>
               </View>
-
-              <Text style={[styles.echoFeedbackText, { color: colors.text }]}>
-                {echoBanner.feedback}
-              </Text>
-
-              {echoBanner.mouthTip ? (
-                <View style={styles.echoMouthTipRow}>
-                  <Ionicons name="ear-outline" size={12} color={colors.sage} />
-                  <Text style={[styles.echoMouthTipText, { color: colors.textSecondary }]}>
-                    {echoBanner.mouthTip}
-                  </Text>
-                </View>
-              ) : null}
             </Animated.View>
           ) : null}
 
@@ -1111,11 +1119,15 @@ export default function TalkScreen() {
             isProcessing={isProcessing}
             statusMessage={statusMessage}
             customMicHint={
-              needsEchoStep
-                ? `Step 1 · Hold or tap to echo ${penpal.name}'s line aloud`
-                : echoBanner
-                  ? `Step 2 · Hold or tap to reply to ${penpal.name}`
-                  : undefined
+              pendingVoiceReview
+                ? 'Hold or tap to retry your reply, or tap Send above'
+                : echoReview && needsEchoStep
+                  ? 'Hold or tap to retry your echo, or tap Continue above'
+                  : needsEchoStep
+                    ? `Step 1 · Hold or tap to echo ${penpal.name}'s line aloud`
+                    : echoStep2Ready
+                      ? `Step 2 · Hold or tap to reply to ${penpal.name}`
+                      : undefined
             }
             sparksOpen={sparksOpen}
             onToggleSparks={() => setSparksOpen((prev) => !prev)}

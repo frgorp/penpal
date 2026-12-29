@@ -20,12 +20,7 @@ import {
 } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 
-import {
-  EXPAND_ENTERING,
-  EXPAND_EXITING,
-  LAYOUT_TRANSITION,
-  RecordingWaveform,
-} from '@/components/Motion';
+import { EXPAND_ENTERING, RecordingWaveform } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
@@ -275,8 +270,7 @@ export function PushToTalkDock({
   };
 
   return (
-    <Reanimated.View
-      layout={LAYOUT_TRANSITION}
+    <View
       style={[
         styles.dockContainer,
         {
@@ -287,7 +281,6 @@ export function PushToTalkDock({
       {isProcessing ? (
         <Reanimated.View
           entering={EXPAND_ENTERING}
-          exiting={EXPAND_EXITING}
           style={styles.processingBanner}>
           <PenpalAvatar language={language} expression="listening" size={24} />
           <ActivityIndicator size="small" color={accent} />
@@ -486,7 +479,7 @@ export function PushToTalkDock({
           </View>
         </Reanimated.View>
       )}
-    </Reanimated.View>
+    </View>
   );
 }
 

@@ -107,11 +107,7 @@ export function AnimatedExpand({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <Animated.View
-      entering={EXPAND_ENTERING}
-      exiting={EXPAND_EXITING}
-      layout={LAYOUT_TRANSITION}
-      style={style}>
+    <Animated.View entering={EXPAND_ENTERING} style={style}>
       {children}
     </Animated.View>
   );

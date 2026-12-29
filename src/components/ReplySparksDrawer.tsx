@@ -11,11 +11,7 @@ import {
 import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import {
-  DRAWER_ENTERING,
-  DRAWER_EXITING,
-  LAYOUT_TRANSITION,
-} from '@/components/Motion';
+import { DRAWER_ENTERING } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import {
   buildClarificationHints,
@@ -285,8 +281,6 @@ export function ReplySparksDrawer({
   return (
     <Animated.View
       entering={DRAWER_ENTERING}
-      exiting={DRAWER_EXITING}
-      layout={LAYOUT_TRANSITION}
       style={[
         styles.drawer,
         {

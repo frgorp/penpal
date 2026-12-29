@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { AnimatedExpand, CARD_ENTERING, LAYOUT_TRANSITION } from '@/components/Motion';
+import { AnimatedExpand, CARD_ENTERING } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -197,10 +197,7 @@ export function TurnCard({
     };
 
     return (
-      <Animated.View
-        entering={CARD_ENTERING}
-        layout={LAYOUT_TRANSITION}
-        style={styles.userWrapper}>
+      <Animated.View entering={CARD_ENTERING} style={styles.userWrapper}>
         <View
           style={[
             styles.userCard,
@@ -612,10 +609,7 @@ export function TurnCard({
   };
 
   return (
-    <Animated.View
-      entering={CARD_ENTERING}
-      layout={LAYOUT_TRANSITION}
-      style={styles.penpalWrapper}>
+    <Animated.View entering={CARD_ENTERING} style={styles.penpalWrapper}>
       <View
         style={[
           styles.penpalCard,

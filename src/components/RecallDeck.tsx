@@ -868,6 +868,13 @@ export function RecallDeck({ nativeLanguage }: RecallDeckProps = {}) {
                   })
               : undefined
           }
+          onRetry={() => {
+            setCoachResponse(null);
+            setIsOfflinePreview(false);
+            setErrorBanner(null);
+            void startRecording();
+          }}
+          onNext={() => void handleStep(1)}
         />
       ) : null}
 

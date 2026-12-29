@@ -18,8 +18,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { CARD_ENTERING } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
@@ -58,6 +60,9 @@ interface PracticeCoachingCardProps {
   isOfflinePreview?: boolean;
   onSaveNaturalVariant?: () => void;
   isNaturalVariantSaved?: boolean;
+  onRetry?: () => void;
+  onNext?: () => void;
+  nextLabel?: string;
 }
 
 export function PracticeCoachingCard({
@@ -68,6 +73,9 @@ export function PracticeCoachingCard({
   isOfflinePreview = false,
   onSaveNaturalVariant,
   isNaturalVariantSaved = false,
+  onRetry,
+  onNext,
+  nextLabel = 'Next phrase',
 }: PracticeCoachingCardProps) {
   const { colors, isDark } = useTheme();
   const penpal = PENPALS[language];
@@ -112,7 +120,8 @@ export function PracticeCoachingCard({
   };
 
   return (
-    <View
+    <Reanimated.View
+      entering={CARD_ENTERING}
       style={[
         coachingStyles.card,
         {
@@ -334,7 +343,49 @@ export function PracticeCoachingCard({
           ) : null}
         </View>
       ) : null}
-    </View>
+
+      {onRetry || onNext ? (
+        <View style={[coachingStyles.actionFooter, { borderTopColor: colors.border }]}>
+          {onRetry ? (
+            <Pressable
+              onPress={() => {
+                void stopAllAudioPlayback();
+                onRetry();
+              }}
+              style={[
+                coachingStyles.retryBtn,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Try saying it again">
+              <Ionicons name="refresh-outline" size={14} color={colors.text} />
+              <Text style={[coachingStyles.retryBtnText, { color: colors.text }]}>
+                Try again
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {onNext ? (
+            <Pressable
+              onPress={() => {
+                void stopAllAudioPlayback();
+                onNext();
+              }}
+              style={[coachingStyles.nextBtn, { backgroundColor: accent }]}
+              accessibilityRole="button"
+              accessibilityLabel={nextLabel}>
+              <Text style={[coachingStyles.nextBtnText, { color: onAccentText }]}>
+                {nextLabel}
+              </Text>
+              <Ionicons name="arrow-forward" size={14} color={onAccentText} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+    </Reanimated.View>
   );
 }
 
@@ -1160,6 +1211,13 @@ export function EchoStudio({
                   })
               : undefined
           }
+          onRetry={() => {
+            setCoachResponse(null);
+            setIsOfflinePreview(false);
+            setErrorBanner(null);
+            void startRecording();
+          }}
+          onNext={() => void handleStep(1)}
         />
       ) : null}
 
@@ -1438,6 +1496,42 @@ const coachingStyles = StyleSheet.create({
   recastNote: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  actionFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingTop: Spacing.sm,
+    marginTop: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  retryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  nextBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.pill,
+  },
+  nextBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
 });
 
