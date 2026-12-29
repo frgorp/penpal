@@ -306,21 +306,26 @@ test('normalizeSegments keeps Pinyin/Jyutping on Traditional Chinese, Henan dial
 });
 
 test('bonus language visibility helpers, ruby support, Wing (yue) and Fei (zh-LM) profiles & samples work cleanly', () => {
-  assert.deepEqual(CORE_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue']);
+  for (const coreCode of ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue', 'ko'] as const) {
+    assert.ok(CORE_LANGUAGES.includes(coreCode), `CORE_LANGUAGES must include ${coreCode}`);
+  }
+  assert.equal(CORE_LANGUAGES.includes('zh-LM'), false);
   assert.deepEqual(BONUS_LANGUAGES, ['zh-LM']);
-  assert.deepEqual(ALL_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue', 'zh-LM']);
-  assert.deepEqual(getVisibleLanguages(false), ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue']);
-  assert.deepEqual(getVisibleLanguages(true), ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue', 'zh-LM']);
+  assert.deepEqual(ALL_LANGUAGES, [...CORE_LANGUAGES, ...BONUS_LANGUAGES]);
+  assert.deepEqual(getVisibleLanguages(false), CORE_LANGUAGES);
+  assert.deepEqual(getVisibleLanguages(true), ALL_LANGUAGES);
 
   assert.equal(supportsRubyReadings('ja'), true);
   assert.equal(supportsRubyReadings('fr'), false);
   assert.equal(supportsRubyReadings('zh-TW'), true);
   assert.equal(supportsRubyReadings('zh-HEN'), true);
   assert.equal(supportsRubyReadings('yue'), true);
+  assert.equal(supportsRubyReadings('ko'), false);
   assert.equal(supportsRubyReadings('zh-LM'), true);
 
   assert.equal(DEFAULT_SETTINGS.unlockBonusLanguages, false);
   assert.equal(DEFAULT_SETTINGS.levels.yue, 'seedling');
+  assert.equal(DEFAULT_SETTINGS.levels.ko, 'seedling');
   assert.equal(DEFAULT_SETTINGS.levels['zh-LM'], 'seedling');
 
   const wing = PENPALS.yue;
@@ -403,14 +408,7 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages/nat
     levelCheckedAt: {
       fr: '2026-12-29T05:00:00Z',
     },
-    levels: {
-      ja: 'seedling' as const,
-      fr: 'seedling' as const,
-      'zh-TW': 'seedling' as const,
-      'zh-HEN': 'seedling' as const,
-      yue: 'seedling' as const,
-      'zh-LM': 'seedling' as const,
-    },
+    levels: buildDefaultLevels(),
     activeLanguage: 'ja' as const,
   };
 
@@ -438,6 +436,7 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages/nat
       fr: '2026-12-29T02:00:00Z', // older than local fr -> must not regress!
     },
     levels: {
+      ...buildDefaultLevels(),
       ja: 'growing',
       fr: 'seedling',
       'zh-TW': 'conversational',
@@ -615,19 +614,17 @@ test('mergePhrases deduplicates by language and text while keeping latest timest
 });
 
 test('LANGUAGE_PACKS registry invariants, dark-mode accents, enabledLanguages filtering, and NATIVE_LANGUAGES', () => {
-  assert.equal(ALL_LANGUAGE_PACKS.length, 6);
+  assert.equal(ALL_LANGUAGE_PACKS.length, Object.keys(LANGUAGE_PACKS).length);
+  assert.ok(ALL_LANGUAGE_PACKS.length >= 7);
   assert.deepEqual(Object.keys(LANGUAGE_PACKS), ALL_LANGUAGES);
-  assert.deepEqual(buildDefaultLevels(), {
-    ja: 'seedling',
-    fr: 'seedling',
-    'zh-TW': 'seedling',
-    'zh-HEN': 'seedling',
-    yue: 'seedling',
-    'zh-LM': 'seedling',
-  });
+  const defaultLevels = buildDefaultLevels();
+  assert.deepEqual(Object.keys(defaultLevels), ALL_LANGUAGES);
+  for (const lang of ALL_LANGUAGES) {
+    assert.equal(defaultLevels[lang], 'seedling');
+  }
 
   // getVisibleLanguages filters cleanly with optional enabledLanguages
-  assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-TW', 'yue']), ['ja', 'zh-TW', 'yue']);
+  assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-TW', 'yue', 'ko']), ['ja', 'zh-TW', 'yue', 'ko']);
   assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-LM']), ['ja']);
   assert.deepEqual(getVisibleLanguages(true, ['ja', 'zh-LM']), ['ja', 'zh-LM']);
   assert.deepEqual(getVisibleLanguages(false, []), CORE_LANGUAGES);
@@ -638,10 +635,13 @@ test('LANGUAGE_PACKS registry invariants, dark-mode accents, enabledLanguages fi
   assert.equal(getRubyLabel('zh-TW'), 'Pinyin');
   assert.equal(getRubyLabel('zh-HEN'), 'Pinyin');
   assert.equal(getRubyLabel('yue'), '粵拼');
+  assert.equal(getRubyLabel('ko'), undefined);
   assert.equal(getRubyLabel('zh-LM'), 'Pinyin');
 
   assert.equal(getPenpalAccent('yue', false), '#B4435C');
   assert.equal(getPenpalAccent('yue', true), '#E6829A');
+  assert.equal(getPenpalAccent('ko', false), '#3B7A8C');
+  assert.equal(getPenpalAccent('ko', true), '#6EC1D6');
   assert.equal(getPenpalAccent('zh-LM', false), '#4E4A6E');
   assert.equal(getPenpalAccent('zh-LM', true), '#A69EE0');
 

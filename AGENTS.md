@@ -29,7 +29,7 @@ Penpal is an **organic, mobile-first voice language-learning app** designed to h
 
 Languages and dialects are powered by a **plug-and-play modular `LanguagePack` Registry** in `src/languages/` (`src/languages/types.ts`, `src/languages/registry.ts`, and one self-contained file per pack under `src/languages/packs/`). `src/constants/{penpals,cameraSamples,practiceData}.ts`, Gemini prompts, TTS dialect cues, `FuriganaText`, and `PenpalContext` all derive dynamically from `LANGUAGE_PACKS` — zero duplicated per-language switch tables.
 
-`CORE_LANGUAGES` (`ja`, `fr`, `zh-TW`, `zh-HEN`, `yue`) and hidden `BONUS_LANGUAGES` (`zh-LM`) are filtered via `getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages)`, and users can dynamically swap active dialects in/out via `toggleLanguageEnabled()` (always keeping at least 1 visible dialect active without deleting disabled dialects' local or cloud progress).
+`CORE_LANGUAGES` (`ja`, `fr`, `zh-TW`, `zh-HEN`, `yue`, `ko`) and hidden `BONUS_LANGUAGES` (`zh-LM`) are filtered via `getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages)`, and users can dynamically swap active dialects in/out via `toggleLanguageEnabled()` (always keeping at least 1 visible dialect active without deleting disabled dialects' local or cloud progress).
 
 | Code | Language | Penpal | City | Locale | Gemini Voice | Light / Dark Accent | Reading Aid |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ Languages and dialects are powered by a **plug-and-play modular `LanguagePack` R
 | `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | Taipei | `zh-TW` | `Leda` | `#2F7A68` / `#4DB39B` | Tone-marked **Pinyin** above characters |
 | `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | Luoyang | `zh-CN` | `Puck` | `#8C4266` / `#C9739D` | Tone-marked **Pinyin** above characters |
 | `yue` | Cantonese (`粵語`) | Wing (`阿Wing`) | Hong Kong | `zh-HK` | `Zephyr` | `#B4435C` / `#E6829A` | Tone-numbered **Jyutping (`粵拼`, 1–6)** above characters |
+| `ko` | Korean (`한국어`) | Minji (`민지`) | Seoul | `ko-KR` | `Aoede` | `#3B7A8C` / `#6EC1D6` | Word-level tappable Hangul (`해요체`) |
 | `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | Back-Alley BBQ | `zh-CN` | `Fenrir` | `#4E4A6E` / `#A69EE0` | Tone-marked **Pinyin** above characters |
 
 ### Language Invariants
@@ -84,7 +85,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - **Serialized live scan & clean cancellation:** Live viewfinder translation must serialize requests (never overlap concurrent Gemini calls) and cancel cleanly via `AbortController` / mounted checks on tab blur or when the user taps Capture so stale live scans never clobber a captured photo.
 - **`react-native-web` `ResizeObserver`/`onLayout` keyed-container invariant:** In `src/app/camera.tsx`, keep explicit distinct React keys (`key="lens-live"` and `key="lens-frozen"` on the mode `ScrollView`s, plus `key={`frozen-frame-${viewMode}`}` on the frozen photo/sample frame) so `react-native-web` cleanly re-attaches `ResizeObserver` and fires `onLayout` on mode transitions, ensuring `CameraWordOverlay` always mounts with valid dimensions on Web.
 - **Pure-TS coordinate projection:** Normalized `0..1000` `[ymin, xmin, ymax, xmax]` clamping, `contain`/`cover` frame projection, and padded word hit-testing live in pure-TS `src/utils/cameraGeometry.ts`.
-- **Offline multi-language sample signs:** Maintain rich, authentic everyday signs/menus for all supported languages in `src/constants/cameraSamples.ts` (`ja`, `fr`, strictly Traditional Chinese `zh-TW`, authentic Henan dialect `zh-HEN`, Hong Kong Cantonese `yue`, and hidden bonus Street Chinese `zh-LM`) so Lens works immediately offline and on Web/simulators without camera access or an API key.
+- **Offline multi-language sample signs:** Maintain rich, authentic everyday signs/menus for all supported languages in `src/constants/cameraSamples.ts` (`ja`, `fr`, strictly Traditional Chinese `zh-TW`, authentic Henan dialect `zh-HEN`, Hong Kong Cantonese `yue`, Seoul Korean `ko`, and hidden bonus Street Chinese `zh-LM`) so Lens works immediately offline and on Web/simulators without camera access or an API key.
 
 ### Gemini AI Integration
 - **Client-direct BYOK:** The Gemini API key is stored locally via `AsyncStorage` (Settings) or pre-populated via `EXPO_PUBLIC_GEMINI_API_KEY` in the single unified gitignored `.env` file (bootstrapped with `make env-init`). Do **not** hardcode keys or introduce a mandatory backend server unless explicitly requested.
@@ -157,7 +158,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - `src/languages/nativeLanguages.ts` — 9 selectable user `NativeLanguageCode` definitions (`NATIVE_LANGUAGES`, `getNativeLanguagePromptName`)
 - `src/languages/helpers.ts` — Shared pure-TS helpers for language packs
 - `src/languages/registry.ts` — Central `LANGUAGE_PACKS` registry (`ALL_LANGUAGES`, `CORE_LANGUAGES`, `BONUS_LANGUAGES`, `getLanguagePack`, `getVisibleLanguages`, `supportsRubyReadings`, `getRubyLabel`, `getPenpalAccent`, `buildDefaultLevels`)
-- `src/languages/packs/{ja,fr,zh-TW,zh-HEN,yue,zh-LM}.ts` — Self-contained language & dialect packs (profiles, prompts, TTS cues, sample chats with `fluency` & `expressionNotes`, Everyday Moments, Echo items, Reply Sparks, Camera signs, Level Check prompts, Vocab Flashcards, and French Conjugation Cards)
+- `src/languages/packs/{ja,fr,zh-TW,zh-HEN,yue,ko,zh-LM}.ts` — Self-contained language & dialect packs (profiles, prompts, TTS cues, sample chats with `fluency` & `expressionNotes`, Everyday Moments, Echo items, Reply Sparks, Camera signs, Level Check prompts, Vocab Flashcards, and French Conjugation Cards)
 
 ### Constants, Context, Hooks & Types
 - `src/types/penpal.ts` — Core TypeScript contracts for turns, `FluencyAssessment`, `ExpressionNote`, `SoundSpotlight`, `LevelCheckPrompt`/`LevelCheckAssessment`, `DialectProgress`, `VocabFlashcard`, `ConjugationCard`, conversations, phrases, settings (`nativeLanguage`, `enabledLanguages`, `levelCheckedAt`, `echoBeforeReply`), Camera Lens, and Practice Studio
@@ -188,7 +189,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - `firestore.rules` — Per-user Cloud Firestore security rules for `/meta`, per-dialect `/dialects/{dialectId}` + nested `conversations`/`phrases`, and legacy flat collections
 - `Makefile`, `scripts/build-apk.sh`, & `eas.json` — Standalone local/EAS sideloadable Android APK build workflow (`make apk`, `make apk-eas`, `make apk-check`)
 - `tests/ts-loader.mjs` — Node 24 `module.registerHooks` loader resolving `@/*` and extensionless `.ts` imports for `npm test`
-- `tests/penpal.test.ts`, `tests/camera.test.ts`, & `tests/practice.test.ts` — Unit test suites run via `node --test`
+- `tests/penpal.test.ts`, `tests/camera.test.ts`, `tests/practice.test.ts`, & `tests/pack-ko.test.ts` — Unit test suites run via `node --test`
 
 ---
 
