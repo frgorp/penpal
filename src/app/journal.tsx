@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FuriganaText } from '@/components/FuriganaText';
 import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice } from '@/services/speech';
@@ -33,10 +34,12 @@ function formatRelativeDate(isoString: string): string {
 export default function JournalScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { user } = useAuth();
   const {
     settings,
     conversations,
     phrases,
+    cloudSyncStatus,
     openConversation,
     deleteConversation,
     removeSavedPhrase,
@@ -69,8 +72,26 @@ export default function JournalScreen() {
       style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.pageShell}>
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.title, { color: colors.text }]}>Journal</Text>
+          <View style={styles.headerTitleBlock}>
+            <View style={styles.titleRow}>
+              <Text style={[styles.title, { color: colors.text }]}>Journal</Text>
+              {user ? (
+                <View style={[styles.cloudPill, { backgroundColor: colors.sageSoft }]}>
+                  <Ionicons
+                    name={
+                      cloudSyncStatus === 'syncing'
+                        ? 'sync-outline'
+                        : 'cloud-done-outline'
+                    }
+                    size={12}
+                    color={colors.sage}
+                  />
+                  <Text style={[styles.cloudPillText, { color: colors.sage }]}>
+                    {cloudSyncStatus === 'syncing' ? 'Syncing' : 'Synced'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               Past penpal letters & phrases you’ve spoken
             </Text>
@@ -373,6 +394,27 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '700',
     fontFamily: Fonts?.serif,
+  },
+  headerTitleBlock: {
+    flex: 1,
+    minWidth: 0,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  cloudPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  cloudPillText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   subtitle: {
     fontSize: 13,

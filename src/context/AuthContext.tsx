@@ -1,0 +1,290 @@
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
+import {
+  getRedirectResult,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut as firebaseSignOut,
+  type User,
+} from 'firebase/auth';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+
+import {
+  getFirebaseAuth,
+  getGoogleOAuthClientIds,
+  hasNativeGoogleOAuthConfig,
+  isFirebaseConfigured,
+} from '@/services/firebase';
+import { upsertCloudUserProfile, type CloudUserProfile } from '@/services/firebaseSync';
+
+WebBrowser.maybeCompleteAuthSession();
+
+interface AuthContextValue {
+  firebaseConfigured: boolean;
+  nativeGoogleConfigured: boolean;
+  authReady: boolean;
+  signingIn: boolean;
+  user: CloudUserProfile | null;
+  authError: string | null;
+  signInWithGoogle: () => Promise<void>;
+  signOut: () => Promise<void>;
+  clearAuthError: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+function toUserProfile(firebaseUser: User): CloudUserProfile {
+  return {
+    uid: firebaseUser.uid,
+    displayName: firebaseUser.displayName,
+    email: firebaseUser.email,
+    photoURL: firebaseUser.photoURL,
+  };
+}
+
+function formatAuthError(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    const code = String((err as { code?: string }).code);
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return 'Google sign-in was cancelled.';
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return 'Add this domain to Authorized Domains in Firebase Authentication settings.';
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return 'Enable Google Sign-In under Firebase Console → Authentication → Sign-in method.';
+    }
+  }
+  return err instanceof Error ? err.message : 'Could not complete Google sign-in.';
+}
+
+interface NativeGoogleBridgeProps {
+  onRegisterPrompt: (promptFn: (() => Promise<void>) | null) => void;
+  onSuccessIdToken: (idToken: string) => void;
+  onFailure: (message: string) => void;
+}
+
+/**
+ * Mounted only on iOS/Android when Google OAuth client IDs are configured,
+ * avoiding `invariantClientId` errors when Firebase is unconfigured.
+ */
+function NativeGoogleAuthBridge({
+  onRegisterPrompt,
+  onSuccessIdToken,
+  onFailure,
+}: NativeGoogleBridgeProps) {
+  const ids = getGoogleOAuthClientIds();
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+    iosClientId: ids.iosClientId,
+    androidClientId: ids.androidClientId,
+    webClientId: ids.webClientId,
+    selectAccount: true,
+  });
+
+  useEffect(() => {
+    if (!request) {
+      onRegisterPrompt(null);
+      return;
+    }
+    onRegisterPrompt(async () => {
+      const result = await promptAsync();
+      if (result.type === 'cancel' || result.type === 'dismiss') {
+        onFailure('Google sign-in was cancelled.');
+      } else if (result.type === 'error') {
+        onFailure(result.error?.message || 'Google sign-in failed.');
+      }
+    });
+    return () => {
+      onRegisterPrompt(null);
+    };
+  }, [onFailure, onRegisterPrompt, promptAsync, request]);
+
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const idToken =
+        response.params?.id_token || response.authentication?.idToken || undefined;
+      if (idToken) {
+        onSuccessIdToken(idToken);
+      } else {
+        onFailure('Google did not return an ID token. Check your OAuth client IDs.');
+      }
+    }
+  }, [onFailure, onSuccessIdToken, response]);
+
+  return null;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const firebaseConfigured = isFirebaseConfigured();
+  const nativeGoogleConfigured = hasNativeGoogleOAuthConfig();
+
+  const [authReady, setAuthReady] = useState(!firebaseConfigured);
+  const [signingIn, setSigningIn] = useState(false);
+  const [user, setUser] = useState<CloudUserProfile | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const nativePromptRef = useRef<(() => Promise<void>) | null>(null);
+
+  useEffect(() => {
+    if (!firebaseConfigured) {
+      setAuthReady(true);
+      return;
+    }
+
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+
+    // Complete any pending web redirect login seamlessly.
+    if (Platform.OS === 'web') {
+      getRedirectResult(auth).catch((err) => {
+        setAuthError(formatAuthError(err));
+      });
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        const profile = toUserProfile(firebaseUser);
+        setUser(profile);
+        upsertCloudUserProfile(profile).catch(() => {});
+      } else {
+        setUser(null);
+      }
+      setAuthReady(true);
+      setSigningIn(false);
+    });
+
+    return unsubscribe;
+  }, [firebaseConfigured]);
+
+  const handleRegisterNativePrompt = useCallback((fn: (() => Promise<void>) | null) => {
+    nativePromptRef.current = fn;
+  }, []);
+
+  const handleNativeIdToken = useCallback((idToken: string) => {
+    const auth = getFirebaseAuth();
+    if (!auth) return;
+
+    setSigningIn(true);
+    setAuthError(null);
+    const credential = GoogleAuthProvider.credential(idToken);
+    signInWithCredential(auth, credential)
+      .catch((err) => {
+        setAuthError(formatAuthError(err));
+      })
+      .finally(() => {
+        setSigningIn(false);
+      });
+  }, []);
+
+  const handleNativeFailure = useCallback((message: string) => {
+    setSigningIn(false);
+    setAuthError(message);
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    setAuthError(null);
+    if (!firebaseConfigured) {
+      setAuthError('Add your EXPO_PUBLIC_FIREBASE_* keys to .env to enable Google login.');
+      return;
+    }
+
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setAuthError('Firebase Auth could not initialize.');
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      setSigningIn(true);
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: string }).code) : '';
+        if (code === 'auth/popup-blocked') {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (redirectErr) {
+            setAuthError(formatAuthError(redirectErr));
+          }
+        } else {
+          setAuthError(formatAuthError(err));
+        }
+      } finally {
+        setSigningIn(false);
+      }
+      return;
+    }
+
+    if (!nativeGoogleConfigured || !nativePromptRef.current) {
+      setAuthError(
+        'Set EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID / EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID in .env for native Google login.',
+      );
+      return;
+    }
+
+    setSigningIn(true);
+    try {
+      await nativePromptRef.current();
+    } catch (err) {
+      setAuthError(formatAuthError(err));
+      setSigningIn(false);
+    }
+  }, [firebaseConfigured, nativeGoogleConfigured]);
+
+  const signOut = useCallback(async () => {
+    setAuthError(null);
+    const auth = getFirebaseAuth();
+    if (!auth) return;
+    try {
+      await firebaseSignOut(auth);
+    } catch (err) {
+      setAuthError(formatAuthError(err));
+    }
+  }, []);
+
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        firebaseConfigured,
+        nativeGoogleConfigured,
+        authReady,
+        signingIn,
+        user,
+        authError,
+        signInWithGoogle,
+        signOut,
+        clearAuthError,
+      }}>
+      {Platform.OS !== 'web' && firebaseConfigured && nativeGoogleConfigured ? (
+        <NativeGoogleAuthBridge
+          onRegisterPrompt={handleRegisterNativePrompt}
+          onSuccessIdToken={handleNativeIdToken}
+          onFailure={handleNativeFailure}
+        />
+      ) : null}
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return ctx;
+}

@@ -1,10 +1,19 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   createSampleConversations,
   createStarterConversation,
   DEFAULT_SETTINGS,
 } from '@/constants/penpals';
+import { useAuth } from '@/context/AuthContext';
+import {
+  deleteConversationFromCloud,
+  deletePhraseFromCloud,
+  pushConversationToCloud,
+  pushPhraseToCloud,
+  pushSettingsToCloud,
+  syncFullProgressWithCloud,
+} from '@/services/firebaseSync';
 import {
   loadPersistedState,
   saveConversations,
@@ -20,6 +29,10 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+
+const ALL_LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
+
+export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 interface AddPhraseInput {
   language: LanguageCode;
@@ -38,6 +51,10 @@ interface PenpalContextValue {
   phrases: SavedPhrase[];
   activeLanguage: LanguageCode;
   activeConversation: PenpalConversation;
+  cloudSyncStatus: CloudSyncStatus;
+  cloudSyncError: string | null;
+  lastSyncedAt: string | null;
+  syncNow: () => Promise<void>;
   setActiveLanguage: (language: LanguageCode) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   setLanguageLevel: (language: LanguageCode, level: ProficiencyLevel) => void;
@@ -58,15 +75,38 @@ interface PenpalContextValue {
 
 const PenpalContext = createContext<PenpalContextValue | null>(null);
 
+function ensureAllLanguageStarters(list: PenpalConversation[]): PenpalConversation[] {
+  const next = [...list];
+  for (const lang of ALL_LANGUAGES) {
+    if (!next.some((c) => c.language === lang)) {
+      next.push(createStarterConversation(lang));
+    }
+  }
+  return next;
+}
+
+function buildActiveIdsMap(
+  list: PenpalConversation[],
+  current?: Record<LanguageCode, string>,
+): Record<LanguageCode, string> {
+  const result = {} as Record<LanguageCode, string>;
+  for (const lang of ALL_LANGUAGES) {
+    const preferred = current?.[lang];
+    const kept = preferred ? list.find((c) => c.id === preferred && c.language === lang) : undefined;
+    const latest = kept ?? list.find((c) => c.language === lang);
+    result[lang] = latest?.id ?? '';
+  }
+  return result;
+}
+
 export function PenpalProvider({ children }: { children: React.ReactNode }) {
+  const { user, firebaseConfigured } = useAuth();
+
   const [hydrated, setHydrated] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [conversations, setConversations] = useState<PenpalConversation[]>(() => [
-    createStarterConversation('ja'),
-    createStarterConversation('fr'),
-    createStarterConversation('zh-TW'),
-    createStarterConversation('zh-HEN'),
-  ]);
+  const [conversations, setConversations] = useState<PenpalConversation[]>(() =>
+    ALL_LANGUAGES.map((lang) => createStarterConversation(lang)),
+  );
   const [phrases, setPhrases] = useState<SavedPhrase[]>([]);
   const [activeConversationIds, setActiveConversationIds] = useState<Record<LanguageCode, string>>({
     ja: '',
@@ -75,45 +115,25 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     'zh-HEN': '',
   });
 
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const latestStateRef = useRef({ conversations, phrases, settings });
+  latestStateRef.current = { conversations, phrases, settings };
+  const lastSyncedUidRef = useRef<string | null>(null);
+
   useEffect(() => {
     let active = true;
     loadPersistedState()
       .then((persisted) => {
         if (!active) return;
 
-        let loadedConversations = persisted.conversations;
-        const hasJa = loadedConversations.some((c) => c.language === 'ja');
-        const hasFr = loadedConversations.some((c) => c.language === 'fr');
-        const hasZhTw = loadedConversations.some((c) => c.language === 'zh-TW');
-        const hasZhHen = loadedConversations.some((c) => c.language === 'zh-HEN');
-
-        if (!hasJa) {
-          loadedConversations = [createStarterConversation('ja'), ...loadedConversations];
-        }
-        if (!hasFr) {
-          loadedConversations = [...loadedConversations, createStarterConversation('fr')];
-        }
-        if (!hasZhTw) {
-          loadedConversations = [...loadedConversations, createStarterConversation('zh-TW')];
-        }
-        if (!hasZhHen) {
-          loadedConversations = [...loadedConversations, createStarterConversation('zh-HEN')];
-        }
-
-        const latestJa = loadedConversations.find((c) => c.language === 'ja');
-        const latestFr = loadedConversations.find((c) => c.language === 'fr');
-        const latestZhTw = loadedConversations.find((c) => c.language === 'zh-TW');
-        const latestZhHen = loadedConversations.find((c) => c.language === 'zh-HEN');
-
+        const loadedConversations = ensureAllLanguageStarters(persisted.conversations);
         setSettings(persisted.settings);
         setConversations(loadedConversations);
         setPhrases(persisted.phrases);
-        setActiveConversationIds({
-          ja: latestJa?.id ?? '',
-          fr: latestFr?.id ?? '',
-          'zh-TW': latestZhTw?.id ?? '',
-          'zh-HEN': latestZhHen?.id ?? '',
-        });
+        setActiveConversationIds(buildActiveIdsMap(loadedConversations));
         setHydrated(true);
       })
       .catch(() => {
@@ -142,6 +162,52 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     savePhrases(phrases).catch(() => {});
   }, [hydrated, phrases]);
 
+  const syncNow = useCallback(async () => {
+    if (!firebaseConfigured || !user?.uid) return;
+
+    setCloudSyncStatus('syncing');
+    setCloudSyncError(null);
+
+    try {
+      const snapshot = latestStateRef.current;
+      const result = await syncFullProgressWithCloud({
+        uid: user.uid,
+        localConversations: snapshot.conversations,
+        localPhrases: snapshot.phrases,
+        localSettings: snapshot.settings,
+      });
+
+      const withStarters = ensureAllLanguageStarters(result.conversations);
+      setConversations(withStarters);
+      setPhrases(result.phrases);
+      setSettings(result.settings);
+      setActiveConversationIds((prev) => buildActiveIdsMap(withStarters, prev));
+      setLastSyncedAt(result.syncedAt);
+      setCloudSyncStatus('synced');
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(
+        err instanceof Error ? err.message : 'Cloud sync failed. Local progress is safe.',
+      );
+    }
+  }, [firebaseConfigured, user?.uid]);
+
+  // Automatically merge & sync progress whenever a signed-in Google user is ready.
+  useEffect(() => {
+    if (!hydrated || !firebaseConfigured) return;
+
+    if (!user?.uid) {
+      lastSyncedUidRef.current = null;
+      setCloudSyncStatus('idle');
+      setCloudSyncError(null);
+      return;
+    }
+
+    if (lastSyncedUidRef.current === user.uid) return;
+    lastSyncedUidRef.current = user.uid;
+    void syncNow();
+  }, [firebaseConfigured, hydrated, syncNow, user?.uid]);
+
   const activeLanguage = settings.activeLanguage;
 
   const activeConversation = useMemo(() => {
@@ -152,26 +218,55 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     return found ?? createStarterConversation(activeLanguage);
   }, [activeConversationIds, activeLanguage, conversations]);
 
+  const syncSettingsIfSignedIn = useCallback(
+    (nextSettings: AppSettings) => {
+      if (!firebaseConfigured || !user?.uid) return;
+      pushSettingsToCloud(user.uid, nextSettings)
+        .then(() => {
+          setLastSyncedAt(new Date().toISOString());
+          setCloudSyncStatus('synced');
+        })
+        .catch(() => {});
+    },
+    [firebaseConfigured, user?.uid],
+  );
+
   const setActiveLanguage = (language: LanguageCode) => {
-    setSettings((prev) => ({ ...prev, activeLanguage: language }));
+    setSettings((prev) => {
+      const next = { ...prev, activeLanguage: language };
+      syncSettingsIfSignedIn(next);
+      return next;
+    });
   };
 
   const updateSettings = (patch: Partial<AppSettings>) => {
-    setSettings((prev) => ({
-      ...prev,
-      ...patch,
-      levels: patch.levels ? { ...prev.levels, ...patch.levels } : prev.levels,
-    }));
+    setSettings((prev) => {
+      const next: AppSettings = {
+        ...prev,
+        ...patch,
+        levels: patch.levels ? { ...prev.levels, ...patch.levels } : prev.levels,
+      };
+      // Only push to cloud if non-secret preferences changed (never push geminiApiKey).
+      const hasSyncableChange = Object.keys(patch).some((k) => k !== 'geminiApiKey');
+      if (hasSyncableChange) {
+        syncSettingsIfSignedIn(next);
+      }
+      return next;
+    });
   };
 
   const setLanguageLevel = (language: LanguageCode, level: ProficiencyLevel) => {
-    setSettings((prev) => ({
-      ...prev,
-      levels: {
-        ...prev.levels,
-        [language]: level,
-      },
-    }));
+    setSettings((prev) => {
+      const next: AppSettings = {
+        ...prev,
+        levels: {
+          ...prev.levels,
+          [language]: level,
+        },
+      };
+      syncSettingsIfSignedIn(next);
+      return next;
+    });
   };
 
   const startNewConversation = (language: LanguageCode = activeLanguage) => {
@@ -208,6 +303,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       }
       return remaining;
     });
+
+    if (firebaseConfigured && user?.uid) {
+      deleteConversationFromCloud(user.uid, conversationId).catch(() => {});
+    }
   };
 
   const appendExchange = (
@@ -216,6 +315,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     penpalTurn: TurnMessage,
     suggestedTitle?: string,
   ) => {
+    let updatedConversation: PenpalConversation | null = null;
+
     setConversations((prev) => {
       const updated = prev.map((conv) => {
         if (conv.id !== conversationId) return conv;
@@ -224,15 +325,28 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
           conv.title === 'New chat with Camille' ||
           conv.title === 'New chat with An' ||
           conv.title === 'New chat with Lei';
-        return {
+        updatedConversation = {
           ...conv,
           title: isDefaultTitle && suggestedTitle ? suggestedTitle : conv.title,
           updatedAt: penpalTurn.createdAt,
           messages: [...conv.messages, userTurn, penpalTurn],
         };
+        return updatedConversation;
       });
       return updated.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     });
+
+    if (firebaseConfigured && user?.uid && updatedConversation) {
+      const toPush = updatedConversation;
+      pushConversationToCloud(user.uid, toPush)
+        .then(() => {
+          setLastSyncedAt(new Date().toISOString());
+          setCloudSyncStatus('synced');
+        })
+        .catch(() => {
+          setCloudSyncStatus('error');
+        });
+    }
   };
 
   const isPhraseSaved = (language: LanguageCode, text: string) => {
@@ -247,6 +361,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     );
     if (existing) {
       setPhrases((prev) => prev.filter((p) => p.id !== existing.id));
+      if (firebaseConfigured && user?.uid) {
+        deletePhraseFromCloud(user.uid, existing.id).catch(() => {});
+      }
       return false;
     }
 
@@ -262,11 +379,23 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setPhrases((prev) => [newPhrase, ...prev]);
+
+    if (firebaseConfigured && user?.uid) {
+      pushPhraseToCloud(user.uid, newPhrase)
+        .then(() => {
+          setLastSyncedAt(new Date().toISOString());
+          setCloudSyncStatus('synced');
+        })
+        .catch(() => {});
+    }
     return true;
   };
 
   const removeSavedPhrase = (phraseId: string) => {
     setPhrases((prev) => prev.filter((p) => p.id !== phraseId));
+    if (firebaseConfigured && user?.uid) {
+      deletePhraseFromCloud(user.uid, phraseId).catch(() => {});
+    }
   };
 
   const loadSampleJournal = () => {
@@ -287,6 +416,15 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       'zh-TW': sample.conversations[2].id,
       'zh-HEN': sample.conversations[3].id,
     });
+
+    if (firebaseConfigured && user?.uid) {
+      for (const conv of sample.conversations) {
+        pushConversationToCloud(user.uid, conv).catch(() => {});
+      }
+      for (const phrase of sample.phrases) {
+        pushPhraseToCloud(user.uid, phrase).catch(() => {});
+      }
+    }
   };
 
   return (
@@ -298,6 +436,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         phrases,
         activeLanguage,
         activeConversation,
+        cloudSyncStatus,
+        cloudSyncError,
+        lastSyncedAt,
+        syncNow,
         setActiveLanguage,
         updateSettings,
         setLanguageLevel,

@@ -6,6 +6,7 @@ import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PENPALS } from '@/constants/penpals';
+import { AuthProvider } from '@/context/AuthContext';
 import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -86,9 +87,11 @@ function PenpalTabsNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <PenpalProvider>
-        <PenpalTabsNavigator />
-      </PenpalProvider>
+      <AuthProvider>
+        <PenpalProvider>
+          <PenpalTabsNavigator />
+        </PenpalProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

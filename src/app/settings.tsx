@@ -19,6 +19,7 @@ import {
   PENPALS,
 } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 import { testGeminiConnection } from '@/services/gemini';
@@ -29,7 +30,24 @@ const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
 export default function SettingsScreen() {
   const { colors, isDark } = useTheme();
-  const { settings, updateSettings, setLanguageLevel, loadSampleJournal } = usePenpal();
+  const {
+    firebaseConfigured,
+    signingIn,
+    user,
+    authError,
+    signInWithGoogle,
+    signOut,
+  } = useAuth();
+  const {
+    settings,
+    updateSettings,
+    setLanguageLevel,
+    loadSampleJournal,
+    cloudSyncStatus,
+    cloudSyncError,
+    lastSyncedAt,
+    syncNow,
+  } = usePenpal();
 
   const [revealKey, setRevealKey] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
@@ -65,8 +83,184 @@ export default function SettingsScreen() {
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Configure Gemini voice, comfort levels, and reading aids
+              Configure Google cloud sync, Gemini voice, and reading aids
             </Text>
+          </View>
+
+          {/* Account & Firebase Cloud Sync */}
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Account & Cloud Sync
+              </Text>
+              {user ? (
+                <View
+                  style={[
+                    styles.syncBadge,
+                    {
+                      backgroundColor:
+                        cloudSyncStatus === 'error'
+                          ? colors.dangerSoft
+                          : colors.sageSoft,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={
+                      cloudSyncStatus === 'syncing'
+                        ? 'sync-outline'
+                        : cloudSyncStatus === 'error'
+                          ? 'cloud-offline-outline'
+                          : 'cloud-done-outline'
+                    }
+                    size={13}
+                    color={cloudSyncStatus === 'error' ? colors.danger : colors.sage}
+                  />
+                  <Text
+                    style={[
+                      styles.syncBadgeText,
+                      { color: cloudSyncStatus === 'error' ? colors.danger : colors.sage },
+                    ]}>
+                    {cloudSyncStatus === 'syncing'
+                      ? 'Syncing...'
+                      : cloudSyncStatus === 'error'
+                        ? 'Sync error'
+                        : 'Synced'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            {user ? (
+              <View style={styles.accountSignedIn}>
+                <View style={styles.accountRow}>
+                  <View
+                    style={[
+                      styles.accountAvatar,
+                      { backgroundColor: colors.backgroundElement },
+                    ]}>
+                    <Text style={[styles.accountAvatarText, { color: activeAccent }]}>
+                      {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.accountMeta}>
+                    <Text style={[styles.accountName, { color: colors.text }]} numberOfLines={1}>
+                      {user.displayName || 'Google Account'}
+                    </Text>
+                    {user.email ? (
+                      <Text
+                        style={[styles.accountEmail, { color: colors.textSecondary }]}
+                        numberOfLines={1}>
+                        {user.email}
+                      </Text>
+                    ) : null}
+                    {lastSyncedAt ? (
+                      <Text style={[styles.accountSyncedAt, { color: colors.textMuted }]}>
+                        Last synced{' '}
+                        {new Date(lastSyncedAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                  Your letters, phrasebook, and comfort levels sync automatically to Firebase. Your
+                  Gemini API key stays private on this device.
+                </Text>
+
+                <View style={styles.accountActions}>
+                  <Pressable
+                    onPress={() => void syncNow()}
+                    disabled={cloudSyncStatus === 'syncing'}
+                    style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
+                    {cloudSyncStatus === 'syncing' ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.primaryBtnText}>Sync Now</Text>
+                    )}
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void signOut()}
+                    style={[
+                      styles.outlineBtn,
+                      {
+                        backgroundColor: colors.backgroundElement,
+                        borderColor: colors.border,
+                      },
+                    ]}>
+                    <Text style={[styles.outlineBtnText, { color: colors.text }]}>Sign Out</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.accountSignedOut}>
+                <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                  Sign in with Google to keep your penpal letters, saved phrases, and comfort levels
+                  retained across devices. Your Gemini API key always stays local.
+                </Text>
+
+                {firebaseConfigured ? (
+                  <Pressable
+                    onPress={() => void signInWithGoogle()}
+                    disabled={signingIn}
+                    style={[
+                      styles.googleBtn,
+                      {
+                        backgroundColor: colors.text,
+                        opacity: signingIn ? 0.7 : 1,
+                      },
+                    ]}>
+                    {signingIn ? (
+                      <ActivityIndicator size="small" color={colors.background} />
+                    ) : (
+                      <>
+                        <Ionicons name="logo-google" size={16} color={colors.background} />
+                        <Text style={[styles.googleBtnText, { color: colors.background }]}>
+                          Continue with Google
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                ) : (
+                  <View
+                    style={[
+                      styles.firebaseHintBox,
+                      {
+                        backgroundColor: colors.backgroundElement,
+                        borderColor: colors.border,
+                      },
+                    ]}>
+                    <Ionicons
+                      name="cloud-outline"
+                      size={16}
+                      color={colors.textSecondary}
+                    />
+                    <Text style={[styles.firebaseHintText, { color: colors.textSecondary }]}>
+                      Firebase isn’t configured yet. Add{' '}
+                      <Text style={styles.mono}>EXPO_PUBLIC_FIREBASE_*</Text> keys in{' '}
+                      <Text style={styles.mono}>.env</Text> (see{' '}
+                      <Text style={styles.mono}>.env.example</Text>) to turn on Google login and
+                      Firestore sync.
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {authError || cloudSyncError ? (
+              <Text style={[styles.testResultText, { color: colors.danger }]}>
+                {authError || cloudSyncError}
+              </Text>
+            ) : null}
           </View>
 
           {/* Gemini API Section */}
@@ -414,6 +608,103 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  syncBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+  },
+  syncBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  accountSignedIn: {
+    gap: Spacing.md,
+  },
+  accountSignedOut: {
+    gap: Spacing.md,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  accountAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountAvatarText: {
+    fontSize: 18,
+    fontWeight: '700',
+    fontFamily: Fonts?.serif,
+  },
+  accountMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  accountName: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  accountEmail: {
+    fontSize: 12,
+  },
+  accountSyncedAt: {
+    fontSize: 11,
+  },
+  accountActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  outlineBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  outlineBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: Radius.pill,
+  },
+  googleBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  firebaseHintBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  firebaseHintText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 18,
   },
   helperText: {
     fontSize: 13,

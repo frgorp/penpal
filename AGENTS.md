@@ -68,7 +68,13 @@ If asked to add another language later, update all of these together:
 - **Client-direct BYOK:** The Gemini API key is stored locally via `AsyncStorage` (Settings) or pre-populated via `EXPO_PUBLIC_GEMINI_API_KEY` in `.env` (gitignored). Do **not** hardcode keys or introduce a mandatory backend server unless explicitly requested.
 - **Single-turn multimodal JSON contract:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`.
 - **TTS with graceful fallback:** `synthesizePenpalSpeech` calls `settings.ttsModel` (default `gemini-2.5-flash-preview-tts`) with `responseModalities: ["AUDIO"]`, wraps raw PCM into WAV via `pcm16ToWavBytes`, and persists it via `src/services/audioFiles.ts`. If Gemini TTS is disabled, rate-limited, or errors, the app **must** fall back seamlessly to `expo-speech` without failing the conversation turn.
-- **Keep pure logic testable in Node:** `src/services/penpalPrompt.ts` and `src/utils/audioWav.ts` must stay free of React Native / Expo runtime imports so `npm test` (`node --test`) can import and test them directly without mocking React Native.
+- **Keep pure logic testable in Node:** `src/services/penpalPrompt.ts`, `src/utils/audioWav.ts`, and `src/utils/syncMerge.ts` must stay free of React Native / Expo / Firebase runtime imports so `npm test` (`node --test`) can import and test them directly without mocks.
+
+### Firebase Auth & Cloud Firestore Sync (Optional, Local-First)
+- **Local-first invariant:** The app must remain 100% usable without Firebase configured or without signing in. `src/services/firebase.ts` returns `null` cleanly when `EXPO_PUBLIC_FIREBASE_*` vars are absent, and `src/context/AuthContext.tsx` only mounts `<NativeGoogleAuthBridge>` when native Google OAuth client IDs are present (avoiding `expo-auth-session` `invariantClientId` errors).
+- **Never sync `geminiApiKey` to Firestore:** `pickSyncableSettings()` in `src/utils/syncMerge.ts` intentionally strips `geminiApiKey` so user API keys stay private per-device.
+- **Sanitize before cloud write, preserve local audio on merge:** `sanitizeConversationForCloud()` strips device-local `file://`, `blob:`, and `data:` `audioUri` values plus `undefined` fields before writing to Firestore; `mergeConversations()` restores matching local `audioUri` entries so cloud sync never erases locally cached recordings.
+- **Security rules:** Keep `firestore.rules` scoped strictly to `request.auth != null && request.auth.uid == userId` under `/users/{userId}/**`.
 
 ### Visual Design System
 - Warm stationery palette in `src/constants/theme.ts`: cream paper (`#FAF6F0`), paper cards (`#FFFFFF`), dark mode espresso (`#161412`), serif titles, sage (`#4F775A`) for natural recasts, amber (`#B97828`) for mixed-language bridges, and distinct accent colors per penpal.
@@ -85,7 +91,12 @@ If asked to add another language later, update all of these together:
 - `src/components/FuriganaText.tsx` — Interactive word-tap + Japanese Furigana / Traditional Chinese Pinyin renderer
 - `src/components/TurnCard.tsx` — User transcript, bridge pills, gentle recast, and penpal reply cards
 - `src/components/PushToTalkDock.tsx` — Microphone recorder dock (`expo-audio` + `expo-haptics`)
-- `src/context/PenpalContext.tsx` — App state and `AsyncStorage` hydration/persistence
+- `src/context/AuthContext.tsx` — Cross-platform Google Sign-In via Firebase Auth + `expo-auth-session`
+- `src/context/PenpalContext.tsx` — App state, `AsyncStorage` persistence, and automatic Firestore cloud sync
+- `src/services/firebase.ts` — Lazy Firebase App, Auth (`AsyncStorage` persistence on native), and Firestore init
+- `src/services/firebaseSync.ts` — Cloud Firestore bidirectional sync (`users/{uid}/conversations`, `phrases`, `meta/preferences`)
+- `src/utils/syncMerge.ts` — Pure conversation/phrase/settings merge and sanitization helpers
+- `firestore.rules` — Per-user Firestore security rules
 - `src/constants/penpals.ts` — Penpal profiles, starter greetings, defaults, sample conversations
 - `src/constants/theme.ts` — Warm stationery color tokens, typography, spacing
 - `src/services/gemini.ts` — Gemini REST client (multimodal audio/text + TTS + connection test)

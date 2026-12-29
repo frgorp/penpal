@@ -14,6 +14,14 @@ import {
   pcm16ToWavBytes,
   uint8ArrayToBase64,
 } from '../src/utils/audioWav.ts';
+import {
+  applyRemoteSettings,
+  mergeConversations,
+  mergePhrases,
+  pickSyncableSettings,
+  sanitizeConversationForCloud,
+  stripUndefinedDeep,
+} from '../src/utils/syncMerge.ts';
 
 test('base64 encode/decode round-trips arbitrary byte lengths', () => {
   for (const length of [0, 1, 2, 3, 4, 15, 64, 257]) {
@@ -211,4 +219,187 @@ test('normalizeSegments keeps Pinyin on Traditional Chinese and Henan dialect ch
     { text: '，' },
     { text: '真得劲', reading: 'zhēn déjìn' },
   ]);
+});
+
+test('pickSyncableSettings excludes geminiApiKey and applyRemoteSettings preserves local key', () => {
+  const local = {
+    geminiApiKey: 'secret-local-key',
+    chatModel: 'gemini-2.5-flash',
+    ttsModel: 'gemini-2.5-flash-preview-tts',
+    useGeminiVoice: true,
+    autoPlayReply: true,
+    showFurigana: true,
+    showMeaningByDefault: false,
+    levels: {
+      ja: 'seedling' as const,
+      fr: 'seedling' as const,
+      'zh-TW': 'seedling' as const,
+      'zh-HEN': 'seedling' as const,
+    },
+    activeLanguage: 'ja' as const,
+  };
+
+  const syncable = pickSyncableSettings(local);
+  assert.equal('geminiApiKey' in syncable, false);
+
+  const merged = applyRemoteSettings(local, {
+    activeLanguage: 'zh-HEN',
+    showFurigana: false,
+    levels: {
+      ja: 'growing',
+      fr: 'seedling',
+      'zh-TW': 'conversational',
+      'zh-HEN': 'growing',
+    },
+  });
+
+  assert.equal(merged.geminiApiKey, 'secret-local-key');
+  assert.equal(merged.activeLanguage, 'zh-HEN');
+  assert.equal(merged.showFurigana, false);
+  assert.equal(merged.levels.ja, 'growing');
+  assert.equal(merged.levels['zh-TW'], 'conversational');
+});
+
+test('sanitizeConversationForCloud strips local file/blob audio URIs and undefined fields', () => {
+  const conv = {
+    id: 'conv_1',
+    language: 'ja' as const,
+    penpalId: 'haru' as const,
+    title: 'Coffee chat',
+    createdAt: '2026-12-29T00:00:00Z',
+    updatedAt: '2026-12-29T00:05:00Z',
+    messages: [
+      {
+        id: 'm1',
+        role: 'user' as const,
+        createdAt: '2026-12-29T00:01:00Z',
+        text: 'おはよう',
+        segments: [{ text: 'おはよう', reading: undefined }],
+        audioUri: 'file:///var/mobile/penpal/user_1.m4a',
+        meaning: undefined,
+      },
+    ],
+  };
+
+  const sanitized = sanitizeConversationForCloud(conv);
+  assert.equal('audioUri' in sanitized.messages[0], false);
+  assert.equal('meaning' in sanitized.messages[0], false);
+  assert.equal('reading' in sanitized.messages[0].segments[0], false);
+  assert.deepEqual(stripUndefinedDeep({ a: 1, b: undefined, c: [{ d: undefined, e: 2 }] }), {
+    a: 1,
+    c: [{ e: 2 }],
+  });
+});
+
+test('mergeConversations preserves local audioUri, keeps richer history, and deduplicates empty starters', () => {
+  const local = [
+    {
+      id: 'starter_local_ja',
+      language: 'ja' as const,
+      penpalId: 'haru' as const,
+      title: 'New chat with Haru',
+      createdAt: '2026-12-29T00:00:00Z',
+      updatedAt: '2026-12-29T00:00:00Z',
+      messages: [
+        {
+          id: 'welcome_1',
+          role: 'penpal' as const,
+          createdAt: '2026-12-29T00:00:00Z',
+          text: 'やあ！',
+          segments: [{ text: 'やあ！' }],
+        },
+      ],
+    },
+    {
+      id: 'chat_ja_1',
+      language: 'ja' as const,
+      penpalId: 'haru' as const,
+      title: 'Coffee chat',
+      createdAt: '2026-12-29T00:01:00Z',
+      updatedAt: '2026-12-29T00:02:00Z',
+      messages: [
+        {
+          id: 'm1',
+          role: 'user' as const,
+          createdAt: '2026-12-29T00:01:30Z',
+          text: 'おはよう',
+          segments: [{ text: 'おはよう' }],
+          audioUri: 'file:///local/m1.m4a',
+        },
+      ],
+    },
+  ];
+
+  const remote = [
+    {
+      id: 'chat_ja_1',
+      language: 'ja' as const,
+      penpalId: 'haru' as const,
+      title: 'Coffee chat',
+      createdAt: '2026-12-29T00:01:00Z',
+      updatedAt: '2026-12-29T00:04:00Z',
+      messages: [
+        {
+          id: 'm1',
+          role: 'user' as const,
+          createdAt: '2026-12-29T00:01:30Z',
+          text: 'おはよう',
+          segments: [{ text: 'おはよう' }],
+        },
+        {
+          id: 'm2',
+          role: 'penpal' as const,
+          createdAt: '2026-12-29T00:04:00Z',
+          text: 'おはよう！元気？',
+          segments: [{ text: 'おはよう！元気？' }],
+        },
+      ],
+    },
+  ];
+
+  const merged = mergeConversations(local, remote);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].id, 'chat_ja_1');
+  assert.equal(merged[0].messages.length, 2);
+  assert.equal(merged[0].messages[0].audioUri, 'file:///local/m1.m4a');
+});
+
+test('mergePhrases deduplicates by language and text while keeping latest timestamp', () => {
+  const merged = mergePhrases(
+    [
+      {
+        id: 'p1',
+        language: 'zh-HEN',
+        text: '真得劲！',
+        segments: [{ text: '真得劲', reading: 'zhēn déjìn' }],
+        meaning: 'Hits the spot',
+        source: 'recast',
+        createdAt: '2026-12-29T00:01:00Z',
+      },
+    ],
+    [
+      {
+        id: 'p1_remote',
+        language: 'zh-HEN',
+        text: '真得劲！',
+        segments: [{ text: '真得劲', reading: 'zhēn déjìn' }],
+        meaning: 'Really hits the spot!',
+        source: 'recast',
+        createdAt: '2026-12-29T00:05:00Z',
+      },
+      {
+        id: 'p2_remote',
+        language: 'fr',
+        text: 'la chance !',
+        segments: [{ text: 'la' }, { text: ' ' }, { text: 'chance' }, { text: ' !' }],
+        meaning: 'lucky you!',
+        source: 'penpal',
+        createdAt: '2026-12-29T00:03:00Z',
+      },
+    ],
+  );
+
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].meaning, 'Really hits the spot!');
+  assert.equal(merged[1].language, 'fr');
 });
