@@ -190,6 +190,32 @@ npx eas-cli@latest env:push --path .env   # Sync your gitignored .env values to 
 make apk-eas
 ```
 
+### Private APK Distribution (Firebase App Distribution)
+
+To share `penpal.apk` privately with invited testers (not publicly listed or search-indexed), Penpal includes `make distribute` powered by [Firebase App Distribution](https://firebase.google.com/docs/app-distribution) (free on the Spark plan):
+
+```bash
+# 1. One-time setup:
+#    - In Firebase Console -> Release & Monitor -> App Distribution, click "Get started"
+#    - Log in to the Firebase CLI once (or install globally: npm install -g firebase-tools)
+npx firebase-tools login
+
+# 2. Verify App ID (auto-reuses EXPO_PUBLIC_FIREBASE_ANDROID_APP_ID from .env), CLI, and APK
+make distribute-check
+
+# 3. Upload ./penpal.apk privately (auto-generates release notes from app.json + git HEAD)
+make distribute
+
+# Optional: notify specific Firebase tester group(s) or tester email(s) and add custom notes
+make distribute GROUPS=friends NOTES="Updated portraits and settings sync"
+make distribute TESTERS="alice@example.com,bob@example.com"
+
+# Optional: build release APK and upload in one command
+make distribute-build GROUPS=friends
+```
+
+You can also save default `FIREBASE_APP_DISTRIBUTION_GROUPS` / `FIREBASE_APP_DISTRIBUTION_TESTERS` in your gitignored `.env` — because those variables don't start with `EXPO_PUBLIC_`, Expo never bundles them into the APK.
+
 ## Development & Verification
 
 ```bash
