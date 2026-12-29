@@ -1,18 +1,28 @@
 # Penpal
 
-An organic, mobile-first voice language-learning app for **Japanese (日本語)** and **French (Français)** built with **Expo (React Native + TypeScript)** and the **Gemini API**.
+An organic, mobile-first voice language-learning app for **Japanese (日本語)**, **French (Français)**, and **Traditional Chinese (繁體中文)** built with **Expo (React Native + TypeScript)** and the **Gemini API**.
 
-Instead of grammar drills or textbooks, Penpal lets you learn the way a child does: speak freely into your microphone to a penpal (**Haru** in Kyoto or **Camille** in Lyon), see what you actually said written down right away, hear natural gentle recasts without red marks, and keep a living journal of your conversations and phrases.
+Instead of grammar drills or textbooks, Penpal lets you learn the way a child does: speak freely into your microphone to a penpal (**Haru** in Kyoto, **Camille** in Lyon, or **An / 安安** in Taipei), see what you actually said written down right away, hear gentle natural recasts without red marks, and keep a living journal of your conversations and phrases.
+
+## Screenshots
+
+| Japanese · Haru (Furigana & Recast) | Traditional Chinese · An (Pinyin & Recast) | French · Camille (Tap-to-Hear) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/talk-japanese.png" alt="Japanese conversation with Haru showing Furigana and gentle recast" width="260" /> | <img src="docs/screenshots/talk-chinese.png" alt="Traditional Chinese conversation with An showing Pinyin and gentle recast" width="260" /> | <img src="docs/screenshots/talk-french.png" alt="French conversation with Camille showing tappable words and recast" width="260" /> |
+
+| Journal · Past Letters | Journal · Saved Phrasebook | Settings · Comfort Levels & API |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/journal-letters.png" alt="Journal showing saved penpal letters across Japanese, French, and Traditional Chinese" width="260" /> | <img src="docs/screenshots/journal-phrasebook.png" alt="Saved phrasebook with Furigana, Pinyin, and tap-to-hear audio" width="260" /> | <img src="docs/screenshots/settings.png" alt="Settings screen for Gemini API key and penpal comfort levels" width="260" /> |
 
 ## Features
 
 - **Push-to-talk & tap-to-talk voice chat** (`expo-audio`): Hold to talk or tap to record freely, with replay of your own voice.
-- **Faithful transcription + Japanese Furigana**: Gemini listens to your audio and writes down what you actually said — with stacked hiragana Furigana above Japanese kanji.
-- **Tap any word to hear it** (`expo-speech`): Tap individual Japanese or French words in any bubble, recast, or saved phrase to hear them spoken immediately.
-- **Gentle natural recasts & mixed-language tolerance**: Slip into English whenever you get stuck. Your penpal writes down what you said, shows tiny English → Japanese/French bridge pills, offers a warm *"Naturally:"* phrasing only when helpful, and weaves the word organically into their reply.
+- **Faithful transcription + Furigana & Pinyin**: Gemini listens to your audio and writes down what you actually said — with stacked hiragana **Furigana** above Japanese kanji and tone-marked **Pinyin** above Traditional Chinese characters (toggleable anytime).
+- **Tap any word to hear it** (`expo-speech`): Tap individual Japanese, French, or Traditional Chinese words in any bubble, recast, or saved phrase to hear them spoken immediately.
+- **Gentle natural recasts & mixed-language tolerance**: Slip into English whenever you get stuck. Your penpal writes down what you said, shows compact English → target-language bridge pills, offers a warm *"Naturally:"* phrasing only when helpful, and weaves the word organically into their reply.
 - **Natural voice replies**: Uses Gemini TTS (`gemini-2.5-flash-preview-tts`) wrapped as playable WAV audio with both normal and `0.75×` slow playback, automatically falling back to device speech if unavailable.
 - **Saved Journal & Phrasebook**: Every conversation ("letter") and bookmarked phrase is saved locally so you can revisit, replay, and continue anytime.
-- **Comfort levels per language**: Switch independently between *Seedling (toddler-simple)*, *Growing (everyday casual)*, and *Conversational (close friend)* for Japanese and French.
+- **Comfort levels per language**: Switch independently between *Seedling (toddler-simple)*, *Growing (everyday casual)*, and *Conversational (close friend)* for Japanese, French, and Traditional Chinese.
 
 ## Getting Started
 
@@ -48,7 +58,7 @@ npm run android
 npm run web
 ```
 
-> **Tip for testing without an API key yet:** Tap **Load sample chat** on the Talk screen (or in Settings) to preview Japanese Furigana, French word-tap pronunciation, mixed-language bridges, gentle recasts, and the Journal immediately.
+> **Tip for testing without an API key yet:** Tap **Load sample chat** on the Talk screen (or in Settings) to preview Japanese Furigana, Traditional Chinese Pinyin, French word-tap pronunciation, mixed-language bridges, gentle recasts, and the Journal immediately.
 
 ## Development & Verification
 
@@ -60,13 +70,17 @@ npm test
 ## Project Structure
 
 - `src/app/_layout.tsx` — Mobile-first bottom tabs (**Talk**, **Journal**, **Settings**)
-- `src/app/index.tsx` — Voice conversation screen with penpal switcher & push-to-talk flow
+- `src/app/index.tsx` — Voice conversation screen with 3-language penpal switcher & push-to-talk flow
 - `src/app/journal.tsx` — Saved penpal letters and personal phrasebook
 - `src/app/settings.tsx` — Gemini API key, model settings, comfort levels, and reading aids
-- `src/components/FuriganaText.tsx` — Interactive word-tap and Japanese Furigana ruby renderer
+- `src/components/FuriganaText.tsx` — Interactive word-tap, Japanese Furigana, and Traditional Chinese Pinyin ruby renderer
 - `src/components/TurnCard.tsx` — User transcript, recast, bridge pills, and penpal reply cards
 - `src/components/PushToTalkDock.tsx` — Microphone recording dock (`expo-audio` + `expo-haptics`)
 - `src/services/gemini.ts` — Gemini multimodal audio transcription/chat + TTS REST client
 - `src/services/penpalPrompt.ts` — Organic penpal system instructions, JSON schema, and response parser
 - `src/utils/audioWav.ts` — Cross-platform base64 & PCM-to-WAV audio utilities
-- `tests/penpal.test.ts` — Unit tests for WAV wrapping, base64, Furigana normalization, and Gemini parsing
+- `tests/penpal.test.ts` — Unit tests for WAV wrapping, base64, Furigana/Pinyin normalization, and Gemini parsing
+
+## AI Assistance
+
+This repository was scaffolded, designed, and implemented with AI coding assistance (**Google Antigravity** / **Gemini**) guided by human product direction and review. At runtime, the app also uses the **Google Gemini API** for multimodal audio transcription, organic language recasts, conversational replies, and text-to-speech synthesis.

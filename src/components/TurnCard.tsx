@@ -257,10 +257,12 @@ export function TurnCard({
               ]}>
               <Text style={[styles.avatarText, { color: penpal.accent }]}>{penpal.monogram}</Text>
             </View>
-            <View>
-              <Text style={[styles.penpalName, { color: colors.text }]}>{penpal.name}</Text>
-              <Text style={[styles.penpalCity, { color: colors.textMuted }]}>
-                {penpal.city} · tap any word to hear
+            <View style={styles.penpalIdentityText}>
+              <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
+                {penpal.name}
+              </Text>
+              <Text style={[styles.penpalCity, { color: colors.textMuted }]} numberOfLines={1}>
+                {penpal.city} · tap words
               </Text>
             </View>
           </View>
@@ -445,7 +447,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
+  },
+  penpalIdentityText: {
+    flex: 1,
+    minWidth: 0,
   },
   avatarCircle: {
     width: 34,
