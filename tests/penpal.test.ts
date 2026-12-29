@@ -328,9 +328,10 @@ test('bonus language visibility helpers, ruby support, Wing (yue) and Fei (zh-LM
     assert.ok(CORE_LANGUAGES.includes(coreCode), `CORE_LANGUAGES must include ${coreCode}`);
   }
   assert.equal(CORE_LANGUAGES.includes('zh-LM'), false);
+  assert.equal(CORE_LANGUAGES.includes('zh-DJ'), false);
   assert.equal(CORE_LANGUAGES.includes('en-STR'), false);
   assert.equal(CORE_LANGUAGES.includes('en-MOB'), false);
-  assert.deepEqual(BONUS_LANGUAGES, ['zh-LM', 'en-STR', 'en-MOB']);
+  assert.deepEqual(BONUS_LANGUAGES, ['zh-LM', 'zh-DJ', 'en-STR', 'en-MOB']);
   assert.deepEqual(ALL_LANGUAGES, [...CORE_LANGUAGES, ...BONUS_LANGUAGES]);
   assert.deepEqual(getVisibleLanguages(false), CORE_LANGUAGES);
   assert.deepEqual(getVisibleLanguages(true), ALL_LANGUAGES);

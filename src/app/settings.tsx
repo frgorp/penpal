@@ -156,6 +156,8 @@ export default function SettingsScreen() {
   );
   const fei = PENPALS['zh-LM'];
   const feiAccent = getPenpalAccent('zh-LM', isDark);
+  const shen = PENPALS['zh-DJ'];
+  const shenAccent = getPenpalAccent('zh-DJ', isDark);
   const trey = PENPALS['en-STR'];
   const treyAccent = getPenpalAccent('en-STR', isDark);
   const sal = PENPALS['en-MOB'];
@@ -1229,14 +1231,25 @@ export default function SettingsScreen() {
               <View style={styles.bonusToggleBlock}>
                 <View style={styles.bonusHeaderRow}>
                   <View style={styles.bonusAvatarStack}>
-                    <PenpalAvatar language="zh-LM" size={30} />
-                    <PenpalAvatar language="en-STR" size={30} />
-                    <PenpalAvatar language="en-MOB" size={30} />
+                    {(['zh-LM', 'zh-DJ', 'en-STR', 'en-MOB'] as const).map((code, idx) => (
+                      <View
+                        key={code}
+                        style={[
+                          styles.miniAvatarRing,
+                          {
+                            borderColor: isDark ? fei.accentSoftDark : fei.accentSoft,
+                            marginLeft: idx === 0 ? 0 : -8,
+                            zIndex: 4 - idx,
+                          },
+                        ]}>
+                        <PenpalAvatar language={code} size={28} />
+                      </View>
+                    ))}
                   </View>
                   <Text
                     style={[styles.bonusNamesTitle, { color: colors.text }]}
                     numberOfLines={1}>
-                    {fei.name} · {trey.name} · {sal.name}
+                    {fei.name} · {shen.name} · {trey.name} · {sal.name}
                   </Text>
                   <Switch
                     value={settings.unlockBonusLanguages}
@@ -1280,6 +1293,34 @@ export default function SettingsScreen() {
                         { color: primaryTextOnAccent },
                       ]}>
                       {fei.name} ({ui.languageNames['zh-LM']}) →
+                    </Text>
+                  </TactilePressable>
+
+                  <TactilePressable
+                    pressedScale={0.96}
+                    onPress={() => {
+                      if (!settings.enabledLanguages.includes('zh-DJ')) {
+                        updateSettings({
+                          enabledLanguages: [...settings.enabledLanguages, 'zh-DJ'],
+                        });
+                      }
+                      setActiveLanguage('zh-DJ');
+                      router.navigate('/');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${shen.name} · ${ui.languageNames['zh-DJ']}`}
+                    style={[
+                      styles.bonusChatBtn,
+                      {
+                        backgroundColor: shenAccent,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.bonusChatBtnText,
+                        { color: primaryTextOnAccent },
+                      ]}>
+                      {shen.name} ({ui.languageNames['zh-DJ']}) →
                     </Text>
                   </TactilePressable>
 
@@ -1893,13 +1934,12 @@ const styles = StyleSheet.create({
   bonusAvatarStack: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     flexShrink: 0,
   },
   bonusNamesTitle: {
     flex: 1,
     minWidth: 0,
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   bonusBodyText: {

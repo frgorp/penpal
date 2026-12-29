@@ -163,6 +163,15 @@ export const PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>> = {
       surprised: require('../../assets/images/penpals/fei_surprised.jpg'),
     },
   },
+  shen: {
+    default: require('../../assets/images/penpals/shen.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/shen_listening.jpg'),
+      talking: require('../../assets/images/penpals/shen_talking.jpg'),
+      confused: require('../../assets/images/penpals/shen_confused.jpg'),
+      surprised: require('../../assets/images/penpals/shen_surprised.jpg'),
+    },
+  },
 };
 
 export type { PenpalExpression };

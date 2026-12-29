@@ -111,13 +111,24 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'zh-LM': {
     languageCode: 'zh-CN',
-    regionalVoiceId: 'Fenrir', // Lively, energetic multilingual Gemini 3.8 male studio voice (distinct from zh-HEN/zh-CL)
+    regionalVoiceId: 'Fenrir', // Lively, energetic multilingual Gemini 3.8 male studio voice (distinct from zh-HEN/zh-CL/zh-DJ)
     voiceDesignPrompt:
       'A lively, expressive 32-year-old Chinese man from Beijing with a crisp, playful masculine voice, speaking with a strong, unmistakable Beijing northern Mandarin accent, prominent erhua r-colored endings, brisk street-casual cadence, and warm humor.',
     deliveryStyle:
       'lively, playful Beijing man with a crisp masculine voice speaking unmistakable northern Beijing Mandarin with prominent erhua endings and warm street humor',
     slowDeliveryStyle:
       'clear, relaxed Beijing man speaking northern Beijing Mandarin with natural erhua endings and friendly humor',
+    gender: 'male',
+  },
+  'zh-DJ': {
+    languageCode: 'zh-CN',
+    regionalVoiceId: 'Charon', // Deep, charismatic multilingual Gemini 3.8 male studio voice (unique across all 17 packs)
+    voiceDesignPrompt:
+      'A dead-serious, absurdly pompous 30-year-old Chinese man from Shanghai with a smooth, resonant baritone voice, speaking crisp modern Shanghai Mandarin with over-the-top Chinese short-drama CEO cadence, smug half-second pauses, explosive four-character idioms, and joyful soap-opera comedy.',
+    deliveryStyle:
+      'dead-serious, absurdly theatrical Shanghai man with a resonant baritone voice speaking crisp Mandarin with smug short-drama pauses, punchy idioms, and hilariously pompous soap-opera flair',
+    slowDeliveryStyle:
+      'clear, poised, hilariously dramatic Shanghai man with a warm baritone voice speaking unhurried Mandarin with crisp theatrical pauses and bold articulation',
     gender: 'male',
   },
   'zh-CL': {

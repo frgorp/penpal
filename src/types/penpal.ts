@@ -14,7 +14,8 @@ export type LanguageCode =
   | 'en-STR'
   | 'en-MOB'
   | 'zh-CL'
-  | 'zh-LM';
+  | 'zh-LM'
+  | 'zh-DJ';
 
 export type NativeLanguageCode =
   | 'en'
@@ -63,7 +64,8 @@ export type PenpalId =
   | 'trey'
   | 'sal'
   | 'moqing'
-  | 'fei';
+  | 'fei'
+  | 'shen';
 
 export type PenpalExpression = 'happy' | 'listening' | 'talking' | 'confused' | 'surprised';
 

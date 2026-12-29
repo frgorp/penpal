@@ -122,9 +122,9 @@ function collectPackSegments(lang: LanguageCode): { text: string; segments: Text
   return items;
 }
 
-test('M2: All 16 packs provide clean userAccentGuide, >=4 dialectStarterMarkers, >=6 accentCards, and 5-tier levelCheckPrompts', () => {
-  assert.equal(ALL_LANGUAGES.length, 16, 'Expected exactly 16 registered dialect packs');
-  assert.equal(ALL_LANGUAGE_PACKS.length, 16);
+test('M2: All 17 packs provide clean userAccentGuide, >=4 dialectStarterMarkers, >=6 accentCards, and 5-tier levelCheckPrompts', () => {
+  assert.equal(ALL_LANGUAGES.length, 17, 'Expected exactly 17 registered dialect packs');
+  assert.equal(ALL_LANGUAGE_PACKS.length, 17);
 
   const seenAccentCardIds = new Set<string>();
   const seenLevelPromptIds = new Set<string>();

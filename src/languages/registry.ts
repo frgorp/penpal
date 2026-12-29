@@ -11,6 +11,7 @@ import { JA_PACK } from '@/languages/packs/ja';
 import { KO_PACK } from '@/languages/packs/ko';
 import { YUE_PACK } from '@/languages/packs/yue';
 import { ZH_CL_PACK } from '@/languages/packs/zh-CL';
+import { ZH_DJ_PACK } from '@/languages/packs/zh-DJ';
 import { ZH_HEN_PACK } from '@/languages/packs/zh-HEN';
 import { ZH_LM_PACK } from '@/languages/packs/zh-LM';
 import { ZH_TW_PACK } from '@/languages/packs/zh-TW';
@@ -36,6 +37,7 @@ export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
   'en-TX': EN_TX_PACK,
   'zh-CL': ZH_CL_PACK,
   'zh-LM': ZH_LM_PACK,
+  'zh-DJ': ZH_DJ_PACK,
   'en-STR': EN_STR_PACK,
   'en-MOB': EN_MOB_PACK,
 };
