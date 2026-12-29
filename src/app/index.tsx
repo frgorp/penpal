@@ -1,8 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type Href, useRouter } from 'expo-router';
-import React, { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
+import React, {
+  type ComponentRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   KeyboardAvoidingView,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   ScrollView,
   StyleSheet,
@@ -107,6 +116,10 @@ interface PendingVoiceReview {
   capturedPendingPrompt: PendingTalkPrompt | null;
 }
 
+const RESUME_SNAP_SETTLE_MS = 260;
+const RESUME_SNAP_FALLBACK_MS = 650;
+const BOTTOM_THRESHOLD_PX = 24;
+
 function getCompactRubyBadge(language: LanguageCode): string {
   const pack = getLanguagePack(language);
   if (pack.rubySystem === 'furigana') return 'ふり';
@@ -120,6 +133,7 @@ export default function TalkScreen() {
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
   const {
+    hydrated,
     settings,
     conversations,
     activeLanguage,
@@ -181,12 +195,22 @@ export default function TalkScreen() {
   >('none');
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const lastCardLayoutRef = useRef<{ key: string; y: number; height: number } | null>(null);
-  const scrollContentHeightRef = useRef<number>(0);
-  const scrollViewportHeightRef = useRef<number>(0);
-  const pendingScrollTargetRef = useRef<{ key: string; animated: boolean } | null>(null);
-  const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
-  const [lastCardHeight, setLastCardHeight] = useState(0);
+  const isFocusedRef = useRef<boolean>(true);
+  const needsResumeSnapRef = useRef<boolean>(true);
+  const pendingAnimatedBottomScrollRef = useRef<boolean>(false);
+  const userScrolledAwayRef = useRef<boolean>(false);
+  const scrollMetricsRef = useRef<{
+    offsetY: number;
+    contentHeight: number;
+    viewportHeight: number;
+  }>({
+    offsetY: 0,
+    contentHeight: 0,
+    viewportHeight: 0,
+  });
+  const snapRafRef = useRef<number | null>(null);
+  const snapRaf2Ref = useRef<number | null>(null);
+  const resumeSnapSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handledPendingPromptRef = useRef<PendingTalkPrompt | null>(null);
   const pendingTalkPromptRef = useRef<PendingTalkPrompt | null>(pendingTalkPrompt);
   pendingTalkPromptRef.current = pendingTalkPrompt;
@@ -308,92 +332,249 @@ export default function TalkScreen() {
     }
   }, [settings.echoBeforeReply]);
 
-  const prevScrollStateRef = useRef<{ id: string; count: number; initialized: boolean }>({
+  const clearScrollTimers = useCallback(() => {
+    if (snapRafRef.current !== null) {
+      cancelAnimationFrame(snapRafRef.current);
+      snapRafRef.current = null;
+    }
+    if (snapRaf2Ref.current !== null) {
+      cancelAnimationFrame(snapRaf2Ref.current);
+      snapRaf2Ref.current = null;
+    }
+    if (resumeSnapSettleTimerRef.current !== null) {
+      clearTimeout(resumeSnapSettleTimerRef.current);
+      resumeSnapSettleTimerRef.current = null;
+    }
+  }, []);
+
+  const cancelPendingAutoScroll = useCallback(() => {
+    needsResumeSnapRef.current = false;
+    pendingAnimatedBottomScrollRef.current = false;
+    clearScrollTimers();
+  }, [clearScrollTimers]);
+
+  const scrollToBottomNow = useCallback((animated: boolean) => {
+    scrollRef.current?.scrollToEnd({ animated });
+  }, []);
+
+  const flushResumeSnap = useCallback(
+    (doubleFrame = false) => {
+      if (!needsResumeSnapRef.current || !isFocusedRef.current || userScrolledAwayRef.current) {
+        return;
+      }
+
+      if (snapRafRef.current !== null) {
+        cancelAnimationFrame(snapRafRef.current);
+        snapRafRef.current = null;
+      }
+      if (snapRaf2Ref.current !== null) {
+        cancelAnimationFrame(snapRaf2Ref.current);
+        snapRaf2Ref.current = null;
+      }
+
+      const executeSnap = () => {
+        if (!needsResumeSnapRef.current || !isFocusedRef.current || userScrolledAwayRef.current) {
+          return;
+        }
+        scrollToBottomNow(false);
+
+        const { contentHeight, viewportHeight } = scrollMetricsRef.current;
+        if (resumeSnapSettleTimerRef.current !== null) {
+          clearTimeout(resumeSnapSettleTimerRef.current);
+        }
+        const settleDelay =
+          contentHeight > 0 && viewportHeight > 0
+            ? RESUME_SNAP_SETTLE_MS
+            : RESUME_SNAP_FALLBACK_MS;
+        resumeSnapSettleTimerRef.current = setTimeout(() => {
+          resumeSnapSettleTimerRef.current = null;
+          needsResumeSnapRef.current = false;
+        }, settleDelay);
+      };
+
+      snapRafRef.current = requestAnimationFrame(() => {
+        snapRafRef.current = null;
+        if (doubleFrame) {
+          snapRaf2Ref.current = requestAnimationFrame(() => {
+            snapRaf2Ref.current = null;
+            executeSnap();
+          });
+        } else {
+          executeSnap();
+        }
+      });
+    },
+    [scrollToBottomNow],
+  );
+
+  const flushAnimatedBottomScroll = useCallback(() => {
+    if (
+      !pendingAnimatedBottomScrollRef.current ||
+      !isFocusedRef.current ||
+      userScrolledAwayRef.current
+    ) {
+      return;
+    }
+    pendingAnimatedBottomScrollRef.current = false;
+    if (snapRafRef.current !== null) {
+      cancelAnimationFrame(snapRafRef.current);
+    }
+    snapRafRef.current = requestAnimationFrame(() => {
+      snapRafRef.current = null;
+      if (!isFocusedRef.current || userScrolledAwayRef.current) return;
+      scrollToBottomNow(true);
+    });
+  }, [scrollToBottomNow]);
+
+  const handleChatScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+      const y = Math.max(0, contentOffset.y);
+      const maxOffset = Math.max(0, contentSize.height - layoutMeasurement.height);
+      const distanceFromBottom = maxOffset - y;
+      const prevY = scrollMetricsRef.current.offsetY;
+
+      scrollMetricsRef.current = {
+        offsetY: y,
+        contentHeight: contentSize.height,
+        viewportHeight: layoutMeasurement.height,
+      };
+
+      // Detect manual upward scroll (covers Web mouse wheel/trackpad/scrollTop as well as native).
+      if (y < prevY - 4 && distanceFromBottom > BOTTOM_THRESHOLD_PX) {
+        cancelPendingAutoScroll();
+        userScrolledAwayRef.current = true;
+        return;
+      }
+
+      if (distanceFromBottom <= BOTTOM_THRESHOLD_PX) {
+        userScrolledAwayRef.current = false;
+      }
+    },
+    [cancelPendingAutoScroll],
+  );
+
+  const activeLanguageOpenedAt = settings.settingUpdatedAt?.activeLanguage ?? '';
+  const messageCountRef = useRef(activeConversation.messages.length);
+  messageCountRef.current = activeConversation.messages.length;
+
+  const prevScrollStateRef = useRef<{
+    id: string;
+    count: number;
+    hydrated: boolean;
+    openedAt: string;
+    initialized: boolean;
+  }>({
     id: activeConversation.id,
     count: activeConversation.messages.length,
+    hydrated,
+    openedAt: activeLanguageOpenedAt,
     initialized: false,
   });
-
-  const lastMessageId =
-    activeConversation.messages[activeConversation.messages.length - 1]?.id ?? '';
-  const lastCardTargetKey = `${activeConversation.id}:${lastMessageId}`;
-
-  const tryFlushPendingScroll = () => {
-    const pending = pendingScrollTargetRef.current;
-    const layout = lastCardLayoutRef.current;
-    if (!pending || !layout || layout.key !== pending.key) return;
-
-    const targetY = Math.max(0, layout.y - Spacing.md);
-    const contentHeight = scrollContentHeightRef.current;
-    const viewportHeight = scrollViewportHeightRef.current;
-    if (contentHeight <= 0 || contentHeight < layout.y + layout.height) return;
-    if (viewportHeight > 0 && contentHeight - viewportHeight < targetY - 4) return;
-
-    pendingScrollTargetRef.current = null;
-    requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({
-        y: targetY,
-        animated: pending.animated,
-      });
-    });
-  };
 
   useEffect(() => {
     const prev = prevScrollStateRef.current;
     const currentId = activeConversation.id;
     const currentCount = activeConversation.messages.length;
     const isInitialMount = !prev.initialized;
+    const justHydrated = !isInitialMount && !prev.hydrated && hydrated;
     const switchedConversation = !isInitialMount && prev.id !== currentId;
-    const addedNewMessages = !isInitialMount && !switchedConversation && currentCount > prev.count;
+    const reopenedConversation =
+      !isInitialMount &&
+      !switchedConversation &&
+      Boolean(activeLanguageOpenedAt) &&
+      prev.openedAt !== activeLanguageOpenedAt;
+    const addedNewMessages =
+      !isInitialMount &&
+      !justHydrated &&
+      !switchedConversation &&
+      currentCount > prev.count;
 
     prevScrollStateRef.current = {
       id: currentId,
       count: currentCount,
+      hydrated,
+      openedAt: activeLanguageOpenedAt,
       initialized: true,
     };
 
     if (switchedConversation) {
-      lastCardLayoutRef.current = null;
-      scrollContentHeightRef.current = 0;
-      setLastCardHeight(0);
+      scrollMetricsRef.current = {
+        offsetY: 0,
+        contentHeight: 0,
+        viewportHeight: 0,
+      };
     }
 
-    if (currentCount <= 1) {
-      pendingScrollTargetRef.current = null;
-      const timer = setTimeout(() => {
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
-      }, 60);
-      return () => clearTimeout(timer);
+    if (isInitialMount || justHydrated || switchedConversation || reopenedConversation) {
+      clearScrollTimers();
+      userScrolledAwayRef.current = false;
+      pendingAnimatedBottomScrollRef.current = false;
+      needsResumeSnapRef.current = true;
+      if (isFocusedRef.current) {
+        flushResumeSnap(true);
+      }
+      return;
     }
 
-    if (isInitialMount || switchedConversation || addedNewMessages) {
-      const animated = addedNewMessages;
-      pendingScrollTargetRef.current = { key: lastCardTargetKey, animated };
-      tryFlushPendingScroll();
+    if (addedNewMessages) {
+      clearScrollTimers();
+      userScrolledAwayRef.current = false;
+      needsResumeSnapRef.current = false;
+      pendingAnimatedBottomScrollRef.current = true;
+      if (isFocusedRef.current) {
+        flushAnimatedBottomScroll();
+      }
+    }
+  }, [
+    activeConversation.id,
+    activeConversation.messages.length,
+    activeLanguageOpenedAt,
+    clearScrollTimers,
+    flushAnimatedBottomScroll,
+    flushResumeSnap,
+    hydrated,
+  ]);
 
-      const fallbackTimer = setTimeout(() => {
-        const pending = pendingScrollTargetRef.current;
-        if (!pending || pending.key !== lastCardTargetKey) return;
-        pendingScrollTargetRef.current = null;
-        const layout = lastCardLayoutRef.current;
-        if (layout && layout.key === lastCardTargetKey) {
-          scrollRef.current?.scrollTo({
-            y: Math.max(0, layout.y - Spacing.md),
-            animated: pending.animated,
-          });
-        } else {
-          scrollRef.current?.scrollToEnd({ animated: pending.animated });
+  useFocusEffect(
+    useCallback(() => {
+      isFocusedRef.current = true;
+      if (
+        needsResumeSnapRef.current ||
+        (!userScrolledAwayRef.current && messageCountRef.current > 1)
+      ) {
+        needsResumeSnapRef.current = true;
+        flushResumeSnap(true);
+      }
+      return () => {
+        isFocusedRef.current = false;
+        clearScrollTimers();
+      };
+    }, [clearScrollTimers, flushResumeSnap]),
+  );
+
+  const hasBottomReviewPanel = Boolean(
+    pendingVoiceReview || echoReview || practiceReview || isProcessing,
+  );
+  const prevBottomReviewPanelRef = useRef(hasBottomReviewPanel);
+  useEffect(() => {
+    const justOpened = !prevBottomReviewPanelRef.current && hasBottomReviewPanel;
+    prevBottomReviewPanelRef.current = hasBottomReviewPanel;
+    if (justOpened && isFocusedRef.current && !userScrolledAwayRef.current) {
+      requestAnimationFrame(() => {
+        if (isFocusedRef.current && !userScrolledAwayRef.current) {
+          scrollToBottomNow(true);
         }
-      }, 280);
-      return () => clearTimeout(fallbackTimer);
+      });
     }
-  }, [activeConversation.id, activeConversation.messages.length, lastCardTargetKey]);
+  }, [hasBottomReviewPanel, scrollToBottomNow]);
 
   useEffect(() => {
     return () => {
+      clearScrollTimers();
       void stopAllAudioPlayback();
     };
-  }, []);
+  }, [clearScrollTimers]);
 
   const synthesizeAndPlayIfEnabled = async (
     replyText: string,
@@ -1608,56 +1789,105 @@ export default function TalkScreen() {
             slideOffset={6}>
             <ScrollView
               ref={scrollRef}
+              testID="talk-chat-scroll"
               style={styles.flex}
-              contentContainerStyle={[
-                styles.messagesList,
-                activeConversation.messages.length > 1 &&
-                scrollViewportHeight > 0 &&
-                lastCardHeight > 0
-                  ? {
-                      paddingBottom: Math.max(
-                        Spacing.xl,
-                        Math.round(scrollViewportHeight - lastCardHeight - Spacing.md),
-                      ),
-                    }
-                  : null,
-              ]}
+              contentContainerStyle={styles.messagesList}
               onLayout={(event) => {
                 const nextHeight = Math.round(event.nativeEvent.layout.height);
-                scrollViewportHeightRef.current = nextHeight;
-                if (Math.abs(nextHeight - scrollViewportHeight) > 2) {
-                  setScrollViewportHeight(nextHeight);
+                const prevHeight = scrollMetricsRef.current.viewportHeight;
+                scrollMetricsRef.current.viewportHeight = nextHeight;
+                if (nextHeight <= 0) return;
+
+                if (needsResumeSnapRef.current) {
+                  flushResumeSnap(false);
+                } else if (pendingAnimatedBottomScrollRef.current) {
+                  flushAnimatedBottomScroll();
+                } else if (
+                  prevHeight > 0 &&
+                  nextHeight < prevHeight - 4 &&
+                  isFocusedRef.current &&
+                  !userScrolledAwayRef.current
+                ) {
+                  requestAnimationFrame(() => {
+                    if (isFocusedRef.current && !userScrolledAwayRef.current) {
+                      scrollToBottomNow(true);
+                    }
+                  });
                 }
-                tryFlushPendingScroll();
               }}
               onContentSizeChange={(_w, h) => {
-                scrollContentHeightRef.current = h;
-                tryFlushPendingScroll();
+                const nextHeight = Math.round(h);
+                scrollMetricsRef.current.contentHeight = nextHeight;
+                if (nextHeight <= 0) return;
+
+                if (needsResumeSnapRef.current) {
+                  flushResumeSnap(false);
+                } else if (pendingAnimatedBottomScrollRef.current) {
+                  flushAnimatedBottomScroll();
+                }
               }}
+              onScrollBeginDrag={() => {
+                cancelPendingAutoScroll();
+                userScrolledAwayRef.current = true;
+              }}
+              onScroll={handleChatScroll}
+              scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
+              {activeConversation.messages.length <= 1 && showStarterLevelBanner ? (
+                <View style={styles.starterTopBannerWrap}>
+                  <View
+                    style={[
+                      styles.levelCheckStarterBanner,
+                      {
+                        backgroundColor: softAccentBg,
+                      },
+                    ]}>
+                    <TactilePressable
+                      pressedScale={0.97}
+                      haptic="selection"
+                      onPress={() => {
+                        void stopAllAudioPlayback();
+                        setLevelCheckOpen(true);
+                      }}
+                      style={styles.levelCheckStarterBody}
+                      accessibilityRole="button"
+                      accessibilityLabel={fmt(ui.talk.alreadyKnowLevelCheck, {
+                        language: localizedLanguageName,
+                      })}>
+                      <Ionicons name="sparkles-outline" size={15} color={accent} />
+                      <Text style={[styles.levelCheckStarterText, { color: accent }]}>
+                        {fmt(ui.talk.alreadyKnowLevelCheck, {
+                          language: localizedLanguageName,
+                        })}
+                      </Text>
+                    </TactilePressable>
+                    <TactilePressable
+                      pressedScale={0.94}
+                      onPress={() =>
+                        setDismissedLevelCheck((prev) => ({
+                          ...prev,
+                          [activeLanguage]: true,
+                        }))
+                      }
+                      hitSlop={8}
+                      style={styles.levelCheckDismissBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={ui.common.close}>
+                      <Ionicons name="close" size={14} color={accent} />
+                    </TactilePressable>
+                  </View>
+                </View>
+              ) : null}
+
               {activeConversation.messages.map((item, idx) => {
                 const isLast = idx === activeConversation.messages.length - 1;
+                const trimLastMargin = isLast && activeConversation.messages.length > 1;
                 return (
                   <View
                     key={item.id}
-                    onLayout={
-                      isLast
-                        ? (event) => {
-                            const { y, height } = event.nativeEvent.layout;
-                            const roundedHeight = Math.round(height);
-                            lastCardLayoutRef.current = {
-                              key: `${activeConversation.id}:${item.id}`,
-                              y,
-                              height,
-                            };
-                            if (Math.abs(roundedHeight - lastCardHeight) > 2) {
-                              setLastCardHeight(roundedHeight);
-                            }
-                            tryFlushPendingScroll();
-                          }
-                        : undefined
-                    }>
+                    testID={isLast ? 'talk-last-turn-wrap' : undefined}
+                    style={trimLastMargin ? styles.lastTurnWrap : undefined}>
                     <TurnCard
                       message={item}
                       language={activeLanguage}
@@ -1681,57 +1911,10 @@ export default function TalkScreen() {
               })}
 
               {activeConversation.messages.length <= 1 ? (
-                <View style={styles.starterFooterWrap}>
-                  {showStarterLevelBanner ? (
-                    <View
-                      style={[
-                        styles.levelCheckStarterBanner,
-                        {
-                          backgroundColor: softAccentBg,
-                        },
-                      ]}>
-                      <TactilePressable
-                        pressedScale={0.97}
-                        haptic="selection"
-                        onPress={() => {
-                          void stopAllAudioPlayback();
-                          setLevelCheckOpen(true);
-                        }}
-                        style={styles.levelCheckStarterBody}
-                        accessibilityRole="button"
-                        accessibilityLabel={fmt(ui.talk.alreadyKnowLevelCheck, {
-                          language: localizedLanguageName,
-                        })}>
-                        <Ionicons name="sparkles-outline" size={15} color={accent} />
-                        <Text
-                          style={[styles.levelCheckStarterText, { color: accent }]}>
-                          {fmt(ui.talk.alreadyKnowLevelCheck, {
-                            language: localizedLanguageName,
-                          })}
-                        </Text>
-                      </TactilePressable>
-                      <TactilePressable
-                        pressedScale={0.94}
-                        onPress={() =>
-                          setDismissedLevelCheck((prev) => ({
-                            ...prev,
-                            [activeLanguage]: true,
-                          }))
-                        }
-                        hitSlop={8}
-                        style={styles.levelCheckDismissBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel={ui.common.close}>
-                        <Ionicons name="close" size={14} color={accent} />
-                      </TactilePressable>
-                    </View>
-                  ) : null}
-
-                  <View style={styles.starterHintWrap}>
-                    <Text style={[styles.starterHintText, { color: colors.textMuted }]}>
-                      {penpal.starterPromptHint}
-                    </Text>
-                  </View>
+                <View style={styles.starterHintWrap}>
+                  <Text style={[styles.starterHintText, { color: colors.textMuted }]}>
+                    {penpal.starterPromptHint}
+                  </Text>
                 </View>
               ) : null}
             </ScrollView>
@@ -2600,12 +2783,19 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   messagesList: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    paddingBottom: Spacing.xl,
+    paddingBottom: Spacing.sm,
+    overflow: 'hidden',
   },
-  starterFooterWrap: {
-    gap: Spacing.sm,
+  lastTurnWrap: {
+    marginBottom: -Spacing.md,
+  },
+  starterTopBannerWrap: {
+    marginBottom: 'auto',
+    paddingBottom: Spacing.md,
   },
   levelCheckStarterBanner: {
     flexDirection: 'row',
