@@ -202,8 +202,8 @@ export function getOfflineEchoDemoCoach(item: EchoPracticeItem): EchoCoachRespon
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u;
 const HIRAGANA_ONLY_REGEX = /^[\u3040-\u309fー]+$/;
 const EDGE_PUNCTUATION_REGEX =
-  /^[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+|[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+$/g;
-const PURE_PUNCTUATION_REGEX = /^[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+$/;
+  /^[\s.,!?;:¿¡()「」『』«»“”"'、。！？…—–-]+|[\s.,!?;:¿¡()「」『』«»“”"'、。！？…—–-]+$/g;
+const PURE_PUNCTUATION_REGEX = /^[\s.,!?;:¿¡()「」『』«»“”"'、。！？…—–-]+$/;
 
 const LOW_PRIORITY_CLARIFICATION_TOKENS = new Set([
   // Japanese single-char particles

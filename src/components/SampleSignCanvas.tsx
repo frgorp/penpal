@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import type { CameraSampleSign } from '@/constants/cameraSamples';
+import { supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, Radius } from '@/constants/theme';
 import { clampNormalizedBox } from '@/utils/cameraGeometry';
 
@@ -17,7 +18,7 @@ interface SampleSignCanvasProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const CJK_OR_KANA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/;
+const CJK_OR_KANA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3\uff00-\uffef]/;
 
 function estimateVisualEmWidth(text: string): number {
   let units = 0;
@@ -57,7 +58,7 @@ export function SampleSignCanvas({ sign, style }: SampleSignCanvasProps) {
   };
 
   const { palette } = sign;
-  const isLatinScript = sign.language === 'fr';
+  const isLatinScript = !supportsRubyReadings(sign.language) && sign.language !== 'ko';
 
   return (
     <View

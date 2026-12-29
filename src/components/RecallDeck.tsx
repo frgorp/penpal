@@ -20,7 +20,7 @@ import {
 
 import { PracticeCoachingCard } from '@/components/EchoStudio';
 import { FuriganaText } from '@/components/FuriganaText';
-import { getPenpalAccent, PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -37,7 +37,7 @@ import type {
   TextSegment,
 } from '@/types/penpal';
 
-const NON_SPOKEN_REGEX = /^[\s.,!?;:()「」『』、。！？…—–-]+$/;
+const NON_SPOKEN_REGEX = /^[\s.,!?;:¿¡()«»「」『』、。！？…—–-]+$/;
 
 function formatTimer(millis: number): string {
   const totalSeconds = Math.max(0, Math.floor(millis / 1000));
@@ -69,10 +69,11 @@ function getOpeningHintSegments(item: EchoPracticeItem): TextSegment[] {
 
   const firstIdx = meaningfulIndices[0];
   const firstText = segments[firstIdx].text.trim();
+  const isSpaceSeparated = !supportsRubyReadings(item.language);
   const takeSecond =
     meaningfulIndices.length >= 4 &&
-    ((item.language === 'fr' && firstText.length <= 3) ||
-      (item.language !== 'fr' && firstText.length === 1));
+    ((isSpaceSeparated && firstText.length <= 3) ||
+      (!isSpaceSeparated && firstText.length === 1));
 
   const endIdx = takeSecond ? meaningfulIndices[1] : firstIdx;
   return segments.slice(0, endIdx + 1);

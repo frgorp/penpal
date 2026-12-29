@@ -17,7 +17,7 @@ interface FuriganaTextProps {
   interactive?: boolean;
 }
 
-const NON_SPOKEN_REGEX = /^[\s.,!?;:()「」『』、。！？…—–-]+$/;
+const NON_SPOKEN_REGEX = /^[\s.,!?;:¿¡()«»「」『』、。！？…—–-]+$/;
 
 export function FuriganaText({
   segments,
