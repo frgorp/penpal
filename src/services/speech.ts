@@ -250,7 +250,7 @@ export async function speakWithGeminiVoice(
   const ttsModel = speechEngineConfig.ttsModel.trim() || DEFAULT_TTS_MODEL;
   const modelFamily = isGemini38TtsModel(ttsModel) ? 'g38' : ttsModel;
   const cacheKey = simpleStringHash(
-    `v5:${language}:${modelFamily}:${isSlow ? 'slow' : 'norm'}:${cleaned}`,
+    `v6:${language}:${modelFamily}:${isSlow ? 'slow' : 'norm'}:${cleaned}`,
   );
 
   try {

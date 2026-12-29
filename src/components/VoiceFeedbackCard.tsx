@@ -712,6 +712,11 @@ export function VoiceFeedbackCard({
                     </View>
                   ) : null}
                 </View>
+                {pronunciationCue?.whatWasHeard ? (
+                  <Text style={[styles.tipNote, { color: colors.textSecondary }]}>
+                    {pronunciationCue.whatWasHeard}
+                  </Text>
+                ) : null}
                 <Text style={[styles.tipNote, { color: colors.text }]}>{cueText}</Text>
               </View>
             ) : null}

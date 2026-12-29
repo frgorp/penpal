@@ -10,8 +10,8 @@ import type {
 } from '@/types/penpal';
 
 export const ACTIVE_DEFAULT_CHAT_MODEL = 'gemini-3.5-flash-lite';
-export const ACTIVE_DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
-export const ACTIVE_FAILOVER_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+export const ACTIVE_DEFAULT_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+export const ACTIVE_FAILOVER_TTS_MODEL = 'gemini-3.8-flash-tts';
 
 const RETIRED_CHAT_MODELS = new Set([
   'gemini-2.5-flash',
@@ -36,7 +36,8 @@ export function migrateChatModel(model?: string | null): string {
 
 export function migrateTtsModel(model?: string | null): string {
   const trimmed = typeof model === 'string' ? model.trim() : '';
-  if (!trimmed || RETIRED_TTS_MODELS.has(trimmed)) {
+  // Also migrate default gemini-3.8-flash-tts -> gemini-3.8-flash-lite-tts to prevent free-tier 429/503 voice-switching.
+  if (!trimmed || RETIRED_TTS_MODELS.has(trimmed) || trimmed === 'gemini-3.8-flash-tts') {
     return ACTIVE_DEFAULT_TTS_MODEL;
   }
   return trimmed;

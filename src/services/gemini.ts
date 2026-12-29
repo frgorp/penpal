@@ -26,6 +26,8 @@ import { getGeminiTtsFailoverModels } from '@/utils/syncMerge';
 import { getVoiceCharacterCue } from '@/utils/voiceSelection';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const STICKY_TTS_TTL_MS = 10 * 60 * 1000;
+let stickyTtsModel: { model: string; expiresAt: number } | null = null;
 
 interface GeminiErrorBody {
   error?: {
@@ -145,7 +147,7 @@ export async function sendVoiceTurnToGemini(
         role: 'user',
         parts: [
           {
-            text: `Recent conversation so far:\n${historyText}\n\nNow listen closely to the learner's new voice message below. Write down faithfully what they said (preserving any mixed language), offer a gentle recast only if helpful, reflect their organic fluency vibe, and reply warmly in character.`,
+            text: `Recent conversation so far:\n${historyText}\n\nNow listen closely and critically to the learner's raw voice recording below. Transcribe ONLY what is genuinely audible (never invent words from mumbling or noise), be candid in pronunciationCue and fluency if words were mumbled, slurred, or off-tone, offer a recast if helpful, and reply in character.`,
           },
           {
             inlineData: {
@@ -157,7 +159,7 @@ export async function sendVoiceTurnToGemini(
       },
     ],
     generationConfig: {
-      temperature: 0.7,
+      temperature: 0.45,
       responseMimeType: 'application/json',
       responseSchema: GEMINI_TURN_RESPONSE_SCHEMA,
     },
@@ -211,7 +213,7 @@ export async function sendTextTurnToGemini(
       },
     ],
     generationConfig: {
-      temperature: 0.7,
+      temperature: 0.45,
       responseMimeType: 'application/json',
       responseSchema: GEMINI_TURN_RESPONSE_SCHEMA,
     },
@@ -274,6 +276,7 @@ export async function synthesizePenpalSpeech(
           },
         ],
         generationConfig: {
+          seed: resolvedVoice.voiceSeed,
           responseModalities: ['AUDIO'],
           speechConfig: {
             languageCode: resolvedVoice.languageCode,
@@ -316,10 +319,18 @@ export async function synthesizePenpalSpeech(
     };
   };
 
-  // Try the primary Gemini TTS model and automatically fail over to its sibling Gemini 3.8 TTS
-  // model (e.g. gemini-3.8-flash-tts <-> gemini-3.8-flash-lite-tts) on transient 429/503 spikes,
-  // with one short backoff retry before giving up.
-  const candidateModels = getGeminiTtsFailoverModels(params.ttsModel);
+  // Stick to one consistent Gemini 3.8 TTS model across phrases so the penpal's timbre never
+  // ping-pongs between flash-lite-tts and flash-tts on consecutive taps.
+  const baseCandidates = getGeminiTtsFailoverModels(params.ttsModel);
+  const candidateModels =
+    stickyTtsModel &&
+    stickyTtsModel.expiresAt > Date.now() &&
+    baseCandidates.includes(stickyTtsModel.model)
+      ? [
+          stickyTtsModel.model,
+          ...baseCandidates.filter((m) => m !== stickyTtsModel?.model),
+        ]
+      : baseCandidates;
   let activeVoiceName = resolvedVoice.voiceName;
   let clearedDesignedVoice = false;
   let response: GeminiGenerateContentResponse | null = null;
@@ -337,6 +348,10 @@ export async function synthesizePenpalSpeech(
           candidateModel,
           buildPayload(candidateModel, activeVoiceName),
         );
+        stickyTtsModel = {
+          model: candidateModel,
+          expiresAt: Date.now() + STICKY_TTS_TTL_MS,
+        };
         break;
       } catch (err) {
         lastError = err;

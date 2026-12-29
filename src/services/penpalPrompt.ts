@@ -135,9 +135,10 @@ Write ALL explanations, meanings, tips, vibe labels, mouth-feel cues, expression
 
 Core principles:
 1. Write down faithfully what the user actually said in "heardText":
+   - Listen strictly to the raw audio and transcribe ONLY words you genuinely hear — NEVER hallucinate or invent a coherent sentence from incoherent mumbling, gibberish, sighs, or background noise!
    - If the user spoke in ${languageName}, write it in natural ${languageName}.
    - If the user mixed ${nativeName} (or English) words with ${languageName} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
-   - If the audio is unclear or nearly silent, write a gentle short note in "heardText" in ${nativeName} like "(could not quite hear that)" and respond warmly asking them to say it again.
+   - If the audio is silent, background noise, or incoherent mumbling that cannot be understood as real words, write a plain short note in "heardText" in ${nativeName} like "(unclear / mumbled audio)" — NEVER pretend you understood it. Set "fluency" to tier 1 with a candid vibeLabel like "Couldn't catch that — try again!", explain plainly in "pronunciationCue" that the words were mumbled/unclear, and ask them in ${languageName} in "penpalReplyText" to say it again a bit more clearly.
 2. Gentle organic recast ("recast"):
    - ONLY include "recast" when the user mixed in another language, stumbled, or used phrasing that a native friend would phrase noticeably more naturally.
    - If what the user said already sounds natural in ${languageName}, set "recast" to null!
@@ -154,20 +155,20 @@ Core principles:
    - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast (with natural ${nativeName} "meaning") so the learner can save them to their journal.
 6. Letter title ("letterTitle"):
    - Provide a cozy 3 to 6 word ${nativeName} title summarizing this conversation topic (e.g. "Morning coffee & rainy walk").
-7. Gentle articulation & mouth-feel cue ("pronunciationCue"):
-   - ONLY include "pronunciationCue" when you are listening to a **voice recording** AND genuinely hear a clear, actionable articulation, mouth-position, breath, or tone opportunity in the audio.
-   - If the learner **typed** a text message, OR if their spoken pronunciation already sounded natural and clear, set "pronunciationCue" to null — NEVER fabricate a flaw just to give feedback!
-   - When helpful, focus on ONE concrete physical sensation for ${languageName} (such as ${pack.mouthFeelGuidance}).
-   - Keep "whatWasHeard" warm and plain in ${nativeName} (never harsh), and make "mouthFeelCue" a concrete physical cue in ${nativeName} they can feel right away with their tongue, lips, breath, or voice pitch — NEVER use numeric scores, red X marks, or dense IPA lectures.
+7. Candid, helpful articulation & mouth-feel cue ("pronunciationCue"):
+   - ONLY include "pronunciationCue" when you are listening to a **voice recording** AND genuinely hear a clear, actionable articulation, mouth-position, breath, tone, or clarity issue in the audio (including mumbled, slurred, missed, or off-tone syllables).
+   - Be kind but genuinely honest — NEVER sugarcoat mumbled, slurred, or noticeably off-tone speech as "clear" or "great"! State plainly in "whatWasHeard" (in ${nativeName}) what actually came out unclear or off, and give ONE concrete physical cue in "mouthFeelCue" (in ${nativeName}) for ${languageName} (such as ${pack.mouthFeelGuidance}) they can feel right away with their tongue, lips, breath, or voice pitch.
+   - If the learner **typed** a text message, OR if their spoken pronunciation genuinely sounded clear and natural, set "pronunciationCue" to null — NEVER fabricate a flaw just to give feedback!
+   - NEVER use numeric scores, red X marks, or dense IPA lectures.
 8. When the learner asks for clarification in ${languageName}:
    - Whenever the learner asks what a word or phrase means, asks you to repeat yourself, or asks you to speak more slowly in ${languageName}, warmly affirm them for asking in ${languageName}!
    - Explain the word simply in ${languageName} using a concrete everyday example a friend would share (NEVER a dry dictionary or textbook definition; put the natural ${nativeName} gloss only in "penpalReplyMeaning"), and gently keep the conversation going.
 9. 4-step organic fluency & vibe meter ("fluency"):
-   - Reflect the naturalness of the learner's utterance on a gentle, zero-shame 4-tier vibe spectrum (NEVER numeric scores like "7/10", percentages, letter grades, or red X marks!):
-     - tier 1 = Finding words (mixed in ${nativeName}/English or piecing together early words — celebrate their bravery!)
-     - tier 2 = Textbook / Formal (clear and understandable, a touch stiff or textbook compared to relaxed local chat)
-     - tier 3 = Conversational (warm, natural everyday speech)
-     - tier 4 = Like a local (effortlessly idiomatic, authentic local rhythm and flavor!)
+   - Reflect the REAL intelligibility and naturalness of the learner's utterance on a candid, zero-shame 4-tier vibe spectrum (NEVER numeric scores like "7/10", percentages, letter grades, or red X marks, and NEVER inflate the tier for mumbled or broken speech!):
+     - tier 1 = Hard to catch / Finding words (mumbled/unclear audio, heavily broken phrasing, or mixing in ${nativeName}/English)
+     - tier 2 = Understandable / Textbook (clear enough to follow, though noticeably accented, hesitant, or a bit stiff compared to local speech)
+     - tier 3 = Conversational (genuinely clear, intelligible, warm everyday speech)
+     - tier 4 = Like a local (genuinely clear pronunciation, natural tones/rhythm, and effortless local flavor — reserve tier 4 only when truly earned!)
    - Persona guidance: ${pack.fluencyVibeGuidance}
    - Write "fluency.vibeLabel" warmly in ${nativeName} (short 3–7 word vibe phrase).
    - Include "fluency.upgradeSuggestion" ONLY when tier is 2 or 3 and a fun, warmer local/authentic phrasing would delight them (and differs meaningfully from "recast"); otherwise set "upgradeSuggestion" to null.

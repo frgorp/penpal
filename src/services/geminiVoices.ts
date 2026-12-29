@@ -174,6 +174,17 @@ export function simpleStringHash(input: string): string {
   return hash.toString(36);
 }
 
+export function computeVoiceSeed(language: LanguageCode): number {
+  let hash = 2166136261;
+  const key = `penpal-voice-v1:${language}`;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  // Keep within positive 31-bit signed int range accepted by Gemini generationConfig.seed
+  return (hash % 2_000_000_000) + 1;
+}
+
 export function isGemini38TtsModel(ttsModel: string): boolean {
   return ttsModel.trim().toLowerCase().startsWith('gemini-3.8-');
 }
@@ -244,27 +255,36 @@ async function createPromptedVoice(params: {
 
   const endpoint = `${GEMINI_API_BASE}/voices?key=${encodeURIComponent(params.apiKey.trim())}`;
   // Prompted Voice Design must target gemini-3.8-flash-tts; the resulting voice_... ID works
-  // across both gemini-3.8-flash-tts and gemini-3.8-flash-lite-tts.
+  // across both gemini-3.8-flash-lite-tts and gemini-3.8-flash-tts.
   const voiceCreationModel = VOICE_DESIGN_MODEL;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      store: true,
-      voice: {
-        model: voiceCreationModel,
-        type: 'prompted',
-        display_name: `Penpal ${params.language}`,
-        gender: params.spec.gender,
-        language_code: params.spec.languageCode,
-        prompted: {
-          input: params.spec.voiceDesignPrompt,
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    }
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        store: true,
+        voice: {
+          model: voiceCreationModel,
+          type: 'prompted',
+          display_name: `Penpal ${params.language}`,
+          gender: params.spec.gender,
+          language_code: params.spec.languageCode,
+          prompted: {
+            input: params.spec.voiceDesignPrompt,
+          },
         },
-      },
-    }),
-  });
+      }),
+    });
+    if (response.ok || (response.status !== 429 && response.status < 500)) {
+      break;
+    }
+  }
 
-  if (!response.ok) {
+  if (!response || !response.ok) {
     return null;
   }
 
@@ -291,6 +311,7 @@ export interface ResolvedGeminiVoice {
   regionalVoiceId: string;
   languageCode: string;
   deliveryStyle: string;
+  voiceSeed: number;
   isDesignedVoice: boolean;
   isGemini38: boolean;
 }
@@ -316,12 +337,15 @@ export async function resolveGeminiVoiceForLanguage(params: {
   const is38 = isGemini38TtsModel(ttsModel);
   const deliveryStyle = params.slow ? spec.slowDeliveryStyle : spec.deliveryStyle;
 
+  const voiceSeed = computeVoiceSeed(params.language);
+
   if (!is38) {
     return {
       voiceName: params.fallbackVoiceName,
       regionalVoiceId: params.fallbackVoiceName,
       languageCode: spec.languageCode,
       deliveryStyle,
+      voiceSeed,
       isDesignedVoice: false,
       isGemini38: false,
     };
@@ -340,6 +364,7 @@ export async function resolveGeminiVoiceForLanguage(params: {
         regionalVoiceId: regionalFallback,
         languageCode: spec.languageCode,
         deliveryStyle,
+        voiceSeed,
         isDesignedVoice: true,
         isGemini38: true,
       };
@@ -377,6 +402,7 @@ export async function resolveGeminiVoiceForLanguage(params: {
         regionalVoiceId: regionalFallback,
         languageCode: spec.languageCode,
         deliveryStyle,
+        voiceSeed,
         isDesignedVoice: true,
         isGemini38: true,
       };
@@ -388,6 +414,7 @@ export async function resolveGeminiVoiceForLanguage(params: {
     regionalVoiceId: regionalFallback,
     languageCode: spec.languageCode,
     deliveryStyle,
+    voiceSeed,
     isDesignedVoice: false,
     isGemini38: true,
   };

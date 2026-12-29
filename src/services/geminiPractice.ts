@@ -128,7 +128,7 @@ export async function evaluateSpokenPracticeWithGemini(
         },
       ],
       generationConfig: {
-        temperature: 0.5,
+        temperature: 0.25,
         responseMimeType: 'application/json',
         responseSchema: GEMINI_ECHO_COACH_SCHEMA,
       },

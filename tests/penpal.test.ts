@@ -497,18 +497,15 @@ test('migrateChatModel, migrateTtsModel, and getGeminiTtsFailoverModels keep TTS
   assert.equal(migrateChatModel(''), 'gemini-3.5-flash-lite');
   assert.equal(migrateChatModel('gemini-3.8-flash'), 'gemini-3.8-flash');
 
-  assert.equal(migrateTtsModel('gemini-2.5-flash-preview-tts'), 'gemini-3.8-flash-tts');
-  assert.equal(migrateTtsModel('gemini-3.1-flash-tts-preview'), 'gemini-3.8-flash-tts');
-  assert.equal(migrateTtsModel(''), 'gemini-3.8-flash-tts');
+  assert.equal(migrateTtsModel('gemini-2.5-flash-preview-tts'), ACTIVE_DEFAULT_TTS_MODEL);
+  assert.equal(migrateTtsModel('gemini-3.1-flash-tts-preview'), ACTIVE_DEFAULT_TTS_MODEL);
+  assert.equal(migrateTtsModel('gemini-3.8-flash-tts'), ACTIVE_DEFAULT_TTS_MODEL);
+  assert.equal(migrateTtsModel(''), ACTIVE_DEFAULT_TTS_MODEL);
   assert.equal(migrateTtsModel('gemini-3.8-flash-lite-tts'), 'gemini-3.8-flash-lite-tts');
 
-  assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.8-flash-tts'), [
-    ACTIVE_DEFAULT_TTS_MODEL,
-    ACTIVE_FAILOVER_TTS_MODEL,
-  ]);
   assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.8-flash-lite-tts'), [
-    ACTIVE_FAILOVER_TTS_MODEL,
     ACTIVE_DEFAULT_TTS_MODEL,
+    ACTIVE_FAILOVER_TTS_MODEL,
   ]);
   assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.9-flash-tts'), [
     'gemini-3.9-flash-tts',
