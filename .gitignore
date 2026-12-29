@@ -47,5 +47,6 @@ example
 
 # APK & build artifacts
 *.apk
+.penpal-version-code
 /dist
 /build-artifacts

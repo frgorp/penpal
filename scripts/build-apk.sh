@@ -661,6 +661,78 @@ fi
 write_local_properties
 chmod +x "$ROOT_DIR/android/gradlew"
 
+# Step 2b: Stamp strictly monotonic Android versionCode & versionName into android/app/build.gradle
+# Precedence: explicit VERSION_CODE / VERSION_NAME env vars > max(git commit count, prev + 1)
+VERSION_CODE_FILE="$ROOT_DIR/.penpal-version-code"
+APP_GRADLE_FILE="$ROOT_DIR/android/app/build.gradle"
+
+compute_next_version() {
+  local git_count prev_file_code prev_gradle_code prev_code base_ver major_minor
+
+  git_count="$(git -C "$ROOT_DIR" rev-list --count HEAD 2>/dev/null || echo 1)"
+  [[ "$git_count" =~ ^[0-9]+$ ]] || git_count=1
+
+  prev_file_code=0
+  if [[ -f "$VERSION_CODE_FILE" ]]; then
+    prev_file_code="$(tr -dc '0-9' < "$VERSION_CODE_FILE" 2>/dev/null || echo 0)"
+    [[ -n "$prev_file_code" ]] || prev_file_code=0
+  fi
+
+  prev_gradle_code=0
+  if [[ -f "$APP_GRADLE_FILE" ]]; then
+    prev_gradle_code="$(awk '/^[[:space:]]*versionCode[[:space:]]+[0-9]+/ {print $2; exit}' "$APP_GRADLE_FILE" 2>/dev/null || echo 0)"
+    [[ "$prev_gradle_code" =~ ^[0-9]+$ ]] || prev_gradle_code=0
+  fi
+
+  prev_code=$prev_file_code
+  if (( prev_gradle_code > prev_code )); then
+    prev_code=$prev_gradle_code
+  fi
+
+  if [[ -n "${VERSION_CODE:-}" ]]; then
+    if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 1 )); then
+      echo "Error: VERSION_CODE must be a positive integer (got '$VERSION_CODE')." >&2
+      exit 2
+    fi
+    RESOLVED_VERSION_CODE="$VERSION_CODE"
+  else
+    RESOLVED_VERSION_CODE=$(( prev_code + 1 ))
+    if (( git_count > RESOLVED_VERSION_CODE )); then
+      RESOLVED_VERSION_CODE=$git_count
+    fi
+  fi
+
+  if [[ -n "${VERSION_NAME:-}" ]]; then
+    RESOLVED_VERSION_NAME="$VERSION_NAME"
+  else
+    base_ver="$(read_app_json_field 'cfg.expo?.version')"
+    [[ -n "$base_ver" ]] || base_ver="1.0.0"
+    major_minor="$(echo "$base_ver" | awk -F. '{print ($1 ? $1 : "1") "." ($2 ? $2 : "0")}')"
+    RESOLVED_VERSION_NAME="${major_minor}.${RESOLVED_VERSION_CODE}"
+  fi
+}
+
+stamp_android_version() {
+  if [[ ! -f "$APP_GRADLE_FILE" ]]; then
+    return 0
+  fi
+  node - "$APP_GRADLE_FILE" "$RESOLVED_VERSION_CODE" "$RESOLVED_VERSION_NAME" <<'NODE'
+const fs = require('fs');
+const [file, code, name] = process.argv.slice(2);
+let src = fs.readFileSync(file, 'utf8');
+const next = src
+  .replace(/^(\s*versionCode\s+)\d+/m, `$1${code}`)
+  .replace(/^(\s*versionName\s+)"[^"]*"/m, `$1"${name}"`);
+if (next !== src) {
+  fs.writeFileSync(file, next, 'utf8');
+}
+NODE
+}
+
+compute_next_version
+stamp_android_version
+echo "    Version:      $RESOLVED_VERSION_NAME (versionCode $RESOLVED_VERSION_CODE)"
+
 # Step 3: Run Gradle assemble task
 if [[ "$BUILD_VARIANT" == "debug" ]]; then
   GRADLE_TASK="assembleDebug"
@@ -679,15 +751,17 @@ if [[ ! -f "$BUILT_APK" ]]; then
   exit 1
 fi
 
-# Step 4: Copy APK to output path
+# Step 4: Copy APK to output path and record the built versionCode for future monotonic bumps
 mkdir -p "$(dirname "$OUTPUT_APK")"
 cp -f "$BUILT_APK" "$OUTPUT_APK"
+printf '%s\n' "$RESOLVED_VERSION_CODE" > "$VERSION_CODE_FILE"
 APK_SIZE="$(human_size "$OUTPUT_APK")"
 
 echo ""
 echo "=================================================================="
 echo "Penpal APK built successfully!"
 echo "  Variant: $BUILD_VARIANT"
+echo "  Version: $RESOLVED_VERSION_NAME (versionCode $RESOLVED_VERSION_CODE)"
 echo "  Output:  $OUTPUT_APK ($APK_SIZE)"
 echo ""
 echo "Install on a connected Android device (USB debugging enabled):"

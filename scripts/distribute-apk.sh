@@ -233,34 +233,83 @@ fi
 RESOLVED_GROUPS="${GROUPS_ARG:-${PENPAL_DIST_GROUPS:-${FIREBASE_APP_DISTRIBUTION_GROUPS:-$DOTENV_DIST_GROUPS}}}"
 RESOLVED_TESTERS="${TESTERS_ARG:-${PENPAL_DIST_TESTERS:-${FIREBASE_APP_DISTRIBUTION_TESTERS:-$DOTENV_DIST_TESTERS}}}"
 
-RESOLVED_NOTES=""
-if [[ -n "$NOTES_FILE_ARG" ]]; then
-  if [[ ! -f "$NOTES_FILE_ARG" ]]; then
-    echo "Error: Release notes file not found: $NOTES_FILE_ARG" >&2
-    exit 1
+APK_VERSION_NAME=""
+APK_VERSION_CODE=""
+
+detect_apk_version() {
+  local apk_file="$1"
+  APK_VERSION_NAME=""
+  APK_VERSION_CODE=""
+
+  if [[ -f "$apk_file" ]]; then
+    local aapt2_bin=""
+    if command -v aapt2 >/dev/null 2>&1; then
+      aapt2_bin="$(command -v aapt2)"
+    else
+      local sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+      if [[ -d "$sdk_root/build-tools" ]]; then
+        aapt2_bin="$(find "$sdk_root/build-tools" -maxdepth 2 -name aapt2 -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+      fi
+    fi
+
+    if [[ -n "$aapt2_bin" && -x "$aapt2_bin" ]]; then
+      local badging
+      badging="$("$aapt2_bin" dump badging "$apk_file" 2>/dev/null | head -n 1 || true)"
+      if [[ "$badging" =~ versionCode=\'([0-9]+)\' ]]; then
+        APK_VERSION_CODE="${BASH_REMATCH[1]}"
+      fi
+      if [[ "$badging" =~ versionName=\'([^\']+)\' ]]; then
+        APK_VERSION_NAME="${BASH_REMATCH[1]}"
+      fi
+    fi
   fi
-elif [[ -n "$NOTES_ARG" ]]; then
-  RESOLVED_NOTES="$NOTES_ARG"
-elif [[ -n "${PENPAL_DIST_NOTES:-}" ]]; then
-  RESOLVED_NOTES="$PENPAL_DIST_NOTES"
-elif [[ -n "${FIREBASE_APP_DISTRIBUTION_NOTES:-}" ]]; then
-  RESOLVED_NOTES="$FIREBASE_APP_DISTRIBUTION_NOTES"
-elif [[ -n "$DOTENV_DIST_NOTES" ]]; then
-  RESOLVED_NOTES="$DOTENV_DIST_NOTES"
-else
-  # Auto-generate concise release notes from app.json version + git HEAD
-  APP_VERSION="1.0.0"
-  if command -v node >/dev/null 2>&1 && [[ -f "$ROOT_DIR/app.json" ]]; then
-    APP_VERSION="$(node -e "try { const c = require('./app.json'); console.log(c.expo?.version || '1.0.0'); } catch { console.log('1.0.0'); }" 2>/dev/null || echo "1.0.0")"
+
+  if [[ -z "$APK_VERSION_NAME" && -f "$ROOT_DIR/android/app/build.gradle" ]]; then
+    APK_VERSION_NAME="$(awk -F'"' '/^[[:space:]]*versionName[[:space:]]+"/ {print $2; exit}' "$ROOT_DIR/android/app/build.gradle" 2>/dev/null || true)"
   fi
-  GIT_SHA="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || true)"
-  GIT_SUBJECT="$(git -C "$ROOT_DIR" log -1 --pretty=%s 2>/dev/null || true)"
-  if [[ -n "$GIT_SHA" && -n "$GIT_SUBJECT" ]]; then
-    RESOLVED_NOTES="Penpal v${APP_VERSION} (${GIT_SHA}): ${GIT_SUBJECT}"
+  if [[ -z "$APK_VERSION_CODE" && -f "$ROOT_DIR/android/app/build.gradle" ]]; then
+    APK_VERSION_CODE="$(awk '/^[[:space:]]*versionCode[[:space:]]+[0-9]+/ {print $2; exit}' "$ROOT_DIR/android/app/build.gradle" 2>/dev/null || true)"
+  fi
+  if [[ -z "$APK_VERSION_NAME" ]] && command -v node >/dev/null 2>&1 && [[ -f "$ROOT_DIR/app.json" ]]; then
+    APK_VERSION_NAME="$(node -e "try { const c = require('./app.json'); console.log(c.expo?.version || '1.0.0'); } catch { console.log('1.0.0'); }" 2>/dev/null || echo "1.0.0")"
+  fi
+}
+
+resolve_release_notes() {
+  RESOLVED_NOTES=""
+  if [[ -n "$NOTES_FILE_ARG" ]]; then
+    if [[ ! -f "$NOTES_FILE_ARG" ]]; then
+      echo "Error: Release notes file not found: $NOTES_FILE_ARG" >&2
+      exit 1
+    fi
+    return 0
+  elif [[ -n "$NOTES_ARG" ]]; then
+    RESOLVED_NOTES="$NOTES_ARG"
+    return 0
+  elif [[ -n "${PENPAL_DIST_NOTES:-}" ]]; then
+    RESOLVED_NOTES="$PENPAL_DIST_NOTES"
+    return 0
+  elif [[ -n "${FIREBASE_APP_DISTRIBUTION_NOTES:-}" ]]; then
+    RESOLVED_NOTES="$FIREBASE_APP_DISTRIBUTION_NOTES"
+    return 0
+  elif [[ -n "$DOTENV_DIST_NOTES" ]]; then
+    RESOLVED_NOTES="$DOTENV_DIST_NOTES"
+    return 0
+  fi
+
+  local ver_label="${APK_VERSION_NAME:-1.0.0}"
+  local git_sha git_subject
+  git_sha="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || true)"
+  git_subject="$(git -C "$ROOT_DIR" log -1 --pretty=%s 2>/dev/null || true)"
+  if [[ -n "$git_sha" && -n "$git_subject" ]]; then
+    RESOLVED_NOTES="Penpal v${ver_label} (${git_sha}): ${git_subject}"
   else
-    RESOLVED_NOTES="Penpal v${APP_VERSION} ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+    RESOLVED_NOTES="Penpal v${ver_label} ($(date -u '+%Y-%m-%d %H:%M UTC'))"
   fi
-fi
+}
+
+detect_apk_version "$RESOLVED_APK"
+resolve_release_notes
 
 # ---------------------------------------------------------------------------
 # Detect Firebase CLI (prefer installed `firebase`, fallback to `npx`)
@@ -314,7 +363,11 @@ if $CHECK_ONLY; then
 
   if [[ -f "$RESOLVED_APK" ]]; then
     apk_size="$(du -h "$RESOLVED_APK" | awk '{print $1}')"
-    echo "[OK]      APK file:       $RESOLVED_APK ($apk_size)"
+    if [[ -n "$APK_VERSION_NAME" && -n "$APK_VERSION_CODE" ]]; then
+      echo "[OK]      APK file:       $RESOLVED_APK ($apk_size, v${APK_VERSION_NAME} / versionCode ${APK_VERSION_CODE})"
+    else
+      echo "[OK]      APK file:       $RESOLVED_APK ($apk_size)"
+    fi
   else
     echo "[INFO]    APK file:       not built yet ($RESOLVED_APK) — run 'make apk' or 'make distribute-build'"
   fi
@@ -379,10 +432,12 @@ if [[ ${#FIREBASE_CMD[@]} -eq 0 ]]; then
   exit 1
 fi
 
-# Optionally build APK first
+# Optionally build APK first (which automatically bumps versionCode & versionName)
 if $BUILD_FIRST; then
   echo "==> Building release APK before distributing..."
   bash "$SCRIPT_DIR/build-apk.sh" -o "$RESOLVED_APK"
+  detect_apk_version "$RESOLVED_APK"
+  resolve_release_notes
 fi
 
 if [[ ! -f "$RESOLVED_APK" ]]; then
@@ -415,7 +470,11 @@ if [[ -n "$RESOLVED_TESTERS" ]]; then
 fi
 
 echo "==> Distributing Penpal APK via Firebase App Distribution"
-echo "    APK:           $RESOLVED_APK ($APK_SIZE)"
+if [[ -n "$APK_VERSION_NAME" && -n "$APK_VERSION_CODE" ]]; then
+  echo "    APK:           $RESOLVED_APK ($APK_SIZE, v${APK_VERSION_NAME} / versionCode ${APK_VERSION_CODE})"
+else
+  echo "    APK:           $RESOLVED_APK ($APK_SIZE)"
+fi
 echo "    App ID:        configured (source: $APP_ID_SOURCE)"
 echo "    CLI:           $FIREBASE_CLI_LABEL"
 if (( GROUP_COUNT > 0 || TESTER_COUNT > 0 )); then
