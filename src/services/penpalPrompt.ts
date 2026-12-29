@@ -1,0 +1,357 @@
+import type {
+  GeminiTurnResponse,
+  GentleRecast,
+  KeyPhrase,
+  LanguageBridge,
+  LanguageCode,
+  ProficiencyLevel,
+  TextSegment,
+  TurnMessage,
+} from '@/types/penpal';
+
+const KANJI_REGEX = /[\u4e00-\u9faf\u3400-\u4dbf]/;
+
+/**
+ * Splits plain text into tappable segments when Gemini omits or simplifies segments.
+ * - For French: splits on whitespace/punctuation boundaries so every word is individually tappable.
+ * - For Japanese: keeps short natural chunks so tapping still works cleanly.
+ */
+export function fallbackSegmentText(text: string, language: LanguageCode): TextSegment[] {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  if (language === 'fr') {
+    const tokens = trimmed.match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu);
+    if (!tokens) {
+      return [{ text: trimmed }];
+    }
+    return tokens.map((token) => ({ text: token }));
+  }
+
+  const tokens = trimmed.match(/[A-Za-z0-9']+|[。、！？!?]+|[^\sA-Za-z0-9'。、！？!?]+|\s+/g);
+  if (!tokens) {
+    return [{ text: trimmed }];
+  }
+  return tokens.map((token) => ({ text: token }));
+}
+
+export function normalizeSegments(
+  rawSegments: unknown,
+  fallbackText: string,
+  language: LanguageCode,
+): TextSegment[] {
+  if (!Array.isArray(rawSegments) || rawSegments.length === 0) {
+    return fallbackSegmentText(fallbackText, language);
+  }
+
+  const normalized: TextSegment[] = [];
+  for (const item of rawSegments) {
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
+    const candidate = item as { text?: unknown; reading?: unknown };
+    if (typeof candidate.text !== 'string' || candidate.text.length === 0) {
+      continue;
+    }
+    const reading =
+      typeof candidate.reading === 'string' && candidate.reading.trim().length > 0
+        ? candidate.reading.trim()
+        : undefined;
+
+    // Only attach Furigana reading when Japanese text actually contains kanji and reading differs.
+    const shouldKeepReading =
+      language === 'ja' && reading && KANJI_REGEX.test(candidate.text) && reading !== candidate.text;
+
+    normalized.push(shouldKeepReading ? { text: candidate.text, reading } : { text: candidate.text });
+  }
+
+  return normalized.length > 0 ? normalized : fallbackSegmentText(fallbackText, language);
+}
+
+export function buildPenpalSystemInstruction(
+  language: LanguageCode,
+  level: ProficiencyLevel,
+): string {
+  const isJapanese = language === 'ja';
+  const persona = isJapanese
+    ? 'You are Haru (ハル), a warm, curious Japanese penpal living near the Kamo River in Kyoto.'
+    : 'You are Camille, a warm, expressive French penpal living in Croix-Rousse in Lyon.';
+
+  const levelGuidance: Record<ProficiencyLevel, string> = {
+    seedling:
+      'Speak like a gentle friend talking with a child learning organically: 1 to 2 short, warm sentences, concrete everyday vocabulary, clear rhythm, and natural repetition of key words.',
+    growing:
+      'Speak in relaxed, everyday casual conversation: 2 to 3 natural sentences with friendly curiosity and organic phrasing.',
+    conversational:
+      'Speak like a close native friend: 2 to 4 expressive sentences using natural idioms and conversational flow.',
+  };
+
+  const segmentationRules = isJapanese
+    ? `Segmentation rules for Japanese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+- Split Japanese text into natural word/phrase pieces so each word is tappable to hear.
+- For EVERY segment containing kanji (e.g. "今日", "散歩", "飲"), include "reading" in hiragana (e.g. "きょう", "さんぽ", "の").
+- Omit "reading" for pure hiragana, katakana, English words, or punctuation.`
+    : `Segmentation rules for French ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+- Split French text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Bonjour"},{"text":" "},{"text":"!"}]) so each word can be tapped to hear.
+- Do not include "reading" for French.`;
+
+  return `${persona}
+
+Your mission is to help your penpal acquire ${isJapanese ? 'Japanese' : 'French'} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
+
+Core principles:
+1. Write down faithfully what the user actually said in "heardText":
+   - If the user spoke in ${isJapanese ? 'Japanese' : 'French'}, write it in natural ${isJapanese ? 'Japanese' : 'French'}.
+   - If the user mixed English words with ${isJapanese ? 'Japanese' : 'French'} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
+   - If the audio is unclear or nearly silent, write a gentle short note in "heardText" like "(could not quite hear that)" and respond warmly asking them to say it again.
+2. Gentle organic recast ("recast"):
+   - ONLY include "recast" when the user mixed in English, stumbled, or used phrasing that a native friend would phrase noticeably more naturally.
+   - If what the user said already sounds natural in ${isJapanese ? 'Japanese' : 'French'}, set "recast" to null!
+   - Never lecture about grammar rules, never use textbook terms (no "conjugation error", "wrong particle", etc.). Keep "recast.note" to one warm, playful sentence if helpful.
+3. Mixed-language bridges ("mixedLanguageBridges"):
+   - Whenever the user slipped an English word or phrase into their speech, list each one as {"english": "...", "target": "...", "segments": [...]} so they effortlessly absorb the ${isJapanese ? 'Japanese' : 'French'} word.
+   - Also weave that ${isJapanese ? 'Japanese' : 'French'} word naturally into your reply!
+4. Your reply ("penpalReplyText"):
+   - ${levelGuidance[level]}
+   - Respond directly to the meaning and emotion of what they shared, like a real friend.
+   - End with a light, natural follow-up question or curiosity to keep them talking.
+   - Write your reply strictly in ${isJapanese ? 'Japanese' : 'French'} (no English explanations inside "penpalReplyText"). Put the English meaning only in "penpalReplyMeaning".
+5. Key phrases ("keyPhrases"):
+   - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast so the learner can save them to their journal.
+6. Letter title ("letterTitle"):
+   - Provide a cozy 3 to 6 word English title summarizing this conversation topic (e.g. "Morning coffee & rainy walk").
+
+${segmentationRules}
+
+Return ONLY valid JSON matching the requested schema.`;
+}
+
+export function buildConversationHistoryContext(messages: TurnMessage[]): string {
+  const recent = messages.slice(-8);
+  if (recent.length === 0) {
+    return 'This is the start of the conversation.';
+  }
+
+  return recent
+    .map((m) => {
+      const speaker = m.role === 'user' ? 'Learner' : 'Penpal';
+      return `${speaker}: ${m.text}`;
+    })
+    .join('\n');
+}
+
+export const GEMINI_TURN_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    heardText: { type: 'STRING' },
+    heardSegments: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          reading: { type: 'STRING', nullable: true },
+        },
+        required: ['text'],
+      },
+    },
+    heardMeaning: { type: 'STRING', nullable: true },
+    recast: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        text: { type: 'STRING' },
+        segments: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              text: { type: 'STRING' },
+              reading: { type: 'STRING', nullable: true },
+            },
+            required: ['text'],
+          },
+        },
+        meaning: { type: 'STRING' },
+        note: { type: 'STRING', nullable: true },
+      },
+      required: ['text', 'segments', 'meaning'],
+    },
+    mixedLanguageBridges: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          english: { type: 'STRING' },
+          target: { type: 'STRING' },
+          segments: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                text: { type: 'STRING' },
+                reading: { type: 'STRING', nullable: true },
+              },
+              required: ['text'],
+            },
+          },
+        },
+        required: ['english', 'target'],
+      },
+    },
+    penpalReplyText: { type: 'STRING' },
+    penpalReplySegments: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          reading: { type: 'STRING', nullable: true },
+        },
+        required: ['text'],
+      },
+    },
+    penpalReplyMeaning: { type: 'STRING' },
+    keyPhrases: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          segments: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                text: { type: 'STRING' },
+                reading: { type: 'STRING', nullable: true },
+              },
+              required: ['text'],
+            },
+          },
+          meaning: { type: 'STRING' },
+        },
+        required: ['text', 'meaning'],
+      },
+    },
+    letterTitle: { type: 'STRING', nullable: true },
+  },
+  required: [
+    'heardText',
+    'heardSegments',
+    'mixedLanguageBridges',
+    'penpalReplyText',
+    'penpalReplySegments',
+    'penpalReplyMeaning',
+    'keyPhrases',
+  ],
+};
+
+function stripJsonFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenceMatch) {
+    return fenceMatch[1].trim();
+  }
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
+}
+
+export function parseGeminiTurnResponse(
+  rawText: string,
+  language: LanguageCode,
+): GeminiTurnResponse {
+  const jsonText = stripJsonFences(rawText);
+  const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+
+  const heardText =
+    typeof parsed.heardText === 'string' && parsed.heardText.trim().length > 0
+      ? parsed.heardText.trim()
+      : '';
+  const penpalReplyText =
+    typeof parsed.penpalReplyText === 'string' && parsed.penpalReplyText.trim().length > 0
+      ? parsed.penpalReplyText.trim()
+      : '';
+
+  if (!penpalReplyText) {
+    throw new Error('Gemini returned an empty penpal reply.');
+  }
+
+  let recast: GentleRecast | undefined;
+  if (parsed.recast && typeof parsed.recast === 'object') {
+    const rawRecast = parsed.recast as Record<string, unknown>;
+    const recastText = typeof rawRecast.text === 'string' ? rawRecast.text.trim() : '';
+    if (recastText && recastText !== heardText) {
+      recast = {
+        text: recastText,
+        segments: normalizeSegments(rawRecast.segments, recastText, language),
+        meaning: typeof rawRecast.meaning === 'string' ? rawRecast.meaning.trim() : '',
+        note:
+          typeof rawRecast.note === 'string' && rawRecast.note.trim().length > 0
+            ? rawRecast.note.trim()
+            : undefined,
+      };
+    }
+  }
+
+  const mixedLanguageBridges: LanguageBridge[] = Array.isArray(parsed.mixedLanguageBridges)
+    ? parsed.mixedLanguageBridges
+        .map((item): LanguageBridge | null => {
+          if (!item || typeof item !== 'object') return null;
+          const b = item as Record<string, unknown>;
+          const english = typeof b.english === 'string' ? b.english.trim() : '';
+          const target = typeof b.target === 'string' ? b.target.trim() : '';
+          if (!english || !target) return null;
+          return {
+            english,
+            target,
+            segments: normalizeSegments(b.segments, target, language),
+          };
+        })
+        .filter((item): item is LanguageBridge => item !== null)
+    : [];
+
+  const keyPhrases: KeyPhrase[] = Array.isArray(parsed.keyPhrases)
+    ? parsed.keyPhrases
+        .map((item): KeyPhrase | null => {
+          if (!item || typeof item !== 'object') return null;
+          const p = item as Record<string, unknown>;
+          const text = typeof p.text === 'string' ? p.text.trim() : '';
+          const meaning = typeof p.meaning === 'string' ? p.meaning.trim() : '';
+          if (!text || !meaning) return null;
+          return {
+            text,
+            segments: normalizeSegments(p.segments, text, language),
+            meaning,
+          };
+        })
+        .filter((item): item is KeyPhrase => item !== null)
+        .slice(0, 3)
+    : [];
+
+  return {
+    heardText: heardText || '...',
+    heardSegments: normalizeSegments(parsed.heardSegments, heardText || '...', language),
+    heardMeaning:
+      typeof parsed.heardMeaning === 'string' && parsed.heardMeaning.trim().length > 0
+        ? parsed.heardMeaning.trim()
+        : undefined,
+    recast,
+    mixedLanguageBridges,
+    penpalReplyText,
+    penpalReplySegments: normalizeSegments(parsed.penpalReplySegments, penpalReplyText, language),
+    penpalReplyMeaning:
+      typeof parsed.penpalReplyMeaning === 'string' ? parsed.penpalReplyMeaning.trim() : '',
+    keyPhrases,
+    letterTitle:
+      typeof parsed.letterTitle === 'string' && parsed.letterTitle.trim().length > 0
+        ? parsed.letterTitle.trim()
+        : undefined,
+  };
+}

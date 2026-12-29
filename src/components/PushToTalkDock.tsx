@@ -1,0 +1,452 @@
+import { Ionicons } from '@expo/vector-icons';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { PENPALS } from '@/constants/penpals';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { stopAllAudioPlayback } from '@/services/speech';
+import type { LanguageCode } from '@/types/penpal';
+
+interface PushToTalkDockProps {
+  language: LanguageCode;
+  isProcessing: boolean;
+  statusMessage?: string | null;
+  disabled?: boolean;
+  onAudioRecorded: (payload: { uri: string; durationMs: number }) => void;
+  onSendText: (text: string) => void;
+  onError: (message: string) => void;
+}
+
+function formatTimer(millis: number): string {
+  const totalSeconds = Math.floor(millis / 1000);
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function PushToTalkDock({
+  language,
+  isProcessing,
+  statusMessage,
+  disabled,
+  onAudioRecorded,
+  onSendText,
+  onError,
+}: PushToTalkDockProps) {
+  const { colors, isDark } = useTheme();
+  const penpal = PENPALS[language];
+
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 120);
+
+  const [isRecordingLocal, setIsRecordingLocal] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [showKeyboard, setShowKeyboard] = useState(false);
+  const [draftText, setDraftText] = useState('');
+
+  const pressStartRef = useRef<number | null>(null);
+  const recordingStartRef = useRef<number>(0);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  const isRecording = isRecordingLocal || recorderState.isRecording;
+
+  useEffect(() => {
+    if (!isRecording) {
+      setElapsedMs(0);
+      pulseAnim.setValue(1);
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const stateDuration = recorderState.durationMillis;
+      if (stateDuration && stateDuration > 0) {
+        setElapsedMs(stateDuration);
+      } else {
+        setElapsedMs(Date.now() - recordingStartRef.current);
+      }
+    }, 150);
+
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.18,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulseLoop.start();
+
+    return () => {
+      clearInterval(interval);
+      pulseLoop.stop();
+    };
+  }, [isRecording, pulseAnim, recorderState.durationMillis]);
+
+  const startRecording = async () => {
+    if (disabled || isProcessing || isRecording) return;
+
+    try {
+      await stopAllAudioPlayback();
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        onError(
+          'Microphone access is needed so your penpal can hear you. Enable microphone permission in your device or browser settings.',
+        );
+        return;
+      }
+
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
+        });
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      }
+
+      await recorder.prepareToRecordAsync();
+      recordingStartRef.current = Date.now();
+      recorder.record();
+      setIsRecordingLocal(true);
+    } catch (err) {
+      setIsRecordingLocal(false);
+      const msg = err instanceof Error ? err.message : 'Could not start microphone recording.';
+      onError(msg);
+    }
+  };
+
+  const stopRecording = async (discard = false) => {
+    if (!isRecording) return;
+
+    const measuredDuration = Math.max(
+      recorderState.durationMillis || 0,
+      Date.now() - recordingStartRef.current,
+    );
+
+    setIsRecordingLocal(false);
+    try {
+      await recorder.stop();
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        }).catch(() => {});
+        await Haptics.notificationAsync(
+          discard
+            ? Haptics.NotificationFeedbackType.Warning
+            : Haptics.NotificationFeedbackType.Success,
+        ).catch(() => {});
+      }
+
+      if (discard) {
+        return;
+      }
+
+      const uri = recorder.uri;
+      if (!uri) {
+        onError('Recording finished without an audio file. Please try speaking again.');
+        return;
+      }
+
+      if (measuredDuration < 350) {
+        onError('That recording was very short — try holding or tapping to speak a full phrase.');
+        return;
+      }
+
+      onAudioRecorded({ uri, durationMs: measuredDuration });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not finish audio recording.';
+      onError(msg);
+    }
+  };
+
+  const handleMicPressIn = () => {
+    if (disabled || isProcessing) return;
+    if (isRecording) {
+      // Tapping while already recording stops and sends.
+      pressStartRef.current = null;
+      void stopRecording(false);
+      return;
+    }
+
+    pressStartRef.current = Date.now();
+    void startRecording();
+  };
+
+  const handleMicPressOut = () => {
+    if (!pressStartRef.current) return;
+    const heldMs = Date.now() - pressStartRef.current;
+    pressStartRef.current = null;
+
+    // If user held the button (> 400ms), treat as hold-to-talk and send on release.
+    // If they tapped briefly (< 400ms), keep recording hands-free until they tap again.
+    if (heldMs >= 400 && isRecording) {
+      void stopRecording(false);
+    }
+  };
+
+  const handleSubmitText = () => {
+    const cleaned = draftText.trim();
+    if (!cleaned || isProcessing || disabled) return;
+    setDraftText('');
+    onSendText(cleaned);
+  };
+
+  return (
+    <View
+      style={[
+        styles.dockContainer,
+        {
+          backgroundColor: colors.backgroundPaper,
+          borderTopColor: colors.border,
+        },
+      ]}>
+      {isProcessing ? (
+        <View style={styles.processingBanner}>
+          <ActivityIndicator size="small" color={penpal.accent} />
+          <Text style={[styles.processingText, { color: colors.textSecondary }]}>
+            {statusMessage || `${penpal.name} is listening & writing down what you said...`}
+          </Text>
+        </View>
+      ) : null}
+
+      {showKeyboard ? (
+        <View style={styles.textInputRow}>
+          <Pressable
+            onPress={() => setShowKeyboard(false)}
+            style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
+            accessibilityLabel="Switch back to microphone">
+            <Ionicons name="mic-outline" size={20} color={colors.text} />
+          </Pressable>
+          <TextInput
+            value={draftText}
+            onChangeText={setDraftText}
+            placeholder={`Write to ${penpal.name} (mix English anytime)...`}
+            placeholderTextColor={colors.textMuted}
+            editable={!isProcessing && !disabled}
+            onSubmitEditing={handleSubmitText}
+            returnKeyType="send"
+            style={[
+              styles.textInput,
+              {
+                backgroundColor: colors.backgroundElement,
+                color: colors.text,
+              },
+            ]}
+          />
+          <Pressable
+            onPress={handleSubmitText}
+            disabled={!draftText.trim() || isProcessing || disabled}
+            style={[
+              styles.sendTextButton,
+              {
+                backgroundColor:
+                  draftText.trim() && !isProcessing && !disabled
+                    ? penpal.accent
+                    : colors.backgroundSelected,
+              },
+            ]}>
+            <Ionicons name="arrow-up" size={18} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.voiceDockContent}>
+          <View style={styles.sideSlot}>
+            {isRecording ? (
+              <Pressable
+                onPress={() => stopRecording(true)}
+                style={[styles.sideButton, { backgroundColor: colors.dangerSoft }]}
+                accessibilityLabel="Cancel recording">
+                <Ionicons name="close" size={20} color={colors.danger} />
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => setShowKeyboard(true)}
+                disabled={isProcessing}
+                style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
+                accessibilityLabel="Type instead of speaking">
+                <Ionicons name="keypad-outline" size={18} color={colors.textSecondary} />
+              </Pressable>
+            )}
+          </View>
+
+          <View style={styles.micCenterColumn}>
+            <View style={styles.micHaloWrapper}>
+              {isRecording ? (
+                <Animated.View
+                  style={[
+                    styles.pulseRing,
+                    {
+                      backgroundColor: `${penpal.accent}28`,
+                      transform: [{ scale: pulseAnim }],
+                    },
+                  ]}
+                />
+              ) : null}
+
+              <Pressable
+                onPressIn={handleMicPressIn}
+                onPressOut={handleMicPressOut}
+                disabled={isProcessing || disabled}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isRecording ? 'Stop recording and send' : `Talk to ${penpal.name}`
+                }
+                style={({ pressed }) => [
+                  styles.micButton,
+                  {
+                    backgroundColor: isRecording
+                      ? colors.danger
+                      : isProcessing || disabled
+                        ? colors.backgroundSelected
+                        : penpal.accent,
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                  },
+                ]}>
+                <Ionicons
+                  name={isRecording ? 'stop' : 'mic'}
+                  size={28}
+                  color="#FFFFFF"
+                />
+              </Pressable>
+            </View>
+
+            <Text
+              style={[
+                styles.micHint,
+                {
+                  color: isRecording
+                    ? colors.danger
+                    : isDark
+                      ? colors.textSecondary
+                      : colors.textSecondary,
+                },
+              ]}>
+              {isRecording
+                ? `Listening · ${formatTimer(elapsedMs)} · Tap or release to send`
+                : isProcessing
+                  ? 'Writing down what you said...'
+                  : `Hold or tap to talk to ${penpal.name}`}
+            </Text>
+          </View>
+
+          <View style={styles.sideSlot} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  dockContainer: {
+    borderTopWidth: 1,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  processingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingBottom: 2,
+  },
+  processingText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  voiceDockContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sideSlot: {
+    width: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sideButton: {
+    width: 42,
+    height: 42,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micCenterColumn: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  micHaloWrapper: {
+    width: 76,
+    height: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulseRing: {
+    position: 'absolute',
+    width: 76,
+    height: 76,
+    borderRadius: Radius.pill,
+  },
+  micButton: {
+    width: 64,
+    height: 64,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  micHint: {
+    fontSize: 12,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  textInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  textInput: {
+    flex: 1,
+    height: 44,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.lg,
+    fontSize: 15,
+  },
+  sendTextButton: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

@@ -1,0 +1,94 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Tabs } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { PENPALS } from '@/constants/penpals';
+import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
+import { useTheme } from '@/hooks/use-theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function PenpalTabsNavigator() {
+  const { colors, isDark } = useTheme();
+  const { hydrated, activeLanguage } = usePenpal();
+  const activeAccent = PENPALS[activeLanguage].accent;
+
+  useEffect(() => {
+    if (hydrated) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [hydrated]);
+
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: activeAccent,
+          tabBarInactiveTintColor: colors.textMuted,
+          tabBarStyle: {
+            backgroundColor: colors.backgroundPaper,
+            borderTopColor: colors.border,
+          },
+          tabBarLabelStyle: {
+            fontSize: 11,
+            fontWeight: '600',
+          },
+        }}>
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Talk',
+            tabBarIcon: ({ focused, size }) => (
+              <Ionicons
+                name={focused ? 'mic' : 'mic-outline'}
+                size={size}
+                color={focused ? activeAccent : colors.textMuted}
+              />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="journal"
+          options={{
+            title: 'Journal',
+            tabBarIcon: ({ focused, size }) => (
+              <Ionicons
+                name={focused ? 'book' : 'book-outline'}
+                size={size}
+                color={focused ? activeAccent : colors.textMuted}
+              />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="settings"
+          options={{
+            title: 'Settings',
+            tabBarIcon: ({ focused, size }) => (
+              <Ionicons
+                name={focused ? 'options' : 'options-outline'}
+                size={size}
+                color={focused ? activeAccent : colors.textMuted}
+              />
+            ),
+          }}
+        />
+      </Tabs>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <PenpalProvider>
+        <PenpalTabsNavigator />
+      </PenpalProvider>
+    </SafeAreaProvider>
+  );
+}
