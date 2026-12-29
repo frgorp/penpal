@@ -72,7 +72,7 @@ test('EN_TX_PACK (Wyatt · Austin, TX) registers cleanly with full Texan content
   assert.equal(CURATED_ECHO_ITEMS['en-TX'].length, 5);
   assert.equal(OFFLINE_REPLY_SPARKS['en-TX'].length, 4);
   assert.equal(CAMERA_SAMPLE_SIGNS['en-TX'].length, 2);
-  assert.equal(LEVEL_CHECK_PROMPTS['en-TX'].length, 3);
+  assert.equal(LEVEL_CHECK_PROMPTS['en-TX'].length, 5);
   assert.ok(VOCAB_FLASHCARDS['en-TX'].length >= 7);
 
   assert.equal(buildClarificationHints('en-TX').length, 3);
@@ -133,7 +133,7 @@ test('EN_MOB_PACK (Sal · Little Italy, NY) registers cleanly as a hidden bonus 
   assert.equal(CURATED_ECHO_ITEMS['en-MOB'].length, 5);
   assert.equal(OFFLINE_REPLY_SPARKS['en-MOB'].length, 4);
   assert.equal(CAMERA_SAMPLE_SIGNS['en-MOB'].length, 2);
-  assert.equal(LEVEL_CHECK_PROMPTS['en-MOB'].length, 3);
+  assert.equal(LEVEL_CHECK_PROMPTS['en-MOB'].length, 5);
   assert.ok(VOCAB_FLASHCARDS['en-MOB'].length >= 7);
 
   assert.equal(buildClarificationHints('en-MOB').length, 3);
@@ -210,7 +210,7 @@ test('EN_STR_PACK (Trey · Southside LA) registers cleanly as a hidden bonus pac
   assert.equal(CURATED_ECHO_ITEMS['en-STR'].length, 5);
   assert.equal(OFFLINE_REPLY_SPARKS['en-STR'].length, 4);
   assert.equal(CAMERA_SAMPLE_SIGNS['en-STR'].length, 2);
-  assert.equal(LEVEL_CHECK_PROMPTS['en-STR'].length, 3);
+  assert.equal(LEVEL_CHECK_PROMPTS['en-STR'].length, 5);
   assert.ok(VOCAB_FLASHCARDS['en-STR'].length >= 7);
 
   assert.equal(buildClarificationHints('en-STR').length, 3);

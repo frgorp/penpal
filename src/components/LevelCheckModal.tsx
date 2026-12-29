@@ -7,7 +7,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -124,11 +124,16 @@ export function LevelCheckModal({
   isRecordingRef.current = isRecording;
 
   const isMountedRef = useRef(true);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const recordingStartRef = useRef(0);
   const assessSeqRef = useRef(0);
+  const bodyScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  const currentPrompt = prompts[stepIndex] ?? prompts[0];
+  const safeStepIndex =
+    prompts.length > 0 ? Math.min(stepIndex, prompts.length - 1) : 0;
+  const currentPrompt = prompts[safeStepIndex] ?? prompts[0];
   const currentEntry = currentPrompt ? entries[currentPrompt.id] : undefined;
   const headerExpression = useMemo(
     () =>
@@ -157,15 +162,23 @@ export function LevelCheckModal({
     setErrorBanner(null);
   }, [visible, language, settings.showMeaningByDefault]);
 
-  // Reset per-step UI helpers on step change.
+  // Reset per-step UI helpers on step change and scroll smoothly back to top for 3–5 tier comfort.
   useEffect(() => {
     void stopAllAudioPlayback();
     setMeaningVisible(settings.showMeaningByDefault);
     setPlayingKind('none');
     setErrorBanner(null);
-    const entry = prompts[stepIndex] ? entries[prompts[stepIndex].id] : undefined;
+    const promptForStep = prompts[safeStepIndex];
+    const entry = promptForStep ? entries[promptForStep.id] : undefined;
     setShowTextInput(Boolean(entry?.spokenText && !entry.audioUri));
-  }, [stepIndex, language]); // eslint-disable-line react-hooks/exhaustive-deps
+    bodyScrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [safeStepIndex, language]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (assessment) {
+      bodyScrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  }, [assessment]);
 
   // Cleanup playback & recording on unmount or modal close.
   useEffect(() => {
@@ -175,30 +188,38 @@ export function LevelCheckModal({
       assessSeqRef.current += 1;
       void stopAllAudioPlayback();
       if (isRecordingRef.current) {
-        void recorder.stop().catch(() => {});
-        if (Platform.OS !== 'web') {
-          void setAudioModeAsync({
-            allowsRecording: false,
-            playsInSilentMode: true,
-          }).catch(() => {});
-        }
+        void recorder
+          .stop()
+          .catch(() => {})
+          .finally(() => {
+            if (Platform.OS !== 'web') {
+              void setAudioModeAsync({
+                allowsRecording: false,
+                playsInSilentMode: true,
+              }).catch(() => {});
+            }
+          });
       }
     };
   }, [recorder]);
 
   useEffect(() => {
-    if (!visible && isRecordingRef.current) {
-      setIsRecordingLocal(false);
-      void recorder.stop().catch(() => {});
-      if (Platform.OS !== 'web') {
-        void setAudioModeAsync({
-          allowsRecording: false,
-          playsInSilentMode: true,
-        }).catch(() => {});
-      }
-    }
     if (!visible) {
       void stopAllAudioPlayback();
+      if (isRecordingRef.current) {
+        setIsRecordingLocal(false);
+        void recorder
+          .stop()
+          .catch(() => {})
+          .finally(() => {
+            if (Platform.OS !== 'web') {
+              void setAudioModeAsync({
+                allowsRecording: false,
+                playsInSilentMode: true,
+              }).catch(() => {});
+            }
+          });
+      }
     }
   }, [visible, recorder]);
 
@@ -265,7 +286,10 @@ export function LevelCheckModal({
         await recorder.stop();
       } catch {
         // Ignore recorder stop errors on close.
+      } finally {
+        await resetAudioModeAfterRecording();
       }
+    } else {
       await resetAudioModeAfterRecording();
     }
     setPlayingKind('none');
@@ -316,7 +340,7 @@ export function LevelCheckModal({
   };
 
   const startRecording = async () => {
-    if (isAssessing || isRecording || !currentPrompt) return;
+    if (isAssessing || isRecordingRef.current || !currentPrompt) return;
     setErrorBanner(null);
 
     try {
@@ -324,6 +348,10 @@ export function LevelCheckModal({
       setPlayingKind('none');
 
       const permission = await requestRecordingPermissionsAsync();
+      if (!isMountedRef.current || !visibleRef.current) {
+        await resetAudioModeAfterRecording();
+        return;
+      }
       if (!permission.granted) {
         setErrorBanner(
           'Microphone access is off. Enable mic permission or tap "Type quietly" below.',
@@ -340,6 +368,10 @@ export function LevelCheckModal({
       }
 
       await recorder.prepareToRecordAsync();
+      if (!isMountedRef.current || !visibleRef.current) {
+        await resetAudioModeAfterRecording();
+        return;
+      }
       recordingStartRef.current = Date.now();
       recorder.record();
       setIsRecordingLocal(true);
@@ -355,7 +387,7 @@ export function LevelCheckModal({
   };
 
   const stopRecording = async (discard = false) => {
-    if (!isRecording || !currentPrompt) return;
+    if (!isRecordingRef.current || !currentPrompt) return;
 
     const measuredDuration = Math.max(
       recorderState.durationMillis || 0,
@@ -365,8 +397,11 @@ export function LevelCheckModal({
     setIsRecordingLocal(false);
 
     try {
-      await recorder.stop();
-      await resetAudioModeAfterRecording();
+      try {
+        await recorder.stop();
+      } finally {
+        await resetAudioModeAfterRecording();
+      }
 
       if (Platform.OS !== 'web') {
         await Haptics.notificationAsync(
@@ -454,8 +489,9 @@ export function LevelCheckModal({
         await recorder.stop();
       } catch {
         // Ignore stop error.
+      } finally {
+        await resetAudioModeAfterRecording();
       }
-      await resetAudioModeAfterRecording();
     }
 
     const samples: LevelCheckSampleInput[] = prompts.map((prompt) => {
@@ -520,8 +556,8 @@ export function LevelCheckModal({
       [currentPrompt.id]: { skipped: true },
     };
     setEntries(nextEntries);
-    if (stepIndex < prompts.length - 1) {
-      setStepIndex((i) => i + 1);
+    if (safeStepIndex < prompts.length - 1) {
+      setStepIndex(safeStepIndex + 1);
     } else {
       void runAssessment(nextEntries);
     }
@@ -529,8 +565,8 @@ export function LevelCheckModal({
 
   const handleAdvanceStep = () => {
     if (isRecording || isAssessing) return;
-    if (stepIndex < prompts.length - 1) {
-      setStepIndex((i) => i + 1);
+    if (safeStepIndex < prompts.length - 1) {
+      setStepIndex(safeStepIndex + 1);
     } else {
       void runAssessment(entries);
     }
@@ -547,6 +583,14 @@ export function LevelCheckModal({
   };
 
   const handleRestartCheck = () => {
+    void stopAllAudioPlayback();
+    if (isRecordingRef.current) {
+      setIsRecordingLocal(false);
+      void recorder
+        .stop()
+        .catch(() => {})
+        .finally(() => void resetAudioModeAfterRecording());
+    }
     setStepIndex(0);
     setEntries({});
     setAssessment(null);
@@ -562,7 +606,7 @@ export function LevelCheckModal({
     const e = entries[p.id];
     return Boolean(e?.audioUri || (e?.spokenText?.trim().length ?? 0) > 0);
   }).length;
-  const isLastStep = stepIndex >= prompts.length - 1;
+  const isLastStep = safeStepIndex >= prompts.length - 1;
 
   return (
     <Modal
@@ -611,6 +655,7 @@ export function LevelCheckModal({
 
           {/* Body */}
           <ScrollView
+            ref={bodyScrollRef}
             style={styles.bodyScroll}
             contentContainerStyle={styles.bodyContent}
             keyboardShouldPersistTaps="handled"
@@ -646,8 +691,7 @@ export function LevelCheckModal({
                       ]}>
                       <Ionicons name="sparkles" size={13} color={accent} />
                       <Text style={[styles.recommendedBadgeText, { color: accent }]}>
-                        Recommended pace ·{' '}
-                        {LEVEL_DESCRIPTIONS[assessment.recommendedLevel].shortLabel}
+                        Recommended pace · {ui.levels[assessment.recommendedLevel]}
                       </Text>
                     </View>
                   </View>
@@ -732,8 +776,7 @@ export function LevelCheckModal({
                       styles.primaryResultBtnText,
                       { color: primaryTextOnAccent },
                     ]}>
-                    Use {LEVEL_DESCRIPTIONS[assessment.recommendedLevel].shortLabel} &
-                    start talking
+                    Use {ui.levels[assessment.recommendedLevel]} & start talking
                   </Text>
                   <Ionicons name="arrow-forward" size={16} color={primaryTextOnAccent} />
                 </Pressable>
@@ -790,16 +833,16 @@ export function LevelCheckModal({
             ) : currentPrompt ? (
               /* Active Prompt Step */
               <View style={styles.stepWrap}>
-                {/* 3-step gentle progress indicator */}
+                {/* 3–5 step gentle progress indicator */}
                 <View style={styles.progressRow}>
                   <View style={styles.progressDots}>
                     {prompts.map((p, idx) => {
-                      const done = Boolean(
-                        entries[p.id]?.audioUri ||
-                          entries[p.id]?.spokenText?.trim() ||
-                          entries[p.id]?.skipped,
+                      const entry = entries[p.id];
+                      const answered = Boolean(
+                        entry?.audioUri || entry?.spokenText?.trim(),
                       );
-                      const isCurrent = idx === stepIndex;
+                      const skipped = Boolean(entry?.skipped && !answered);
+                      const isCurrent = idx === safeStepIndex;
                       return (
                         <View
                           key={p.id}
@@ -808,10 +851,16 @@ export function LevelCheckModal({
                             {
                               backgroundColor: isCurrent
                                 ? accent
-                                : done
+                                : answered
                                   ? colors.sage
-                                  : colors.borderStrong,
-                              width: isCurrent ? 22 : 8,
+                                  : skipped
+                                    ? colors.amber
+                                    : colors.borderStrong,
+                              width: isCurrent
+                                ? prompts.length >= 5
+                                  ? 18
+                                  : 22
+                                : 8,
                             },
                           ]}
                         />
@@ -819,10 +868,21 @@ export function LevelCheckModal({
                     })}
                   </View>
 
-                  <Text style={[styles.stepCounter, { color: colors.textMuted }]}>
-                    Prompt {stepIndex + 1} of {prompts.length} ·{' '}
-                    {getTierFriendlyTitle(currentPrompt.tier)}
-                  </Text>
+                  <View style={styles.stepCounterGroup}>
+                    <Text
+                      style={[styles.stepCounter, { color: colors.textMuted }]}
+                      numberOfLines={1}>
+                      Step {safeStepIndex + 1} of {prompts.length}
+                    </Text>
+                    <View style={[styles.tierPill, { backgroundColor: softAccentBg }]}>
+                      <Text
+                        style={[styles.tierPillText, { color: accent }]}
+                        numberOfLines={1}>
+                        {ui.levels[currentPrompt.tier] ||
+                          getTierFriendlyTitle(currentPrompt.tier)}
+                      </Text>
+                    </View>
+                  </View>
                 </View>
 
                 {errorBanner ? (
@@ -891,7 +951,7 @@ export function LevelCheckModal({
                               playingKind === 'prompt' ? primaryTextOnAccent : accent,
                           },
                         ]}>
-                        {playingKind === 'prompt' ? 'Stop' : 'Listen'}
+                        {playingKind === 'prompt' ? ui.common.stop : ui.common.listen}
                       </Text>
                     </Pressable>
 
@@ -940,7 +1000,7 @@ export function LevelCheckModal({
                         { borderColor: colors.border },
                       ]}>
                       <Text style={[styles.peekPillText, { color: colors.textSecondary }]}>
-                        {meaningVisible ? 'Hide meaning' : 'Peek meaning'}
+                        {meaningVisible ? ui.turnCard.hideMeaning : ui.turnCard.peekMeaning}
                       </Text>
                     </Pressable>
                   </View>
@@ -1057,7 +1117,7 @@ export function LevelCheckModal({
                           color={colors.sage}
                         />
                         <Text style={[styles.clipPlayText, { color: colors.sage }]}>
-                          {playingKind === 'user' ? 'Stop' : 'Hear'}
+                          {playingKind === 'user' ? ui.common.stop : ui.common.hear}
                         </Text>
                       </Pressable>
                     </View>
@@ -1131,9 +1191,9 @@ export function LevelCheckModal({
                 {/* Step Navigation Footer */}
                 <View style={[styles.stepFooter, { borderTopColor: colors.border }]}>
                   <View style={styles.stepFooterNavRow}>
-                    {stepIndex > 0 ? (
+                    {safeStepIndex > 0 ? (
                       <Pressable
-                        onPress={() => setStepIndex((i) => Math.max(0, i - 1))}
+                        onPress={() => setStepIndex(Math.max(0, safeStepIndex - 1))}
                         disabled={isRecording}
                         accessibilityRole="button"
                         accessibilityLabel="Previous prompt"
@@ -1180,7 +1240,7 @@ export function LevelCheckModal({
                     ) : null}
                   </View>
 
-                  {!isLastStep && (answeredStepCount > 0 || stepIndex > 0) ? (
+                  {!isLastStep && (answeredStepCount > 0 || safeStepIndex > 0) ? (
                     <Pressable
                       onPress={handleFinishEarly}
                       disabled={isRecording}
@@ -1281,6 +1341,7 @@ const styles = StyleSheet.create({
   },
   bodyContent: {
     padding: Spacing.lg,
+    paddingBottom: Spacing.xl,
   },
   assessingBox: {
     alignItems: 'center',
@@ -1307,20 +1368,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: Spacing.sm,
   },
   progressDots: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
+    flexShrink: 0,
   },
   progressDot: {
     height: 8,
     borderRadius: Radius.pill,
   },
+  stepCounterGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+    minWidth: 0,
+  },
   stepCounter: {
     fontSize: 11.5,
     fontWeight: '600',
+    flexShrink: 0,
+  },
+  tierPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+    flexShrink: 1,
+  },
+  tierPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   errorBanner: {
     flexDirection: 'row',

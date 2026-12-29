@@ -1136,7 +1136,7 @@ test('extractClarificationWords extracts up to 5 clean, deduplicated words prior
   };
   const zhHenWords = extractClarificationWords(zhHenMessage);
   assert.equal(zhHenWords[0].text, '弄啥嘞');
-  assert.equal(zhHenWords[0].reading, 'nòng shá lei');
+  assert.equal(zhHenWords[0].reading, 'nèng shá lei');
 
   // yue preserves authentic Cantonese expressions & Jyutping
   const yueMessage: TurnMessage = {
@@ -1256,7 +1256,7 @@ test('buildClarificationHints builds 3 target-language clarification prompts wit
   const zhLmDefault = buildClarificationHints('zh-LM', zhLmMsg);
   assert.equal(zhLmDefault[0].text, '「咱俩谁跟谁啊」啥玩意儿意思？');
   assert.equal(zhLmDefault[1].text, '再整一遍呗？');
-  assert.equal(zhLmDefault[2].text, '慢点儿唠中不？');
+  assert.equal(zhLmDefault[2].text, '慢点儿唠行不？');
   for (const hint of zhLmDefault) {
     assertSegmentsValid(hint.text, hint.segments, 'zh-LM', `zhLmDefault.${hint.id}`);
   }
@@ -1290,7 +1290,17 @@ test('LANGUAGE_PACKS flashcards (>= 6 per pack) and French conjugationCards (>= 
       assertSegmentsValid(card.exampleText, card.exampleSegments, lang, `${card.id}.example`);
     }
 
-    if (lang !== 'fr') {
+    if (lang === 'fr') {
+      assert.ok(
+        (LANGUAGE_PACKS[lang].conjugationCards?.length ?? 0) >= 16,
+        'Expected at least 16 French conjugationCards',
+      );
+    } else if (lang === 'ja') {
+      assert.ok(
+        (LANGUAGE_PACKS[lang].conjugationCards?.length ?? 0) >= 12,
+        'Expected at least 12 Japanese conjugationCards',
+      );
+    } else {
       assert.equal(LANGUAGE_PACKS[lang].conjugationCards, undefined);
     }
   }
@@ -1340,8 +1350,8 @@ test('1-minute organic voice level check-in prompts, prompt builder, parser, off
     assert.deepEqual(LEVEL_CHECK_PROMPTS[lang], prompts);
     assert.deepEqual(
       prompts.map((p) => p.tier),
-      ['seedling', 'growing', 'conversational'],
-      `${lang} must have 3 escalating level check-in prompts`,
+      ['first_words', 'seedling', 'growing', 'conversational', 'local'],
+      `${lang} must have 5 escalating level check-in prompts`,
     );
     for (const p of prompts) {
       assert.equal(seenPromptIds.has(p.id), false);

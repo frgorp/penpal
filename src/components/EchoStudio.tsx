@@ -394,6 +394,8 @@ interface EchoStudioProps {
   initialPhraseId?: string | null;
   onConsumedInitialPhrase?: () => void;
   nativeLanguage?: NativeLanguageCode;
+  practiceDeck?: EchoPracticeItem[];
+  adaptiveKey?: string;
 }
 
 const FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] = [
@@ -406,6 +408,8 @@ export function EchoStudio({
   initialPhraseId,
   onConsumedInitialPhrase,
   nativeLanguage,
+  practiceDeck,
+  adaptiveKey,
 }: EchoStudioProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
@@ -414,6 +418,7 @@ export function EchoStudio({
     settings,
     activeLanguage,
     phrases,
+    learnerMemory,
     isPhraseSaved,
     toggleSavedPhrase,
     updatePhraseFamiliarity,
@@ -424,10 +429,22 @@ export function EchoStudio({
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
 
-  const liveDeck = useMemo(
-    () => buildPracticeDeck(activeLanguage, phrases),
-    [activeLanguage, phrases],
+  const activeLevel = settings.levels[activeLanguage] ?? 'seedling';
+  const weakSoundHints = useMemo(
+    () => learnerMemory[activeLanguage]?.weakSoundHints ?? [],
+    [activeLanguage, learnerMemory],
   );
+  const liveDeck = useMemo(
+    () =>
+      practiceDeck ??
+      buildPracticeDeck(activeLanguage, phrases, {
+        level: activeLevel,
+        weakSoundHints,
+      }),
+    [activeLanguage, activeLevel, phrases, practiceDeck, weakSoundHints],
+  );
+  const resolvedAdaptiveKey =
+    adaptiveKey ?? `${activeLanguage}|${activeLevel}|${weakSoundHints.join('|')}`;
 
   // Stabilize deck order by normalized text key so saving a phrase or updating familiarity
   // keeps the current card pinned in place instead of jumping out from under the user.
@@ -435,7 +452,7 @@ export function EchoStudio({
     liveDeck.map((item) => phraseKey(item.text)),
   );
   const [currentIndex, setCurrentIndex] = useState(0);
-  const lastLanguageRef = useRef<LanguageCode>(activeLanguage);
+  const lastAdaptiveKeyRef = useRef<string>(resolvedAdaptiveKey);
 
   const liveByKey = useMemo(() => {
     const map = new Map<string, EchoPracticeItem>();
@@ -447,8 +464,8 @@ export function EchoStudio({
 
   useEffect(() => {
     const liveKeys = liveDeck.map((item) => phraseKey(item.text));
-    if (lastLanguageRef.current !== activeLanguage) {
-      lastLanguageRef.current = activeLanguage;
+    if (lastAdaptiveKeyRef.current !== resolvedAdaptiveKey) {
+      lastAdaptiveKeyRef.current = resolvedAdaptiveKey;
       setOrderedKeys(liveKeys);
       const focusedIdx = initialPhraseId
         ? liveDeck.findIndex((item) => item.phraseId === initialPhraseId)
@@ -467,7 +484,7 @@ export function EchoStudio({
       }
       return [...added, ...kept];
     });
-  }, [activeLanguage, initialPhraseId, liveDeck]);
+  }, [initialPhraseId, liveDeck, resolvedAdaptiveKey]);
 
   const deck = useMemo(() => {
     const ordered: EchoPracticeItem[] = [];

@@ -1,6 +1,62 @@
 import { buildCameraResultWithFlatWords, wordTokenSegments } from '@/languages/helpers';
 import type { LanguagePack, OfflineEchoDemoResult, PenpalProfile } from '@/languages/types';
-import type { EchoPracticeItem } from '@/types/penpal';
+import type { EchoPracticeItem, TextSegment } from '@/types/penpal';
+
+function annotatePhonetics(text: string, cues: Record<string, string>): TextSegment[] {
+  const base = wordTokenSegments(text);
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(cues)) {
+    normalized[key.replace(/’/g, "'").toLowerCase()] = value;
+  }
+  const multiWordEntries = Object.entries(normalized)
+    .filter(([key]) => key.includes(' '))
+    .map(([key, reading]) => ({ words: key.split(/\s+/), reading }))
+    .sort((a, b) => b.words.length - a.words.length);
+
+  const bareWord = (token: string) =>
+    token
+      .replace(/^[^\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+$/gu, '')
+      .replace(/’/g, "'")
+      .toLowerCase();
+
+  const result: TextSegment[] = [];
+  let i = 0;
+  while (i < base.length) {
+    let matchedMulti = false;
+    for (const entry of multiWordEntries) {
+      const span = entry.words.length * 2 - 1;
+      if (i + span <= base.length) {
+        let ok = true;
+        for (let k = 0; k < entry.words.length; k += 1) {
+          if (bareWord(base[i + k * 2].text) !== entry.words[k]) {
+            ok = false;
+            break;
+          }
+          if (k < entry.words.length - 1 && base[i + k * 2 + 1].text !== ' ') {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const combinedText = base
+            .slice(i, i + span)
+            .map((s) => s.text)
+            .join('');
+          result.push({ text: combinedText, reading: entry.reading });
+          i += span;
+          matchedMulti = true;
+          break;
+        }
+      }
+    }
+    if (matchedMulti) continue;
+    const seg = base[i];
+    const reading = normalized[bareWord(seg.text)];
+    result.push(reading ? { ...seg, reading } : seg);
+    i += 1;
+  }
+  return result;
+}
 
 const EN_TX_PROFILE: PenpalProfile = {
   id: 'wyatt',
@@ -24,8 +80,9 @@ const EN_TX_PROFILE: PenpalProfile = {
   greeting: {
     role: 'penpal',
     text: 'Howdy, partner! I’m Wyatt down here in Austin. I’m fixin’ to pour a tall glass of sweet tea and check on the smoker — how’s y’all’s week treatin’ you so far?',
-    segments: wordTokenSegments(
+    segments: annotatePhonetics(
       'Howdy, partner! I’m Wyatt down here in Austin. I’m fixin’ to pour a tall glass of sweet tea and check on the smoker — how’s y’all’s week treatin’ you so far?',
+      { "fixin' to": 'fix-in-tuh', "y'all's": 'yawlz', "treatin'": 'tree-tin’' },
     ),
     meaning:
       "Hello, friend! I'm Wyatt down here in Austin. I'm about to pour a tall glass of iced sweet tea and check on the barbecue smoker — how has your week been treating you so far?",
@@ -138,10 +195,20 @@ export const EN_TX_PACK: LanguagePack = {
   segmentationRules: `Segmentation rules for Texan English ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Split Texan English text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Howdy"},{"text":", "},{"text":"y’all"},{"text":"!"}]) so each word can be tapped to hear.
 - Keep natural contractions and Texas expressions cleanly intact as readable words (e.g. "y’all", "y’all’s", "fixin’", "ain’t", "reckon", "kolache").
-- Do not include "reading" for Texan English.
+- Optional phonetic "reading" hints may appear only on 1–3 signature Texas accent words (e.g. "right" -> "rah-t", "drive" -> "drah-v", "fixin’ to" -> "fix-in-tuh", "y’all" -> "yawl"); omit "reading" on ordinary words.
 - If the learner speaks standard textbook English or mixes in another language, preserve literally what they actually said in "heardText" and gently show how an Austin friend would phrase it with warm Texas cadence in "recast" or "fluency.upgradeSuggestion".`,
   mouthFeelGuidance:
-    'smoothed monophthongal "I / my / right / time" ("ah / mah / raht" with the tongue staying relaxed and low instead of gliding up to "ee"), gentle multi-beat Southern drawl on stressed vowels, relaxed pin-pen merger ("pen" and "pin" sounding close before "n/m"), and soft dropped "-g" endings ("fixin’", "goin’", "treatin’")',
+    'smoothed monophthongal "I / my / right / drive / time" ("ah / mah / rah-t / drah-v / tah-m" with the tongue staying relaxed and low instead of gliding up to "ee"), pin-pen merger before "n/m" ("pen / ten / when" sounding close to "pin / tin / whin"), gentle multi-beat Texas vowel breaking/drawl on stressed vowels ("well" -> "way-uhl", "here" -> "hee-yuh", "bad" -> "bay-ud"), soft dropped "-g" endings ("fixin’ to" -> "fix-in-tuh", "goin’", "treatin’"), relaxed rising-falling hospitality cadence, and warm rounded "y’all" ("yawl") + smooth double-modal "might could" rhythm',
+  userAccentGuide:
+    'Central Texas English moves at an unhurried, sunny pace: smooth out "I / right / drive" into a steady open "ah" ("rah-t", "drah-v"), let "pen / ten / when" sit high and close to "pin" before "n", allow stressed vowels to break gently across two relaxed beats ("well" → way-uhl, "bad" → bay-ud), soften "-ing" into "-in’" ("fixin’ to" → fix-in-tuh), and round "y’all" warmly like "yawl".',
+  dialectStarterMarkers: [
+    'howdy',
+    'y’all',
+    'fixin’ to',
+    'reckon',
+    'might could',
+    'over yonder',
+  ],
   fluencyVibeGuidance:
     'As Wyatt in Austin, warmly celebrate clear standard English (tier 2) and show how weaving in relaxed Texas cadence and idioms upgrades it into effortless Hill Country porch talk (e.g., "I am about to go get barbecue" -> "I’m fixin’ to head on over for some brisket, y’all"). Never judge or mock.',
   expressionNoteGuidance:
@@ -207,15 +274,17 @@ export const EN_TX_PACK: LanguagePack = {
         inputMode: 'voice',
         durationMs: 4200,
         text: 'Hey Wyatt! My week is going pretty well. I am about to drive over there and maybe I could help you with the barbecue.',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Hey Wyatt! My week is going pretty well. I am about to drive over there and maybe I could help you with the barbecue.',
+          { my: 'mah', well: 'way-uhl', drive: 'drah-v' },
         ),
         meaning:
           'Hi Wyatt! My week is going pretty well. I am about to drive over and maybe I could help you with the barbecue.',
         recast: {
           text: 'Howdy Wyatt! Week’s goin’ fair to middlin’. I’m fixin’ to head over yonder and I might could lend a hand with that brisket!',
-          segments: wordTokenSegments(
+          segments: annotatePhonetics(
             'Howdy Wyatt! Week’s goin’ fair to middlin’. I’m fixin’ to head over yonder and I might could lend a hand with that brisket!',
+            { "goin'": 'go-in’', "fixin' to": 'fix-in-tuh', might: 'mah-t' },
           ),
           meaning:
             'Hey Wyatt! The week is going pretty well. I am getting ready to head over there and I might be able to help out with that brisket!',
@@ -251,8 +320,9 @@ export const EN_TX_PACK: LanguagePack = {
           vibeLabel: 'Clear & friendly — ready for some Texas drawl!',
           upgradeSuggestion: {
             text: 'I’m fixin’ to head over yonder and might could help tend that smoker, y’all!',
-            segments: wordTokenSegments(
+            segments: annotatePhonetics(
               'I’m fixin’ to head over yonder and might could help tend that smoker, y’all!',
+              { "fixin' to": 'fix-in-tuh', might: 'mah-t', "y'all": 'yawl' },
             ),
             meaning:
               'I am about to head over there and might be able to help tend that barbecue smoker, everyone!',
@@ -266,8 +336,14 @@ export const EN_TX_PACK: LanguagePack = {
         createdAt: t3,
         mood: 'surprised',
         text: 'Well dadgum, c’mon over then! That post-oak brisket’s been smokin’ since sunrise — ain’t my first rodeo, I promise. Reckon you want a cold sweet tea or a warm jalapeño kolache first?',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Well dadgum, c’mon over then! That post-oak brisket’s been smokin’ since sunrise — ain’t my first rodeo, I promise. Reckon you want a cold sweet tea or a warm jalapeño kolache first?',
+          {
+            well: 'way-uhl',
+            "smokin'": 'smoh-kin’',
+            my: 'mah',
+            kolache: 'koh-LAH-chee',
+          },
         ),
         meaning:
           "Well goodness, come on over then! That post-oak brisket has been smoking since sunrise — I've done this plenty of times before, I promise. Do you think you want a cold sweet tea or a warm jalapeño kolache first?",
@@ -552,7 +628,10 @@ export const EN_TX_PACK: LanguagePack = {
       id: 'curated_en_tx_1',
       language: 'en-TX',
       text: 'Howdy, y’all! I’m fixin’ to pour some cold sweet tea.',
-      segments: wordTokenSegments('Howdy, y’all! I’m fixin’ to pour some cold sweet tea.'),
+      segments: annotatePhonetics('Howdy, y’all! I’m fixin’ to pour some cold sweet tea.', {
+        "y'all": 'yawl',
+        "fixin' to": 'fix-in-tuh',
+      }),
       meaning: 'Hello everyone! I am just about to pour some cold iced sweet tea.',
       contextHint: 'Classic warm Texas welcome — relax the "-g" in "fixin’" and let it glide.',
       source: 'curated',
@@ -561,7 +640,11 @@ export const EN_TX_PACK: LanguagePack = {
       id: 'curated_en_tx_2',
       language: 'en-TX',
       text: 'That post-oak brisket right over yonder smells mighty fine!',
-      segments: wordTokenSegments('That post-oak brisket right over yonder smells mighty fine!'),
+      segments: annotatePhonetics('That post-oak brisket right over yonder smells mighty fine!', {
+        right: 'rah-t',
+        mighty: 'mah-tee',
+        fine: 'fahn',
+      }),
       meaning: 'That oak-smoked brisket right over there smells delicious!',
       contextHint: 'Great for feeling the smoothed Texas "I" vowel in "right" and "mighty".',
       source: 'curated',
@@ -569,17 +652,24 @@ export const EN_TX_PACK: LanguagePack = {
     {
       id: 'curated_en_tx_3',
       language: 'en-TX',
-      text: 'I reckon we might could head out before sunset, y’all.',
-      segments: wordTokenSegments('I reckon we might could head out before sunset, y’all.'),
-      meaning: 'I think we might be able to leave before sunset, everyone.',
-      contextHint: 'Practice the friendly Southern double modal "might could" in one smooth breath.',
+      text: 'I reckon we might could drive out before ten, y’all.',
+      segments: annotatePhonetics('I reckon we might could drive out before ten, y’all.', {
+        might: 'mah-t',
+        drive: 'drah-v',
+        ten: 'tin',
+        "y'all": 'yawl',
+      }),
+      meaning: 'I think we might be able to drive out before ten, everyone.',
+      contextHint: 'Practice the double modal "might could", flat "drive" (drah-v), and pin-pen "ten".',
       source: 'curated',
     },
     {
       id: 'curated_en_tx_4',
       language: 'en-TX',
       text: 'Hold your horses, partner — ain’t my first rodeo!',
-      segments: wordTokenSegments('Hold your horses, partner — ain’t my first rodeo!'),
+      segments: annotatePhonetics('Hold your horses, partner — ain’t my first rodeo!', {
+        my: 'mah',
+      }),
       meaning: "Slow down a second, friend — I've done this plenty of times before!",
       contextHint: 'Fun, confident Lone Star idiom with unhurried porch rhythm.',
       source: 'curated',
@@ -587,10 +677,13 @@ export const EN_TX_PACK: LanguagePack = {
     {
       id: 'curated_en_tx_5',
       language: 'en-TX',
-      text: 'Much obliged! That guy’s all hat and no cattle, bless his heart.',
-      segments: wordTokenSegments('Much obliged! That guy’s all hat and no cattle, bless his heart.'),
-      meaning: 'Thank you kindly! That fellow is all talk and no action, goodness gracious.',
-      contextHint: 'Two iconic Texas idioms rolled into one playful sentence.',
+      text: 'Well, grab a pen — that guy’s all hat and no cattle, bless his heart.',
+      segments: annotatePhonetics(
+        'Well, grab a pen — that guy’s all hat and no cattle, bless his heart.',
+        { well: 'way-uhl', pen: 'pin', "guy's": 'gahz' },
+      ),
+      meaning: 'Well, write this down — that fellow is all talk and no action, goodness gracious.',
+      contextHint: 'Pairs Texas vowel breaking ("well"), pin-pen merger ("pen"), and iconic ranch wit.',
       source: 'curated',
     },
   ],
@@ -655,14 +748,14 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Post-Oak',
                 meaning: 'signature Central Texas oak wood used for smoking',
                 note: 'Gives Austin & Lockhart barbecue its clean, mellow smoke without overpowering the beef.',
-                box: { ymin: 175, xmin: 95, ymax: 280, xmax: 390 },
+                box: { ymin: 180, xmin: 160, ymax: 275, xmax: 402 },
               },
               {
                 id: 'tx_bbq_w2',
                 text: 'Brisket',
                 meaning: 'slow-smoked beef brisket with peppery bark',
                 note: 'Ask for "moist" (fatty point) or "lean" (flat) — locals almost always order a slice of moist!',
-                box: { ymin: 175, xmin: 635, ymax: 280, xmax: 905 },
+                box: { ymin: 180, xmin: 622, ymax: 275, xmax: 840 },
               },
             ],
           },
@@ -678,7 +771,7 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Fixin’s',
                 meaning: 'traditional side dishes and garnishes',
                 note: 'Pickles, sliced white onions, pinto beans, potato salad, and slices of soft white bread.',
-                box: { ymin: 360, xmin: 465, ymax: 465, xmax: 870 },
+                box: { ymin: 365, xmin: 510, ymax: 460, xmax: 811 },
               },
             ],
           },
@@ -694,7 +787,7 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Sweet Tea',
                 meaning: 'classic Southern iced tea sweetened while hot',
                 note: 'Practically the unofficial house beverage of Texas — specify "unsweet" if you want plain iced tea!',
-                box: { ymin: 545, xmin: 355, ymax: 650, xmax: 865 },
+                box: { ymin: 550, xmin: 408, ymax: 645, xmax: 800 },
               },
             ],
           },
@@ -710,14 +803,14 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Howdy',
                 meaning: 'warm, neighborly Texas hello',
                 note: 'Short for "How do you do?" — friendly for strangers and lifelong friends alike.',
-                box: { ymin: 730, xmin: 160, ymax: 835, xmax: 500 },
+                box: { ymin: 735, xmin: 225, ymax: 830, xmax: 481 },
               },
               {
                 id: 'tx_bbq_w6',
                 text: 'Y’all',
                 meaning: 'you all / everybody',
                 note: 'Texas’s most useful pronoun — plural "you", and "all y’all" means the entire crowd!',
-                box: { ymin: 730, xmin: 530, ymax: 835, xmax: 840 },
+                box: { ymin: 735, xmin: 507, ymax: 830, xmax: 744 },
               },
             ],
           },
@@ -758,7 +851,7 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Kolaches',
                 meaning: 'soft yeast pastries filled with fruit, cream cheese, or sausage',
                 note: 'Brought by Czech immigrants to Central Texas in the 1800s — a mandatory highway road-trip ritual!',
-                box: { ymin: 175, xmin: 325, ymax: 280, xmax: 680 },
+                box: { ymin: 180, xmin: 361, ymax: 275, xmax: 639 },
               },
             ],
           },
@@ -774,14 +867,14 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Honky-Tonk',
                 meaning: 'classic live country music dance hall',
                 note: 'Think wooden floors, neon signs, pedal-steel guitar, and friendly neighbors dancing.',
-                box: { ymin: 360, xmin: 230, ymax: 465, xmax: 605 },
+                box: { ymin: 365, xmin: 303, ymax: 460, xmax: 589 },
               },
               {
                 id: 'tx_road_w3',
                 text: 'Two-Step',
                 meaning: 'traditional quick-quick-slow-slow Texas partner dance',
                 note: 'Dancers glide smoothly counterclockwise around the room like a friendly wagon train.',
-                box: { ymin: 360, xmin: 625, ymax: 465, xmax: 905 },
+                box: { ymin: 365, xmin: 604, ymax: 460, xmax: 832 },
               },
             ],
           },
@@ -797,7 +890,7 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Over Yonder',
                 meaning: 'over there (usually with a casual chin point)',
                 note: 'In Texas, "over yonder" can mean across the porch or fifteen miles down a ranch road!',
-                box: { ymin: 545, xmin: 345, ymax: 650, xmax: 865 },
+                box: { ymin: 550, xmin: 379, ymax: 645, xmax: 804 },
               },
             ],
           },
@@ -813,7 +906,7 @@ export const EN_TX_PACK: LanguagePack = {
                 text: 'Come Back Now',
                 meaning: 'come visit again soon (classic Southern farewell)',
                 note: 'Warm parting blessing — "now" adds friendly rhythm, not urgency.',
-                box: { ymin: 730, xmin: 315, ymax: 835, xmax: 885 },
+                box: { ymin: 735, xmin: 360, ymax: 830, xmax: 808 },
               },
             ],
           },
@@ -822,6 +915,18 @@ export const EN_TX_PACK: LanguagePack = {
     },
   ],
   levelCheckPrompts: [
+    {
+      id: 'level_en_tx_0',
+      tier: 'first_words',
+      promptText:
+        'Howdy, y’all! Right this way for cold sweet tea — give a warm "Howdy, y’all!" or tell me how you’re doin’!',
+      segments: wordTokenSegments(
+        'Howdy, y’all! Right this way for cold sweet tea — give a warm "Howdy, y’all!" or tell me how you’re doin’!',
+      ),
+      meaning:
+        'Hello everyone! Right this way for cold sweet tea — try a short warm greeting back to Wyatt.',
+      cue: 'Just one easy phrase — feel the round "y’all" (yawl) and smooth open "right" (rah-t).',
+    },
     {
       id: 'level_en_tx_1',
       tier: 'seedling',
@@ -838,13 +943,13 @@ export const EN_TX_PACK: LanguagePack = {
       id: 'level_en_tx_2',
       tier: 'growing',
       promptText:
-        'What are y’all fixin’ to do this weekend? Thinkin’ about cookin’ up a feast, hittin’ the road, or just kickin’ your boots off?',
+        'What are y’all fixin’ to do this weekend? Thinkin’ about taking a Hill Country drive, grabbing a pen to map out a road trip, or just kickin’ your boots off?',
       segments: wordTokenSegments(
-        'What are y’all fixin’ to do this weekend? Thinkin’ about cookin’ up a feast, hittin’ the road, or just kickin’ your boots off?',
+        'What are y’all fixin’ to do this weekend? Thinkin’ about taking a Hill Country drive, grabbing a pen to map out a road trip, or just kickin’ your boots off?',
       ),
       meaning:
-        'What are you getting ready to do this weekend? Thinking about cooking a big meal, going on a drive, or just relaxing?',
-      cue: 'Share 1–2 relaxed sentences about your plans — try slipping in "fixin’ to" or "reckon" if it feels natural.',
+        'What are you getting ready to do this weekend? Thinking about a Hill Country drive, planning a road trip, or just relaxing?',
+      cue: 'Share 1–2 relaxed sentences — feel "fixin’ to" (fix-in-tuh), flat "drive" (drah-v), and soft "-in’" endings.',
     },
     {
       id: 'level_en_tx_3',
@@ -857,6 +962,106 @@ export const EN_TX_PACK: LanguagePack = {
       meaning:
         'Suppose we had a completely open Saturday in the Texas Hill Country with a full gas tank — how would you spend it from morning pastries to evening porch music?',
       cue: 'Tell a laid-back story with unhurried Texas rhythm, weaving in your favorite Lone Star expressions.',
+    },
+    {
+      id: 'level_en_tx_4',
+      tier: 'local',
+      promptText:
+        'Well, ain’t it fine when you find a roadside spot right over yonder that serves real smoky brisket — not all hat and no cattle! Tell me about a favorite road-trip stop y’all might could drive to anytime.',
+      segments: wordTokenSegments(
+        'Well, ain’t it fine when you find a roadside spot right over yonder that serves real smoky brisket — not all hat and no cattle! Tell me about a favorite road-trip stop y’all might could drive to anytime.',
+      ),
+      meaning:
+        'Well, isn’t it wonderful when you find a genuinely great roadside spot? Tell me about a favorite road-trip stop you could drive to anytime.',
+      cue: 'Lean into full Hill Country rhythm — two-beat "well" (way-uhl), flat "right/drive/time", pin-pen vowels, and "might could".',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_en_tx_monophthong_i',
+      focusLabel: 'Monophthongal Texas "I"',
+      contrastPair: 'right · drive · time → rah-t · drah-v · tah-m',
+      targetPhrase: 'Take a right on the ranch road — smooth drive every time.',
+      segments: annotatePhonetics('Take a right on the ranch road — smooth drive every time.', {
+        right: 'rah-t',
+        drive: 'drah-v',
+        time: 'tah-m',
+      }),
+      phoneticCue: 'rah-t · drah-v · tah-m',
+      mouthFeelCue:
+        'Drop your jaw slightly and keep your tongue low and flat on a steady "ah" without sliding upward toward "ee" before the consonant.',
+      meaning: 'Smoothing the "I" diphthong is the single warmest signature of an authentic Texas accent.',
+    },
+    {
+      id: 'accent_en_tx_pin_pen',
+      focusLabel: '"pin / pen" vowel merger',
+      contrastPair: 'pen / ten / when → pin / tin / whin',
+      targetPhrase: 'Grab a pen — we’re fixin’ to roll out around ten when y’all are set.',
+      segments: annotatePhonetics(
+        'Grab a pen — we’re fixin’ to roll out around ten when y’all are set.',
+        { pen: 'pin', "fixin' to": 'fix-in-tuh', ten: 'tin', when: 'whin', "y'all": 'yawl' },
+      ),
+      phoneticCue: 'pin · tin · whin (before n / m)',
+      mouthFeelCue:
+        'Right before "n" or "m", raise the front of your tongue slightly higher so "pen", "ten", and "when" blend warmly toward "pin".',
+      meaning: 'Across Texas and the South, short "e" and short "i" naturally merge right before nasal consonants.',
+    },
+    {
+      id: 'accent_en_tx_vowel_breaking',
+      focusLabel: 'Texas vowel breaking / drawl',
+      contrastPair: 'well · here · bad → way-uhl · hee-yuh · bay-ud',
+      targetPhrase: 'Well, it ain’t half bad sitting right here on the porch.',
+      segments: annotatePhonetics('Well, it ain’t half bad sitting right here on the porch.', {
+        well: 'way-uhl',
+        bad: 'bay-ud',
+        right: 'rah-t',
+        here: 'hee-yuh',
+      }),
+      phoneticCue: 'way-uhl · bay-ud · hee-yuh',
+      mouthFeelCue:
+        'Give stressed one-syllable words an unhurried extra half-beat, letting the vowel glide gently open into a soft second beat without rushing.',
+      meaning: 'Texas drawl isn’t speaking slowly — it’s letting key stressed vowels stretch into a relaxed two-part glide.',
+    },
+    {
+      id: 'accent_en_tx_in_reduction',
+      focusLabel: 'Relaxed "-in’" endings',
+      contrastPair: 'fixin’ · goin’ · smokin’',
+      targetPhrase: 'I’m fixin’ to check the brisket — it’s been goin’ since dawn.',
+      segments: annotatePhonetics('I’m fixin’ to check the brisket — it’s been goin’ since dawn.', {
+        "fixin' to": 'fix-in-tuh',
+        "goin'": 'go-in’',
+      }),
+      phoneticCue: 'fix-in-tuh · go-in’',
+      mouthFeelCue:
+        'Tap your tongue tip lightly behind your top teeth for an easy front "n" instead of raising the back of your tongue for a heavy "-ng".',
+      meaning: 'Soft "-in’" endings keep everyday Austin speech warm, neighborly, and effortless.',
+    },
+    {
+      id: 'accent_en_tx_hospitality_cadence',
+      focusLabel: 'Rising-falling hospitality cadence',
+      contrastPair: 'warm Hill Country pitch arc',
+      targetPhrase: 'Howdy, partner — pull up a chair and grab some sweet tea.',
+      segments: annotatePhonetics('Howdy, partner — pull up a chair and grab some sweet tea.', {
+        howdy: 'HOW-dee',
+      }),
+      phoneticCue: 'HOW-dee ↗↘ · sweet tea ↘',
+      mouthFeelCue:
+        'Open greetings with a bright, sunlit lift on the first syllable, then let the rest of the phrase settle calmly downward like rocking on a porch.',
+      meaning: 'Texas hospitality lives in the melody — warm lift up front, calm unhurried landing at the end.',
+    },
+    {
+      id: 'accent_en_tx_yall_double_modal',
+      focusLabel: '"y’all" & "might could" rhythm',
+      contrastPair: 'y’all (yawl) · might could (mah-t could)',
+      targetPhrase: 'Y’all might could swing over yonder before sunset.',
+      segments: annotatePhonetics('Y’all might could swing over yonder before sunset.', {
+        "y'all": 'yawl',
+        might: 'mah-t',
+      }),
+      phoneticCue: 'yawl · mah-t could (one smooth beat)',
+      mouthFeelCue:
+        'Open "y’all" warmly at the back of your mouth ("yawl") and glide "might could" together as one polite, soft beat with zero pause between modals.',
+      meaning: 'Double modals like "might could" sound unhurried and considerate when spoken smoothly as a single unit.',
     },
   ],
   flashcards: [

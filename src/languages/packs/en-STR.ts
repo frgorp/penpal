@@ -1,6 +1,62 @@
 import { buildCameraResultWithFlatWords, wordTokenSegments } from '@/languages/helpers';
 import type { LanguagePack, OfflineEchoDemoResult, PenpalProfile } from '@/languages/types';
-import type { EchoPracticeItem } from '@/types/penpal';
+import type { EchoPracticeItem, TextSegment } from '@/types/penpal';
+
+function annotatePhonetics(text: string, cues: Record<string, string>): TextSegment[] {
+  const base = wordTokenSegments(text);
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(cues)) {
+    normalized[key.replace(/’/g, "'").toLowerCase()] = value;
+  }
+  const multiWordEntries = Object.entries(normalized)
+    .filter(([key]) => key.includes(' '))
+    .map(([key, reading]) => ({ words: key.split(/\s+/), reading }))
+    .sort((a, b) => b.words.length - a.words.length);
+
+  const bareWord = (token: string) =>
+    token
+      .replace(/^[^\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+$/gu, '')
+      .replace(/’/g, "'")
+      .toLowerCase();
+
+  const result: TextSegment[] = [];
+  let i = 0;
+  while (i < base.length) {
+    let matchedMulti = false;
+    for (const entry of multiWordEntries) {
+      const span = entry.words.length * 2 - 1;
+      if (i + span <= base.length) {
+        let ok = true;
+        for (let k = 0; k < entry.words.length; k += 1) {
+          if (bareWord(base[i + k * 2].text) !== entry.words[k]) {
+            ok = false;
+            break;
+          }
+          if (k < entry.words.length - 1 && base[i + k * 2 + 1].text !== ' ') {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const combinedText = base
+            .slice(i, i + span)
+            .map((s) => s.text)
+            .join('');
+          result.push({ text: combinedText, reading: entry.reading });
+          i += span;
+          matchedMulti = true;
+          break;
+        }
+      }
+    }
+    if (matchedMulti) continue;
+    const seg = base[i];
+    const reading = normalized[bareWord(seg.text)];
+    result.push(reading ? { ...seg, reading } : seg);
+    i += 1;
+  }
+  return result;
+}
 
 const EN_STR_PROFILE: PenpalProfile = {
   id: 'trey',
@@ -18,17 +74,24 @@ const EN_STR_PROFILE: PenpalProfile = {
   accentSoft: '#EBF4F2',
   accentSoftDark: '#1A2D2B',
   monogram: 'Tr',
-  bio: 'Hangs out by the corner barbershop and late-night taco truck on Southside LA. Big on classic West Coast beats, Sunday lowrider cruises, and keeping it 100 with the homies.',
+  bio: 'Hangs out by the corner barbershop and late-night taco truck on Southside LA. Loves laid-back West Coast beats, Sunday cruiser meetups, and keeping it real with friends on the block.',
   starterPromptHint:
-    'Talk chill like we’re kickin’ it on the block — plain English works too, homie, no sweat.',
+    'Talk chill like we’re kickin’ it on the block — plain English works too, homie, all good.',
   greeting: {
     role: 'penpal',
-    text: 'Yo, what’s good, homie! I’m Trey from the Southside. I’m finna slide through the taco truck in a minute — whatchu got goin’ on today? Keep it a hundred, you feel me?',
-    segments: wordTokenSegments(
-      'Yo, what’s good, homie! I’m Trey from the Southside. I’m finna slide through the taco truck in a minute — whatchu got goin’ on today? Keep it a hundred, you feel me?',
+    text: 'Yo, what’s good, homie! I’m Trey out here on the Southside. I’m about to slide through the taco truck in a minute — you trying to grab a bite or just chill today? You feel me?',
+    segments: annotatePhonetics(
+      'Yo, what’s good, homie! I’m Trey out here on the Southside. I’m about to slide through the taco truck in a minute — you trying to grab a bite or just chill today? You feel me?',
+      {
+        'about to': 'bout-ta',
+        'trying to': 'try-na',
+        just: 'jus’',
+        chill: 'cheel',
+        'you feel me': 'ya feel me',
+      },
     ),
     meaning:
-      "Hey, how's it going, friend! I'm Trey from the Southside. I'm about to drop by the taco truck in a moment — what do you have going on today? Be completely real with me, know what I mean?",
+      "Hey, how's it going, friend! I'm Trey out here in Southside LA. I'm about to drop by the taco truck in a moment — are you wanting to get something to eat or just relax today? Know what I mean?",
     keyPhrases: [
       {
         text: 'Yo, what’s good, homie!',
@@ -36,14 +99,14 @@ const EN_STR_PROFILE: PenpalProfile = {
         meaning: "Hey, how's it going, close friend!",
       },
       {
-        text: 'finna slide through',
-        segments: wordTokenSegments('finna slide through'),
-        meaning: 'about to stop by / drop in casually',
+        text: 'about to slide through',
+        segments: wordTokenSegments('about to slide through'),
+        meaning: 'about to stop by / drop in casually (spoken "bout-ta slide through")',
       },
       {
-        text: 'Keep it a hundred',
-        segments: wordTokenSegments('Keep it a hundred'),
-        meaning: 'be 100% honest and real with me',
+        text: 'you feel me?',
+        segments: wordTokenSegments('you feel me?'),
+        meaning: 'know what I mean? / do you get the vibe?',
       },
     ],
   },
@@ -51,47 +114,62 @@ const EN_STR_PROFILE: PenpalProfile = {
 
 const EN_STR_OFFLINE_ECHO_DEMOS: Record<string, OfflineEchoDemoResult> = {
   curated_en_str_1: {
-    warmFeedback: 'Smooth and effortless! That sounded straight out of a sunny West Coast block hangout.',
+    warmFeedback: 'Smooth and unhurried! That sounded straight out of a sunny Southside LA hangout.',
     rhythmTip:
-      'Keep "Yo, what’s good" relaxed and low-key, then blend "finna slide through" into one laid-back groove.',
+      'Keep "Yo, what’s good" relaxed and low-key, then link "about to" into one light beat ("bout-ta") right into "slide through".',
     soundSpotlights: [
       {
-        targetWord: 'finna',
-        soundLabel: 'Smooth blended "finna" flow',
+        targetWord: 'about to',
+        soundLabel: 'Linked contraction ("bout-ta")',
         whatWasHeard:
-          'Clear and chill! Pronouncing "finna" quickly and softly ("fin-uh") without over-enunciating keeps the street cadence effortless.',
+          'Super clear! You separated "about" and "to" with two crisp "t" puffs instead of linking them on one beat.',
         mouthFeelCue:
-          'Let the "n" glide straight into a super relaxed "uh" with barely any jaw movement — quick, breezy, and right on the beat.',
+          'Drop the opening "a-" lightly and blend "bout" directly into a relaxed "ta" ("bout-ta") with minimal jaw movement so the phrase glides right in the pocket.',
       },
     ],
   },
   curated_en_str_2: {
-    warmFeedback: 'Real West Coast confidence! You landed "no cap" and "for real" right in the pocket.',
+    warmFeedback: 'Calm West Coast confidence! You landed "for real" and "right" smoothly in rhythm.',
     rhythmTip:
-      'Give "for real" a smooth, relaxed bounce ("fuh-REAL") and drop a calm, steady finish on "no cap".',
+      'Toss "for" out light ("fuh-REAL") and let your pitch step gently downward instead of jumping up at the end.',
     soundSpotlights: [
       {
         targetWord: 'for real',
-        soundLabel: 'Laid-back street cadence & soft vowel',
+        soundLabel: 'Rhythmic downstep & relaxed "for"',
         whatWasHeard:
-          'Great energy! Relaxing "for" into a light "fuh" before "real" gives it that natural everyday West Coast flow.',
+          'Great energy! Leaning calmly onto "real" and letting pitch step slightly down gives it that effortless LA cadence.',
         mouthFeelCue:
-          'Toss "for" out lightly as "fuh-" with relaxed lips, then lean smoothly onto "real" with a cool, unhurried drop in pitch.',
+          'Keep "for" super quick and soft ("fuh-"), then settle onto "real" with loose lips and a cool, steady downward pitch step.',
       },
     ],
   },
   curated_en_str_3: {
-    warmFeedback: 'Clean delivery, dawg! That "you feel me?" rolled off super natural.',
+    warmFeedback: 'Clean, steady delivery! That "you feel me?" rolled off super natural.',
     rhythmTip:
-      'Keep "keep it a hundred" rhythmic and connected ("keep-id-uh-hun-dred"), with a chill little lift on "you feel me?".',
+      'Connect "keep it a hundred" smoothly on one breath ("keep-id-uh-hun-dred") with a gentle upward nod on "you feel me?".',
     soundSpotlights: [
       {
         targetWord: 'you feel me',
-        soundLabel: 'Connected West Coast rhythm',
+        soundLabel: 'Expressive tag cadence ("ya feel me?")',
         whatWasHeard:
-          'Nice vibe! Blending "you feel me" smoothly with a soft "ya feel me" makes it sound like talking to a lifelong friend.',
+          'Nice vibe! Softening "you" to a quick "ya" makes the tag sound warm and conversational instead of stiff.',
         mouthFeelCue:
-          'Soften "you" into a quick "ya", glide straight into a steady "feel", and end "me" with a relaxed upward nod in your voice.',
+          'Relax "you" into a breezy "ya", glide straight into a steady "feel", and lift your voice just a hair on "me" like checking in with a close friend.',
+      },
+    ],
+  },
+  curated_en_str_4: {
+    warmFeedback: 'Grounded and effortless! You kept the whole sentence riding one smooth West Coast tempo.',
+    rhythmTip:
+      'Soften the "t" at the end of "just" before "chill" ("jus’ cheel") and reduce "going to" to a breezy "gon’".',
+    soundSpotlights: [
+      {
+        targetWord: 'going to',
+        soundLabel: 'Smooth West Coast reduction ("gon’")',
+        whatWasHeard:
+          'Really clear! Saying every syllable of "going to" slowed down the middle of the sentence a touch.',
+        mouthFeelCue:
+          'Let "going to" contract smoothly to a single relaxed beat ("gon’") with your jaw loose, keeping your rhythm unhurried and even.',
       },
     ],
   },
@@ -131,27 +209,37 @@ export const EN_STR_PACK: LanguagePack = {
   constructFeatures: ['slang', 'accent', 'idiom', 'dialect'],
   profile: EN_STR_PROFILE,
   ttsDialectCue:
-    'laid-back, cool West Coast urban street English accent with smooth rhythmic cadence, relaxed consonant endings, and warm neighborhood hip-hop banter',
+    'laid-back, grounded Southside Los Angeles / SoCal urban English accent with smooth unhurried West Coast pocket rhythm, relaxed final consonant clusters, smooth contractions, and steady downstep intonation',
   personaPrompt:
-    'You are Trey, a cool, loyal, big-hearted friend from Southside Los Angeles who hangs out at the neighborhood barbershop, late-night street taco trucks, Sunday lowrider cruises, and backyard beat-making sessions. Speak in authentic, playful, strictly PG-rated West Coast Southside street-slang English — weaving natural everyday expressions like "yo", "what’s good", "homie", "my dawg", "for real", "no cap", "bet", "finna", "keep it a hundred", "slide through", "you feel me?", "trippin’", "lowkey", "on lock", "legit", "tight", "whatchu sayin’?", and "all good". Always stay warmhearted, encouraging, and 100% safe (zero slurs, zero profanity, zero violence).',
+    'You are Trey, a cool, grounded, big-hearted friend from Southside Los Angeles who hangs out at the neighborhood barbershop, late-night street taco trucks, Sunday cruiser meetups, and backyard beat-making sessions. Speak in ONE cohesive, authentic, strictly PG-rated contemporary LA / SoCal urban neighborhood voice — prioritizing real West Coast cadence, unhurried rhythm, and everyday natural speech ("yo", "what’s good", "homie", "for real", "for sure", "bet", "all good", "slide through", "kick it", "on lock", "you feel me?", "legit", "my bad", plus smooth spoken contractions like "gon’", "bout to", "tryna", and occasional "finna"/"lowkey"/"keep it a hundred" without cramming jarring meme buzzwords). Always stay warmhearted, encouraging, and 100% safe (zero slurs, zero profanity, zero violence).',
   shortPersonaPrompt:
-    'Trey, a cool, loyal West Coast street-slang buddy from Southside LA speaking authentic, strictly PG-safe Southside English (yo, homie, my dawg, for real, no cap, bet, finna, keep it a hundred, slide through, you feel me, trippin’, lowkey, on lock — warm & zero slurs/profanity)',
+    'Trey, a grounded, laid-back friend from Southside LA speaking cohesive contemporary West Coast urban English (smooth cadence, gon’/bout-ta/tryna contractions, for real, slide through, kick it, on lock, you feel me, all good — warm & 100% PG-safe)',
   segmentationRules: `Segmentation rules for Southside English ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Split Southside English text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Yo"},{"text":", "},{"text":"no"},{"text":" "},{"text":"cap"},{"text":"!"}]) so each word can be tapped to hear.
-- Keep natural street contractions and slang cleanly intact as readable words (e.g. "finna", "whatchu", "homie", "dawg", "lowkey", "trippin’", "goin’").
-- Do not include "reading" for Southside English.
-- If the learner speaks stiff textbook English or mixes in another language, preserve literally what they actually said in "heardText" and playfully show how Trey would say it with smooth Southside street flow in "recast" or "fluency.upgradeSuggestion".`,
+- Split Southside English text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Yo"},{"text":", "},{"text":"for"},{"text":" "},{"text":"real"},{"text":"!"}]) so each word can be tapped to hear.
+- Keep natural contractions cleanly intact as readable words (e.g. "gon’", "tryna", "finna", "homie", "goin’", "kickin’").
+- Optional phonetic "reading" hints may appear only on 1–3 key cadence/contraction spots (e.g. "going to" -> "gon'", "about to" -> "bout-ta", "trying to" -> "try-na"); omit "reading" on ordinary words.
+- If the learner speaks stiff textbook English or mixes in another language, preserve literally what they actually said in "heardText" and playfully show how Trey would say it with smooth Southside LA flow in "recast" or "fluency.upgradeSuggestion".`,
   mouthFeelGuidance:
-    'laid-back West Coast pocket rhythm (unhurried, cool cadence right on the beat), smooth blended contractions ("finna", "whatchu", "tryna"), soft dropped "-g" endings ("goin’", "trippin’", "chillin’"), relaxed final stops, and effortless pitch drops on punchlines like "bet", "for real", and "no cap"',
+    'steady unhurried West Coast pocket rhythm (riding the beat calmly instead of rushing), final consonant cluster softening before consonants ("just / cold / fast" -> "jus’ / col’ / fas’"), relaxed SoCal vowel glide ("right" -> smooth "rah-t", "chill" -> relaxed "cheel" with loose jaw), smooth spoken contractions ("going to" -> "gon’", "about to" -> "bout-ta", "trying to" -> "try-na"), rhythmic downstep intonation across stressed beats, soft dropped "-g" endings ("goin’", "kickin’"), and expressive check-in/affirmation tag emphasis ("you feel me?", "for sure", "bet")',
+  userAccentGuide:
+    'Southside LA urban English is all about an unhurried, grounded West Coast pocket: soften final consonant clusters ("just" → jus’, "cold" → col’), keep your jaw loose on relaxed vowels ("right" → rah-t, "chill" → cheel), link helper verbs smoothly ("going to" → gon’, "about to" → bout-ta, "trying to" → try-na), let pitch step steadily downward on statements, and land tags like "you feel me?" or "for sure" with easy confidence.',
+  dialectStarterMarkers: [
+    'for real',
+    'all good',
+    'slide through',
+    'bet',
+    'tryna',
+    'you feel me',
+  ],
   fluencyVibeGuidance:
-    'As Trey on Southside LA, warmly appreciate clear textbook English (tier 2 — "Clean and polite, homie — let’s loosen it up!") and show how swapping in chill street phrasing turns it into effortless West Coast flow (e.g., "Yes, I am honestly about to come over" -> "Bet, I’m finna slide through right now, no cap!"). Stay supportive and 100% PG-safe.',
+    'As Trey on Southside LA, warmly appreciate clear textbook English (tier 2 — "Clean and polite, homie — let’s loosen the groove!") and show how smoothing contractions and West Coast rhythm turns it into effortless neighborhood flow (e.g., "Yes, I am honestly about to come over" -> "For sure, I’m bout to slide through right now, for real!"). Stay grounded, supportive, and 100% PG-safe.',
   expressionNoteGuidance:
-    'Unpack authentic urban street & hip-hop slang used in your reply — such as "finna" (fixing to / about to), "no cap" (no lie / seriously), "bet" (for sure / sounds like a deal), "keep it a hundred" (be 100% honest), "slide through" (stop by casually), "on lock" (completely handled / mastered), "lowkey" (quietly / kind of), or "trippin’" (overreacting / joking around). Explain the vibe warmly and give the plain everyday equivalent!',
-  cameraPromptNote: `Preferred language: Southside English (West Coast urban street & hip-hop slang, code "en-STR").
-- Preserve neighborhood barbershop, taco truck, sneaker shop, and mural street-slang phrasing (e.g. Fresh Cuts, On Lock, Legit Tacos, No Cap, Keep It 100, Slide Through, Homies Welcome).
+    'Unpack authentic West Coast urban phrasing and cadence choices used in your reply — such as "slide through" (stop by casually), "on lock" (completely handled / mastered), "bet" (for sure / deal), "kick it" (hang out and relax), "for real" (honestly / seriously), "bout-ta / tryna / gon’" (smooth spoken contractions), or "you feel me?" (know what I mean?). Explain both the rhythm and everyday equivalent warmly!',
+  cameraPromptNote: `Preferred language: Southside English (grounded LA / SoCal urban English, code "en-STR").
+- Preserve neighborhood barbershop, taco truck, sneaker shop, and mural phrasing (e.g. Fresh Fades, On Lock, Legit Street Tacos, Slide Through, Keep It 100, For Real, Homies Welcome).
 - Split "segments" into individual words separated by space/punctuation tokens so each word can be tapped aloud.
-- Omit "reading" for Southside English.
-- Add a fun, PG-safe cultural "note" explaining the street-slang vibe and everyday usage.`,
+- Omit "reading" on Camera Lens word overlays.
+- Add a warm, PG-safe cultural "note" explaining the LA neighborhood vibe and spoken cadence.`,
   clarificationTemplates: {
     defaultWord: { text: 'that word' },
     buildMeaningHint: (word, meaningGloss) => {
@@ -207,20 +295,22 @@ export const EN_STR_PACK: LanguagePack = {
         createdAt: t2,
         inputMode: 'voice',
         durationMs: 3900,
-        text: 'Hey Trey! Sounds great, I am honestly about to come over to the taco truck too — I really like their tacos.',
-        segments: wordTokenSegments(
-          'Hey Trey! Sounds great, I am honestly about to come over to the taco truck too — I really like their tacos.',
+        text: 'Hey Trey! Sounds great, I am honestly about to come over to the taco truck too — I am going to order al pastor.',
+        segments: annotatePhonetics(
+          'Hey Trey! Sounds great, I am honestly about to come over to the taco truck too — I am going to order al pastor.',
+          { 'about to': 'bout-ta', 'going to': "gon'" },
         ),
         meaning:
-          'Hi Trey! Sounds great, I am honestly about to drop by the taco truck too — I really love their tacos.',
+          'Hi Trey! Sounds great, I am honestly about to drop by the taco truck too — I am going to order al pastor.',
         recast: {
-          text: 'Bet, Trey! I’m finna slide through the taco truck too — those tacos are legit, no cap!',
-          segments: wordTokenSegments(
-            'Bet, Trey! I’m finna slide through the taco truck too — those tacos are legit, no cap!',
+          text: 'Bet, Trey! I’m about to slide through the taco truck too — I’m going to grab some al pastor, for real.',
+          segments: annotatePhonetics(
+            'Bet, Trey! I’m about to slide through the taco truck too — I’m going to grab some al pastor, for real.',
+            { 'about to': 'bout-ta', 'going to': "gon'", 'for real': 'fuh-real' },
           ),
           meaning:
-            'Sounds like a deal, Trey! I am about to stop by the taco truck too — those tacos are genuinely awesome, no lie!',
-          note: '“Bet”, “finna slide through”, and “no cap” give you instant West Coast street flow.',
+            'For sure, Trey! I am about to stop by the taco truck too — I am going to get some al pastor, seriously.',
+          note: 'Blending "about to" ("bout-ta") and "going to" ("gon’") with "slide through" gives you smooth, grounded LA cadence.',
         },
         mixedLanguageBridges: [
           {
@@ -229,35 +319,36 @@ export const EN_STR_PACK: LanguagePack = {
             segments: wordTokenSegments('bet'),
           },
           {
-            english: 'about to come over',
-            target: 'finna slide through',
-            segments: wordTokenSegments('finna slide through'),
+            english: 'come over',
+            target: 'slide through',
+            segments: wordTokenSegments('slide through'),
           },
           {
             english: 'honestly',
-            target: 'no cap',
-            segments: wordTokenSegments('no cap'),
+            target: 'for real',
+            segments: wordTokenSegments('for real'),
           },
         ],
         pronunciationCue: {
           targetWord: 'about to',
-          soundLabel: 'Smooth street blend ("finna")',
+          soundLabel: 'Linked West Coast reduction ("bout-ta")',
           whatWasHeard:
-            'Super clear and friendly! Every word was separated crisply like careful classroom English.',
+            'Super clear and friendly! You separated "about" and "to" with two distinct "t" puffs and a tiny stop in between.',
           mouthFeelCue:
-            'Let your jaw stay loose and blend words right on the beat — "fin-uh slide through" in one relaxed glide instead of pausing between each word.',
+            'Drop the opening "a-" lightly and link "bout" straight into a relaxed "ta" on one smooth tap ("bout-ta") — zero pause between words so the line rides a calm SoCal beat.',
         },
         fluency: {
           tier: 2,
-          vibeLabel: 'Clear & friendly — ready to loosen up the flow!',
+          vibeLabel: 'Clear & friendly — let’s smooth out the groove!',
           upgradeSuggestion: {
-            text: 'Bet dawg, I’m finna slide through right now — their carne asada is on lock, no cap!',
-            segments: wordTokenSegments(
-              'Bet dawg, I’m finna slide through right now — their carne asada is on lock, no cap!',
+            text: 'For sure, homie — I’m bout to slide through right now, their al pastor is on lock!',
+            segments: annotatePhonetics(
+              'For sure, homie — I’m bout to slide through right now, their al pastor is on lock!',
+              { 'bout to': 'bout-ta', right: 'rah-t' },
             ),
             meaning:
-              'For sure friend, I am about to drop by right now — their grilled beef tacos are mastered to perfection, seriously!',
-            note: 'Saying a spot has its food “on lock” is peak neighborhood praise.',
+              'Definitely friend — I am about to stop by right now, their al pastor tacos are mastered to perfection!',
+            note: 'Saying a spot has its food “on lock” with a calm downward pitch drop sounds effortlessly LA.',
           },
         },
       },
@@ -266,12 +357,19 @@ export const EN_STR_PACK: LanguagePack = {
         role: 'penpal',
         createdAt: t3,
         mood: 'surprised',
-        text: 'Ayy, bet! That truck got the al pastor on lock, for real — I lowkey dream about that green salsa. You tryna grab horchata too, or you just stickin’ with tacos?',
-        segments: wordTokenSegments(
-          'Ayy, bet! That truck got the al pastor on lock, for real — I lowkey dream about that green salsa. You tryna grab horchata too, or you just stickin’ with tacos?',
+        text: 'Ayy, for sure! That truck got the al pastor on lock, for real — I’m always trying to grab extra green salsa. We’re going to beat the line if we head over right now — you trying to get cold horchata too?',
+        segments: annotatePhonetics(
+          'Ayy, for sure! That truck got the al pastor on lock, for real — I’m always trying to grab extra green salsa. We’re going to beat the line if we head over right now — you trying to get cold horchata too?',
+          {
+            'for real': 'fuh-real',
+            'trying to': 'try-na',
+            'going to': "gon'",
+            right: 'rah-t',
+            cold: 'col’',
+          },
         ),
         meaning:
-          'Nice, deal! That truck has mastered al pastor tacos, seriously — I secretly dream about that green salsa. Are you wanting to get horchata too, or just sticking with tacos?',
+          'Nice, definitely! That truck has mastered al pastor tacos, seriously — I always try to get extra green salsa. We will beat the line if we head over right now — do you want cold horchata too?',
         keyPhrases: [
           {
             text: 'got it on lock',
@@ -279,34 +377,25 @@ export const EN_STR_PACK: LanguagePack = {
             meaning: 'completely mastered it / has it totally handled',
           },
           {
-            text: 'lowkey',
-            segments: wordTokenSegments('lowkey'),
-            meaning: 'quietly / secretly / kind of',
+            text: 'trying to grab',
+            segments: wordTokenSegments('trying to grab'),
+            meaning: 'wanting / planning to get (glides smoothly as "try-na grab")',
           },
           {
-            text: 'You tryna grab',
-            segments: wordTokenSegments('You tryna grab'),
-            meaning: 'Are you trying/wanting to get',
+            text: 'for real',
+            segments: wordTokenSegments('for real'),
+            meaning: 'seriously / honestly (spoken "fuh-real" with a calm downstep)',
           },
         ],
         expressionNotes: [
           {
-            expression: 'no cap',
-            segments: wordTokenSegments('no cap'),
-            kind: 'slang',
-            literalMeaning: 'no "cap" (no exaggeration or bluffing)',
+            expression: 'going to / trying to',
+            segments: wordTokenSegments('going to / trying to'),
+            kind: 'accent',
+            literalMeaning: 'spoken West Coast blends "gon’" and "try-na"',
             explanation:
-              'One of the biggest everyday street expressions — means "seriously, no lie, I’m keeping it 100% real."',
-            everydayEquivalent: 'honestly / no lie',
-          },
-          {
-            expression: 'finna',
-            segments: wordTokenSegments('finna'),
-            kind: 'dialect',
-            literalMeaning: 'fast spoken blend of "fixing to"',
-            explanation:
-              'Means "about to" or "getting ready to" — glides out effortlessly in casual conversation ("I’m finna head out").',
-            everydayEquivalent: 'about to / going to',
+              'In relaxed LA neighborhood speech, "going to" glides down to one quick beat ("gon’") and "trying to" links smoothly as "try-na" — keeping your tempo steady without rushing.',
+            everydayEquivalent: 'spoken smoothly as "gon’" / "try-na"',
           },
           {
             expression: 'on lock',
@@ -314,8 +403,17 @@ export const EN_STR_PACK: LanguagePack = {
             kind: 'idiom',
             literalMeaning: 'secured under lock and key',
             explanation:
-              'Means someone has totally mastered a skill, recipe, or situation — zero doubts.',
+              'Means someone has totally mastered a skill, recipe, or neighborhood spot — zero doubts.',
             everydayEquivalent: 'completely mastered / totally handled',
+          },
+          {
+            expression: 'slide through',
+            segments: wordTokenSegments('slide through'),
+            kind: 'slang',
+            literalMeaning: 'glide casually past and stop in',
+            explanation:
+              'Easygoing West Coast way to say stop by or drop in without making plans feel stiff or formal.',
+            everydayEquivalent: 'drop by / stop over',
           },
         ],
       },
@@ -324,10 +422,10 @@ export const EN_STR_PACK: LanguagePack = {
   samplePhrase: (createdAt, conversationId) => ({
     id: 'sample_phrase_en_str_1',
     language: 'en-STR',
-    text: 'I’m finna slide through',
-    segments: wordTokenSegments('I’m finna slide through'),
+    text: 'I’m bout to slide through',
+    segments: wordTokenSegments('I’m bout to slide through'),
     meaning: 'I am about to stop by casually',
-    note: 'Super chill way to tell a friend you’re heading over',
+    note: 'Relaxed Southside LA rhythm ("bout-ta slide through") for telling a friend you’re heading over',
     source: 'recast',
     conversationId,
     createdAt,
@@ -344,22 +442,22 @@ export const EN_STR_PACK: LanguagePack = {
         'You and the learner just pulled up to the best late-night street taco truck in Southside LA. Carne asada and al pastor are sizzling on the grill, fresh horchata is cold, and the vibe is warm, hungry, and effortless. Chat in fun, PG-safe West Coast street slang.',
       openingMessage: {
         role: 'penpal',
-        text: 'Yo, we made it before the line got crazy! Keep it a hundred — this spot got the al pastor on lock, no cap. Whatchu finna order, dawg?',
+        text: 'Yo, we made it right before the line got long! Keep it real — this spot got the al pastor on lock, for sure. What are you about to order, homie?',
         segments: wordTokenSegments(
-          'Yo, we made it before the line got crazy! Keep it a hundred — this spot got the al pastor on lock, no cap. Whatchu finna order, dawg?',
+          'Yo, we made it right before the line got long! Keep it real — this spot got the al pastor on lock, for sure. What are you about to order, homie?',
         ),
         meaning:
-          "Hey, we arrived before the line got huge! Honestly, this place has mastered al pastor tacos, no lie. What are you about to order, friend?",
+          'Hey, we arrived just before the line got long! Honestly, this place has mastered al pastor tacos, definitely. What are you about to order, friend?',
         keyPhrases: [
           {
-            text: 'Keep it a hundred',
-            segments: wordTokenSegments('Keep it a hundred'),
-            meaning: 'to be 100% honest',
+            text: 'Keep it real',
+            segments: wordTokenSegments('Keep it real'),
+            meaning: 'to be completely honest',
           },
           {
-            text: 'Whatchu finna order?',
-            segments: wordTokenSegments('Whatchu finna order?'),
-            meaning: 'What are you about to order?',
+            text: 'about to order',
+            segments: wordTokenSegments('about to order'),
+            meaning: 'just about to order (spoken smoothly as "bout-ta order")',
           },
         ],
       },
@@ -370,18 +468,18 @@ export const EN_STR_PACK: LanguagePack = {
           meaning: 'Awesome, give me three al pastor tacos and a cold horchata!',
         },
         {
-          text: 'That green salsa is lowkey fire, for real!',
-          segments: wordTokenSegments('That green salsa is lowkey fire, for real!'),
-          meaning: 'That green salsa is surprisingly amazing, seriously!',
+          text: 'That green salsa is legit, for real!',
+          segments: wordTokenSegments('That green salsa is legit, for real!'),
+          meaning: 'That green salsa is genuinely amazing, seriously!',
         },
         {
-          text: 'You wasn’t trippin’ — these tacos are legit!',
-          segments: wordTokenSegments('You wasn’t trippin’ — these tacos are legit!'),
-          meaning: "You weren't exaggerating — these tacos are genuinely great!",
+          text: 'You weren’t joking — these tacos hit the spot!',
+          segments: wordTokenSegments('You weren’t joking — these tacos hit the spot!'),
+          meaning: 'You were completely right — these tacos are awesome!',
         },
         {
-          text: 'All good, homie, I got the drinks this time!',
-          segments: wordTokenSegments('All good, homie, I got the drinks this time!'),
+          text: 'All good, homie, I got the drinks this round!',
+          segments: wordTokenSegments('All good, homie, I got the drinks this round!'),
           meaning: "No worries, friend, I'll pay for the drinks this round!",
         },
       ],
@@ -392,14 +490,14 @@ export const EN_STR_PACK: LanguagePack = {
       title: 'Saturday Barbershop Banter',
       location: 'Trey’s Corner Barbershop, LA',
       settingSummary:
-        'Clippers hum softly while neighbors debate the greatest hip-hop albums of all time and laugh from leather barber chairs.',
+        'Clippers hum softly while neighbors debate the greatest West Coast albums and laugh from leather barber chairs.',
       scenarioPrompt:
-        'You and the learner are hanging out in a lively, welcoming Southside LA neighborhood barbershop on Saturday afternoon. Folks are getting crisp fades, joking around about basketball and classic 90s West Coast beats, and welcoming everyone like family.',
+        'You and the learner are hanging out in a lively, welcoming Southside LA neighborhood barbershop on Saturday afternoon. Folks are getting crisp fades, joking around about basketball and classic West Coast beats, and welcoming everyone like family.',
       openingMessage: {
         role: 'penpal',
-        text: 'Ayy, look who slid through! Grab a seat by the mirror, homie — Marcus got the cleanest fades on the whole block, on lock. You tryna get a fresh lineup today or just kickin’ it?',
+        text: 'Ayy, look who slid through! Grab a seat by the mirror, homie — Marcus got the cleanest fades on the whole block, on lock. You trying to get a fresh lineup today or just kickin’ it?',
         segments: wordTokenSegments(
-          'Ayy, look who slid through! Grab a seat by the mirror, homie — Marcus got the cleanest fades on the whole block, on lock. You tryna get a fresh lineup today or just kickin’ it?',
+          'Ayy, look who slid through! Grab a seat by the mirror, homie — Marcus got the cleanest fades on the whole block, on lock. You trying to get a fresh lineup today or just kickin’ it?',
         ),
         meaning:
           'Hey, look who dropped by! Grab a seat by the mirror, friend — Marcus does the sharpest fade haircuts in the whole neighborhood, guaranteed. Are you getting a fresh trim today or just hanging out?',
@@ -423,19 +521,19 @@ export const EN_STR_PACK: LanguagePack = {
           meaning: 'Just hanging out and relaxing with friends today, honestly!',
         },
         {
-          text: 'Yo that fade came out super tight — no cap!',
-          segments: wordTokenSegments('Yo that fade came out super tight — no cap!'),
-          meaning: 'Hey, that haircut turned out really sharp — seriously!',
+          text: 'Yo that fade came out super clean — for sure!',
+          segments: wordTokenSegments('Yo that fade came out super clean — for sure!'),
+          meaning: 'Hey, that haircut turned out really sharp — definitely!',
         },
         {
-          text: 'You trippin’ if you don’t put that album in the top five!',
-          segments: wordTokenSegments('You trippin’ if you don’t put that album in the top five!'),
-          meaning: "You're crazy if you don't rank that album in the top five!",
+          text: 'That album’s easily top five all time, you feel me?',
+          segments: wordTokenSegments('That album’s easily top five all time, you feel me?'),
+          meaning: 'That album is definitely top five of all time, know what I mean?',
         },
         {
-          text: 'My bad dawg, I’m lowkey still catching up on the classics.',
-          segments: wordTokenSegments('My bad dawg, I’m lowkey still catching up on the classics.'),
-          meaning: "My fault friend, I'm quietly still catching up on the classic albums.",
+          text: 'My bad homie, I’m still catching up on the classics.',
+          segments: wordTokenSegments('My bad homie, I’m still catching up on the classics.'),
+          meaning: "My fault friend, I'm still catching up on the classic albums.",
         },
       ],
     },
@@ -447,15 +545,15 @@ export const EN_STR_PACK: LanguagePack = {
       settingSummary:
         'A drum machine blinks warm amber next to crates of vintage soul vinyl while a funky bassline loops smoothly through studio monitors.',
       scenarioPrompt:
-        'You and the learner are in your cozy garage studio chopping up an old soul vinyl sample on a drum machine to make a laid-back West Coast hip-hop beat. Keep it super upbeat, creative, and full of rhythmic street slang.',
+        'You and the learner are in your cozy garage studio chopping up an old soul vinyl sample on a drum machine to make a laid-back West Coast hip-hop beat. Keep it upbeat, creative, and grounded in smooth LA rhythm.',
       openingMessage: {
         role: 'penpal',
-        text: 'Yo, listen to this bassline I just cooked up — lowkey sounds straight out of ’94, you feel me? Keep it a hundred: should we speed up the drums or keep it chill and bouncy?',
+        text: 'Yo, listen to this bassline I just cooked up — got that warm sunny LA bounce, you feel me? Keep it a hundred: should we speed up the drums or keep it chill and laid-back?',
         segments: wordTokenSegments(
-          'Yo, listen to this bassline I just cooked up — lowkey sounds straight out of ’94, you feel me? Keep it a hundred: should we speed up the drums or keep it chill and bouncy?',
+          'Yo, listen to this bassline I just cooked up — got that warm sunny LA bounce, you feel me? Keep it a hundred: should we speed up the drums or keep it chill and laid-back?',
         ),
         meaning:
-          'Hey, listen to this bassline I just created — it honestly sounds like 1994, know what I mean? Be totally honest: should we make the drums faster or keep them relaxed and groovy?',
+          'Hey, listen to this bassline I just created — it has a warm sunny LA groove, know what I mean? Be totally honest: should we make the drums faster or keep them relaxed and chill?',
         keyPhrases: [
           {
             text: 'cooked up',
@@ -471,9 +569,9 @@ export const EN_STR_PACK: LanguagePack = {
       },
       pocketPhrases: [
         {
-          text: 'Yo that beat is straight fire — keep it chill and bouncy!',
-          segments: wordTokenSegments('Yo that beat is straight fire — keep it chill and bouncy!'),
-          meaning: 'Hey that beat is awesome — keep it relaxed and groovy!',
+          text: 'That beat is super smooth — keep it chill and laid-back!',
+          segments: wordTokenSegments('That beat is super smooth — keep it chill and laid-back!'),
+          meaning: 'That beat is really smooth — keep it relaxed and groovy!',
         },
         {
           text: 'For real, you got the West Coast groove on lock!',
@@ -481,9 +579,9 @@ export const EN_STR_PACK: LanguagePack = {
           meaning: 'Seriously, you have the West Coast rhythm totally mastered!',
         },
         {
-          text: 'Run that loop back one time — that sample is tight!',
-          segments: wordTokenSegments('Run that loop back one time — that sample is tight!'),
-          meaning: 'Play that loop again — that music sample is awesome!',
+          text: 'Run that loop back one time — that sample sounds clean!',
+          segments: wordTokenSegments('Run that loop back one time — that sample sounds clean!'),
+          meaning: 'Play that loop again — that music sample sounds awesome!',
         },
         {
           text: 'Bet, let’s layer a smooth synth line right over the top!',
@@ -500,48 +598,48 @@ export const EN_STR_PACK: LanguagePack = {
       settingSummary:
         'Chrome bumpers gleam in late-afternoon California sunshine as classic restored cruisers roll slow past palm trees and cheering families.',
       scenarioPrompt:
-        'It’s a golden Sunday afternoon in Los Angeles and you’re showing the learner a classic neighborhood lowrider car show and cruise under the palm trees. Chat with warmth, pride in craftsmanship, and laid-back street style.',
+        'It’s a golden Sunday afternoon in Los Angeles and you’re showing the learner a classic neighborhood cruiser show along the palm-lined boulevard. Chat with warmth, pride in craftsmanship, and steady SoCal rhythm.',
       openingMessage: {
         role: 'penpal',
-        text: 'Whoa, peep that candy-apple red Impala rollin’ past! My uncle spent three summers restoring that paint job — legit museum piece, no cap. Which cruiser out here you rockin’ with?',
+        text: 'Whoa, check out that candy-apple red Impala rollin’ past! My uncle spent three summers restoring that paint job — legit museum piece, for real. Which cruiser out here you feeling?',
         segments: wordTokenSegments(
-          'Whoa, peep that candy-apple red Impala rollin’ past! My uncle spent three summers restoring that paint job — legit museum piece, no cap. Which cruiser out here you rockin’ with?',
+          'Whoa, check out that candy-apple red Impala rollin’ past! My uncle spent three summers restoring that paint job — legit museum piece, for real. Which cruiser out here you feeling?',
         ),
         meaning:
-          'Whoa, check out that metallic red Impala rolling past! My uncle spent three summers restoring that paint — genuinely museum quality, no lie. Which classic car here is your favorite?',
+          'Whoa, look at that metallic red Impala rolling past! My uncle spent three summers restoring that paint — genuinely museum quality, seriously. Which classic car here do you like best?',
         keyPhrases: [
           {
-            text: 'peep that',
-            segments: wordTokenSegments('peep that'),
-            meaning: 'check that out / take a look at that',
+            text: 'rollin’ past',
+            segments: wordTokenSegments('rollin’ past'),
+            meaning: 'cruising slowly past (relaxed "-in’" ending)',
           },
           {
-            text: 'rockin’ with',
-            segments: wordTokenSegments('rockin’ with'),
-            meaning: 'liking / siding with / choosing',
+            text: 'you feeling',
+            segments: wordTokenSegments('you feeling'),
+            meaning: 'liking / connecting with',
           },
         ],
       },
       pocketPhrases: [
         {
-          text: 'I’m rockin’ with that emerald green Chevy — so clean!',
-          segments: wordTokenSegments('I’m rockin’ with that emerald green Chevy — so clean!'),
+          text: 'I’m feeling that emerald green Chevy — super clean!',
+          segments: wordTokenSegments('I’m feeling that emerald green Chevy — super clean!'),
           meaning: "I'm loving that emerald green Chevy — it looks so sharp!",
         },
         {
-          text: 'For real, that chrome shine is unreal, no cap!',
-          segments: wordTokenSegments('For real, that chrome shine is unreal, no cap!'),
-          meaning: 'Seriously, that chrome polish is unbelievable, no lie!',
+          text: 'For real, that chrome shine is unreal!',
+          segments: wordTokenSegments('For real, that chrome shine is unreal!'),
+          meaning: 'Seriously, that chrome polish is unbelievable!',
         },
         {
-          text: 'Lowkey the chillest Sunday vibe in the whole city.',
-          segments: wordTokenSegments('Lowkey the chillest Sunday vibe in the whole city.'),
-          meaning: 'Honestly the most relaxed Sunday atmosphere in all of Los Angeles.',
+          text: 'Honestly the chillest Sunday vibe in the whole city.',
+          segments: wordTokenSegments('Honestly the chillest Sunday vibe in the whole city.'),
+          meaning: 'Genuinely the most relaxed Sunday atmosphere in all of Los Angeles.',
         },
         {
-          text: 'Bet, let’s grab paletas and cruise down the boulevard!',
-          segments: wordTokenSegments('Bet, let’s grab paletas and cruise down the boulevard!'),
-          meaning: "Sounds great, let's get fruit popsicles and stroll down the avenue!",
+          text: 'For sure, let’s grab cold paletas and walk the boulevard!',
+          segments: wordTokenSegments('For sure, let’s grab cold paletas and walk the boulevard!'),
+          meaning: "Sounds great, let's get cold fruit popsicles and stroll down the avenue!",
         },
       ],
     },
@@ -550,26 +648,33 @@ export const EN_STR_PACK: LanguagePack = {
     {
       id: 'curated_en_str_1',
       language: 'en-STR',
-      text: 'Yo, what’s good, homie! I’m finna slide through in five.',
-      segments: wordTokenSegments('Yo, what’s good, homie! I’m finna slide through in five.'),
+      text: 'Yo, what’s good, homie! I’m about to slide through in five.',
+      segments: annotatePhonetics('Yo, what’s good, homie! I’m about to slide through in five.', {
+        'about to': 'bout-ta',
+      }),
       meaning: "Hey, how's it going, friend! I'm about to drop by in five minutes.",
-      contextHint: 'Keep "finna" quick and smooth ("fin-uh") right on a relaxed beat.',
+      contextHint: 'Link "about to" smoothly on one relaxed beat ("bout-ta") right into "slide through".',
       source: 'curated',
     },
     {
       id: 'curated_en_str_2',
       language: 'en-STR',
-      text: 'For real, those street tacos are legit — no cap!',
-      segments: wordTokenSegments('For real, those street tacos are legit — no cap!'),
-      meaning: 'Seriously, those street tacos are genuinely awesome — no lie!',
-      contextHint: 'Let "for real" bounce gently ("fuh-REAL") and land cool on "no cap".',
+      text: 'For real, those street tacos hit right every time!',
+      segments: annotatePhonetics('For real, those street tacos hit right every time!', {
+        'for real': 'fuh-real',
+        right: 'rah-t',
+      }),
+      meaning: 'Seriously, those street tacos taste amazing every single time!',
+      contextHint: 'Toss "for" out light ("fuh-REAL") and keep a relaxed vowel glide on "right".',
       source: 'curated',
     },
     {
       id: 'curated_en_str_3',
       language: 'en-STR',
-      text: 'Keep it a hundred with me, dawg — you feel me?',
-      segments: wordTokenSegments('Keep it a hundred with me, dawg — you feel me?'),
+      text: 'Keep it a hundred with me, homie — you feel me?',
+      segments: annotatePhonetics('Keep it a hundred with me, homie — you feel me?', {
+        'you feel me': 'ya feel me',
+      }),
       meaning: 'Be 100% honest with me, friend — know what I mean?',
       contextHint: 'Connect "keep it a hundred" smoothly in one breezy West Coast rhythm.',
       source: 'curated',
@@ -577,45 +682,53 @@ export const EN_STR_PACK: LanguagePack = {
     {
       id: 'curated_en_str_4',
       language: 'en-STR',
-      text: 'Bet! We got the whole weekend plan on lock already.',
-      segments: wordTokenSegments('Bet! We got the whole weekend plan on lock already.'),
-      meaning: 'For sure! We already have the entire weekend plan completely handled.',
-      contextHint: 'Drop a crisp, confident "Bet!" then cruise smoothly through "on lock".',
+      text: 'We’re going to just chill by the coast and grab cold drinks.',
+      segments: annotatePhonetics('We’re going to just chill by the coast and grab cold drinks.', {
+        'going to': "gon'",
+        just: 'jus’',
+        chill: 'cheel',
+        cold: 'col’',
+      }),
+      meaning: 'We are going to just relax by the coast and get cold drinks.',
+      contextHint: 'Practice "going to → gon’", softened clusters ("jus’", "col’"), and relaxed "chill".',
       source: 'curated',
     },
     {
       id: 'curated_en_str_5',
       language: 'en-STR',
-      text: 'All good, my bad — I’m just trippin’, homie!',
-      segments: wordTokenSegments('All good, my bad — I’m just trippin’, homie!'),
-      meaning: "No worries, my fault — I'm just being silly/overreacting, friend!",
-      contextHint: 'Soften the "-g" in "trippin’" and keep the tone warm and playful.',
+      text: 'All good, my bad — you trying to grab tacos later?',
+      segments: annotatePhonetics('All good, my bad — you trying to grab tacos later?', {
+        all: 'awl',
+        'trying to': 'try-na',
+      }),
+      meaning: 'No worries, my fault — do you want to get tacos later?',
+      contextHint: 'Keep "all good" calm and steady, then link "trying to" smoothly as "try-na".',
       source: 'curated',
     },
   ],
   offlineReplySparks: [
     {
-      text: 'Yo Trey, all good! Whatchu got goin’ on today?',
-      segments: wordTokenSegments('Yo Trey, all good! Whatchu got goin’ on today?'),
+      text: 'Yo Trey, all good! What you got goin’ on today?',
+      segments: wordTokenSegments('Yo Trey, all good! What you got goin’ on today?'),
       meaning: "Hey Trey, everything's great! What do you have going on today?",
       vibe: 'Chill check-in',
     },
     {
-      text: 'Bet! I’m finna slide through right now, no cap!',
-      segments: wordTokenSegments('Bet! I’m finna slide through right now, no cap!'),
+      text: 'Bet! I’m bout to slide through right now, for real!',
+      segments: wordTokenSegments('Bet! I’m bout to slide through right now, for real!'),
       meaning: 'For sure! I am about to stop by right now, seriously!',
       vibe: 'On the way',
     },
     {
-      text: 'For real, that sounds lowkey tight — you feel me?',
-      segments: wordTokenSegments('For real, that sounds lowkey tight — you feel me?'),
-      meaning: 'Seriously, that sounds really cool — know what I mean?',
+      text: 'For real, that sounds super chill — you feel me?',
+      segments: wordTokenSegments('For real, that sounds super chill — you feel me?'),
+      meaning: 'Seriously, that sounds really relaxing — know what I mean?',
       vibe: 'Co-sign the vibe',
     },
     {
-      text: 'Keep it a hundred, dawg — you got this on lock!',
-      segments: wordTokenSegments('Keep it a hundred, dawg — you got this on lock!'),
-      meaning: 'Honestly friend, you have this completely mastered!',
+      text: 'For sure, homie — you got this whole thing on lock!',
+      segments: wordTokenSegments('For sure, homie — you got this whole thing on lock!'),
+      meaning: 'Definitely friend — you have this completely mastered!',
       vibe: 'Hype up a friend',
     },
   ],
@@ -624,7 +737,7 @@ export const EN_STR_PACK: LanguagePack = {
       id: 'en_str_taco_truck_sign',
       language: 'en-STR',
       title: 'Southside Late-Night Taco Truck',
-      subtitle: 'Legit Al Pastor · On Lock · No Cap',
+      subtitle: 'Legit Al Pastor · On Lock · For Real',
       location: 'Southside LA',
       headerTag: 'TACO TRUCK',
       palette: {
@@ -640,7 +753,7 @@ export const EN_STR_PACK: LanguagePack = {
         detectedLanguage: 'en-STR',
         sceneSummary: 'Southside Los Angeles late-night street taco truck menu board',
         fullTranslation:
-          'Legit Street Tacos\nAl Pastor On Lock\nSlide Through Anytime\nKeep It 100 — No Cap!',
+          'Legit Street Tacos\nAl Pastor On Lock\nSlide Through Anytime\nKeep It 100 — For Real',
         blocks: [
           {
             id: 'str_taco_b1',
@@ -654,7 +767,7 @@ export const EN_STR_PACK: LanguagePack = {
                 text: 'Legit',
                 meaning: 'genuinely great / the real deal',
                 note: 'Short for "legitimate" — classic West Coast stamp of approval for food or music.',
-                box: { ymin: 175, xmin: 120, ymax: 280, xmax: 375 },
+                box: { ymin: 180, xmin: 187, ymax: 275, xmax: 371 },
               },
             ],
           },
@@ -670,7 +783,7 @@ export const EN_STR_PACK: LanguagePack = {
                 text: 'On Lock',
                 meaning: 'completely mastered / totally handled',
                 note: 'When a neighborhood spot has a dish "on lock", nobody does it better.',
-                box: { ymin: 360, xmin: 550, ymax: 465, xmax: 890 },
+                box: { ymin: 365, xmin: 550, ymax: 460, xmax: 818 },
               },
             ],
           },
@@ -686,23 +799,23 @@ export const EN_STR_PACK: LanguagePack = {
                 text: 'Slide Through',
                 meaning: 'stop by casually / swing over',
                 note: 'Relaxed way to invite friends over without any formality.',
-                box: { ymin: 545, xmin: 110, ymax: 650, xmax: 590 },
+                box: { ymin: 550, xmin: 169, ymax: 645, xmax: 583 },
               },
             ],
           },
           {
             id: 'str_taco_b4',
-            originalText: 'Keep It 100 — No Cap!',
-            segments: wordTokenSegments('Keep It 100 — No Cap!'),
-            translation: '100% real and honest — no exaggeration!',
+            originalText: 'Keep It 100 — For Real',
+            segments: wordTokenSegments('Keep It 100 — For Real'),
+            translation: '100% real and honest — seriously!',
             box: { ymin: 720, xmin: 95, ymax: 845, xmax: 905 },
             words: [
               {
                 id: 'str_taco_w4',
-                text: 'No Cap',
-                meaning: 'no lie / for real / seriously',
-                note: 'Everyday street slang confirming you mean every word.',
-                box: { ymin: 730, xmin: 575, ymax: 835, xmax: 890 },
+                text: 'For Real',
+                meaning: 'honestly / seriously / genuinely',
+                note: 'Everyday LA cadence — toss "for" out light ("fuh-REAL") with a calm downward pitch step.',
+                box: { ymin: 735, xmin: 574, ymax: 830, xmax: 827 },
               },
             ],
           },
@@ -729,7 +842,7 @@ export const EN_STR_PACK: LanguagePack = {
         detectedLanguage: 'en-STR',
         sceneSummary: 'Neighborhood LA barbershop window with fresh fades and community motto',
         fullTranslation:
-          'Fresh Fades Every Day\nClean Lineups On Lock\nKick It With The Homies\nAll Good — Bet!',
+          'Fresh Fades Daily\nKick It With Homies\nLowkey Best On The Block\nAll Good — Bet!',
         blocks: [
           {
             id: 'str_shop_b1',
@@ -742,8 +855,8 @@ export const EN_STR_PACK: LanguagePack = {
                 id: 'str_shop_w1',
                 text: 'Fresh',
                 meaning: 'sharp, stylish, brand-new looking',
-                note: 'Timeless hip-hop slang since the 80s for anything crisp and stylish.',
-                box: { ymin: 175, xmin: 125, ymax: 280, xmax: 390 },
+                note: 'Timeless LA neighborhood word for anything crisp and clean.',
+                box: { ymin: 180, xmin: 191, ymax: 275, xmax: 384 },
               },
             ],
           },
@@ -759,14 +872,14 @@ export const EN_STR_PACK: LanguagePack = {
                 text: 'Kick It',
                 meaning: 'relax and hang out',
                 note: 'Classic West Coast way to say spend easygoing time together.',
-                box: { ymin: 360, xmin: 110, ymax: 465, xmax: 400 },
+                box: { ymin: 365, xmin: 171, ymax: 460, xmax: 415 },
               },
               {
                 id: 'str_shop_w3',
                 text: 'Homies',
                 meaning: 'close friends / buddies from the neighborhood',
-                note: 'Warm, loyal term of friendship across California.',
-                box: { ymin: 360, xmin: 585, ymax: 465, xmax: 895 },
+                note: 'Warm, loyal term of friendship across Southern California.',
+                box: { ymin: 365, xmin: 609, ymax: 460, xmax: 829 },
               },
             ],
           },
@@ -782,7 +895,7 @@ export const EN_STR_PACK: LanguagePack = {
                 text: 'Lowkey',
                 meaning: 'quietly / honestly / understatedly',
                 note: 'Used everywhere to add chill, modest emphasis.',
-                box: { ymin: 545, xmin: 100, ymax: 650, xmax: 375 },
+                box: { ymin: 550, xmin: 171, ymax: 645, xmax: 348 },
               },
             ],
           },
@@ -798,7 +911,7 @@ export const EN_STR_PACK: LanguagePack = {
                 text: 'Bet',
                 meaning: 'for sure! / deal! / sounds good!',
                 note: 'Quick, confident one-word agreement.',
-                box: { ymin: 730, xmin: 575, ymax: 835, xmax: 845 },
+                box: { ymin: 735, xmin: 631, ymax: 830, xmax: 766 },
               },
             ],
           },
@@ -808,40 +921,152 @@ export const EN_STR_PACK: LanguagePack = {
   ],
   levelCheckPrompts: [
     {
+      id: 'level_en_str_0',
+      tier: 'first_words',
+      promptText:
+        'Yo, all good! I’m about to just chill for a minute — say what’s good or tell me if you’re going to relax today!',
+      segments: wordTokenSegments(
+        'Yo, all good! I’m about to just chill for a minute — say what’s good or tell me if you’re going to relax today!',
+      ),
+      meaning:
+        'Hey, no worries! I am about to just relax for a moment — say hello or tell Trey your vibe in one short line.',
+      cue: 'Just one easy phrase — feel "about to" (bout-ta), softened "just" (jus’), and relaxed "chill".',
+    },
+    {
       id: 'level_en_str_1',
       tier: 'seedling',
       promptText:
-        'Yo, what’s good, homie! I’m Trey from the Southside. How’s your day goin’? You chillin’ today or staying busy?',
+        'Yo, what’s good, homie! I’m Trey from the Southside. How’s your day goin’? You right at home chillin’ today or staying busy?',
       segments: wordTokenSegments(
-        'Yo, what’s good, homie! I’m Trey from the Southside. How’s your day goin’? You chillin’ today or staying busy?',
+        'Yo, what’s good, homie! I’m Trey from the Southside. How’s your day goin’? You right at home chillin’ today or staying busy?',
       ),
       meaning:
         "Hey, how's it going, friend! I'm Trey from the Southside. How is your day going? Are you relaxing today or staying busy?",
-      cue: 'Say what’s up in your own chill words — plain English is totally welcome while you catch the groove.',
+      cue: 'Say what’s up in your own chill words — plain English is totally welcome while you catch the West Coast groove.',
     },
     {
       id: 'level_en_str_2',
       tier: 'growing',
       promptText:
-        'Keep it a hundred with me — what’s a local food spot in your city you got on lock, and what are you finna order when you slide through?',
+        'Keep it real with me — what’s a local food spot in your city you got on lock, and what are you trying to order when you slide through?',
       segments: wordTokenSegments(
-        'Keep it a hundred with me — what’s a local food spot in your city you got on lock, and what are you finna order when you slide through?',
+        'Keep it real with me — what’s a local food spot in your city you got on lock, and what are you trying to order when you slide through?',
       ),
       meaning:
-        "Be totally honest with me — what's your go-to local restaurant in your city, and what do you always order when you stop by?",
-      cue: 'Drop 1–2 relaxed sentences — try slipping in "for real", "no cap", or "lowkey" if it feels natural.',
+        "Be totally honest with me — what's your go-to local restaurant in your city, and what do you always want to order when you stop by?",
+      cue: 'Drop 1–2 relaxed sentences — try blending "trying to" (try-na) and "going to" (gon’) smoothly.',
     },
     {
       id: 'level_en_str_3',
       tier: 'conversational',
       promptText:
-        'Say it’s a sunny Sunday in LA and the homies ask you to plan the whole hangout — music, food, cruising — lay out the vibe for me!',
+        'Say it’s a sunny Sunday in LA and the homies ask you to plan the whole hangout — music, cold drinks, tacos — lay out the vibe for me!',
       segments: wordTokenSegments(
-        'Say it’s a sunny Sunday in LA and the homies ask you to plan the whole hangout — music, food, cruising — lay out the vibe for me!',
+        'Say it’s a sunny Sunday in LA and the homies ask you to plan the whole hangout — music, cold drinks, tacos — lay out the vibe for me!',
       ),
       meaning:
-        "Imagine it's a sunny Sunday in LA and your friends ask you to plan the whole day — music, food, hanging out — describe the plan!",
-      cue: 'Tell it with laid-back West Coast rhythm, blending your favorite street expressions smoothly.',
+        "Imagine it's a sunny Sunday in LA and your friends ask you to plan the whole day — music, cold drinks, tacos — describe the plan!",
+      cue: 'Tell it with steady unhurried West Coast flow, softened final clusters ("just", "cold"), and natural contractions.',
+    },
+    {
+      id: 'level_en_str_4',
+      tier: 'local',
+      promptText:
+        'For real, nothing beats kicking it with good friends after a long week, you feel me? Tell me how you unwind when you’re just trying to slow the whole world down.',
+      segments: wordTokenSegments(
+        'For real, nothing beats kicking it with good friends after a long week, you feel me? Tell me how you unwind when you’re just trying to slow the whole world down.',
+      ),
+      meaning:
+        'Seriously, nothing beats hanging out with good friends after a long week, know what I mean? Tell me how you unwind when you just want to slow down.',
+      cue: 'Ride the full LA downstep intonation — smooth "gon’ / bout-ta / try-na", relaxed vowels, and grounded tag emphasis.',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_en_str_cluster_softening',
+      focusLabel: 'Final consonant cluster softening',
+      contrastPair: 'just · cold · fast → jus’ · col’ · fas’',
+      targetPhrase: 'Just grab a cold drink — no need to move fast today.',
+      segments: annotatePhonetics('Just grab a cold drink — no need to move fast today.', {
+        just: 'jus’',
+        cold: 'col’',
+        fast: 'fas’',
+      }),
+      phoneticCue: 'jus’ grab · col’ drink · fas’',
+      mouthFeelCue:
+        'Ease off the final "t" or "d" when two consonants stack at the end of a word, keeping your breath steady so the phrase glides instead of clipping.',
+      meaning: 'Lightly softening final clusters creates smooth, continuous SoCal conversational momentum.',
+    },
+    {
+      id: 'accent_en_str_vowel_glide',
+      focusLabel: 'Relaxed SoCal vowel glide',
+      contrastPair: 'right (rah-t) · chill (cheel)',
+      targetPhrase: 'Right on — let’s just chill by the coast, it’s all good.',
+      segments: annotatePhonetics('Right on — let’s just chill by the coast, it’s all good.', {
+        right: 'rah-t',
+        just: 'jus’',
+        chill: 'cheel',
+        all: 'awl',
+      }),
+      phoneticCue: 'rah-t on · jus’ cheel · awl good',
+      mouthFeelCue:
+        'Keep your jaw loose and unhurried — smooth the upward tail of "right" and let short "i" in "chill" relax slightly back for warm California ease.',
+      meaning: 'Relaxed tongue tension gives LA/SoCal vowels their signature warm, unbothered tone.',
+    },
+    {
+      id: 'accent_en_str_downstep',
+      focusLabel: 'Rhythmic downstep intonation',
+      contrastPair: 'steady cool downward pitch steps',
+      targetPhrase: 'For real, that corner spot got the al pastor on lock.',
+      segments: annotatePhonetics('For real, that corner spot got the al pastor on lock.', {
+        'for real': 'fuh-REAL',
+      }),
+      phoneticCue: 'fuh-REAL ↘ · on lock ↘',
+      mouthFeelCue:
+        'Lean calmly onto each stressed beat and let your voice step smoothly downward across the sentence instead of bouncing up and down.',
+      meaning: 'Grounded downward pitch steps project calm West Coast confidence and authenticity.',
+    },
+    {
+      id: 'accent_en_str_contractions',
+      focusLabel: 'Smooth spoken contractions',
+      contrastPair: "going to (gon') · about to (bout-ta) · trying to (try-na)",
+      targetPhrase: 'I’m about to roll out — you trying to come? We’re going to beat the rush.',
+      segments: annotatePhonetics(
+        'I’m about to roll out — you trying to come? We’re going to beat the rush.',
+        { 'about to': 'bout-ta', 'trying to': 'try-na', 'going to': "gon'" },
+      ),
+      phoneticCue: "bout-ta · try-na · gon'",
+      mouthFeelCue:
+        'Blend the helper verb and "to" on one light beat with minimal jaw movement — zero crisp stop between words.',
+      meaning: 'Natural spoken contractions keep everyday urban LA English rhythmic and conversational.',
+    },
+    {
+      id: 'accent_en_str_west_coast_flow',
+      focusLabel: 'Steady unhurried West Coast flow',
+      contrastPair: 'connected pocket cadence',
+      targetPhrase: 'We’re just kickin’ it on the block, listening to classic beats.',
+      segments: annotatePhonetics(
+        'We’re just kickin’ it on the block, listening to classic beats.',
+        { just: 'jus’', "kickin' it": 'kick-in‿it', listening: 'lis-nin’' },
+      ),
+      phoneticCue: 'jus’ kick-in‿it · lis-nin’',
+      mouthFeelCue:
+        'Keep your tempo even and unhurried — link "kickin’ it" together smoothly ("kick-in‿it") and let every stressed syllable sit calmly on the beat.',
+      meaning: 'West Coast cadence feels coolest when you never rush toward the end of the sentence.',
+    },
+    {
+      id: 'accent_en_str_tag_emphasis',
+      focusLabel: 'Expressive tag emphasis',
+      contrastPair: 'you feel me? (↗) · for sure / bet (↘)',
+      targetPhrase: 'Keep it simple and real, you feel me? — For sure, bet.',
+      segments: annotatePhonetics('Keep it simple and real, you feel me? — For sure, bet.', {
+        'you feel me': 'ya feel me',
+        'for sure': 'fuh-shure',
+      }),
+      phoneticCue: 'ya feel me? ↗ · fuh-shure ↘ · bet ↘',
+      mouthFeelCue:
+        'Soften "you" to "ya" with a warm, slight rise at the end of check-in tags, then land affirmations like "for sure" or "bet" short, crisp, and grounded.',
+      meaning: 'Tag melodies invite your listener in and seal agreement with effortless neighborhood warmth.',
     },
   ],
   flashcards: [
@@ -862,9 +1087,9 @@ export const EN_STR_PACK: LanguagePack = {
       frontText: 'no cap',
       frontSegments: wordTokenSegments('no cap'),
       meaning: 'no lie / honestly / seriously',
-      exampleText: 'That beat you cooked up is straight fire, no cap!',
-      exampleSegments: wordTokenSegments('That beat you cooked up is straight fire, no cap!'),
-      exampleMeaning: 'That beat you produced is genuinely amazing, no lie!',
+      exampleText: 'That beat you cooked up is genuinely smooth, no cap!',
+      exampleSegments: wordTokenSegments('That beat you cooked up is genuinely smooth, no cap!'),
+      exampleMeaning: 'That beat you produced is genuinely smooth, no lie!',
       note: '“Cap” means bluffing or exaggerating, so “no cap” means 100% genuine.',
     },
     {

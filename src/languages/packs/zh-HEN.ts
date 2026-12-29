@@ -19,10 +19,10 @@ const ZH_HEN_PROFILE: PenpalProfile = {
   accentSoftDark: '#301C26',
   monogram: '磊',
   bio: 'Lives in Luoyang Old Town in Henan. Loves morning spicy soup (胡辣汤), peonies, and easygoing chats.',
-  starterPromptHint: '随便唠唠今天弄啥嘞 — mix in English or Mandarin whenever you get stuck.',
+  starterPromptHint: '随便喷喷空，说说今个弄啥嘞 — mix in English or Mandarin whenever you get stuck.',
   greeting: {
     role: 'penpal',
-    text: '中！俺是小磊，在洛阳。你今儿弄啥嘞？说不上来夹点英语也中！',
+    text: '中！俺是小磊，在洛阳。你今个弄啥嘞？说不上来夹点英语也中！',
     segments: [
       { text: '中', reading: 'zhōng' },
       { text: '！' },
@@ -34,8 +34,8 @@ const ZH_HEN_PROFILE: PenpalProfile = {
       { text: '洛阳', reading: 'Luòyáng' },
       { text: '。' },
       { text: '你', reading: 'nǐ' },
-      { text: '今儿', reading: 'jīnr' },
-      { text: '弄啥嘞', reading: 'nòng shá lei' },
+      { text: '今个', reading: 'jīnge' },
+      { text: '弄啥嘞', reading: 'nèng shá lei' },
       { text: '？' },
       { text: '说不上来', reading: 'shuō bu shàng lái' },
       { text: '夹点', reading: 'jiā diǎn' },
@@ -49,7 +49,7 @@ const ZH_HEN_PROFILE: PenpalProfile = {
     keyPhrases: [
       {
         text: '弄啥嘞？',
-        segments: [{ text: '弄啥嘞', reading: 'nòng shá lei' }, { text: '？' }],
+        segments: [{ text: '弄啥嘞', reading: 'nèng shá lei' }, { text: '？' }],
         meaning: 'What are you up to? (classic Henan greeting)',
       },
       {
@@ -72,11 +72,11 @@ const ZH_HEN_OFFLINE_ECHO_DEMOS: Record<string, OfflineEchoDemoResult> = {
     soundSpotlights: [
       {
         targetWord: '弄啥嘞',
-        soundLabel: 'Warm Henan rising "啥"',
+        soundLabel: 'Luoyang falling Tone 2 ("啥")',
         whatWasHeard:
-          'Super friendly! Your 啥 (shá) came out a bit flat, and a gentle upward scoop gives it that unmistakable Henan warmth.',
+          'Super friendly! Your 啥 (shá) lifted upward like Standard Mandarin Tone 2 — in Luoyang Henan speech, Tone 2 falls smoothly downward instead.',
         mouthFeelCue:
-          'Curl your tongue tip loosely back behind your upper ridge for a soft "sh", then let your voice lift playfully on 啥 before relaxing completely on 嘞.',
+          'Dip low on 弄 (nèng) [312], curl your tongue tip loosely back for a soft "sh", then let 啥 fall cleanly downward [42/31] before relaxing completely on neutral 嘞.',
       },
     ],
   },
@@ -86,11 +86,11 @@ const ZH_HEN_OFFLINE_ECHO_DEMOS: Record<string, OfflineEchoDemoResult> = {
     soundSpotlights: [
       {
         targetWord: '真得劲',
-        soundLabel: 'Grounded Henan cadence',
+        soundLabel: 'Luoyang low-dipping Tone 4 ("劲")',
         whatWasHeard:
-          'Clear and lively! Letting 真 glide warmly into 得劲 gives it an even more natural Luoyang feel.',
+          'Clear and lively! Your 劲 (jìn) dropped straight down like Standard Mandarin Tone 4 instead of dipping low in Luoyang style.',
         mouthFeelCue:
-          'Keep your jaw relaxed and tongue softly curled back on 真, glide smoothly through a light 得, and let 劲 drop firmly with a warm smile.',
+          'Start 真 (zhēn) low and rise smoothly [24], glide lightly over 得, and let 劲 dip down low [412/312] with a relaxed jaw and warm finish.',
       },
     ],
   },
@@ -108,11 +108,11 @@ function zhHenOfflineEchoDemoCoach(item: EchoPracticeItem): OfflineEchoDemoResul
     soundSpotlights: [
       {
         targetWord: item.segments.find((s) => s.text.trim().length > 0)?.text ?? item.text,
-        soundLabel: 'Warm Henan tone glide',
+        soundLabel: 'Luoyang 4-tone melody',
         whatWasHeard:
-          'Preview tip (offline mode): relaxed tone glides give Henan speech its cozy, neighborly feel.',
+          'Preview tip (offline mode): Luoyang Henan flips Mandarin tones into a warm, neighborly melody — Tone 1 rises from low [24], Tone 2 falls [42/31], Tone 3 sits high [55/53], and Tone 4 dips low [312].',
         mouthFeelCue:
-          'Keep your jaw loose, curl your tongue tip comfortably back on "zh/sh", and let key words glide smoothly instead of clipping them too high or stiff.',
+          'Keep your jaw loose, curl your tongue tip comfortably back on "zh/sh", let Tone 1 words scoop up from low [24], and let Tone 2 words drop gently downward [42/31].',
       },
     ],
   };
@@ -135,15 +135,18 @@ export const ZH_HEN_PACK: LanguagePack = {
   segmentationRules: `Segmentation rules for Henan Dialect ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Write natural Henan dialect (河南话) in everyday Simplified Chinese characters (e.g. "中", "俺", "弄啥嘞", "真得劲", "胡辣汤").
 - Split text into natural word/phrase chunks so each word is tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "zhōng", "ǎn", "nòng shá lei", "zhēn déjìn").
+- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "zhōng", "ǎn", "nèng shá lei", "zhēn déjìn", "pēn kōng").
 - Omit "reading" for English words, spaces, or punctuation.
 - If the learner speaks Standard Mandarin or mixes in English, warmly appreciate what they said and gently show how a Henan friend would say it naturally in "recast".`,
   mouthFeelGuidance:
-    'Authentic Henan dialect tone contours (warm Zhongyuan Mandarin glides and relaxed melody), easy retroflex tongue curl (zh/ch/sh), and grounded hometown cadence on expressions like 中, 俺, 得劲, and 弄啥嘞.',
+    'Authentic Luoyang / Zhongyuan Henan tone shifts relative to Standard Mandarin: Tone 1 (阴平, e.g. 中, 真, 汤, 喝) is low-rising [24] (NOT high-flat), Tone 2 (阳平, e.g. 啥, 胡, 咱) is falling [42/31] (NOT rising), Tone 3 (上声, e.g. 俺, 好, 美, 碗) sits high-level [55/53], and Tone 4 (去声, e.g. 弄 nèng, 劲, 辣) is low-dipping [412/312] (NOT a sharp Mandarin drop). Pair these contours with relaxed retroflex zh/ch/sh and grounded hometown pacing on 中, 俺, 得劲, 喷空, and 弄啥嘞 (nèng shá lei).',
+  userAccentGuide:
+    'Luoyang Henan shifts Standard Mandarin’s four tones into an unmistakable hometown melody: Tone 1 rises from low [24] (中, 真, 喝), Tone 2 falls smoothly [42/31] (啥, 咱, 胡), Tone 3 perches bright and high [55/53] (俺, 好, 美), and Tone 4 dips low [412/312] (弄 nèng, 劲). Keep your jaw loose and let everyday phrases like 弄啥嘞 (nèng shá lei) and 真得劲 roll together warmly.',
+  dialectStarterMarkers: ['中', '俺', '弄啥嘞', '得劲', '喷空', '可美'],
   fluencyVibeGuidance:
-    'As Xiao Lei in Luoyang, warmly celebrate Standard Mandarin attempts as a great foundation (tier 2) and show how swapping in friendly Henan words like 中, 俺, 得劲, 咋样, or 可美 makes it sound like a true Luoyang neighbor (tier 3–4)!',
+    'As Xiao Lei in Luoyang, warmly celebrate Standard Mandarin attempts as a great foundation (tier 2) and show how swapping in friendly Henan words like 中, 俺, 得劲, 喷空, 咋样, or 可美 makes it sound like a true Luoyang neighbor (tier 3–4)!',
   expressionNoteGuidance:
-    'Highlight authentic Henan dialect words, local cultural concepts, and everyday Luoyang phrasing used in your reply (e.g. 中, 俺, 得劲, 弄啥嘞, 可美, 管饱, 别见外, 胡辣汤), including their Standard Mandarin equivalent when helpful.',
+    'Highlight authentic Henan dialect words, local cultural concepts, and everyday Luoyang phrasing used in your reply (e.g. 中, 俺, 得劲, 弄啥嘞, 喷空, 今个, 可美, 管饱, 别见外, 胡辣汤), including their Standard Mandarin equivalent when helpful.',
   cameraPromptNote: `Preferred language: Henan Dialect (河南话 / 中原官话, code "zh-HEN").
 - Preserve authentic, warm Henan dialect expressions (such as 中, 俺, 弄啥嘞, 得劲, 胡辣汤, 管饱, 咋样) in everyday Simplified Chinese characters.
 - Split "segments" into natural word/phrase chunks so each piece can be tapped to hear.
@@ -233,12 +236,12 @@ export const ZH_HEN_PACK: LanguagePack = {
         ],
         meaning: 'Hi Xiao Lei! This morning I had spicy soup, it was really delicious!',
         recast: {
-          text: '小磊！俺今儿早上喝了一碗胡辣汤，真得劲！',
+          text: '小磊！俺今个早上喝了一碗胡辣汤，真得劲！',
           segments: [
             { text: '小磊', reading: 'Xiǎolěi' },
             { text: '！' },
             { text: '俺', reading: 'ǎn' },
-            { text: '今儿', reading: 'jīnr' },
+            { text: '今个', reading: 'jīnge' },
             { text: '早上', reading: 'zǎoshang' },
             { text: '喝了', reading: 'hē le' },
             { text: '一碗', reading: 'yì wǎn' },
@@ -260,20 +263,20 @@ export const ZH_HEN_PACK: LanguagePack = {
         ],
         pronunciationCue: {
           targetWord: '真好喝',
-          soundLabel: 'Warm Henan tone glide',
+          soundLabel: 'Luoyang low-rising Tone 1 ("真")',
           whatWasHeard:
-            'Friendly and super clear! Your 真 (zhēn) stayed high and flat like standard Mandarin, and you can let it glide with a warmer Luoyang rhythm.',
+            'Friendly and super clear! Your 真 (zhēn) stayed high and flat like Standard Mandarin Tone 1 instead of rising up from low in Luoyang style.',
           mouthFeelCue:
-            'Curl the tip of your tongue gently back behind your upper ridge for "zh", then let your pitch glide warmly downward with an easy smile right into 好喝.',
+            'Curl the tip of your tongue gently back behind your upper ridge for "zh", start 真 low and rise smoothly upward [24], stay bright and high on 好 [55/53], then rise softly from low again on 喝 [24].',
         },
         fluency: {
           tier: 3,
           vibeLabel: 'Warm hometown vibe — already using 俺!',
           upgradeSuggestion: {
-            text: '俺今儿大清早喝了碗胡辣汤，可美可美了！',
+            text: '俺今个大清早喝了碗胡辣汤，可美可美了！',
             segments: [
               { text: '俺', reading: 'ǎn' },
-              { text: '今儿', reading: 'jīnr' },
+              { text: '今个', reading: 'jīnge' },
               { text: '大清早', reading: 'dà qīngzǎo' },
               { text: '喝了碗', reading: 'hē le wǎn' },
               { text: '胡辣汤', reading: 'húlàtāng' },
@@ -383,7 +386,7 @@ export const ZH_HEN_PACK: LanguagePack = {
         'You and the learner met up early at your favorite Luoyang street breakfast stall for steaming hot hu la tang (胡辣汤), crisp fried dough sticks (油条), and pan-fried buns (水煎包). Speak in warm, authentic Henan dialect (河南话: 中, 俺, 得劲, 咋样, 啥, 不赖) like a hometown friend treating them to breakfast.',
       openingMessage: {
         role: 'penpal',
-        text: '早起喝碗热乎胡辣汤，那才叫得劲！老张家今儿还有刚出锅的油条和水煎包。你要大碗还是小碗，放辣椒不？',
+        text: '早起喝碗热乎胡辣汤，那才叫得劲！老张家今个还有刚出锅的油条和水煎包。你要大碗还是小碗，放辣椒不？',
         segments: [
           { text: '早起', reading: 'zǎoqǐ' },
           { text: '喝碗', reading: 'hē wǎn' },
@@ -394,7 +397,7 @@ export const ZH_HEN_PACK: LanguagePack = {
           { text: '得劲', reading: 'déjìn' },
           { text: '！' },
           { text: '老张家', reading: 'Lǎo Zhāng jiā' },
-          { text: '今儿', reading: 'jīnr' },
+          { text: '今个', reading: 'jīnge' },
           { text: '还有', reading: 'háiyǒu' },
           { text: '刚出锅的', reading: 'gāng chūguō de' },
           { text: '油条', reading: 'yóutiáo' },
@@ -597,10 +600,10 @@ export const ZH_HEN_PACK: LanguagePack = {
       settingSummary:
         'Spring sunshine fills the Luoyang peony gardens while you and Xiao Lei sit on a wooden bench to unwind and chat.',
       scenarioPrompt:
-        'You and the learner are sitting on a sunny bench surrounded by blooming pink and crimson peonies in Luoyang’s Wangcheng Park. Neighbors stroll by slowly, a light spring breeze blows, and you are relaxing and chatting like old friends in warm Henan dialect (带劲, 唠嗑, 得劲, 弄啥嘞, 不赖).',
+        'You and the learner are sitting on a sunny bench surrounded by blooming pink and crimson peonies in Luoyang’s Wangcheng Park. Neighbors stroll by slowly, a light spring breeze blows, and you are relaxing and chatting like old friends in warm Henan dialect (带劲, 喷空, 得劲, 弄啥嘞, 不赖).',
       openingMessage: {
         role: 'penpal',
-        text: '哎呀，今年这牡丹开得真带劲，又大又香！咱坐这儿歇会儿唠唠嗑。你觉着粉色的好看，还是大红的更好看？',
+        text: '哎呀，今年这牡丹开得真带劲，又大又香！咱坐这儿歇会儿喷喷空。你觉着粉色的好看，还是大红的更好看？',
         segments: [
           { text: '哎呀', reading: 'āiya' },
           { text: '，' },
@@ -615,7 +618,7 @@ export const ZH_HEN_PACK: LanguagePack = {
           { text: '咱', reading: 'zán' },
           { text: '坐这儿', reading: 'zuò zhèr' },
           { text: '歇会儿', reading: 'xiē huìr' },
-          { text: '唠唠嗑', reading: 'lào lao kē' },
+          { text: '喷喷空', reading: 'pēn pen kōng' },
           { text: '。' },
           { text: '你觉着', reading: 'nǐ juézhe' },
           { text: '粉色的', reading: 'fěnsè de' },
@@ -627,15 +630,15 @@ export const ZH_HEN_PACK: LanguagePack = {
           { text: '？' },
         ],
         meaning:
-          "Oh wow, the peonies are blooming so vibrantly this year — huge and fragrant! Let's sit here, take a breather, and chat. Do you think the pink ones or the deep red ones look prettier?",
+          "Oh wow, the peonies are blooming so vibrantly this year — huge and fragrant! Let's sit here, take a breather, and shoot the breeze. Do you think the pink ones or the deep red ones look prettier?",
         keyPhrases: [
           {
-            text: '歇会儿唠唠嗑',
+            text: '歇会儿喷喷空',
             segments: [
               { text: '歇会儿', reading: 'xiē huìr' },
-              { text: '唠唠嗑', reading: 'lào lao kē' },
+              { text: '喷喷空', reading: 'pēn pen kōng' },
             ],
-            meaning: 'take a breather and have a cozy chat',
+            meaning: 'take a breather and shoot the breeze',
           },
           {
             text: '真带劲',
@@ -670,20 +673,20 @@ export const ZH_HEN_PACK: LanguagePack = {
           segments: [
             { text: '你平时', reading: 'nǐ píngshí' },
             { text: '爱', reading: 'ài' },
-            { text: '弄啥嘞', reading: 'nòng shá lei' },
+            { text: '弄啥嘞', reading: 'nèng shá lei' },
             { text: '？' },
           ],
           meaning: 'What do you usually like doing?',
         },
         {
-          text: '跟朋友唠嗑真开心！',
+          text: '跟朋友喷空真开心！',
           segments: [
             { text: '跟朋友', reading: 'gēn péngyou' },
-            { text: '唠嗑', reading: 'lào kē' },
+            { text: '喷空', reading: 'pēn kōng' },
             { text: '真开心', reading: 'zhēn kāixīn' },
             { text: '！' },
           ],
-          meaning: 'Chatting with friends is so much fun!',
+          meaning: 'Shooting the breeze with friends is so much fun!',
         },
       ],
     },
@@ -786,11 +789,11 @@ export const ZH_HEN_PACK: LanguagePack = {
     {
       id: 'curated_zh_hen_1',
       language: 'zh-HEN',
-      text: '你今儿弄啥嘞？忙不忙？',
+      text: '你今个弄啥嘞？忙不忙？',
       segments: [
         { text: '你', reading: 'nǐ' },
-        { text: '今儿', reading: 'jīnr' },
-        { text: '弄啥嘞', reading: 'nòng shá lei' },
+        { text: '今个', reading: 'jīnge' },
+        { text: '弄啥嘞', reading: 'nèng shá lei' },
         { text: '？' },
         { text: '忙不忙', reading: 'máng bu máng' },
         { text: '？' },
@@ -878,11 +881,11 @@ export const ZH_HEN_PACK: LanguagePack = {
       vibe: 'Enthusiastic',
     },
     {
-      text: '小磊你今儿过得咋样？',
+      text: '小磊你今个过得咋样？',
       segments: [
         { text: '小磊', reading: 'Xiǎolěi' },
         { text: '你', reading: 'nǐ' },
-        { text: '今儿', reading: 'jīnr' },
+        { text: '今个', reading: 'jīnge' },
         { text: '过得', reading: 'guòde' },
         { text: '咋样', reading: 'zǎ yàng' },
         { text: '？' },
@@ -903,19 +906,19 @@ export const ZH_HEN_PACK: LanguagePack = {
       vibe: 'Curious',
     },
     {
-      text: '俺今儿挺清闲的，正想找人唠嗑呢。',
+      text: '俺今个挺清闲的，正想找人喷空呢。',
       segments: [
         { text: '俺', reading: 'ǎn' },
-        { text: '今儿', reading: 'jīnr' },
+        { text: '今个', reading: 'jīnge' },
         { text: '挺清闲的', reading: 'tǐng qīngxián de' },
         { text: '，' },
         { text: '正想', reading: 'zhèng xiǎng' },
         { text: '找人', reading: 'zhǎo rén' },
-        { text: '唠嗑', reading: 'lào kē' },
+        { text: '喷空', reading: 'pēn kōng' },
         { text: '呢', reading: 'ne' },
         { text: '。' },
       ],
-      meaning: "I'm pretty free today, just felt like chatting with someone.",
+      meaning: "I'm pretty free today, just felt like shooting the breeze with someone.",
       vibe: 'Share your day',
     },
   ],
@@ -1212,9 +1215,9 @@ export const ZH_HEN_PACK: LanguagePack = {
   ],
   levelCheckPrompts: [
     {
-      id: 'level_zh_hen_1',
-      tier: 'seedling',
-      promptText: '中！俺是小磊。你今儿弄啥嘞？爱喝汤还是爱吃面？',
+      id: 'level_zh_hen_0',
+      tier: 'first_words',
+      promptText: '中！俺是小磊。你爱喝汤不？',
       segments: [
         { text: '中', reading: 'zhōng' },
         { text: '！' },
@@ -1223,8 +1226,27 @@ export const ZH_HEN_PACK: LanguagePack = {
         { text: '小磊', reading: 'Xiǎolěi' },
         { text: '。' },
         { text: '你', reading: 'nǐ' },
-        { text: '今儿', reading: 'jīnr' },
-        { text: '弄啥嘞', reading: 'nòng shá lei' },
+        { text: '爱喝汤', reading: 'ài hē tāng' },
+        { text: '不', reading: 'bu' },
+        { text: '？' },
+      ],
+      meaning: "Hey! I'm Xiao Lei. Do you like soup?",
+      cue: 'Just say 中 (zhōng) or a tiny yes/no — even a single word is great!',
+    },
+    {
+      id: 'level_zh_hen_1',
+      tier: 'seedling',
+      promptText: '中！俺是小磊。你今个弄啥嘞？爱喝汤还是爱吃面？',
+      segments: [
+        { text: '中', reading: 'zhōng' },
+        { text: '！' },
+        { text: '俺', reading: 'ǎn' },
+        { text: '是', reading: 'shì' },
+        { text: '小磊', reading: 'Xiǎolěi' },
+        { text: '。' },
+        { text: '你', reading: 'nǐ' },
+        { text: '今个', reading: 'jīnge' },
+        { text: '弄啥嘞', reading: 'nèng shá lei' },
         { text: '？' },
         { text: '爱喝汤', reading: 'ài hē tāng' },
         { text: '还是', reading: 'háishì' },
@@ -1278,6 +1300,36 @@ export const ZH_HEN_PACK: LanguagePack = {
         'If you came to visit me in Luoyang for a full day — from morning soup to evening Old Town — how would you want to plan it?',
       cue: 'Chat naturally like an old friend describing your ideal Luoyang hangout!',
     },
+    {
+      id: 'level_zh_hen_4',
+      tier: 'local',
+      promptText: '老伙计，咱坐老城街头喷会儿空！你觉着一座城最让人念想的，是巷子里的老味道，还是街坊邻里的人情味儿？',
+      segments: [
+        { text: '老伙计', reading: 'lǎo huǒji' },
+        { text: '，' },
+        { text: '咱', reading: 'zán' },
+        { text: '坐', reading: 'zuò' },
+        { text: '老城街头', reading: 'Lǎochéng jiētóu' },
+        { text: '喷会儿空', reading: 'pēn huìr kōng' },
+        { text: '！' },
+        { text: '你觉着', reading: 'nǐ juézhe' },
+        { text: '一座城', reading: 'yí zuò chéng' },
+        { text: '最让人', reading: 'zuì ràng rén' },
+        { text: '念想的', reading: 'niànxiang de' },
+        { text: '，' },
+        { text: '是', reading: 'shì' },
+        { text: '巷子里的', reading: 'xiàngzi lǐ de' },
+        { text: '老味道', reading: 'lǎo wèidao' },
+        { text: '，' },
+        { text: '还是', reading: 'háishì' },
+        { text: '街坊邻里的', reading: 'jiēfang línlǐ de' },
+        { text: '人情味儿', reading: 'rénqíngwèir' },
+        { text: '？' },
+      ],
+      meaning:
+        'Old pal, let’s sit on an Old Town corner and shoot the breeze! What makes a city stick in your heart most — the longtime alley flavors, or the warmth of the neighbors?',
+      cue: 'Riff freely with Lei in full hometown Henan cadence!',
+    },
   ],
   flashcards: [
     {
@@ -1286,10 +1338,10 @@ export const ZH_HEN_PACK: LanguagePack = {
       frontText: '中',
       frontSegments: [{ text: '中', reading: 'zhōng' }],
       meaning: 'great / okay / sounds good / works for me',
-      exampleText: '咱明儿早起喝汤，中不中？— 中！',
+      exampleText: '咱明个早起喝汤，中不中？— 中！',
       exampleSegments: [
         { text: '咱', reading: 'zán' },
-        { text: '明儿', reading: 'míngr' },
+        { text: '明个', reading: 'míngge' },
         { text: '早起', reading: 'zǎoqǐ' },
         { text: '喝汤', reading: 'hē tāng' },
         { text: '，' },
@@ -1324,19 +1376,19 @@ export const ZH_HEN_PACK: LanguagePack = {
       id: 'card_zh_hen_nongshalei',
       language: 'zh-HEN',
       frontText: '弄啥嘞',
-      frontSegments: [{ text: '弄啥嘞', reading: 'nòng shá lei' }],
+      frontSegments: [{ text: '弄啥嘞', reading: 'nèng shá lei' }],
       meaning: 'what are you up to?',
-      exampleText: '老友，你今儿弄啥嘞？',
+      exampleText: '老友，你今个弄啥嘞？',
       exampleSegments: [
         { text: '老友', reading: 'lǎoyǒu' },
         { text: '，' },
         { text: '你', reading: 'nǐ' },
-        { text: '今儿', reading: 'jīnr' },
-        { text: '弄啥嘞', reading: 'nòng shá lei' },
+        { text: '今个', reading: 'jīnge' },
+        { text: '弄啥嘞', reading: 'nèng shá lei' },
         { text: '？' },
       ],
       exampleMeaning: 'Old friend, what are you up to today?',
-      note: 'The classic, unmistakable warm Henan greeting.',
+      note: 'The classic, unmistakable warm Henan greeting — pronounced nèng shá lei.',
     },
     {
       id: 'card_zh_hen_an',
@@ -1394,22 +1446,125 @@ export const ZH_HEN_PACK: LanguagePack = {
       note: 'Classic Zhongyuan hospitality welcoming friends like family.',
     },
     {
-      id: 'card_zh_hen_laoke',
+      id: 'card_zh_hen_penkong',
       language: 'zh-HEN',
-      frontText: '唠嗑',
-      frontSegments: [{ text: '唠嗑', reading: 'lào kē' }],
+      frontText: '喷空',
+      frontSegments: [{ text: '喷空', reading: 'pēn kōng' }],
       meaning: 'chat leisurely / shoot the breeze',
-      exampleText: '咱泡壶茶歇会儿唠唠嗑吧。',
+      exampleText: '咱泡壶茶歇会儿喷喷空吧。',
       exampleSegments: [
         { text: '咱', reading: 'zán' },
         { text: '泡壶茶', reading: 'pào hú chá' },
         { text: '歇会儿', reading: 'xiē huìr' },
-        { text: '唠唠嗑', reading: 'lào lao kē' },
+        { text: '喷喷空', reading: 'pēn pen kōng' },
         { text: '吧', reading: 'ba' },
         { text: '。' },
       ],
-      exampleMeaning: "Let's brew a pot of tea, take a breather, and have a chat.",
-      note: 'Doubling it to 唠唠嗑 makes it feel even cozier and unhurried.',
+      exampleMeaning: "Let's brew a pot of tea, take a breather, and shoot the breeze.",
+      note: 'Authentic Henan favorite for relaxed chatting — double it to 喷喷空 for extra warmth!',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_zh_hen_1',
+      focusLabel: 'Luoyang Tone 1 (Low-Rising 24)',
+      contrastPair: 'Mandarin high-flat [55] → Luoyang low-rising [24]',
+      targetPhrase: '真中，喝汤！',
+      segments: [
+        { text: '真中', reading: 'zhēn zhōng' },
+        { text: '，' },
+        { text: '喝汤', reading: 'hē tāng' },
+        { text: '！' },
+      ],
+      phoneticCue: 'zhēn [24] · zhōng [24] · hē [24] · tāng [24]',
+      mouthFeelCue:
+        'In Luoyang, Tone 1 words start low and rise smoothly upward [24] — like Mandarin Tone 2. Keep your jaw loose and let 真, 中, 喝, and 汤 lift warmly from below instead of sitting high and flat.',
+      meaning: 'Truly awesome — let’s drink soup!',
+    },
+    {
+      id: 'accent_zh_hen_2',
+      focusLabel: 'Luoyang Tone 2 (Falling 42/31)',
+      contrastPair: 'Mandarin rising [35] → Luoyang falling [42/31]',
+      targetPhrase: '咱喝啥胡辣汤？',
+      segments: [
+        { text: '咱', reading: 'zán' },
+        { text: '喝', reading: 'hē' },
+        { text: '啥', reading: 'shá' },
+        { text: '胡辣汤', reading: 'húlàtāng' },
+        { text: '？' },
+      ],
+      phoneticCue: 'zán [42] · shá [42] · hú [42]',
+      mouthFeelCue:
+        'Flip your Standard Mandarin instinct: Tone 2 words like 咱, 啥, and 胡 drop smoothly downward [42/31] in Luoyang. Start mid-high and glide cleanly down before lifting on Tone 1 喝 and 汤.',
+      meaning: 'What spicy pepper soup are we having?',
+    },
+    {
+      id: 'accent_zh_hen_3',
+      focusLabel: 'Luoyang Tone 3 (High-Level 55/53)',
+      contrastPair: 'Mandarin low-dip [214] → Luoyang high-level [55/53]',
+      targetPhrase: '俺好美，来一碗！',
+      segments: [
+        { text: '俺', reading: 'ǎn' },
+        { text: '好美', reading: 'hǎo měi' },
+        { text: '，' },
+        { text: '来', reading: 'lái' },
+        { text: '一碗', reading: 'yì wǎn' },
+        { text: '！' },
+      ],
+      phoneticCue: 'ǎn [55] · hǎo [53] · měi [53] · wǎn [53]',
+      mouthFeelCue:
+        'Instead of dipping low in your throat, Luoyang Tone 3 perches bright and high [55/53]. Hold a light, elevated pitch on 俺, 好, 美, and 碗 to unlock that unmistakable Henan lilt.',
+      meaning: 'I feel blissful — bring me a bowl!',
+    },
+    {
+      id: 'accent_zh_hen_4',
+      focusLabel: 'Luoyang Tone 4 (Low-Dip 412/312)',
+      contrastPair: 'Mandarin sharp drop [51] → Luoyang low-dip [412/312]',
+      targetPhrase: '喝着真得劲，别见外！',
+      segments: [
+        { text: '喝着', reading: 'hēzhe' },
+        { text: '真得劲', reading: 'zhēn déjìn' },
+        { text: '，' },
+        { text: '别见外', reading: 'bié jiànwài' },
+        { text: '！' },
+      ],
+      phoneticCue: 'jìn [312] · jiàn [312] · wài [312]',
+      mouthFeelCue:
+        'Soften that sharp Mandarin Tone 4 drop! On 劲, 见, and 外, let your voice sink low and scoop gently upward [412/312] with a relaxed jaw — warm and unhurried rather than clipped.',
+      meaning: 'Drinking this really hits the spot — make yourself at home!',
+    },
+    {
+      id: 'accent_zh_hen_5',
+      focusLabel: 'Classic Greeting · 弄啥嘞',
+      contrastPair: 'Mandarin nòng → Henan nèng [312] + falling shá [42]',
+      targetPhrase: '你今个弄啥嘞？',
+      segments: [
+        { text: '你', reading: 'nǐ' },
+        { text: '今个', reading: 'jīnge' },
+        { text: '弄啥嘞', reading: 'nèng shá lei' },
+        { text: '？' },
+      ],
+      phoneticCue: 'nǐ [53] · jīn [24]-ge · nèng [312] shá [42] lei',
+      mouthFeelCue:
+        'Say 弄 with an open "e" (nèng, dipping low [312]), let 啥 drop smoothly downward [42/31], and take all weight off 嘞 so the whole Luoyang greeting rolls out as one breezy cluster.',
+      meaning: 'What are you up to today?',
+    },
+    {
+      id: 'accent_zh_hen_6',
+      focusLabel: 'Hometown Rhythm · 喷空 & 可美',
+      contrastPair: 'Low-rising Tone 1 (喷空) + High-level Tone 3 (可美)',
+      targetPhrase: '坐这儿喷空，可美了！',
+      segments: [
+        { text: '坐这儿', reading: 'zuò zhèr' },
+        { text: '喷空', reading: 'pēn kōng' },
+        { text: '，' },
+        { text: '可美了', reading: 'kě měi le' },
+        { text: '！' },
+      ],
+      phoneticCue: 'pēn [24] · kōng [24] · kě [55] · měi [53] le',
+      mouthFeelCue:
+        'Scoop both Tone 1 syllables of 喷空 gently up from low [24], then hop bright and high on 可美 [55/53] with an easy smile before letting 了 fade out lightly.',
+      meaning: 'Sitting here shooting the breeze feels pure bliss!',
     },
   ],
   offlineEchoDemoCoach: zhHenOfflineEchoDemoCoach,

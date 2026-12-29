@@ -1,6 +1,62 @@
 import { buildCameraResultWithFlatWords, wordTokenSegments } from '@/languages/helpers';
 import type { LanguagePack, OfflineEchoDemoResult, PenpalProfile } from '@/languages/types';
-import type { EchoPracticeItem } from '@/types/penpal';
+import type { EchoPracticeItem, TextSegment } from '@/types/penpal';
+
+function annotatePhonetics(text: string, cues: Record<string, string>): TextSegment[] {
+  const base = wordTokenSegments(text);
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(cues)) {
+    normalized[key.replace(/’/g, "'").toLowerCase()] = value;
+  }
+  const multiWordEntries = Object.entries(normalized)
+    .filter(([key]) => key.includes(' '))
+    .map(([key, reading]) => ({ words: key.split(/\s+/), reading }))
+    .sort((a, b) => b.words.length - a.words.length);
+
+  const bareWord = (token: string) =>
+    token
+      .replace(/^[^\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+$/gu, '')
+      .replace(/’/g, "'")
+      .toLowerCase();
+
+  const result: TextSegment[] = [];
+  let i = 0;
+  while (i < base.length) {
+    let matchedMulti = false;
+    for (const entry of multiWordEntries) {
+      const span = entry.words.length * 2 - 1;
+      if (i + span <= base.length) {
+        let ok = true;
+        for (let k = 0; k < entry.words.length; k += 1) {
+          if (bareWord(base[i + k * 2].text) !== entry.words[k]) {
+            ok = false;
+            break;
+          }
+          if (k < entry.words.length - 1 && base[i + k * 2 + 1].text !== ' ') {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const combinedText = base
+            .slice(i, i + span)
+            .map((s) => s.text)
+            .join('');
+          result.push({ text: combinedText, reading: entry.reading });
+          i += span;
+          matchedMulti = true;
+          break;
+        }
+      }
+    }
+    if (matchedMulti) continue;
+    const seg = base[i];
+    const reading = normalized[bareWord(seg.text)];
+    result.push(reading ? { ...seg, reading } : seg);
+    i += 1;
+  }
+  return result;
+}
 
 const EN_CAJ_PROFILE: PenpalProfile = {
   id: 'beau',
@@ -24,8 +80,9 @@ const EN_CAJ_PROFILE: PenpalProfile = {
   greeting: {
     role: 'penpal',
     text: 'Mais hey, cher! Me, I’m Beau down here in Lafayette. How’s ya mama ’n them? Come sit on the porch and let’s pass a good time.',
-    segments: wordTokenSegments(
+    segments: annotatePhonetics(
       'Mais hey, cher! Me, I’m Beau down here in Lafayette. How’s ya mama ’n them? Come sit on the porch and let’s pass a good time.',
+      { mais: 'may', cher: 'shah', them: 'dem', time: 'tahm' },
     ),
     meaning:
       "Well hey, friend! I'm Beau down here in Lafayette. How is your family doing? Pull up a chair on the porch and let's have a great time chatting.",
@@ -138,10 +195,20 @@ export const EN_CAJ_PACK: LanguagePack = {
   segmentationRules: `Segmentation rules for Cajun English ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Split Cajun English text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Mais"},{"text":" "},{"text":"yeah"},{"text":", "},{"text":"cher"},{"text":"!"}]) so each word can be tapped to hear.
 - Keep natural contractions and Cajun expressions cleanly intact as readable words (e.g. "how’s", "’n", "I’m", "lagniappe", "boudin").
-- Do not include "reading" for Cajun English.
+- Optional phonetic "reading" hints may appear only on 1–3 signature Cajun words (e.g. "lagniappe" -> "LAN-yap", "boudin" -> "BOO-dan", "cher" -> "shah", "this" -> "dis"); omit "reading" on ordinary words.
 - If the learner speaks standard textbook English or mixes in another language, preserve what they actually said in "heardText" and gently show how a Lafayette friend would phrase it with warm Acadiana cadence in "recast" or "fluency.upgradeSuggestion".`,
   mouthFeelGuidance:
-    'smooth, steady non-gliding vowels (like French "ee", "oo", "ay", "oh" without trailing upward glides), soft unaspirated "p/t/k" (much less breathy puff than General American), rhythmic stopped "th" ("this/that/them" lightly touching behind the upper front teeth), and melodic French-rooted phrase stress',
+    'smooth, steady non-gliding vowels (like French "ee", "oo", "ay", "oh" without trailing upward glides), monophthongal flat "i" ("nice / rice / time" -> "nahs / rahs / tahm"), soft unaspirated "p/t/k" (much less breathy puff than General American, as in "pot / time / bayou"), rhythmic stopped "th" ("this / that / there / them" -> "dis / dat / dere / dem" lightly touching behind the upper front teeth), softened final consonant clusters ("cold / hand / just"), syllable-timed French cadence ("lagniappe" LAN-yap, "boudin" BOO-dan, "cher" shah), and a warm upward Acadiana sentence lift',
+  userAccentGuide:
+    'Acadiana Cajun English carries French music right inside English: release "p / t / k" softly with almost no breath puff ("pot", "time"), let "this / that / there" tap lightly behind your upper teeth ("dis / dat / dere"), keep "i" vowels flat and steady ("nice" → nahs, "time" → tahm), give French-root staples steady syllable timing ("lagniappe" → LAN-yap, "boudin" → BOO-dan, "cher" → shah), and finish phrases with a warm upward porch lift.',
+  dialectStarterMarkers: [
+    'cher',
+    'mais yeah',
+    'lagniappe',
+    'allons',
+    'make groceries',
+    'pass a good time',
+  ],
   fluencyVibeGuidance:
     'As Beau in Lafayette, warmly celebrate clear standard English (tier 2) and show how weaving in cozy Acadiana cadence and Cajun-French heritage phrases upgrades it into effortless bayou storytelling (e.g., "We went grocery shopping and had fun" -> "We went make groceries, cher, and passed a real good time"). Never judge or mock.',
   expressionNoteGuidance:
@@ -207,15 +274,17 @@ export const EN_CAJ_PACK: LanguagePack = {
         inputMode: 'voice',
         durationMs: 4100,
         text: 'Hey Beau! We went grocery shopping this morning, and this cool rain gave me a craving for hot boudin — we had a great time.',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Hey Beau! We went grocery shopping this morning, and this cool rain gave me a craving for hot boudin — we had a great time.',
+          { this: 'dis', boudin: 'BOO-dan', time: 'tahm' },
         ),
         meaning:
           'Hi Beau! We went grocery shopping this morning, and the chilly rain made me crave hot boudin — we had a really fun time.',
         recast: {
           text: 'Hey Beau! We went make groceries this morning, and this gumbo weather gave me a real envie for hot boudin — we passed a good time, cher!',
-          segments: wordTokenSegments(
+          segments: annotatePhonetics(
             'Hey Beau! We went make groceries this morning, and this gumbo weather gave me a real envie for hot boudin — we passed a good time, cher!',
+            { this: 'dis', envie: 'ahn-VEE', boudin: 'BOO-dan', time: 'tahm', cher: 'shah' },
           ),
           meaning:
             'Hey Beau! We went grocery shopping this morning, and this cool rainy weather gave me a strong craving for hot boudin — we had a wonderful time, friend!',
@@ -251,8 +320,9 @@ export const EN_CAJ_PACK: LanguagePack = {
           vibeLabel: 'Warm & clear — ready for Acadiana rhythm!',
           upgradeSuggestion: {
             text: 'We went make groceries, cher, and passed a real good time in this gumbo weather!',
-            segments: wordTokenSegments(
+            segments: annotatePhonetics(
               'We went make groceries, cher, and passed a real good time in this gumbo weather!',
+              { cher: 'shah', time: 'tahm', this: 'dis' },
             ),
             meaning:
               'We went grocery shopping, friend, and had a wonderful time in this cool rainy weather!',
@@ -266,8 +336,16 @@ export const EN_CAJ_PACK: LanguagePack = {
         createdAt: t3,
         mood: 'surprised',
         text: 'Mais yeah, cher! When that cool rain rolls in, that’s real gumbo weather for true. Did the shop in Scott throw in a little cracklin for lagniappe, or you still got an envie for a hot link?',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Mais yeah, cher! When that cool rain rolls in, that’s real gumbo weather for true. Did the shop in Scott throw in a little cracklin for lagniappe, or you still got an envie for a hot link?',
+          {
+            mais: 'may',
+            cher: 'shah',
+            that: 'dat',
+            "that's": 'dat’s',
+            lagniappe: 'LAN-yap',
+            envie: 'ahn-VEE',
+          },
         ),
         meaning:
           'Oh you bet, friend! When that cool rain rolls in, it is genuinely gumbo weather. Did the shop in Scott toss in some extra cracklin as a bonus, or are you still craving a hot link of boudin?',
@@ -550,7 +628,11 @@ export const EN_CAJ_PACK: LanguagePack = {
       id: 'curated_en_caj_1',
       language: 'en-CAJ',
       text: 'Mais yeah, cher! How’s ya mama ’n them?',
-      segments: wordTokenSegments('Mais yeah, cher! How’s ya mama ’n them?'),
+      segments: annotatePhonetics('Mais yeah, cher! How’s ya mama ’n them?', {
+        mais: 'may',
+        cher: 'shah',
+        them: 'dem',
+      }),
       meaning: 'Well yes, friend! How are your mom and family doing?',
       contextHint: 'The warmest Acadiana greeting when bumping into a neighbor in Lafayette.',
       source: 'curated',
@@ -559,7 +641,10 @@ export const EN_CAJ_PACK: LanguagePack = {
       id: 'curated_en_caj_2',
       language: 'en-CAJ',
       text: 'We went make groceries and got an envie for hot boudin.',
-      segments: wordTokenSegments('We went make groceries and got an envie for hot boudin.'),
+      segments: annotatePhonetics('We went make groceries and got an envie for hot boudin.', {
+        envie: 'ahn-VEE',
+        boudin: 'BOO-dan',
+      }),
       meaning: 'We went grocery shopping and got a strong craving for hot boudin sausage.',
       contextHint: 'Classic Cajun-French phrasing blended smoothly into everyday speech.',
       source: 'curated',
@@ -568,7 +653,10 @@ export const EN_CAJ_PACK: LanguagePack = {
       id: 'curated_en_caj_3',
       language: 'en-CAJ',
       text: 'Come sit on the porch, cher, and pass a good time!',
-      segments: wordTokenSegments('Come sit on the porch, cher, and pass a good time!'),
+      segments: annotatePhonetics('Come sit on the porch, cher, and pass a good time!', {
+        cher: 'shah',
+        time: 'tahm',
+      }),
       meaning: 'Come relax on the porch, friend, and have a wonderful time!',
       contextHint: 'Great for practicing soft unaspirated "p" sounds and steady vowels.',
       source: 'curated',
@@ -576,17 +664,24 @@ export const EN_CAJ_PACK: LanguagePack = {
     {
       id: 'curated_en_caj_4',
       language: 'en-CAJ',
-      text: 'This cool rain right here, that’s real gumbo weather for true.',
-      segments: wordTokenSegments('This cool rain right here, that’s real gumbo weather for true.'),
-      meaning: 'This cool rain right here is genuinely perfect weather for making gumbo.',
-      contextHint: 'Feel the light stopped "th" behind the upper teeth and musical cadence.',
+      text: 'This cool rain right there, that’s real gumbo weather for true.',
+      segments: annotatePhonetics(
+        'This cool rain right there, that’s real gumbo weather for true.',
+        { this: 'dis', there: 'dere', "that's": 'dat’s' },
+      ),
+      meaning: 'This cool rain right there is genuinely perfect weather for making gumbo.',
+      contextHint: 'Feel the light stopped "th" ("dis / dere / dat’s") behind the upper teeth.',
       source: 'curated',
     },
     {
       id: 'curated_en_caj_5',
       language: 'en-CAJ',
       text: 'Allons save the dishes, then laissez les bons temps rouler!',
-      segments: wordTokenSegments('Allons save the dishes, then laissez les bons temps rouler!'),
+      segments: annotatePhonetics('Allons save the dishes, then laissez les bons temps rouler!', {
+        allons: 'ah-LOAN',
+        laissez: 'LAY-say',
+        rouler: 'roo-LAY',
+      }),
       meaning: "Let's put away the dishes, and then let the good times roll!",
       contextHint: 'Joyful blend of Cajun English phrasing and classic Louisiana French.',
       source: 'curated',
@@ -653,21 +748,21 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Hot',
                 meaning: 'piping hot straight from the steamer',
                 note: 'Locals in Scott eat boudin links hot right out of the butcher paper before leaving the parking lot.',
-                box: { ymin: 175, xmin: 105, ymax: 280, xmax: 275 },
+                box: { ymin: 180, xmin: 169, ymax: 275, xmax: 303 },
               },
               {
                 id: 'caj_shop_w2',
                 text: 'Boudin',
                 meaning: 'seasoned Cajun pork, rice, and green-onion sausage',
                 note: 'Pronounced "BOO-dan" — Scott is proudly nicknamed the Boudin Capital of the World!',
-                box: { ymin: 175, xmin: 295, ymax: 280, xmax: 635 },
+                box: { ymin: 180, xmin: 326, ymax: 275, xmax: 589 },
               },
               {
                 id: 'caj_shop_w3',
                 text: 'Fresh',
                 meaning: 'made fresh in-house every morning',
                 note: 'Every Acadiana shop guards its own secret spice and green-onion balance.',
-                box: { ymin: 175, xmin: 655, ymax: 280, xmax: 895 },
+                box: { ymin: 180, xmin: 611, ymax: 275, xmax: 831 },
               },
             ],
           },
@@ -683,14 +778,14 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Crispy',
                 meaning: 'crunchy right out of the kettle',
                 note: 'Best enjoyed warm in a brown paper bag dusted with Cajun seasoning.',
-                box: { ymin: 360, xmin: 95, ymax: 465, xmax: 355 },
+                box: { ymin: 365, xmin: 172, ymax: 460, xmax: 359 },
               },
               {
                 id: 'caj_shop_w5',
                 text: 'Cracklin',
                 meaning: 'Acadiana slow-fried seasoned pork belly bites (gratons)',
                 note: 'Called "gratons" in Cajun French — always paired with a hot link of boudin.',
-                box: { ymin: 360, xmin: 550, ymax: 465, xmax: 905 },
+                box: { ymin: 365, xmin: 579, ymax: 460, xmax: 828 },
               },
             ],
           },
@@ -706,14 +801,14 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Lagniappe',
                 meaning: 'a little something extra on the house',
                 note: 'Pronounced "LAN-yap" — classic Louisiana hospitality where the baker or butcher slips in a bonus bite.',
-                box: { ymin: 545, xmin: 295, ymax: 650, xmax: 690 },
+                box: { ymin: 550, xmin: 345, ymax: 645, xmax: 624 },
               },
               {
                 id: 'caj_shop_w7',
                 text: 'Inside',
                 meaning: 'tucked right inside your paper sack',
                 note: 'A cheerful surprise waiting at the bottom of your bag.',
-                box: { ymin: 545, xmin: 705, ymax: 650, xmax: 900 },
+                box: { ymin: 550, xmin: 641, ymax: 645, xmax: 828 },
               },
             ],
           },
@@ -729,14 +824,14 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Allons',
                 meaning: "let's go! / come on!",
                 note: 'From French "allons" (pronounced "ah-LOAN") — upbeat way to rally friends to the table.',
-                box: { ymin: 730, xmin: 135, ymax: 835, xmax: 435 },
+                box: { ymin: 735, xmin: 191, ymax: 830, xmax: 432 },
               },
               {
                 id: 'caj_shop_w9',
                 text: 'Cher',
                 meaning: 'dear / friend / buddy',
                 note: 'From French "cher/chère" — an affectionate term used warmly for everyone across Acadiana.',
-                box: { ymin: 730, xmin: 625, ymax: 835, xmax: 865 },
+                box: { ymin: 735, xmin: 622, ymax: 830, xmax: 785 },
               },
             ],
           },
@@ -777,21 +872,21 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Dark-Roux',
                 meaning: 'flour and oil browned slow to chocolate color',
                 note: 'Pronounced "roo" — the nutty, smoky heart of every real Acadiana gumbo pot.',
-                box: { ymin: 175, xmin: 95, ymax: 280, xmax: 430 },
+                box: { ymin: 180, xmin: 160, ymax: 275, xmax: 432 },
               },
               {
                 id: 'caj_porch_w2',
                 text: 'Gumbo',
                 meaning: 'hearty Louisiana stew over warm rice',
                 note: 'In Lafayette, cool rain instantly brings out the big gumbo pot — "gumbo weather"!',
-                box: { ymin: 175, xmin: 450, ymax: 280, xmax: 690 },
+                box: { ymin: 180, xmin: 448, ymax: 275, xmax: 606 },
               },
               {
                 id: 'caj_porch_w3',
                 text: 'Tonight',
                 meaning: 'this evening',
                 note: 'Evening porch gatherings start right around sundown.',
-                box: { ymin: 175, xmin: 705, ymax: 280, xmax: 905 },
+                box: { ymin: 180, xmin: 622, ymax: 275, xmax: 840 },
               },
             ],
           },
@@ -807,14 +902,14 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Zydeco',
                 meaning: 'joyful Southwest Louisiana accordion & rubboard music',
                 note: 'Born in Creole and Cajun communities around Lafayette — impossible not to tap your boots!',
-                box: { ymin: 360, xmin: 235, ymax: 465, xmax: 515 },
+                box: { ymin: 365, xmin: 313, ymax: 460, xmax: 511 },
               },
               {
                 id: 'caj_porch_w5',
                 text: 'Fais Do-Do',
                 meaning: 'all-ages neighborhood dance party',
                 note: 'Pronounced "fay doh-doh" — originally named after mothers humming babies to sleep in the side room while folks danced.',
-                box: { ymin: 360, xmin: 535, ymax: 465, xmax: 905 },
+                box: { ymin: 365, xmin: 528, ymax: 460, xmax: 838 },
               },
             ],
           },
@@ -830,7 +925,7 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Pass a Good Time',
                 meaning: 'have a wonderful time',
                 note: 'Direct warm translation of Cajun French "passer un bon temps" — heard at every crawfish boil and dance.',
-                box: { ymin: 545, xmin: 285, ymax: 650, xmax: 900 },
+                box: { ymin: 550, xmin: 324, ymax: 645, xmax: 836 },
               },
             ],
           },
@@ -846,21 +941,21 @@ export const EN_CAJ_PACK: LanguagePack = {
                 text: 'Laissez',
                 meaning: 'let / allow',
                 note: 'Pronounced "LAY-say" — kicks off Louisiana’s most joyful toast.',
-                box: { ymin: 730, xmin: 85, ymax: 835, xmax: 325 },
+                box: { ymin: 735, xmin: 155, ymax: 830, xmax: 336 },
               },
               {
                 id: 'caj_porch_w8',
                 text: 'bons temps',
                 meaning: 'good times',
                 note: 'Echoes the same French roots behind "pass a good time".',
-                box: { ymin: 730, xmin: 440, ymax: 835, xmax: 720 },
+                box: { ymin: 735, xmin: 439, ymax: 830, xmax: 680 },
               },
               {
                 id: 'caj_porch_w9',
                 text: 'rouler',
                 meaning: 'roll',
                 note: 'Pronounced "roo-LAY" — smooth, steady French vowel ending!',
-                box: { ymin: 730, xmin: 735, ymax: 835, xmax: 915 },
+                box: { ymin: 735, xmin: 693, ymax: 830, xmax: 845 },
               },
             ],
           },
@@ -869,6 +964,18 @@ export const EN_CAJ_PACK: LanguagePack = {
     },
   ],
   levelCheckPrompts: [
+    {
+      id: 'level_en_caj_0',
+      tier: 'first_words',
+      promptText:
+        'Mais hey, cher! That hot boudin right there smells good — try saying hello or trying "that hot boudin, cher"!',
+      segments: wordTokenSegments(
+        'Mais hey, cher! That hot boudin right there smells good — try saying hello or trying "that hot boudin, cher"!',
+      ),
+      meaning:
+        'Well hey, friend! That hot boudin right there smells delicious — say hello or repeat a short piece back to Beau.',
+      cue: 'Just one easy phrase — feel the soft "th" in that/there (dat/dere) and warm "cher" (shah).',
+    },
     {
       id: 'level_en_caj_1',
       tier: 'seedling',
@@ -885,13 +992,13 @@ export const EN_CAJ_PACK: LanguagePack = {
       id: 'level_en_caj_2',
       tier: 'growing',
       promptText:
-        'What you did last weekend, cher? You went make groceries, cooked a big pot, or passed a good time with friends?',
+        'What you did last weekend, cher? You went make groceries, cooked a nice pot of rice and gumbo, or passed a good time with friends?',
       segments: wordTokenSegments(
-        'What you did last weekend, cher? You went make groceries, cooked a big pot, or passed a good time with friends?',
+        'What you did last weekend, cher? You went make groceries, cooked a nice pot of rice and gumbo, or passed a good time with friends?',
       ),
       meaning:
-        'What did you do last weekend, friend? Did you go grocery shopping, cook a big meal, or have fun with friends?',
-      cue: 'Tell Beau 1–2 relaxed sentences about your weekend — try slipping in "cher" or "pass a good time" if it feels fun.',
+        'What did you do last weekend, friend? Did you go grocery shopping, cook a nice pot of rice and gumbo, or have fun with friends?',
+      cue: 'Tell Beau 1–2 relaxed sentences — try steady flat "i" in nice/rice/time and soft unaspirated "p/t".',
     },
     {
       id: 'level_en_caj_3',
@@ -904,6 +1011,108 @@ export const EN_CAJ_PACK: LanguagePack = {
       meaning:
         'Suppose we had a completely open, cool rainy Saturday in Lafayette — how would you spend it from morning boudin to evening porch music?',
       cue: 'Tell a cozy story with smooth Acadiana rhythm, weaving in your favorite Cajun expressions naturally.',
+    },
+    {
+      id: 'level_en_caj_4',
+      tier: 'local',
+      promptText:
+        'Me, I love when the butcher in Scott slips a little lagniappe right there in the bag! Tell me about a spot back home that treats everybody like family, for true.',
+      segments: wordTokenSegments(
+        'Me, I love when the butcher in Scott slips a little lagniappe right there in the bag! Tell me about a spot back home that treats everybody like family, for true.',
+      ),
+      meaning:
+        'Personally, I love when the butcher in Scott adds a little free extra in the bag! Tell me about a neighborhood spot back home that treats everyone like family.',
+      cue: 'Lean into full Acadiana porch cadence — stopped "this/that/there", syllable-timed French words, and a warm upward lift.',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_en_caj_unaspirated_ptk',
+      focusLabel: 'Soft unaspirated "p / t / k"',
+      contrastPair: 'pot · time · bayou',
+      targetPhrase: 'Put that big pot on the stove — it’s time for bayou gumbo.',
+      segments: annotatePhonetics('Put that big pot on the stove — it’s time for bayou gumbo.', {
+        that: 'dat',
+        time: 'tahm',
+        bayou: 'BAH-yoo',
+      }),
+      phoneticCue: 'soft p/t (minimal air puff) · tahm · BAH-yoo',
+      mouthFeelCue:
+        'Hold a hand near your lips and release "p", "t", and "k" smoothly right into the vowel with almost zero puff of breath — just like French consonants.',
+      meaning: 'Unaspirated stops give Cajun English its calm, silky Louisiana-French smoothness.',
+    },
+    {
+      id: 'accent_en_caj_stopped_th',
+      focusLabel: 'Stopped "th" rhythm',
+      contrastPair: 'this / that / there → dis / dat / dere',
+      targetPhrase: 'This cool rain right there, that’s real gumbo weather.',
+      segments: annotatePhonetics('This cool rain right there, that’s real gumbo weather.', {
+        this: 'dis',
+        there: 'dere',
+        "that's": 'dat’s',
+      }),
+      phoneticCue: 'dis · dere · dat’s',
+      mouthFeelCue:
+        'Tap your tongue tip lightly right behind your upper front teeth for a gentle "d" instead of pushing breathy friction between your teeth.',
+      meaning: 'Lightly stopping voiced "th" is one of the most recognizable signatures of traditional Acadiana cadence.',
+    },
+    {
+      id: 'accent_en_caj_french_cadence',
+      focusLabel: 'Syllable-timed French cadence',
+      contrastPair: 'lagniappe · boudin · cher',
+      targetPhrase: 'They slipped hot boudin in the bag for lagniappe, cher!',
+      segments: annotatePhonetics('They slipped hot boudin in the bag for lagniappe, cher!', {
+        boudin: 'BOO-dan',
+        lagniappe: 'LAN-yap',
+        cher: 'shah',
+      }),
+      phoneticCue: 'BOO-dan · LAN-yap · shah',
+      mouthFeelCue:
+        'Give each syllable smooth, even musical timing — let "BOO-dan" hum gently through the nose and let "cher" settle open and warm like "shah".',
+      meaning: 'French-heritage words carry steady, melodic syllable timing right into everyday Lafayette speech.',
+    },
+    {
+      id: 'accent_en_caj_flat_i',
+      focusLabel: 'Monophthongal flat "i"',
+      contrastPair: 'nice · rice · time → nahs · rahs · tahm',
+      targetPhrase: 'Nice warm rice and gumbo — we passed a real good time.',
+      segments: annotatePhonetics('Nice warm rice and gumbo — we passed a real good time.', {
+        nice: 'nahs',
+        rice: 'rahs',
+        time: 'tahm',
+      }),
+      phoneticCue: 'nahs · rahs · tahm',
+      mouthFeelCue:
+        'Keep your jaw relaxed and open on a steady low "ah", resisting the urge to pull your tongue up toward "-ee" before the consonant.',
+      meaning: 'Flattening the "i" diphthong gives Acadiana English its warm, unhurried bayou glide.',
+    },
+    {
+      id: 'accent_en_caj_final_clusters',
+      focusLabel: 'Softened final clusters',
+      contrastPair: 'cold / hand / just → col’ / han’ / jus’',
+      targetPhrase: 'Grab a cold drink and lend a hand just for a minute.',
+      segments: annotatePhonetics('Grab a cold drink and lend a hand just for a minute.', {
+        cold: 'col’',
+        hand: 'han’',
+        just: 'jus’',
+      }),
+      phoneticCue: 'col’ drink · han’ · jus’',
+      mouthFeelCue:
+        'Ease off the very last stop when two consonants cluster before another consonant, keeping your sentence flowing smoothly on one easy breath.',
+      meaning: 'Softening heavy consonant clusters keeps Cajun storytelling light and rhythmic.',
+    },
+    {
+      id: 'accent_en_caj_upward_lift',
+      focusLabel: 'Warm upward Acadiana lift',
+      contrastPair: 'porch storytelling rise',
+      targetPhrase: 'Me, I’m sitting on the porch — come pass a good time!',
+      segments: annotatePhonetics('Me, I’m sitting on the porch — come pass a good time!', {
+        time: 'tahm',
+      }),
+      phoneticCue: 'Me, I’m… ↗ · good tahm ↗',
+      mouthFeelCue:
+        'Give the emphatic opener "Me, I…" a cheerful French-style lift, then let the final words float warmly upward like waving a neighbor up the porch steps.',
+      meaning: 'Cajun English often ends friendly statements with a welcoming melodic lift rather than a heavy flat drop.',
     },
   ],
   flashcards: [

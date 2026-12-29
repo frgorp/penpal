@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import {
   PENPALS,
   supportsRubyReadings,
 } from '@/constants/penpals';
+import { buildPracticeDeck } from '@/constants/practiceData';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
@@ -46,6 +47,7 @@ export default function PracticeScreen() {
     settings,
     activeLanguage,
     phrases,
+    learnerMemory,
     setActiveLanguage,
     updateSettings,
     focusedPracticePhraseId,
@@ -58,8 +60,27 @@ export default function PracticeScreen() {
 
   const penpal = PENPALS[activeLanguage];
   const accent = getPenpalAccent(activeLanguage, isDark);
+  const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
   const supportsRuby = supportsRubyReadings(activeLanguage);
   const rubyLabel = getRubyLabel(activeLanguage);
+  const activeLevel = settings.levels[activeLanguage] ?? 'seedling';
+  const weakSoundHints = useMemo(
+    () => learnerMemory[activeLanguage]?.weakSoundHints ?? [],
+    [activeLanguage, learnerMemory],
+  );
+  const adaptivePracticeDeck = useMemo(
+    () =>
+      buildPracticeDeck(activeLanguage, phrases, {
+        level: activeLevel,
+        weakSoundHints,
+      }),
+    [activeLanguage, activeLevel, phrases, weakSoundHints],
+  );
+  const adaptiveDeckKey = useMemo(
+    () => `${activeLanguage}|${activeLevel}|${weakSoundHints.join('|')}`,
+    [activeLanguage, activeLevel, weakSoundHints],
+  );
+  const primaryFocusHint = weakSoundHints[0];
 
   // Route handoff from Journal phrasebook -> focus that saved phrase in Echo studio.
   useEffect(() => {
@@ -163,12 +184,59 @@ export default function PracticeScreen() {
           ) : null}
         </View>
 
-        {/* Sub-header with Practice title */}
+        {/* Sub-header with Practice title & comfort level pill */}
         <View style={styles.subHeader}>
           <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
             {ui.tabs.practice} · {penpal.name}
           </Text>
+          <Pressable
+            onPress={() => {
+              void stopAllAudioPlayback();
+              setLevelCheckOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={ui.dropdown.checkMyLevel}
+            style={({ pressed }) => [
+              styles.levelChip,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}>
+            <Ionicons name="sparkles-outline" size={11} color={accent} />
+            <Text style={[styles.levelChipText, { color: colors.textSecondary }]} numberOfLines={1}>
+              {ui.levels[activeLevel]}
+            </Text>
+          </Pressable>
         </View>
+
+        {/* Subtle Focus Chip when recent Talk accent feedback is active */}
+        {primaryFocusHint ? (
+          <View style={styles.focusChipWrap}>
+            <View
+              style={[
+                styles.focusChip,
+                {
+                  backgroundColor: softAccentBg,
+                  borderColor: `${accent}35`,
+                },
+              ]}>
+              <Ionicons name="ear-outline" size={13} color={accent} />
+              <Text style={[styles.focusChipLabel, { color: accent }]} numberOfLines={1}>
+                Focusing on:
+              </Text>
+              <Text style={[styles.focusChipText, { color: colors.text }]} numberOfLines={1}>
+                {primaryFocusHint}
+              </Text>
+              {weakSoundHints.length > 1 ? (
+                <Text style={[styles.focusChipMore, { color: colors.textMuted }]}>
+                  +{weakSoundHints.length - 1}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
 
         {/* 5-Pill Mode Switcher: Echo · Cards · Moments · Recall · Listen (390px-safe stacked layout) */}
         <View style={styles.modeBarWrap}>
@@ -226,15 +294,24 @@ export default function PracticeScreen() {
                 initialPhraseId={targetEchoPhraseId}
                 onConsumedInitialPhrase={handleConsumedInitialPhrase}
                 nativeLanguage={settings.nativeLanguage}
+                practiceDeck={adaptivePracticeDeck}
+                adaptiveKey={adaptiveDeckKey}
               />
             ) : mode === 'cards' ? (
               <FlashcardsStudio />
             ) : mode === 'moments' ? (
               <MomentsGrid />
             ) : mode === 'recall' ? (
-              <RecallDeck nativeLanguage={settings.nativeLanguage} />
+              <RecallDeck
+                nativeLanguage={settings.nativeLanguage}
+                practiceDeck={adaptivePracticeDeck}
+                adaptiveKey={adaptiveDeckKey}
+              />
             ) : (
-              <ListenCatchCard />
+              <ListenCatchCard
+                practiceDeck={adaptivePracticeDeck}
+                adaptiveKey={adaptiveDeckKey}
+              />
             )}
           </AnimatedSection>
         </ScrollView>
@@ -300,9 +377,54 @@ const styles = StyleSheet.create({
   },
   subTitle: {
     flex: 1,
+    minWidth: 0,
     fontSize: 16,
     fontWeight: '700',
     fontFamily: Fonts?.serif,
+  },
+  levelChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
+  },
+  levelChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  focusChipWrap: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xs,
+  },
+  focusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
+  focusChipLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    flexShrink: 0,
+  },
+  focusChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  focusChipMore: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    flexShrink: 0,
   },
   modeBarWrap: {
     paddingHorizontal: Spacing.lg,

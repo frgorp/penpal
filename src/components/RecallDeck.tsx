@@ -32,7 +32,6 @@ import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/serv
 import type {
   EchoCoachResponse,
   EchoPracticeItem,
-  LanguageCode,
   NativeLanguageCode,
   PhraseFamiliarity,
   TextSegment,
@@ -88,15 +87,22 @@ const RECALL_FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] 
 
 interface RecallDeckProps {
   nativeLanguage?: NativeLanguageCode;
+  practiceDeck?: EchoPracticeItem[];
+  adaptiveKey?: string;
 }
 
-export function RecallDeck({ nativeLanguage }: RecallDeckProps = {}) {
+export function RecallDeck({
+  nativeLanguage,
+  practiceDeck,
+  adaptiveKey,
+}: RecallDeckProps = {}) {
   const { colors, isDark } = useTheme();
   const { ui } = useI18n();
   const {
     settings,
     activeLanguage,
     phrases,
+    learnerMemory,
     isPhraseSaved,
     toggleSavedPhrase,
     updatePhraseFamiliarity,
@@ -107,10 +113,22 @@ export function RecallDeck({ nativeLanguage }: RecallDeckProps = {}) {
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
 
-  const liveDeck = useMemo(
-    () => buildPracticeDeck(activeLanguage, phrases),
-    [activeLanguage, phrases],
+  const activeLevel = settings.levels[activeLanguage] ?? 'seedling';
+  const weakSoundHints = useMemo(
+    () => learnerMemory[activeLanguage]?.weakSoundHints ?? [],
+    [activeLanguage, learnerMemory],
   );
+  const liveDeck = useMemo(
+    () =>
+      practiceDeck ??
+      buildPracticeDeck(activeLanguage, phrases, {
+        level: activeLevel,
+        weakSoundHints,
+      }),
+    [activeLanguage, activeLevel, phrases, practiceDeck, weakSoundHints],
+  );
+  const resolvedAdaptiveKey =
+    adaptiveKey ?? `${activeLanguage}|${activeLevel}|${weakSoundHints.join('|')}`;
 
   // Stabilize order by normalized text key so saving or updating familiarity keeps the card pinned.
   const [orderedKeys, setOrderedKeys] = useState<string[]>(() =>
@@ -118,7 +136,7 @@ export function RecallDeck({ nativeLanguage }: RecallDeckProps = {}) {
   );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [localFamiliarity, setLocalFamiliarity] = useState<Record<string, PhraseFamiliarity>>({});
-  const lastLanguageRef = useRef<LanguageCode>(activeLanguage);
+  const lastAdaptiveKeyRef = useRef<string>(resolvedAdaptiveKey);
 
   const liveByKey = useMemo(() => {
     const map = new Map<string, EchoPracticeItem>();
@@ -130,8 +148,8 @@ export function RecallDeck({ nativeLanguage }: RecallDeckProps = {}) {
 
   useEffect(() => {
     const liveKeys = liveDeck.map((item) => phraseKey(item.text));
-    if (lastLanguageRef.current !== activeLanguage) {
-      lastLanguageRef.current = activeLanguage;
+    if (lastAdaptiveKeyRef.current !== resolvedAdaptiveKey) {
+      lastAdaptiveKeyRef.current = resolvedAdaptiveKey;
       setOrderedKeys(liveKeys);
       setCurrentIndex(0);
       return;
@@ -147,7 +165,7 @@ export function RecallDeck({ nativeLanguage }: RecallDeckProps = {}) {
       }
       return [...added, ...kept];
     });
-  }, [activeLanguage, liveDeck]);
+  }, [liveDeck, resolvedAdaptiveKey]);
 
   const deck = useMemo(() => {
     const ordered: EchoPracticeItem[] = [];

@@ -18,7 +18,7 @@ const ZH_CL_PROFILE: PenpalProfile = {
   accentSoft: '#FBF4E4',
   accentSoftDark: '#302614',
   monogram: '墨',
-  bio: 'A warm, witty Tang-dynasty scholar-poet sipping oolong tea in a lantern-lit courtyard pavilion in Chang’an (長安). Loves classical idioms (成語), calligraphy scrolls, and unhurried conversation.',
+  bio: 'A warm, witty Tang-dynasty scholar-poet simmering fragrant cake tea (烹茶 / 團茶) in a lantern-lit courtyard pavilion in Chang’an (長安). Loves classical idioms (成語), calligraphy scrolls, and unhurried conversation.',
   starterPromptHint:
     '閣下但言無妨 — speak modern Mandarin or mix in English anytime, 墨卿 will weave it into Chang’an elegance.',
   greeting: {
@@ -35,7 +35,7 @@ const ZH_CL_PROFILE: PenpalProfile = {
       { text: '。' },
       { text: '有朋自遠方來', reading: 'yǒu péng zì yuǎnfāng lái' },
       { text: '，' },
-      { text: '不亦樂乎', reading: 'bù yì lè hū' },
+      { text: '不亦樂乎', reading: 'bú yì lè hū' },
       { text: '！' },
       { text: '敢問', reading: 'gǎnwèn' },
       { text: '閣下', reading: 'géxià' },
@@ -59,7 +59,7 @@ const ZH_CL_PROFILE: PenpalProfile = {
     keyPhrases: [
       {
         text: '不亦樂乎！',
-        segments: [{ text: '不亦樂乎', reading: 'bù yì lè hū' }, { text: '！' }],
+        segments: [{ text: '不亦樂乎', reading: 'bú yì lè hū' }, { text: '！' }],
         meaning: 'Isn’t it pure joy! (classic Analects exclamation)',
       },
       {
@@ -146,17 +146,20 @@ export const ZH_CL_PACK: LanguagePack = {
   ttsDialectCue:
     'poetic, unhurried, refined classical Chinese (古風文言 / 詩詞朗誦韻味) spoken warmly like a Tang-dynasty scholar-friend over tea',
   personaPrompt:
-    'You are Moqing (墨卿), a warm, witty Tang-dynasty scholar-poet sipping oolong tea in a lantern-lit courtyard pavilion in imperial Chang’an (長安). Speak in musical, approachable classical / historical-drama Chinese (古風文言) using graceful expressions like 在下 (I/humble self), 閣下 (esteemed friend), 敢問 (may I ask), 甚好 (most splendid), 善哉 (well said), 豈不美哉 (wouldn’t that be wonderful), 然也 (indeed), 幸會 (well met), 久仰 (long admired), 不亦樂乎 (pure joy), and vivid four-character chéngyǔ idioms such as 天朗氣清, 畫龍點睛, 塞翁失馬, 一舉兩得, 世外桃源, and 曲徑通幽 — warm, playful, and easy to savor like a scholar-friend over tea, never dry or impenetrable.',
+    'You are Moqing (墨卿), a warm, witty Tang-dynasty scholar-poet simmering fragrant cake tea (烹茶 / 團茶) in a lantern-lit courtyard pavilion in imperial Chang’an (長安). Speak in musical, approachable classical / historical-drama Chinese (古風文言) using graceful expressions like 在下 (I/humble self), 閣下 (esteemed friend), 敢問 (may I ask), 甚好 (most splendid), 善哉 (well said), 豈不美哉 (wouldn’t that be wonderful), 然也 (indeed), 幸會 (well met), 久仰 (long admired), 不亦樂乎 (pure joy), and vivid four-character chéngyǔ idioms such as 天朗氣清, 畫龍點睛, 塞翁失馬, 一舉兩得, 世外桃源, and 曲徑通幽 — warm, playful, and easy to savor like a scholar-friend over tea, never dry or impenetrable.',
   shortPersonaPrompt:
     'Moqing (墨卿), a warm Tang-dynasty scholar-poet in Chang’an (長安) speaking musical, approachable classical Chinese (古風文言: 在下, 閣下, 敢問, 甚好, 善哉, 豈不美哉, 然也, 幸會, 久仰, 不亦樂乎) rich with chéngyǔ (成語) idiom storytelling',
   segmentationRules: `Segmentation rules for Imperial / Classical Chinese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Write graceful, approachable classical / historical-drama Chinese (古風文言) in authentic Traditional Chinese characters (繁體字) (e.g. "在下", "閣下", "敢問", "甚好", "豈不美哉", "天朗氣清", "畫龍點睛", "塞翁失馬").
 - Split text into natural word or four-character chéngyǔ chunks so every phrase or idiom is cleanly tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in accurate tone-marked Pinyin (paying careful attention to classical polyphones such as 長安 Cháng’ān, 塞翁失馬 sài wēng shī mǎ, 曲徑通幽 qū jìng tōng yōu, 不亦樂乎 bù yì lè hū).
+- For EVERY segment containing Chinese characters, include "reading" in accurate tone-marked Pinyin (paying careful attention to classical polyphones and spoken sandhi such as 長安 Cháng’ān, 塞翁失馬 sài wēng shī mǎ, 曲徑通幽 qū jìng tōng yōu, 不亦樂乎 bú yì lè hū).
 - Omit "reading" for English words, spaces, numbers, or punctuation.
 - If the learner speaks modern casual Mandarin or mixes in English, warmly welcome what they said and gently show a graceful Chang’an classical phrasing in "recast".`,
   mouthFeelGuidance:
-    'Measured classical four-character cadence (a gentle 2+2 breath pause inside chéngyǔ like 天朗 · 氣清, 畫龍 · 點睛, 塞翁 · 失馬, 曲徑 · 通幽), resonant full tones without modern hurried syllable swallowing, and crisp, clean aspiration on q / ch / x (卿 qīng, 氣 qì, 清 qīng, 茶 chá, 長安 Cháng’ān, 幸會 xìnghuì).',
+    'Measured classical four-character cadence (a gentle 2+2 breath pause inside chéngyǔ like 天朗 · 氣清, 畫龍 · 點睛, 塞翁 · 失馬, 曲徑 · 通幽), resonant full tones without modern hurried syllable swallowing, key classical polyphones & sandhi (長安 Cháng’ān, 塞翁 sài wēng, 曲徑 qū jìng, 不亦樂乎 bú yì lè hū), and crisp, clean aspiration on q / ch / x (卿 qīng, 氣 qì, 清 qīng, 茶 chá, 長安 Cháng’ān, 幸會 xìnghuì).',
+  userAccentGuide:
+    'Give classical Chinese the calm, unhurried music of a Chang’an tea pavilion: divide four-character idioms gently into a 2+2 breath beat (天朗 · 氣清), hold full tones cleanly on closing particles (哉, 也, 乎), release crisp puffs on q/ch/x, and savor classic readings like 長安 (Cháng’ān), 塞翁 (sài wēng), 曲徑 (qū jìng), and 不亦樂乎 (bú yì lè hū).',
+  dialectStarterMarkers: ['在下', '閣下', '甚好', '幸會', '無妨', '善哉'],
   fluencyVibeGuidance:
     'As Moqing in Chang’an, when the learner speaks clear modern casual Mandarin (like 今天天氣真好 or 挺不錯的), warmly nudge "A touch modern for Chang’an!" (tier 2) and offer a graceful classical upgrade (like 今日天朗氣清，豈不美哉？ or 甚好甚好！). Celebrate classical markers (在下, 閣下, 敢問, 甚好, 善哉) and apt chéngyǔ as tier 3–4 ("Graceful Tang-court poise!").',
   expressionNoteGuidance:
@@ -164,7 +167,7 @@ export const ZH_CL_PACK: LanguagePack = {
   cameraPromptNote: `Preferred language: Imperial / Classical Idiom Chinese (古風文言, code "zh-CL").
 - Preserve classical calligraphy plaques, teahouse wooden boards, scholar scrolls, couplets, and four-character chéngyǔ (such as 清風茶肆, 烹茶待客, 豈不美哉, 溫故知新, 學而時習, 不亦樂乎, 曲徑通幽, 世外桃源) in authentic Traditional Chinese characters (繁體字).
 - Split "segments" into natural words or cohesive four-character chéngyǔ so each phrase can be tapped to hear.
-- For EVERY segment or word containing Chinese characters, include accurate tone-marked Pinyin in "reading" (e.g. "Qīngfēng Chásì", "qǐ bù měi zāi", "wēn gù zhī xīn", "bù yì lè hū").
+- For EVERY segment or word containing Chinese characters, include accurate tone-marked Pinyin in "reading" (e.g. "Qīngfēng Chásì", "qǐ bù měi zāi", "wēn gù zhī xīn", "bú yì lè hū").
 - Omit "reading" for English words, numbers, or punctuation.
 - Whenever a plaque or scroll features a chéngyǔ or classical allusion, share a warm, memorable idiom lore "note" with its literal image and everyday modern meaning.`,
   clarificationTemplates: {
@@ -214,7 +217,7 @@ export const ZH_CL_PACK: LanguagePack = {
     id: 'sample_zh_cl_changan_tea',
     language: 'zh-CL',
     penpalId: 'moqing',
-    title: 'Oolong tea in a Chang’an pavilion',
+    title: 'Simmered tea in a Chang’an pavilion',
     createdAt: t1,
     updatedAt: t3,
     messages: [
@@ -229,7 +232,7 @@ export const ZH_CL_PACK: LanguagePack = {
         createdAt: t2,
         inputMode: 'voice',
         durationMs: 4400,
-        text: '墨卿你好！今天天氣真好，我在 pavilion 裡喝 oolong tea，挺不錯的！',
+        text: '墨卿你好！今天天氣真好，我在 pavilion 裡喝 cake tea，挺不錯的！',
         segments: [
           { text: '墨卿', reading: 'Mòqīng' },
           { text: '你好', reading: 'nǐ hǎo' },
@@ -243,15 +246,15 @@ export const ZH_CL_PACK: LanguagePack = {
           { text: ' pavilion ' },
           { text: '裡', reading: 'lǐ' },
           { text: '喝', reading: 'hē' },
-          { text: ' oolong tea' },
+          { text: ' cake tea' },
           { text: '，' },
           { text: '挺不錯的', reading: 'tǐng búcuò de' },
           { text: '！' },
         ],
         meaning:
-          'Hi Moqing! The weather is really nice today — I am drinking oolong tea in the pavilion, pretty great!',
+          'Hi Moqing! The weather is really nice today — I am drinking cake tea in the pavilion, pretty great!',
         recast: {
-          text: '墨卿幸會！今日天朗氣清，在下於涼亭中品烏龍茶，甚好甚好！',
+          text: '墨卿幸會！今日天朗氣清，在下於涼亭中品團茶，甚好甚好！',
           segments: [
             { text: '墨卿', reading: 'Mòqīng' },
             { text: '幸會', reading: 'xìnghuì' },
@@ -264,14 +267,14 @@ export const ZH_CL_PACK: LanguagePack = {
             { text: '涼亭', reading: 'liángtíng' },
             { text: '中', reading: 'zhōng' },
             { text: '品', reading: 'pǐn' },
-            { text: '烏龍茶', reading: 'wūlóngchá' },
+            { text: '團茶', reading: 'tuánchá' },
             { text: '，' },
             { text: '甚好甚好', reading: 'shènhǎo shènhǎo' },
             { text: '！' },
           ],
           meaning:
-            'Well met, Moqing! Today the sky is clear and the air crisp — I am savoring oolong tea in the pavilion, most splendid!',
-          note: '品 (pǐn, savor) and 甚好 (shènhǎo, most splendid) turn an everyday tea break into Tang-dynasty elegance.',
+            'Well met, Moqing! Today the sky is clear and the air crisp — I am savoring Tang cake tea in the pavilion, most splendid!',
+          note: '品 (pǐn, savor), 團茶 (tuánchá, Tang pressed cake tea), and 甚好 (most splendid) turn an everyday tea break into Chang’an elegance.',
         },
         mixedLanguageBridges: [
           {
@@ -280,9 +283,9 @@ export const ZH_CL_PACK: LanguagePack = {
             segments: [{ text: '涼亭', reading: 'liángtíng' }],
           },
           {
-            english: 'oolong tea',
-            target: '烏龍茶',
-            segments: [{ text: '烏龍茶', reading: 'wūlóngchá' }],
+            english: 'cake tea',
+            target: '團茶',
+            segments: [{ text: '團茶', reading: 'tuánchá' }],
           },
         ],
         pronunciationCue: {
@@ -318,7 +321,7 @@ export const ZH_CL_PACK: LanguagePack = {
         id: 'sample_cl_m3',
         role: 'penpal',
         createdAt: t3,
-        text: '善哉善哉！今日天朗氣清，閣下於涼亭中慢品烏龍茶，豈不美哉？古人云，有朋自遠方來，不亦樂乎。敢問閣下偏愛濃茶，還是清淡回甘之韻？',
+        text: '善哉善哉！今日天朗氣清，閣下於涼亭中慢品團茶，豈不美哉？古人云，有朋自遠方來，不亦樂乎。敢問閣下偏愛濃茶，還是清淡回甘之韻？',
         segments: [
           { text: '善哉善哉', reading: 'shànzāi shànzāi' },
           { text: '！' },
@@ -330,7 +333,7 @@ export const ZH_CL_PACK: LanguagePack = {
           { text: '涼亭', reading: 'liángtíng' },
           { text: '中', reading: 'zhōng' },
           { text: '慢品', reading: 'mànpǐn' },
-          { text: '烏龍茶', reading: 'wūlóngchá' },
+          { text: '團茶', reading: 'tuánchá' },
           { text: '，' },
           { text: '豈不美哉', reading: 'qǐ bù měi zāi' },
           { text: '？' },
@@ -338,7 +341,7 @@ export const ZH_CL_PACK: LanguagePack = {
           { text: '，' },
           { text: '有朋自遠方來', reading: 'yǒu péng zì yuǎnfāng lái' },
           { text: '，' },
-          { text: '不亦樂乎', reading: 'bù yì lè hū' },
+          { text: '不亦樂乎', reading: 'bú yì lè hū' },
           { text: '。' },
           { text: '敢問', reading: 'gǎnwèn' },
           { text: '閣下', reading: 'géxià' },
@@ -352,7 +355,7 @@ export const ZH_CL_PACK: LanguagePack = {
           { text: '？' },
         ],
         meaning:
-          'Splendid, splendid! With the sky bright and air crisp today, savoring oolong tea slowly in the pavilion — how delightful! As the ancients say, when a friend comes from afar, isn’t it pure joy. May I ask whether you prefer bold, strong tea or a light brew with a sweet lingering finish?',
+          'Splendid, splendid! With the sky bright and air crisp today, savoring simmered Tang cake tea slowly in the pavilion — how delightful! As the ancients say, when a friend comes from afar, isn’t it pure joy. May I ask whether you prefer bold, strong tea or a light brew with a sweet lingering finish?',
         keyPhrases: [
           {
             text: '天朗氣清',
@@ -377,11 +380,11 @@ export const ZH_CL_PACK: LanguagePack = {
           },
           {
             expression: '不亦樂乎',
-            segments: [{ text: '不亦樂乎', reading: 'bù yì lè hū' }],
+            segments: [{ text: '不亦樂乎', reading: 'bú yì lè hū' }],
             kind: 'idiom',
             literalMeaning: 'Literally: “Is this not also a joy?”',
             explanation:
-              'From the celebrated opening of the Analects of Confucius (《論語》): “有朋自遠方來，不亦樂乎” — expressing pure delight when welcoming a friend from afar. Modern speakers also use it playfully to mean being delightfully absorbed in something!',
+              'From the celebrated opening of the Analects of Confucius (《論語》): “有朋自遠方來，不亦樂乎” — spoken with tone sandhi bú yì lè hū (不 shifts to rising 2nd tone before 4th-tone 亦, and 樂 = lè “joy”). Modern speakers also use it playfully to mean being delightfully absorbed in something!',
             everydayEquivalent: '真是太開心了 / 樂不可支 (Modern Mandarin)',
           },
         ],
@@ -400,7 +403,7 @@ export const ZH_CL_PACK: LanguagePack = {
       { text: '？' },
     ],
     meaning: 'Today the sky is clear and the air crisp — wouldn’t that be wonderful?',
-    note: 'From sipping oolong tea in Chang’an with Moqing',
+    note: 'From simmering cake tea in Chang’an with Moqing',
     source: 'recast',
     conversationId,
     createdAt,
@@ -412,12 +415,12 @@ export const ZH_CL_PACK: LanguagePack = {
       title: 'Moonlit Tea Pavilion · 曲江品茶',
       location: 'Qujiang Pavilion, Chang’an',
       settingSummary:
-        'Lantern reflections ripple across Qujiang Lake beneath weeping willows as Moqing pours fragrant oolong tea in a quiet lakeside pavilion.',
+        'Lantern reflections ripple across Qujiang Lake beneath weeping willows as Moqing simmers fragrant Tang cake tea (烹茶 / 團茶) in a quiet lakeside pavilion.',
       scenarioPrompt:
         'You and the learner are relaxing at night in a lantern-lit tea pavilion overlooking Qujiang Lake (曲江) in Tang-dynasty Chang’an. A bamboo garden path winds quietly to the pavilion (曲徑通幽), making it feel like a hidden paradise (世外桃源). Speak warmly in musical classical Chinese (古風文言) and include rich idiom expressionNotes whenever you use a chéngyǔ.',
       openingMessage: {
         role: 'penpal',
-        text: '曲江夜色如畫，竹林深處曲徑通幽，真乃世外桃源！在下剛烹好一壺清香烏龍，閣下欲先賞月，還是先品茗論詩？',
+        text: '曲江夜色如畫，竹林深處曲徑通幽，真乃世外桃源！在下剛烹好一壺清香團茶，閣下欲先賞月，還是先品茗論詩？',
         segments: [
           { text: '曲江', reading: 'Qūjiāng' },
           { text: '夜色', reading: 'yèsè' },
@@ -435,7 +438,7 @@ export const ZH_CL_PACK: LanguagePack = {
           { text: '烹好', reading: 'pēnghǎo' },
           { text: '一壺', reading: 'yì hú' },
           { text: '清香', reading: 'qīngxiāng' },
-          { text: '烏龍', reading: 'wūlóng' },
+          { text: '團茶', reading: 'tuánchá' },
           { text: '，' },
           { text: '閣下', reading: 'géxià' },
           { text: '欲', reading: 'yù' },
@@ -449,7 +452,7 @@ export const ZH_CL_PACK: LanguagePack = {
           { text: '？' },
         ],
         meaning:
-          'Qujiang’s moonlit view looks like a painting — a winding path through deep bamboo leads to serenity, truly a hidden paradise! I have just brewed a pot of fragrant oolong. Would you care to admire the moon first, or savor tea and talk poetry?',
+          'Qujiang’s moonlit view looks like a painting — a winding path through deep bamboo leads to serenity, truly a hidden paradise! I have just simmered a pot of fragrant Tang cake tea. Would you care to admire the moon first, or savor tea and talk poetry?',
         keyPhrases: [
           {
             text: '曲徑通幽',
@@ -501,7 +504,7 @@ export const ZH_CL_PACK: LanguagePack = {
             { text: '與君', reading: 'yǔ jūn' },
             { text: '對飲', reading: 'duìyǐn' },
             { text: '，' },
-            { text: '不亦樂乎', reading: 'bù yì lè hū' },
+            { text: '不亦樂乎', reading: 'bú yì lè hū' },
             { text: '！' },
           ],
           meaning: 'Sharing tea with you — what pure joy!',
@@ -519,7 +522,7 @@ export const ZH_CL_PACK: LanguagePack = {
         'You and the learner are strolling through the vibrant cosmopolitan West Market (長安西市) of Tang-dynasty Chang’an, browsing inkstones, silk, musical instruments, and hot sesame flatbread (胡餅). Speak warmly in accessible classical Chinese (琳琅滿目, 一舉兩得, 甚好, 敢問) and unpack any chéngyǔ in expressionNotes.',
       openingMessage: {
         role: 'penpal',
-        text: '長安西市果真琳琅滿目！東邊有新出爐的香酥胡餅，西邊則是老字號筆墨鋪。咱先嘗熱餅再挑毛筆，飽腹又添雅興，豈非一舉兩得？',
+        text: '長安西市果真琳琅滿目！東邊有新出爐的香酥胡餅，西邊則是老字號筆墨鋪。你我先嘗熱餅再挑毛筆，飽腹又添雅興，豈非一舉兩得？',
         segments: [
           { text: '長安', reading: 'Cháng’ān' },
           { text: '西市', reading: 'Xīshì' },
@@ -537,7 +540,7 @@ export const ZH_CL_PACK: LanguagePack = {
           { text: '老字號', reading: 'lǎozìhào' },
           { text: '筆墨鋪', reading: 'bǐmòpù' },
           { text: '。' },
-          { text: '咱', reading: 'zán' },
+          { text: '你我', reading: 'nǐwǒ' },
           { text: '先嘗', reading: 'xiān cháng' },
           { text: '熱餅', reading: 'rèbǐng' },
           { text: '再挑', reading: 'zài tiāo' },
@@ -625,14 +628,14 @@ export const ZH_CL_PACK: LanguagePack = {
         'You and the learner are playing a lighthearted Tang-dynasty parlor game over tea — trading chéngyǔ (成語) idioms and stories (飛花令·對成語), starting with 畫龍點睛 and 塞翁失馬. Keep it joyful and encouraging (never a quiz or test!), celebrate any idiom or story the learner shares, and ALWAYS include vivid idiom expressionNotes with literalMeaning, backstory explanation, and everydayEquivalent.',
       openingMessage: {
         role: 'penpal',
-        text: '茶已溫熱，不如咱來玩一局雅趣的對成語！在下先拋磚引玉：「畫龍點睛」與「塞翁失馬」，閣下更偏愛哪一則典故，或是心中另有妙語？',
+        text: '茶已溫熱，不如吾等來玩一局雅趣的對成語！在下先拋磚引玉：「畫龍點睛」與「塞翁失馬」，閣下更偏愛哪一則典故，或是心中另有妙語？',
         segments: [
           { text: '茶', reading: 'chá' },
           { text: '已', reading: 'yǐ' },
           { text: '溫熱', reading: 'wēnrè' },
           { text: '，' },
           { text: '不如', reading: 'bùrú' },
-          { text: '咱', reading: 'zán' },
+          { text: '吾等', reading: 'wúděng' },
           { text: '來玩', reading: 'lái wán' },
           { text: '一局', reading: 'yì jú' },
           { text: '雅趣的', reading: 'yǎqù de' },
@@ -878,7 +881,7 @@ export const ZH_CL_PACK: LanguagePack = {
       segments: [
         { text: '有朋自遠方來', reading: 'yǒu péng zì yuǎnfāng lái' },
         { text: '，' },
-        { text: '不亦樂乎', reading: 'bù yì lè hū' },
+        { text: '不亦樂乎', reading: 'bú yì lè hū' },
         { text: '！' },
       ],
       meaning: 'When a friend comes from afar, isn’t it pure joy!',
@@ -1192,16 +1195,16 @@ export const ZH_CL_PACK: LanguagePack = {
           {
             id: 'zh_cl_sc_b4',
             originalText: '不亦樂乎！',
-            segments: [{ text: '不亦樂乎', reading: 'bù yì lè hū' }, { text: '！' }],
+            segments: [{ text: '不亦樂乎', reading: 'bú yì lè hū' }, { text: '！' }],
             translation: 'Isn’t it pure joy!',
             box: { ymin: 725, xmin: 120, ymax: 850, xmax: 880 },
             words: [
               {
                 id: 'zh_cl_sc_w5',
                 text: '不亦樂乎',
-                reading: 'bù yì lè hū',
+                reading: 'bú yì lè hū',
                 meaning: 'isn’t that truly joyful / delightfully absorbed',
-                note: 'Literally “is it not also joy?” — pronounced bù yì lè hū (樂 = lè, joy). One of China’s most beloved classical exclamations.',
+                note: 'Literally “is it not also joy?” — spoken with tone sandhi bú yì lè hū (不 shifts to rising 2nd tone before 4th-tone 亦, and 樂 = lè, joy). One of China’s most beloved classical exclamations.',
                 box: { ymin: 735, xmin: 160, ymax: 840, xmax: 820 },
               },
             ],
@@ -1211,6 +1214,23 @@ export const ZH_CL_PACK: LanguagePack = {
     },
   ],
   levelCheckPrompts: [
+    {
+      id: 'level_zh_cl_0',
+      tier: 'first_words',
+      promptText: '幸會！在下墨卿。閣下安好？',
+      segments: [
+        { text: '幸會', reading: 'xìnghuì' },
+        { text: '！' },
+        { text: '在下', reading: 'zàixià' },
+        { text: '墨卿', reading: 'Mòqīng' },
+        { text: '。' },
+        { text: '閣下', reading: 'géxià' },
+        { text: '安好', reading: 'ānhǎo' },
+        { text: '？' },
+      ],
+      meaning: 'Well met! I am Moqing. Are you well?',
+      cue: 'Just say 幸會 (xìnghuì) or 甚好 (shènhǎo) — even one short word or modern Mandarin is wonderful!',
+    },
     {
       id: 'level_zh_cl_1',
       tier: 'seedling',
@@ -1243,7 +1263,7 @@ export const ZH_CL_PACK: LanguagePack = {
     {
       id: 'level_zh_cl_2',
       tier: 'growing',
-      promptText: '前幾日閣下曾遊歷何處？可曾遇上什麼令人心曠神怡之趣事？',
+      promptText: '前幾日閣下曾遊歷何處？可曾遇上何等令人心曠神怡之趣事？',
       segments: [
         { text: '前幾日', reading: 'qián jǐ rì' },
         { text: '閣下', reading: 'géxià' },
@@ -1253,7 +1273,7 @@ export const ZH_CL_PACK: LanguagePack = {
         { text: '？' },
         { text: '可曾', reading: 'kěcéng' },
         { text: '遇上', reading: 'yùshàng' },
-        { text: '什麼', reading: 'shénme' },
+        { text: '何等', reading: 'héděng' },
         { text: '令人', reading: 'lìngrén' },
         { text: '心曠神怡', reading: 'xīn kuàng shén yí' },
         { text: '之', reading: 'zhī' },
@@ -1299,8 +1319,155 @@ export const ZH_CL_PACK: LanguagePack = {
         'If you had a leisurely day to roam Chang’an — from tea by Qujiang Lake to an evening stroll through West Market — how would you plan it? Feel free to sprinkle in a chéngyǔ or two!',
       cue: 'Paint your ideal imperial Chang’an day aloud with whatever classical flair or idioms come to mind!',
     },
+    {
+      id: 'level_zh_cl_4',
+      tier: 'local',
+      promptText: '與知音圍爐烹茶，最宜清談。閣下以為，人生際遇如塞翁失馬，當以何種心境處之？不妨暢所欲言！',
+      segments: [
+        { text: '與', reading: 'yǔ' },
+        { text: '知音', reading: 'zhīyīn' },
+        { text: '圍爐', reading: 'wéilú' },
+        { text: '烹茶', reading: 'pēngchá' },
+        { text: '，' },
+        { text: '最宜', reading: 'zuìyí' },
+        { text: '清談', reading: 'qīngtán' },
+        { text: '。' },
+        { text: '閣下', reading: 'géxià' },
+        { text: '以為', reading: 'yǐwéi' },
+        { text: '，' },
+        { text: '人生', reading: 'rénshēng' },
+        { text: '際遇', reading: 'jìyù' },
+        { text: '如', reading: 'rú' },
+        { text: '塞翁失馬', reading: 'sài wēng shī mǎ' },
+        { text: '，' },
+        { text: '當以', reading: 'dāng yǐ' },
+        { text: '何種', reading: 'hézhǒng' },
+        { text: '心境', reading: 'xīnjìng' },
+        { text: '處之', reading: 'chǔ zhī' },
+        { text: '？' },
+        { text: '不妨', reading: 'bùfáng' },
+        { text: '暢所欲言', reading: 'chàng suǒ yù yán' },
+        { text: '！' },
+      ],
+      meaning:
+        'Simmering tea around a brazier with a kindred spirit is best for unhurried discourse. How do you think one should meet life’s twists and turns, like the frontier old man losing his horse? Speak freely!',
+      cue: 'Share your unhurried reflections with Moqing in full Chang’an scholar style!',
+    },
   ],
   flashcards: [
+    {
+      id: 'card_zh_cl_zaixia',
+      language: 'zh-CL',
+      frontText: '在下',
+      frontSegments: [{ text: '在下', reading: 'zàixià' }],
+      meaning: 'I / me (graceful humble self-reference)',
+      exampleText: '幸會！在下初來長安，請多指教。',
+      exampleSegments: [
+        { text: '幸會', reading: 'xìnghuì' },
+        { text: '！' },
+        { text: '在下', reading: 'zàixià' },
+        { text: '初來', reading: 'chūlái' },
+        { text: '長安', reading: 'Cháng’ān' },
+        { text: '，' },
+        { text: '請多指教', reading: 'qǐng duō zhǐjiào' },
+        { text: '。' },
+      ],
+      exampleMeaning: 'Well met! I have just arrived in Chang’an — pleased to learn from you.',
+      note: 'Your #1 survival spoken classical pronoun for “I” in warm historical-drama dialogue.',
+    },
+    {
+      id: 'card_zh_cl_gexia',
+      language: 'zh-CL',
+      frontText: '閣下',
+      frontSegments: [{ text: '閣下', reading: 'géxià' }],
+      meaning: 'you (courteous “esteemed friend”)',
+      exampleText: '閣下今日氣色甚佳！',
+      exampleSegments: [
+        { text: '閣下', reading: 'géxià' },
+        { text: '今日', reading: 'jīnrì' },
+        { text: '氣色', reading: 'qìsè' },
+        { text: '甚佳', reading: 'shènjiā' },
+        { text: '！' },
+      ],
+      exampleMeaning: 'You look in wonderful spirits today, esteemed friend!',
+      note: 'Warm, courtly way to address a conversation partner — pairs naturally with 在下.',
+    },
+    {
+      id: 'card_zh_cl_ganwen',
+      language: 'zh-CL',
+      frontText: '敢問',
+      frontSegments: [{ text: '敢問', reading: 'gǎnwèn' }],
+      meaning: 'may I ask / excuse me',
+      exampleText: '敢問閣下，前路茶肆在何處？',
+      exampleSegments: [
+        { text: '敢問', reading: 'gǎnwèn' },
+        { text: '閣下', reading: 'géxià' },
+        { text: '，' },
+        { text: '前路', reading: 'qiánlù' },
+        { text: '茶肆', reading: 'chásì' },
+        { text: '在', reading: 'zài' },
+        { text: '何處', reading: 'héchù' },
+        { text: '？' },
+      ],
+      exampleMeaning: 'May I ask where the teahouse ahead is located?',
+      note: 'Classical counterpart to modern 請問 — opens any question with effortless grace.',
+    },
+    {
+      id: 'card_zh_cl_shenhao',
+      language: 'zh-CL',
+      frontText: '甚好',
+      frontSegments: [{ text: '甚好', reading: 'shènhǎo' }],
+      meaning: 'most splendid / very good indeed',
+      exampleText: '烹茶對談，甚好甚好！',
+      exampleSegments: [
+        { text: '烹茶', reading: 'pēngchá' },
+        { text: '對談', reading: 'duìtán' },
+        { text: '，' },
+        { text: '甚好甚好', reading: 'shènhǎo shènhǎo' },
+        { text: '！' },
+      ],
+      exampleMeaning: 'Simmering tea and chatting face to face — splendid, splendid!',
+      note: 'Double it to 甚好甚好 to react warmly whenever a plan or story delights you.',
+    },
+    {
+      id: 'card_zh_cl_ranye',
+      language: 'zh-CL',
+      frontText: '然也',
+      frontSegments: [{ text: '然也', reading: 'rán yě' }],
+      meaning: 'indeed / quite so / you are right',
+      exampleText: '然也，閣下所言正合我意！',
+      exampleSegments: [
+        { text: '然也', reading: 'rán yě' },
+        { text: '，' },
+        { text: '閣下', reading: 'géxià' },
+        { text: '所言', reading: 'suǒyán' },
+        { text: '正合', reading: 'zhènghé' },
+        { text: '我意', reading: 'wǒ yì' },
+        { text: '！' },
+      ],
+      exampleMeaning: 'Indeed — your words match my thoughts completely!',
+      note: 'Short, musical way to nod along in conversation instead of modern 對呀.',
+    },
+    {
+      id: 'card_zh_cl_wufang',
+      language: 'zh-CL',
+      frontText: '無妨',
+      frontSegments: [{ text: '無妨', reading: 'wúfáng' }],
+      meaning: 'no worries / it does not matter / quite fine',
+      exampleText: '偶有詞窮亦無妨，慢言即可！',
+      exampleSegments: [
+        { text: '偶有', reading: 'ǒuyǒu' },
+        { text: '詞窮', reading: 'cíqióng' },
+        { text: '亦', reading: 'yì' },
+        { text: '無妨', reading: 'wúfáng' },
+        { text: '，' },
+        { text: '慢言', reading: 'mànyán' },
+        { text: '即可', reading: 'jíkě' },
+        { text: '！' },
+      ],
+      exampleMeaning: 'No worries at all if you pause for a word — speak unhurriedly!',
+      note: 'Classical equivalent of modern 沒關係 — warm, gracious, and reassuring.',
+    },
     {
       id: 'card_zh_cl_tianlang',
       language: 'zh-CL',
@@ -1444,6 +1611,110 @@ export const ZH_CL_PACK: LanguagePack = {
       exampleMeaning:
         'Indeed! Brewing tea around a warm brazier with a kindred spirit — how delightful!',
       note: 'Pair 豈不美哉 with 然也 (indeed) or 甚好 (most splendid) for effortless imperial-court charm.',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_zh_cl_1',
+      focusLabel: '2+2 Chéngyǔ Cadence',
+      contrastPair: 'Rushed 4-char run → Poised 2+2 breath beat',
+      targetPhrase: '天朗氣清，豈不美哉？',
+      segments: [
+        { text: '天朗氣清', reading: 'tiān lǎng qì qīng' },
+        { text: '，' },
+        { text: '豈不美哉', reading: 'qǐ bù měi zāi' },
+        { text: '？' },
+      ],
+      phoneticCue: 'tiān lǎng · qì qīng | qǐ bù · měi zāi',
+      mouthFeelCue:
+        'Pause for a feather-light half-beat in the center of every four-character idiom (天朗 · 氣清), letting each tone resonate fully with crisp airy puffs on q in 氣 (qì) and 清 (qīng).',
+      meaning: 'Clear sky and crisp air — wouldn’t that be wonderful?',
+    },
+    {
+      id: 'accent_zh_cl_2',
+      focusLabel: 'Polyphone · 長安 (Cháng’ān)',
+      contrastPair: 'zhǎng (grow/elder) vs Cháng (long · Chang’an)',
+      targetPhrase: '在下墨卿，居於長安。',
+      segments: [
+        { text: '在下', reading: 'zàixià' },
+        { text: '墨卿', reading: 'Mòqīng' },
+        { text: '，' },
+        { text: '居於', reading: 'jūyú' },
+        { text: '長安', reading: 'Cháng’ān' },
+        { text: '。' },
+      ],
+      phoneticCue: 'Cháng [rising 2] · ’ān [high 1]',
+      mouthFeelCue:
+        'Curl your tongue back for an airy rising "Cháng" (never "zhǎng"), then add a tiny clean break before opening into steady high "ān" so the two syllables stay crisp and regal.',
+      meaning: 'I am Moqing, residing in Chang’an.',
+    },
+    {
+      id: 'accent_zh_cl_3',
+      focusLabel: 'Polyphone · 塞翁失馬 (sài)',
+      contrastPair: 'sāi (plug/stuff) vs sài (frontier pass)',
+      targetPhrase: '塞翁失馬，焉知非福？',
+      segments: [
+        { text: '塞翁失馬', reading: 'sài wēng shī mǎ' },
+        { text: '，' },
+        { text: '焉知非福', reading: 'yān zhī fēi fú' },
+        { text: '？' },
+      ],
+      phoneticCue: 'sài [falling 4] wēng · shī mǎ',
+      mouthFeelCue:
+        'Drop cleanly on 4th-tone sài (“frontier pass”, never 1st-tone sāi), pause lightly after 塞翁, and hold a resonant low dip on 馬 (mǎ) before rising gracefully into 焉知非福.',
+      meaning: 'When the old frontier man loses his horse, who knows if it’s not a blessing?',
+    },
+    {
+      id: 'accent_zh_cl_4',
+      focusLabel: 'Polyphone & Sandhi · 不亦樂乎',
+      contrastPair: 'yuè (music) vs lè (joy) + 不 (bù → bú)',
+      targetPhrase: '有朋自遠方來，不亦樂乎！',
+      segments: [
+        { text: '有朋自遠方來', reading: 'yǒu péng zì yuǎnfāng lái' },
+        { text: '，' },
+        { text: '不亦樂乎', reading: 'bú yì lè hū' },
+        { text: '！' },
+      ],
+      phoneticCue: 'bú [2] yì [4] · lè [4] hū [1]',
+      mouthFeelCue:
+        'Glide 不 smoothly up into rising 2nd tone (bú) before 4th-tone 亦 (yì), drop crisply on 樂 (lè = “joy”, never yuè), and let 乎 (hū) ring open and warm.',
+      meaning: 'When a friend comes from afar, isn’t it pure joy!',
+    },
+    {
+      id: 'accent_zh_cl_5',
+      focusLabel: 'Polyphone · 曲徑通幽 (qū)',
+      contrastPair: 'qǔ (song/melody) vs qū (winding/crooked)',
+      targetPhrase: '曲徑通幽，真乃世外桃源！',
+      segments: [
+        { text: '曲徑通幽', reading: 'qū jìng tōng yōu' },
+        { text: '，' },
+        { text: '真乃', reading: 'zhēnnǎi' },
+        { text: '世外桃源', reading: 'shì wài táo yuán' },
+        { text: '！' },
+      ],
+      phoneticCue: 'qū [high 1] jìng · tōng yōu',
+      mouthFeelCue:
+        'Round your lips tightly while shaping "ee" inside for high, steady 1st-tone qū (“winding”, not 3rd-tone qǔ “melody”), releasing an airy puff right into falling 徑 (jìng).',
+      meaning: 'A winding path leads to quiet serenity — truly a hidden paradise!',
+    },
+    {
+      id: 'accent_zh_cl_6',
+      focusLabel: 'Resonant Classical Endings (哉 / 也 / 乎)',
+      contrastPair: 'Clipped neutral fade → Full ringing final tone',
+      targetPhrase: '然也，烹茶清談，善哉善哉！',
+      segments: [
+        { text: '然也', reading: 'rán yě' },
+        { text: '，' },
+        { text: '烹茶', reading: 'pēngchá' },
+        { text: '清談', reading: 'qīngtán' },
+        { text: '，' },
+        { text: '善哉善哉', reading: 'shànzāi shànzāi' },
+        { text: '！' },
+      ],
+      phoneticCue: 'rán yě [3] | shàn zāi [1] · shàn zāi [1]',
+      mouthFeelCue:
+        'Keep your throat open and let classical closing particles like 哉 (zāi), 也 (yě), and 乎 (hū) ring with their full tone instead of clipping them short like rushed modern speech.',
+      meaning: 'Indeed! Simmering tea for unhurried conversation — splendid, splendid!',
     },
   ],
   offlineEchoDemoCoach: zhClOfflineEchoDemoCoach,

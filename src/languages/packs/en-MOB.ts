@@ -1,6 +1,62 @@
 import { buildCameraResultWithFlatWords, wordTokenSegments } from '@/languages/helpers';
 import type { LanguagePack, OfflineEchoDemoResult, PenpalProfile } from '@/languages/types';
-import type { EchoPracticeItem } from '@/types/penpal';
+import type { EchoPracticeItem, TextSegment } from '@/types/penpal';
+
+function annotatePhonetics(text: string, cues: Record<string, string>): TextSegment[] {
+  const base = wordTokenSegments(text);
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(cues)) {
+    normalized[key.replace(/’/g, "'").toLowerCase()] = value;
+  }
+  const multiWordEntries = Object.entries(normalized)
+    .filter(([key]) => key.includes(' '))
+    .map(([key, reading]) => ({ words: key.split(/\s+/), reading }))
+    .sort((a, b) => b.words.length - a.words.length);
+
+  const bareWord = (token: string) =>
+    token
+      .replace(/^[^\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+$/gu, '')
+      .replace(/’/g, "'")
+      .toLowerCase();
+
+  const result: TextSegment[] = [];
+  let i = 0;
+  while (i < base.length) {
+    let matchedMulti = false;
+    for (const entry of multiWordEntries) {
+      const span = entry.words.length * 2 - 1;
+      if (i + span <= base.length) {
+        let ok = true;
+        for (let k = 0; k < entry.words.length; k += 1) {
+          if (bareWord(base[i + k * 2].text) !== entry.words[k]) {
+            ok = false;
+            break;
+          }
+          if (k < entry.words.length - 1 && base[i + k * 2 + 1].text !== ' ') {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const combinedText = base
+            .slice(i, i + span)
+            .map((s) => s.text)
+            .join('');
+          result.push({ text: combinedText, reading: entry.reading });
+          i += span;
+          matchedMulti = true;
+          break;
+        }
+      }
+    }
+    if (matchedMulti) continue;
+    const seg = base[i];
+    const reading = normalized[bareWord(seg.text)];
+    result.push(reading ? { ...seg, reading } : seg);
+    i += 1;
+  }
+  return result;
+}
 
 const EN_MOB_PROFILE: PenpalProfile = {
   id: 'sal',
@@ -24,8 +80,9 @@ const EN_MOB_PROFILE: PenpalProfile = {
   greeting: {
     role: 'penpal',
     text: 'Ey, how you doin’? I’m Sal — pull up a chair over here, espresso’s on the house. What’s the word on the street today, huh? Don’t sweat it if you stumble, you’re good people.',
-    segments: wordTokenSegments(
+    segments: annotatePhonetics(
       'Ey, how you doin’? I’m Sal — pull up a chair over here, espresso’s on the house. What’s the word on the street today, huh? Don’t sweat it if you stumble, you’re good people.',
+      { "doin'": 'DOO-in’', over: 'OH-vuh', here: 'hee-uh' },
     ),
     meaning:
       "Hey, how are you doing? I'm Sal — pull up a chair over here, the espresso is free on me. What's the latest news today? Don't worry if you slip up, you're a trusted friend.",
@@ -138,11 +195,21 @@ export const EN_MOB_PACK: LanguagePack = {
     'Sal, a charismatic, big-hearted classic Italian-American mobster friend at a Little Italy espresso joint speaking playful Italian mobster movie NY English (fuhgeddaboudit, capisce, bada bing, do me a solid, stand-up guy, good people, fugazi, Sunday gravy, breakin’ my chops — warm & strictly PG-safe)',
   segmentationRules: `Segmentation rules for Italian Mobster English ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Split Italian Mobster English text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Ey"},{"text":", "},{"text":"fuhgeddaboudit"},{"text":"!"}]) so each word can be tapped to hear.
-- Keep natural contractions and classic New York wiseguy terms cleanly intact as readable words (e.g. "fuhgeddaboudit", "capisce", "fugazi", "gabagool", "doin’", "breakin’").
-- Do not include "reading" for Italian Mobster English.
+- Keep natural contractions and classic New York wiseguy terms cleanly intact as readable words (e.g. "fuhgeddaboudit", "capisce", "fugazi", "gabagool", "marone", "doin’", "breakin’").
+- Optional phonetic "reading" hints may appear only on 1–3 signature NY/Italian-American accent words (e.g. "coffee" -> "caw-fee", "talk" -> "tawk", "quarter" -> "kwaw-tuh", "capisce" -> "kah-PEESH", "fugazi" -> "foo-GAH-zee"); omit "reading" on ordinary words.
 - If the learner speaks stiff textbook English or mixes in another language, preserve literally what they actually said in "heardText" and playfully show how Sal would phrase it with classic Little Italy wiseguy flair in "recast" or "fluency.upgradeSuggestion".`,
   mouthFeelGuidance:
-    'classic outer-borough New York rounded "aw" vowels ("caw-fee", "tawk", "wawk", "dawg"), relaxed non-rhotic trailing "r"s ("ovuh here", "cah", "fuhgeddaboudit"), quick flapped "t/d" between vowels, crisp dental "d/t" touches, and brisk emphatic punchy stress cadence',
+    'classic NY/NJ raised rounded "aw" vowels ("coffee / talk / walk / dog" -> "caw-fee / tawk / wawk / dawg"), relaxed non-rhotic outer-borough NY trailing "-r" ("quarter / corner / water / over" -> "kwaw-tuh / KAW-nuh / WAW-duh / OH-vuh"), crisp dental "t/d" placed right behind the upper front teeth, clipped punchy rhythm with energetic forward momentum, expressive high-low storytelling pitch swings, and pure Italian-American vowel cadence ("capisce" kah-PEESH, "marone" mah-ROHN, "fugazi" foo-GAH-zee)',
+  userAccentGuide:
+    'Old-school NY/NJ Italian-American speech thrives on bold vowels and punchy cadence: raise and round "aw" forward ("coffee" → caw-fee, "talk" → tawk), soften syllable-final "-r" ("quarter" → kwaw-tuh, "corner" → KAW-nuh), place "t" and "d" crisply right behind your upper teeth, ride playful high-low storytelling pitch arcs, and keep Italian staples snappy ("capisce" → kah-PEESH, "marone" → mah-ROHN, "fugazi" → foo-GAH-zee).',
+  dialectStarterMarkers: [
+    'ey, how you doin’',
+    'fuhgeddaboudit',
+    'capisce',
+    'do me a solid',
+    'good people',
+    'bada bing',
+  ],
   fluencyVibeGuidance:
     'As Sal in Little Italy, playfully appreciate clear standard English (tier 2 — "Clean and polite, kid — let’s add a little street spice!") and show how tossing in classic wiseguy phrasing turns it into pure cinema gold (e.g., "Could you please do me a favor? No problem" -> "Hey, do me a solid? — Fuhgeddaboudit, consider it done!"). Keep it warm and hilarious.',
   expressionNoteGuidance:
@@ -208,15 +275,17 @@ export const EN_MOB_PACK: LanguagePack = {
         inputMode: 'voice',
         durationMs: 4000,
         text: 'Hey Sal! Thanks for the coffee. Could you do me a favor and tell me where to buy real cannoli, not fake ones?',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Hey Sal! Thanks for the coffee. Could you do me a favor and tell me where to buy real cannoli, not fake ones?',
+          { coffee: 'caw-fee', favor: 'FAY-vuh' },
         ),
         meaning:
           'Hi Sal! Thanks for the coffee. Could you do me a favor and tell me where to buy authentic cannoli, not fake ones?',
         recast: {
           text: 'Ey Sal! Appreciate the espresso. Do me a solid — point me to the real-deal cannoli, none of that fugazi stuff!',
-          segments: wordTokenSegments(
+          segments: annotatePhonetics(
             'Ey Sal! Appreciate the espresso. Do me a solid — point me to the real-deal cannoli, none of that fugazi stuff!',
+            { fugazi: 'foo-GAH-zee' },
           ),
           meaning:
             'Hey Sal! Thanks for the espresso. Do me a favor — tell me where to get authentic cannoli, none of that fake stuff!',
@@ -247,8 +316,9 @@ export const EN_MOB_PACK: LanguagePack = {
           vibeLabel: 'Polite & sharp — ready for Little Italy swagger!',
           upgradeSuggestion: {
             text: 'Ey Sal, do me a solid — where do we get real cannoli, none of that fugazi nonsense?',
-            segments: wordTokenSegments(
+            segments: annotatePhonetics(
               'Ey Sal, do me a solid — where do we get real cannoli, none of that fugazi nonsense?',
+              { fugazi: 'foo-GAH-zee' },
             ),
             meaning:
               'Hey Sal, do me a favor — where can we get authentic cannoli, none of that phony stuff?',
@@ -262,8 +332,14 @@ export const EN_MOB_PACK: LanguagePack = {
         createdAt: t3,
         mood: 'surprised',
         text: 'Fuhgeddaboudit! You walk two blocks down to Nonna Rosa’s bakery, tell ’em Sal sent ya — bada bing, crisp shells piped to order, tied up in string! Just keep it on the hush, capisce?',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Fuhgeddaboudit! You walk two blocks down to Nonna Rosa’s bakery, tell ’em Sal sent ya — bada bing, crisp shells piped to order, tied up in string! Just keep it on the hush, capisce?',
+          {
+            fuhgeddaboudit: 'fuh-ged-uh-BOW-dit',
+            walk: 'wawk',
+            order: 'AW-duh',
+            capisce: 'kah-PEESH',
+          },
         ),
         meaning:
           'No problem at all! Walk two blocks down to Nonna Rosa’s bakery, tell them Sal sent you — just like that, crisp shells filled fresh to order and tied in baker’s string! Just keep it our little secret, got it?',
@@ -478,8 +554,8 @@ export const EN_MOB_PACK: LanguagePack = {
           meaning: 'Definitely rigatoni — it scoops up the sauce so well!',
         },
         {
-          text: 'Oh madonne, that gravy is out of this world!',
-          segments: wordTokenSegments('Oh madonne, that gravy is out of this world!'),
+          text: 'Oh marone, that gravy is out of this world!',
+          segments: wordTokenSegments('Oh marone, that gravy is out of this world!'),
           meaning: 'Oh goodness, that tomato sauce is incredible!',
         },
         {
@@ -548,7 +624,10 @@ export const EN_MOB_PACK: LanguagePack = {
       id: 'curated_en_mob_1',
       language: 'en-MOB',
       text: 'Ey, how you doin’? Fuhgeddaboudit, you’re good people!',
-      segments: wordTokenSegments('Ey, how you doin’? Fuhgeddaboudit, you’re good people!'),
+      segments: annotatePhonetics('Ey, how you doin’? Fuhgeddaboudit, you’re good people!', {
+        "doin'": 'DOO-in’',
+        fuhgeddaboudit: 'fuh-ged-uh-BOW-dit',
+      }),
       meaning: "Hey, how are you doing? Don't worry about it, you're a trusted friend!",
       contextHint: 'Roll "fuhgeddaboudit" smoothly in one playful New York breath.',
       source: 'curated',
@@ -557,7 +636,10 @@ export const EN_MOB_PACK: LanguagePack = {
       id: 'curated_en_mob_2',
       language: 'en-MOB',
       text: 'Grab a coffee and let’s talk — it’s on the house!',
-      segments: wordTokenSegments('Grab a coffee and let’s talk — it’s on the house!'),
+      segments: annotatePhonetics('Grab a coffee and let’s talk — it’s on the house!', {
+        coffee: 'caw-fee',
+        talk: 'tawk',
+      }),
       meaning: "Get a coffee and let's chat — it's free on me!",
       contextHint: 'Try rounding the "aw" in "coffee" ("caw-fee") and "talk" ("tawk").',
       source: 'curated',
@@ -566,7 +648,9 @@ export const EN_MOB_PACK: LanguagePack = {
       id: 'curated_en_mob_3',
       language: 'en-MOB',
       text: 'Do me a solid and keep it on the hush, capisce?',
-      segments: wordTokenSegments('Do me a solid and keep it on the hush, capisce?'),
+      segments: annotatePhonetics('Do me a solid and keep it on the hush, capisce?', {
+        capisce: 'kah-PEESH',
+      }),
       meaning: 'Do me a big favor and keep it quiet, got it?',
       contextHint: 'Punch the "-PEESH" at the end of "capisce?" with a playful rising tone.',
       source: 'curated',
@@ -575,7 +659,9 @@ export const EN_MOB_PACK: LanguagePack = {
       id: 'curated_en_mob_4',
       language: 'en-MOB',
       text: 'Bada bing, none of that fugazi stuff — only the real deal!',
-      segments: wordTokenSegments('Bada bing, none of that fugazi stuff — only the real deal!'),
+      segments: annotatePhonetics('Bada bing, none of that fugazi stuff — only the real deal!', {
+        fugazi: 'foo-GAH-zee',
+      }),
       meaning: 'Just like that, none of that phony stuff — only the authentic version!',
       contextHint: 'Crisp, upbeat classic cinema rhythm with energetic hand-gesture cadence.',
       source: 'curated',
@@ -583,10 +669,13 @@ export const EN_MOB_PACK: LanguagePack = {
     {
       id: 'curated_en_mob_5',
       language: 'en-MOB',
-      text: 'Ey, quit breakin’ my chops — I’m a stand-up guy!',
-      segments: wordTokenSegments('Ey, quit breakin’ my chops — I’m a stand-up guy!'),
-      meaning: "Hey, stop teasing me — I'm a dependable, honest friend!",
-      contextHint: 'Great for playful banter with relaxed "-in’" endings.',
+      text: 'Meet me on the corner in a quarter hour — quit breakin’ my chops!',
+      segments: annotatePhonetics(
+        'Meet me on the corner in a quarter hour — quit breakin’ my chops!',
+        { corner: 'KAW-nuh', quarter: 'kwaw-tuh', "breakin'": 'BRAY-kin’' },
+      ),
+      meaning: 'Meet me on the corner in fifteen minutes — stop teasing me!',
+      contextHint: 'Great for non-rhotic NY "-r" ("KAW-nuh", "kwaw-tuh") and crisp dental "t/d".',
       source: 'curated',
     },
   ],
@@ -651,7 +740,7 @@ export const EN_MOB_PACK: LanguagePack = {
                 text: 'Cannoli',
                 meaning: 'crunchy pastry tubes filled with sweet ricotta cream',
                 note: 'True Little Italy rule: shells must be piped right when you order so they stay snappy, never soggy!',
-                box: { ymin: 175, xmin: 530, ymax: 280, xmax: 895 },
+                box: { ymin: 180, xmin: 575, ymax: 275, xmax: 831 },
               },
             ],
           },
@@ -667,14 +756,14 @@ export const EN_MOB_PACK: LanguagePack = {
                 text: 'Fugazi',
                 meaning: 'fake / phony / knockoff',
                 note: 'Classic New York wiseguy slang for anything pretending to be the real deal.',
-                box: { ymin: 360, xmin: 235, ymax: 465, xmax: 530 },
+                box: { ymin: 365, xmin: 272, ymax: 460, xmax: 503 },
               },
               {
                 id: 'mob_cafe_w3',
                 text: 'Espresso',
                 meaning: 'bold, tiny shot of Italian dark-roast coffee',
                 note: 'Always served piping hot in a thick ceramic demitasse cup.',
-                box: { ymin: 360, xmin: 550, ymax: 465, xmax: 895 },
+                box: { ymin: 365, xmin: 523, ymax: 460, xmax: 828 },
               },
             ],
           },
@@ -690,7 +779,7 @@ export const EN_MOB_PACK: LanguagePack = {
                 text: 'Good People',
                 meaning: 'honest, loyal, stand-up friends',
                 note: 'One of the highest compliments Sal can give somebody in the neighborhood.',
-                box: { ymin: 545, xmin: 110, ymax: 650, xmax: 560 },
+                box: { ymin: 550, xmin: 182, ymax: 645, xmax: 550 },
               },
             ],
           },
@@ -706,7 +795,7 @@ export const EN_MOB_PACK: LanguagePack = {
                 text: 'Fuhgeddaboudit',
                 meaning: 'unbelievable / best around / don’t even worry about it',
                 note: 'Say it fast in one smooth breath with a relaxed shrug — pure New York!',
-                box: { ymin: 730, xmin: 135, ymax: 835, xmax: 865 },
+                box: { ymin: 735, xmin: 197, ymax: 830, xmax: 777 },
               },
             ],
           },
@@ -733,7 +822,7 @@ export const EN_MOB_PACK: LanguagePack = {
         detectedLanguage: 'en-MOB',
         sceneSummary: 'Old-school Bronx Italian deli specials window',
         fullTranslation:
-          'Sliced Gabagool & Fresh Mutz\nSunday Gravy Simmered Slow\nStand-Up Heroes Since 1954\nBada Bing — Capisce?',
+          'Sliced Gabagool & Fresh Mutz\nSunday Gravy Simmered Slow\nStand-Up Service Since 1954\nBada Bing — Capisce?',
         blocks: [
           {
             id: 'mob_deli_b1',
@@ -747,30 +836,30 @@ export const EN_MOB_PACK: LanguagePack = {
                 text: 'Gabagool',
                 meaning: 'NY Italian-American pronunciation of capicola',
                 note: 'Comes from Southern Italian (Neapolitan/Sicilian) dialect softening "capocollo" into "gabagool"!',
-                box: { ymin: 175, xmin: 95, ymax: 280, xmax: 430 },
+                box: { ymin: 180, xmin: 171, ymax: 275, xmax: 434 },
               },
               {
                 id: 'mob_deli_w2',
                 text: 'Mutz',
                 meaning: 'fresh hand-pulled mozzarella cheese',
                 note: 'Short for "mozzarella" — still warm if you show up at the deli before noon!',
-                box: { ymin: 175, xmin: 685, ymax: 280, xmax: 905 },
+                box: { ymin: 180, xmin: 688, ymax: 275, xmax: 829 },
               },
             ],
           },
           {
             id: 'mob_deli_b2',
-            originalText: 'Sunday Gravy Sauce',
-            segments: wordTokenSegments('Sunday Gravy Sauce'),
+            originalText: 'Sunday Gravy',
+            segments: wordTokenSegments('Sunday Gravy'),
             translation: 'Rich tomato sauce slow-simmered all Sunday morning with meatballs',
-            box: { ymin: 350, xmin: 100, ymax: 475, xmax: 900 },
+            box: { ymin: 350, xmin: 140, ymax: 475, xmax: 860 },
             words: [
               {
                 id: 'mob_deli_w3',
                 text: 'Sunday Gravy',
                 meaning: 'classic NY/NJ Italian-American slow-simmered tomato meat sauce',
                 note: 'In Brooklyn & Jersey, calling it "gravy" instead of "sauce" is a beloved family tradition.',
-                box: { ymin: 360, xmin: 115, ymax: 465, xmax: 635 },
+                box: { ymin: 365, xmin: 206, ymax: 460, xmax: 794 },
               },
             ],
           },
@@ -786,7 +875,7 @@ export const EN_MOB_PACK: LanguagePack = {
                 text: 'Stand-Up',
                 meaning: 'honest, loyal, and dependable',
                 note: 'Calling someone a "stand-up guy" means you can count on their word 100%.',
-                box: { ymin: 545, xmin: 130, ymax: 650, xmax: 515 },
+                box: { ymin: 550, xmin: 194, ymax: 645, xmax: 505 },
               },
             ],
           },
@@ -802,14 +891,14 @@ export const EN_MOB_PACK: LanguagePack = {
                 text: 'Bada Bing',
                 meaning: 'boom! / just like that!',
                 note: 'Snappy vaudeville-to-wiseguy exclamation meaning something happens effortlessly.',
-                box: { ymin: 730, xmin: 115, ymax: 835, xmax: 475 },
+                box: { ymin: 735, xmin: 182, ymax: 830, xmax: 483 },
               },
               {
                 id: 'mob_deli_w6',
                 text: 'Capisce',
                 meaning: 'got it? / understand?',
-                note: 'Pronounced "kuh-PEESH", straight from Italian "capisci?".',
-                box: { ymin: 730, xmin: 565, ymax: 835, xmax: 885 },
+                note: 'Pronounced "kah-PEESH", straight from Italian "capisci?".',
+                box: { ymin: 735, xmin: 553, ymax: 830, xmax: 796 },
               },
             ],
           },
@@ -818,6 +907,18 @@ export const EN_MOB_PACK: LanguagePack = {
     },
   ],
   levelCheckPrompts: [
+    {
+      id: 'level_en_mob_0',
+      tier: 'first_words',
+      promptText:
+        'Ey, how you doin’? Grab a hot coffee and a cold water — give me a quick hello right back!',
+      segments: wordTokenSegments(
+        'Ey, how you doin’? Grab a hot coffee and a cold water — give me a quick hello right back!',
+      ),
+      meaning:
+        'Hey, how are you doing? Have a hot coffee and cold water — say a quick greeting back to Sal.',
+      cue: 'Just one punchy phrase — round "coffee" (caw-fee) and soften trailing "-r" in water.',
+    },
     {
       id: 'level_en_mob_1',
       tier: 'seedling',
@@ -834,25 +935,125 @@ export const EN_MOB_PACK: LanguagePack = {
       id: 'level_en_mob_2',
       tier: 'growing',
       promptText:
-        'So what’s the word on the street from your weekend? Did you hit up a good neighborhood food spot or just take it easy?',
+        'So what’s the word on the street from your weekend? Did you walk down to the corner bakery, talk with old friends, or just take it easy?',
       segments: wordTokenSegments(
-        'So what’s the word on the street from your weekend? Did you hit up a good neighborhood food spot or just take it easy?',
+        'So what’s the word on the street from your weekend? Did you walk down to the corner bakery, talk with old friends, or just take it easy?',
       ),
       meaning:
-        "So what's the latest from your weekend? Did you visit a great local restaurant or just relax?",
-      cue: 'Tell Sal 1–2 punchy sentences about your weekend — try slipping in "fuhgeddaboudit" or "bada bing" if it feels fun!',
+        "So what's the latest from your weekend? Did you walk to the corner bakery, chat with old friends, or just relax?",
+      cue: 'Tell Sal 1–2 punchy sentences — try rounded "walk/talk" (wawk/tawk) and non-rhotic "corner" (KAW-nuh).',
     },
     {
       id: 'level_en_mob_3',
       tier: 'conversational',
       promptText:
-        'Picture this: your best buddy is visiting New York for one day and asks you to do ’em a solid and plan the whole food tour — espresso, deli hero, Sunday gravy, cannoli. Lay it out for me!',
+        'Picture this: your best buddy is visiting New York for one day and asks you to do ’em a solid and plan the whole food tour — coffee, deli hero, Sunday gravy, cannoli. Lay it out for me!',
       segments: wordTokenSegments(
-        'Picture this: your best buddy is visiting New York for one day and asks you to do ’em a solid and plan the whole food tour — espresso, deli hero, Sunday gravy, cannoli. Lay it out for me!',
+        'Picture this: your best buddy is visiting New York for one day and asks you to do ’em a solid and plan the whole food tour — coffee, deli hero, Sunday gravy, cannoli. Lay it out for me!',
       ),
       meaning:
         'Imagine your best friend is visiting New York for one day and asks you to do them a favor and plan their whole food tour — tell me the plan!',
       cue: 'Tell the story with brisk, charismatic Little Italy rhythm and your favorite classic wiseguy lines.',
+    },
+    {
+      id: 'level_en_mob_4',
+      tier: 'local',
+      promptText:
+        'Oh marone, somebody tried selling me a fugazi watch on the corner for a quarter of the price! Ever spot a total knockoff or defend your favorite hometown food spot? Give it to me straight, capisce?',
+      segments: wordTokenSegments(
+        'Oh marone, somebody tried selling me a fugazi watch on the corner for a quarter of the price! Ever spot a total knockoff or defend your favorite hometown food spot? Give it to me straight, capisce?',
+      ),
+      meaning:
+        'Oh goodness, someone tried selling me a fake watch on the corner for a quarter of the price! Have you ever spotted a fake or passionately defended a hometown food spot?',
+      cue: 'Go full Mulberry Street cadence — raised "aw" (coffee/talk), non-rhotic "quarter/corner", crisp dental "t/d", and expressive high-low pitch!',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_en_mob_raised_aw',
+      focusLabel: 'NY/NJ raised rounded "aw"',
+      contrastPair: 'coffee · talk · walk · dog → caw-fee · tawk',
+      targetPhrase: 'Grab a coffee and take a walk with the dog — let’s talk!',
+      segments: annotatePhonetics('Grab a coffee and take a walk with the dog — let’s talk!', {
+        coffee: 'caw-fee',
+        walk: 'wawk',
+        dog: 'dawg',
+        talk: 'tawk',
+      }),
+      phoneticCue: 'caw-fee · wawk · dawg · tawk',
+      mouthFeelCue:
+        'Round your lips forward and lift the back of your tongue slightly higher than General American "ah" so "aw" rings full and unmistakably New York.',
+      meaning: 'The raised, rounded "aw" vowel is the signature cornerstone of classic NY and NJ speech.',
+    },
+    {
+      id: 'accent_en_mob_non_rhotic',
+      focusLabel: 'Non-rhotic NY trailing "-r"',
+      contrastPair: 'quarter · corner · water → kwaw-tuh · KAW-nuh',
+      targetPhrase: 'Meet me on the corner with a quarter and a cold water.',
+      segments: annotatePhonetics('Meet me on the corner with a quarter and a cold water.', {
+        corner: 'KAW-nuh',
+        quarter: 'kwaw-tuh',
+        water: 'WAW-duh',
+      }),
+      phoneticCue: 'KAW-nuh · kwaw-tuh · WAW-duh',
+      mouthFeelCue:
+        'Keep your tongue flat and relaxed at the end of "-er/-or" syllables instead of curling it back — letting endings glide cleanly into a light "-uh".',
+      meaning: 'Traditional outer-borough New York softens syllable-final "r" while keeping vowels bold and clear.',
+    },
+    {
+      id: 'accent_en_mob_dental_td',
+      focusLabel: 'Crisp dental "t / d" frontness',
+      contrastPair: 'tell · down · street · don’t',
+      targetPhrase: 'Tell ’em Sal sent you down the street — don’t sweat it.',
+      segments: annotatePhonetics('Tell ’em Sal sent you down the street — don’t sweat it.', {
+        tell: 't(front)ell',
+        down: 'd(front)own',
+      }),
+      phoneticCue: 'tongue tip right behind upper front teeth on t / d',
+      mouthFeelCue:
+        'Touch the tip of your tongue right up against the back of your upper front teeth (farther forward than standard US English) for punchy clarity.',
+      meaning: 'Dentalized "t" and "d" add that crisp, unmistakable Brooklyn and Little Italy snap.',
+    },
+    {
+      id: 'accent_en_mob_clipped_rhythm',
+      focusLabel: 'Clipped, punchy NY rhythm',
+      contrastPair: 'fuhgeddaboudit · bada bing',
+      targetPhrase: 'Fuhgeddaboudit — bada bing, it’s already taken care of!',
+      segments: annotatePhonetics('Fuhgeddaboudit — bada bing, it’s already taken care of!', {
+        fuhgeddaboudit: 'fuh-ged-uh-BOW-dit',
+      }),
+      phoneticCue: 'fuh-ged-uh-BOW-dit · BAH-duh bing',
+      mouthFeelCue:
+        'Move briskly across the unstressed beats on one breath and punch the stressed syllable cleanly — zero drawl, lively forward drive.',
+      meaning: 'New York neighborhood banter is rapid, compact, and built on crisp rhythmic punches.',
+    },
+    {
+      id: 'accent_en_mob_storytelling_pitch',
+      focusLabel: 'Expressive high-low storytelling pitch',
+      contrastPair: 'animated rise & decisive drop',
+      targetPhrase: 'Ey, how you doin’? Now listen to me — this place is the real deal!',
+      segments: annotatePhonetics(
+        'Ey, how you doin’? Now listen to me — this place is the real deal!',
+        { "doin'": 'DOO-in’' },
+      ),
+      phoneticCue: 'how ya DOO-in’? ↗ · real DEAL ↘',
+      mouthFeelCue:
+        'Lift your pitch playfully on openers ("Ey!", "Now listen…") like leaning across an espresso table, then drop down firmly on the punchline.',
+      meaning: 'Wide, theatrical pitch contrast makes classic NY storytelling feel alive and magnetic.',
+    },
+    {
+      id: 'accent_en_mob_italian_cadence',
+      focusLabel: 'Italian-American cadence',
+      contrastPair: 'capisce · marone · fugazi',
+      targetPhrase: 'Oh marone, none of that fugazi stuff — fresh shells only, capisce?',
+      segments: annotatePhonetics(
+        'Oh marone, none of that fugazi stuff — fresh shells only, capisce?',
+        { marone: 'mah-ROHN', fugazi: 'foo-GAH-zee', capisce: 'kah-PEESH' },
+      ),
+      phoneticCue: 'mah-ROHN · foo-GAH-zee · kah-PEESH',
+      mouthFeelCue:
+        'Keep the opening syllable super light ("mah-", "foo-", "kah-") and strike the stressed Italian vowel pure and crisp without trailing glides.',
+      meaning: 'Southern Italian heritage vowels give Little Italy expressions their crisp, musical snap.',
     },
   ],
   flashcards: [

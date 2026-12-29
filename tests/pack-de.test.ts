@@ -459,7 +459,7 @@ test('DE_PACK includes 2 Berlin Camera Lens sample signs with valid 0..1000 alig
   }
 });
 
-test('DE_PACK Clarification Hints and 3 Escalating Level Check Prompts work cleanly', () => {
+test('DE_PACK Clarification Hints and 5 Escalating Level Check Prompts work cleanly', () => {
   // Fallback clarification hints (no prior penpal message)
   const fallbackHints = buildClarificationHints('de');
   assert.equal(fallbackHints.length, 3);
@@ -489,11 +489,11 @@ test('DE_PACK Clarification Hints and 3 Escalating Level Check Prompts work clea
   assert.equal(slotted[0].meaning, 'What does “Feierabend” mean?');
   assertGermanSegmentsValid(slotted[0].text, slotted[0].segments, 'clarify.slotted');
 
-  // 3 escalating Level Check prompts
+  // 5 escalating Level Check prompts
   const prompts = LEVEL_CHECK_PROMPTS.de;
   assert.deepEqual(
     prompts.map((p) => p.tier),
-    ['seedling', 'growing', 'conversational'],
+    ['first_words', 'seedling', 'growing', 'conversational', 'local'],
   );
   for (const prompt of prompts) {
     assert.ok(prompt.meaning.trim().length > 0);
@@ -509,14 +509,14 @@ test('DE_PACK Clarification Hints and 3 Escalating Level Check Prompts work clea
     {
       promptId: 'level_de_1',
       tier: 'seedling',
-      promptText: prompts[0].promptText,
+      promptText: prompts[1].promptText,
       spokenText: 'Na Lukas, morgens trinke ich gern Kaffee!',
       durationMs: 3200,
     },
     {
       promptId: 'level_de_2',
       tier: 'growing',
-      promptText: prompts[1].promptText,
+      promptText: prompts[2].promptText,
       spokenText: 'Letztes Wochenende war ich im Park spazieren, es war voll gemütlich.',
       durationMs: 4600,
     },

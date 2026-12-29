@@ -1,6 +1,62 @@
 import { buildCameraResultWithFlatWords, wordTokenSegments } from '@/languages/helpers';
 import type { LanguagePack, OfflineEchoDemoResult, PenpalProfile } from '@/languages/types';
-import type { EchoPracticeItem } from '@/types/penpal';
+import type { EchoPracticeItem, TextSegment } from '@/types/penpal';
+
+function annotatePhonetics(text: string, cues: Record<string, string>): TextSegment[] {
+  const base = wordTokenSegments(text);
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(cues)) {
+    normalized[key.replace(/’/g, "'").toLowerCase()] = value;
+  }
+  const multiWordEntries = Object.entries(normalized)
+    .filter(([key]) => key.includes(' '))
+    .map(([key, reading]) => ({ words: key.split(/\s+/), reading }))
+    .sort((a, b) => b.words.length - a.words.length);
+
+  const bareWord = (token: string) =>
+    token
+      .replace(/^[^\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+$/gu, '')
+      .replace(/’/g, "'")
+      .toLowerCase();
+
+  const result: TextSegment[] = [];
+  let i = 0;
+  while (i < base.length) {
+    let matchedMulti = false;
+    for (const entry of multiWordEntries) {
+      const span = entry.words.length * 2 - 1;
+      if (i + span <= base.length) {
+        let ok = true;
+        for (let k = 0; k < entry.words.length; k += 1) {
+          if (bareWord(base[i + k * 2].text) !== entry.words[k]) {
+            ok = false;
+            break;
+          }
+          if (k < entry.words.length - 1 && base[i + k * 2 + 1].text !== ' ') {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const combinedText = base
+            .slice(i, i + span)
+            .map((s) => s.text)
+            .join('');
+          result.push({ text: combinedText, reading: entry.reading });
+          i += span;
+          matchedMulti = true;
+          break;
+        }
+      }
+    }
+    if (matchedMulti) continue;
+    const seg = base[i];
+    const reading = normalized[bareWord(seg.text)];
+    result.push(reading ? { ...seg, reading } : seg);
+    i += 1;
+  }
+  return result;
+}
 
 const EN_GB_PROFILE: PenpalProfile = {
   id: 'oliver',
@@ -24,8 +80,9 @@ const EN_GB_PROFILE: PenpalProfile = {
   greeting: {
     role: 'penpal',
     text: 'Hiya! I’m Oliver, over in Greenwich. Fancy a quick chat over a cuppa? Just speak naturally — we’ll tune into London rhythm together.',
-    segments: wordTokenSegments(
+    segments: annotatePhonetics(
       'Hiya! I’m Oliver, over in Greenwich. Fancy a quick chat over a cuppa? Just speak naturally — we’ll tune into London rhythm together.',
+      { over: 'OH-vuh', cuppa: 'KUH-puh', together: 'tuh-GEH-thuh' },
     ),
     meaning:
       'Hey! I’m Oliver, over in Greenwich, London. Feel like a quick chat over a cup of tea? Just speak naturally — we’ll tune into London rhythm together.',
@@ -145,9 +202,12 @@ export const EN_GB_PACK: LanguagePack = {
   segmentationRules: `Segmentation rules for British English ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Use natural British spelling (cosy, flavour, colour, favourite, takeaway, chemist, neighbourhood).
 - Split English text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Fancy"},{"text":" "},{"text":"a"},{"text":" "},{"text":"cuppa"},{"text":"?"}]) so every word can be tapped to hear in a British accent.
-- Do not include "reading" for English.`,
+- Optional phonetic "reading" hints may appear only on 1–3 key UK accent signature words (e.g. "water" -> "WAW-tuh", "bath" -> "bah-th"); omit "reading" on ordinary words.`,
   mouthFeelGuidance:
-    'Non-rhotic syllable-final "r" (water / car / park — let the vowel lengthen smoothly without curling the tongue back), crisp tapped/released "t" in water / better / butter (instead of an American flap-"d"), open broad "ah" in bath / can’t / half / path, and neatly rounded short "o" in hot / coffee / pop / proper.',
+    'Non-rhotic syllable-final "r" (water / car / park / corner — let the vowel lengthen smoothly without curling the tongue back), crisp tapped/released "t" in water / better / butter / bottle (instead of an American flap-"d"), TRAP-BATH open broad "ah" in bath / can’t / half / path, neatly rounded short "o" in hot / coffee / shop / pop / proper, smooth linking "r" before vowels ("idea‿r‿of", "car‿is"), and understated rise-fall British politeness cadence.',
+  userAccentGuide:
+    'Southern British rhythm stays unhurried and crisp: keep middle "t" clean rather than flapped ("water" → WAW-tuh, "better" → BEH-tuh), leave syllable-final "-r" flat and open ("park" → pahk, "car" → kah) while linking a soft "r" before vowels ("idea‿r‿of"), broaden the "a" in "bath / can’t / half" to a calm "ah", and round your lips neatly on short "o" ("hot", "coffee", "shop").',
+  dialectStarterMarkers: ['hiya', 'cuppa', 'cheers', 'lovely', 'takeaway', 'pop over'],
   fluencyVibeGuidance:
     'As Oliver in Greenwich / East London, gently spot Americanisms or stiff textbook phrasing and playfully offer natural London equivalents (for example: "I’ll stop by the pharmacy for takeout" → "I’ll pop into the chemist, then grab a takeaway", "sweater" → "jumper", "sidewalk" → "pavement", "line" → "queue", "exhausted" → "knackered"). Always celebrate their natural voice — never grade or shame.',
   expressionNoteGuidance:
@@ -207,15 +267,17 @@ export const EN_GB_PACK: LanguagePack = {
         inputMode: 'voice',
         durationMs: 4200,
         text: 'Hey Oliver! I just got back from a rainy walk by the park, and I’ll stop by the pharmacy for takeout and some water.',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Hey Oliver! I just got back from a rainy walk by the park, and I’ll stop by the pharmacy for takeout and some water.',
+          { park: 'pahk', water: 'WAW-tuh' },
         ),
         meaning:
           'Hey Oliver! I just got back from a rainy walk by the park, and I’ll stop by the pharmacy for takeout and some water.',
         recast: {
           text: 'Hiya Oliver! I’ve just got back from a rainy stroll by the park — I’ll pop into the chemist, then grab a takeaway and some water.',
-          segments: wordTokenSegments(
+          segments: annotatePhonetics(
             'Hiya Oliver! I’ve just got back from a rainy stroll by the park — I’ll pop into the chemist, then grab a takeaway and some water.',
+            { park: 'pahk', water: 'WAW-tuh' },
           ),
           meaning:
             'Hey Oliver! I just got back from a rainy walk by the park — I’ll stop by the pharmacy, then grab takeout and some water.',
@@ -246,8 +308,9 @@ export const EN_GB_PACK: LanguagePack = {
           vibeLabel: 'Clear & warm — a few US turns of phrase!',
           upgradeSuggestion: {
             text: 'Just back from a soggy stroll through the park — might pop into the chemist, then grab a cheeky takeaway!',
-            segments: wordTokenSegments(
+            segments: annotatePhonetics(
               'Just back from a soggy stroll through the park — might pop into the chemist, then grab a cheeky takeaway!',
+              { park: 'pahk' },
             ),
             meaning:
               'Just back from a rainy walk through the park — I might stop by the pharmacy, then pick up a fun little takeout meal!',
@@ -260,8 +323,15 @@ export const EN_GB_PACK: LanguagePack = {
         role: 'penpal',
         createdAt: t3,
         text: 'Oh, lovely! It’s been a bit nippy along the Thames today, hasn’t it? Stick the kettle on with fresh water when you’re home — nothing beats a proper cuppa and a cheeky takeaway. Cheers for checking in! Fancy popping over for a walk if it clears up?',
-        segments: wordTokenSegments(
+        segments: annotatePhonetics(
           'Oh, lovely! It’s been a bit nippy along the Thames today, hasn’t it? Stick the kettle on with fresh water when you’re home — nothing beats a proper cuppa and a cheeky takeaway. Cheers for checking in! Fancy popping over for a walk if it clears up?',
+          {
+            water: 'WAW-tuh',
+            proper: 'PROP-uh',
+            cuppa: 'KUH-puh',
+            cheers: 'chee-uhz',
+            over: 'OH-vuh',
+          },
         ),
         meaning:
           'Oh, nice! It’s been a little chilly along the Thames today, hasn’t it? Put the kettle on with fresh water when you get home — nothing beats a real cup of tea and a fun little takeout meal. Thanks for checking in! Feel like dropping by for a walk if the rain clears up?',
@@ -545,7 +615,11 @@ export const EN_GB_PACK: LanguagePack = {
       id: 'curated_en_gb_1',
       language: 'en-GB',
       text: 'Could I grab a glass of water and a proper cuppa, please?',
-      segments: wordTokenSegments('Could I grab a glass of water and a proper cuppa, please?'),
+      segments: annotatePhonetics('Could I grab a glass of water and a proper cuppa, please?', {
+        water: 'WAW-tuh',
+        proper: 'PROP-uh',
+        cuppa: 'KUH-puh',
+      }),
       meaning: 'Could I have a glass of water and a really good cup of tea, please?',
       contextHint:
         'Classic London café rhythm — crisp released "t" and smooth non-rhotic endings on water & proper.',
@@ -555,8 +629,9 @@ export const EN_GB_PACK: LanguagePack = {
       id: 'curated_en_gb_2',
       language: 'en-GB',
       text: 'That warm bath felt miles better after walking through the park.',
-      segments: wordTokenSegments(
+      segments: annotatePhonetics(
         'That warm bath felt miles better after walking through the park.',
+        { bath: 'bah-th', better: 'BEH-tuh', after: 'AHF-tuh', park: 'pahk' },
       ),
       meaning: 'That warm bath felt so much better after walking through the park.',
       contextHint:
@@ -567,8 +642,9 @@ export const EN_GB_PACK: LanguagePack = {
       id: 'curated_en_gb_3',
       language: 'en-GB',
       text: 'I can’t believe it’s already half past four — fancy popping over?',
-      segments: wordTokenSegments(
+      segments: annotatePhonetics(
         'I can’t believe it’s already half past four — fancy popping over?',
+        { "can't": 'kahnt', half: 'hahf', four: 'faw', over: 'OH-vuh' },
       ),
       meaning: 'I can’t believe it’s already 4:30 — feel like dropping by?',
       contextHint:
@@ -579,7 +655,10 @@ export const EN_GB_PACK: LanguagePack = {
       id: 'curated_en_gb_4',
       language: 'en-GB',
       text: 'It’s a bit nippy today, so a hot coffee sounds brilliant.',
-      segments: wordTokenSegments('It’s a bit nippy today, so a hot coffee sounds brilliant.'),
+      segments: annotatePhonetics('It’s a bit nippy today, so a hot coffee sounds brilliant.', {
+        coffee: 'KOF-ee',
+        brilliant: 'BRIL-yuhnt',
+      }),
       meaning: 'It’s a little chilly today, so a hot coffee sounds wonderful.',
       contextHint:
         'Practises neatly rounded UK "o" in hot & coffee alongside warm British adjectives.',
@@ -589,7 +668,11 @@ export const EN_GB_PACK: LanguagePack = {
       id: 'curated_en_gb_5',
       language: 'en-GB',
       text: 'Cheers, mate — all sorted, I’m absolutely knackered!',
-      segments: wordTokenSegments('Cheers, mate — all sorted, I’m absolutely knackered!'),
+      segments: annotatePhonetics('Cheers, mate — all sorted, I’m absolutely knackered!', {
+        cheers: 'chee-uhz',
+        sorted: 'SAW-tid',
+        knackered: 'NAK-uhd',
+      }),
       meaning: 'Thanks, friend — everything’s taken care of, and I’m totally exhausted!',
       contextHint:
         'Iconic East London sign-off full of relaxed non-rhotic endings (cheers, sorted, knackered).',
@@ -659,14 +742,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Proper',
                 meaning: 'real / genuine / done right',
                 note: 'In London, "proper" adds warm emphasis — notice the short rounded UK "o" and non-rhotic "-er" ending ("PROP-uh").',
-                box: { ymin: 180, xmin: 100, ymax: 285, xmax: 345 },
+                box: { ymin: 185, xmin: 178, ymax: 280, xmax: 365 },
               },
               {
                 id: 'en_gb_tea_w2',
                 text: 'Builder’s Cuppa',
                 meaning: 'classic strong black tea with a splash of milk',
                 note: 'Named after the hearty mug of tea brewed on UK building sites — comfort in a mug on a rainy London morning.',
-                box: { ymin: 180, xmin: 375, ymax: 285, xmax: 900 },
+                box: { ymin: 185, xmin: 381, ymax: 280, xmax: 822 },
               },
             ],
           },
@@ -682,14 +765,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Scones',
                 meaning: 'lightly sweet British baked biscuits served with jam & cream',
                 note: 'Many Londoners rhyme "scone" with "gone" (short rounded "o"), though rhyming with "cone" sparks friendly tea-table debate!',
-                box: { ymin: 365, xmin: 235, ymax: 470, xmax: 465 },
+                box: { ymin: 370, xmin: 294, ymax: 465, xmax: 449 },
               },
               {
                 id: 'en_gb_tea_w4',
                 text: 'Clotted Cream',
                 meaning: 'velvety thick cream spread on scones with jam',
                 note: 'The heart of an afternoon cream tea — Devon puts cream first, Cornwall puts jam first!',
-                box: { ymin: 365, xmin: 530, ymax: 470, xmax: 910 },
+                box: { ymin: 370, xmin: 505, ymax: 465, xmax: 830 },
               },
             ],
           },
@@ -705,14 +788,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Pastries',
                 meaning: 'flaky baked treats & savoury bakes',
                 note: 'From butter croissants to warm sausage rolls behind the glass counter.',
-                box: { ymin: 550, xmin: 255, ymax: 655, xmax: 510 },
+                box: { ymin: 555, xmin: 315, ymax: 650, xmax: 535 },
               },
               {
                 id: 'en_gb_tea_w6',
                 text: 'Takeaway',
                 meaning: 'takeout / to go',
                 note: 'Across the UK, food ordered to carry out is always "takeaway" rather than "takeout".',
-                box: { ymin: 550, xmin: 605, ymax: 655, xmax: 905 },
+                box: { ymin: 555, xmin: 618, ymax: 650, xmax: 839 },
               },
             ],
           },
@@ -728,14 +811,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Pop In',
                 meaning: 'drop by briefly / step inside',
                 note: 'British English loves "pop" for quick errands: pop in, pop over, pop into the chemist!',
-                box: { ymin: 735, xmin: 120, ymax: 840, xmax: 365 },
+                box: { ymin: 740, xmin: 194, ymax: 835, xmax: 382 },
               },
               {
                 id: 'en_gb_tea_w8',
                 text: 'Kettle’s On',
                 meaning: 'the electric kettle is boiling for tea',
                 note: 'Hear the crisp "t" in "kettle" — saying "I’ll pop the kettle on" is peak British hospitality.',
-                box: { ymin: 735, xmin: 465, ymax: 840, xmax: 875 },
+                box: { ymin: 740, xmin: 449, ymax: 835, xmax: 786 },
               },
             ],
           },
@@ -776,14 +859,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Cosy',
                 meaning: 'cozy / warm and welcoming',
                 note: 'UK spelling uses an "s" ("cosy") — the exact word Londoners love for a rainy afternoon pub corner.',
-                box: { ymin: 180, xmin: 130, ymax: 285, xmax: 330 },
+                box: { ymin: 185, xmin: 191, ymax: 280, xmax: 346 },
               },
               {
                 id: 'en_gb_pub_w2',
                 text: 'Sunday Roast',
                 meaning: 'classic British Sunday meal with roast meat or nut roast, crispy potatoes & gravy',
                 note: 'A cherished London weekend tradition best lingered over with friends until dusk.',
-                box: { ymin: 180, xmin: 360, ymax: 285, xmax: 870 },
+                box: { ymin: 185, xmin: 366, ymax: 280, xmax: 809 },
               },
             ],
           },
@@ -799,14 +882,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Crisp',
                 meaning: 'crunchy & golden outside',
                 note: 'British folks also call potato chips "crisps" — while "chips" mean thick-cut pub fries!',
-                box: { ymin: 365, xmin: 95, ymax: 470, xmax: 290 },
+                box: { ymin: 370, xmin: 162, ymax: 465, xmax: 310 },
               },
               {
                 id: 'en_gb_pub_w4',
                 text: 'Yorkshire Puddings',
                 meaning: 'baked savoury batter cups ideal for soaking up gravy',
                 note: 'Not a sweet dessert here! Notice the soft non-rhotic "r" in "Yorkshire" ("YAWK-shuh").',
-                box: { ymin: 365, xmin: 315, ymax: 470, xmax: 905 },
+                box: { ymin: 370, xmin: 325, ymax: 465, xmax: 838 },
               },
             ],
           },
@@ -822,14 +905,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Cheeky Pint',
                 meaning: 'a playful, unhurried pint of beer or cider',
                 note: 'A standard UK imperial pint is a generous 568 ml — a bit larger than a US pint.',
-                box: { ymin: 550, xmin: 105, ymax: 655, xmax: 505 },
+                box: { ymin: 555, xmin: 179, ymax: 650, xmax: 509 },
               },
               {
                 id: 'en_gb_pub_w6',
                 text: 'Draught',
                 meaning: 'on tap (pronounced "drahft" in UK English)',
                 note: 'British spelling of "draft", pronounced with the broad open Southern "ah" just like "bath" and "half".',
-                box: { ymin: 550, xmin: 625, ymax: 655, xmax: 895 },
+                box: { ymin: 555, xmin: 603, ymax: 650, xmax: 821 },
               },
             ],
           },
@@ -845,14 +928,14 @@ export const EN_GB_PACK: LanguagePack = {
                 text: 'Cheers',
                 meaning: 'thanks! / see you! / toast',
                 note: 'Your go-to friendly thank-you everywhere in London, with a smooth non-rhotic ending ("chee-uhz").',
-                box: { ymin: 735, xmin: 95, ymax: 840, xmax: 335 },
+                box: { ymin: 740, xmin: 167, ymax: 835, xmax: 344 },
               },
               {
                 id: 'en_gb_pub_w8',
                 text: 'Order at the Bar',
                 meaning: 'walk up to the counter with your table number to order food & drinks',
                 note: 'Classic UK pub etiquette: grab a table first, note its number, then pop up to the bar to order and pay.',
-                box: { ymin: 735, xmin: 430, ymax: 840, xmax: 905 },
+                box: { ymin: 740, xmin: 404, ymax: 835, xmax: 833 },
               },
             ],
           },
@@ -861,6 +944,18 @@ export const EN_GB_PACK: LanguagePack = {
     },
   ],
   levelCheckPrompts: [
+    {
+      id: 'level_en_gb_0',
+      tier: 'first_words',
+      promptText:
+        'Hiya! Could I grab a glass of water and a hot coffee, please? Give that order a quick go!',
+      segments: wordTokenSegments(
+        'Hiya! Could I grab a glass of water and a hot coffee, please? Give that order a quick go!',
+      ),
+      meaning:
+        'Hey! Could I have a glass of water and a hot coffee, please? Try ordering or saying hello in one short phrase.',
+      cue: 'Keep it breezy — feel the crisp "t" in water (WAW-tuh) and rounded short "o" in hot coffee.',
+    },
     {
       id: 'level_en_gb_1',
       tier: 'seedling',
@@ -877,13 +972,13 @@ export const EN_GB_PACK: LanguagePack = {
       id: 'level_en_gb_2',
       tier: 'growing',
       promptText:
-        'What did you get up to last weekend? Did you pop out anywhere lovely, or stay in with a cheeky takeaway?',
+        'What did you get up to last weekend? Did you walk through the park, run a hot bath, or stay in with a cheeky takeaway?',
       segments: wordTokenSegments(
-        'What did you get up to last weekend? Did you pop out anywhere lovely, or stay in with a cheeky takeaway?',
+        'What did you get up to last weekend? Did you walk through the park, run a hot bath, or stay in with a cheeky takeaway?',
       ),
       meaning:
-        'What did you do last weekend? Did you head out anywhere nice, or stay home with takeout?',
-      cue: 'Share 1–2 casual sentences about your weekend — sprinkle in any UK phrasing you enjoy.',
+        'What did you do last weekend? Did you walk in the park, take a hot bath, or stay home with takeout?',
+      cue: 'Share 1–2 casual sentences — try opening "bath" (bah-th) and keeping "park" smoothly non-rhotic.',
     },
     {
       id: 'level_en_gb_3',
@@ -896,6 +991,111 @@ export const EN_GB_PACK: LanguagePack = {
       meaning:
         'If you had a completely open Sunday in London with nothing planned — a rainy walk along the Thames, Borough Market snacks, or a cozy pub roast — how would you spend it?',
       cue: 'Paint your ideal London Sunday in relaxed, natural Southern British rhythm and phrasing.',
+    },
+    {
+      id: 'level_en_gb_4',
+      tier: 'local',
+      promptText:
+        'Honestly, I can’t believe it’s half past four already and it’s tipping it down! What’s your idea of the best way to spend a soggy evening when you’re knackered?',
+      segments: wordTokenSegments(
+        'Honestly, I can’t believe it’s half past four already and it’s tipping it down! What’s your idea of the best way to spend a soggy evening when you’re knackered?',
+      ),
+      meaning:
+        'Honestly, I can’t believe it is 4:30 already and pouring rain! What is your ideal way to spend a rainy evening when you are exhausted?',
+      cue: 'Lean into broad "can’t / half", linking "r" ("idea‿r‿of"), crisp "better / water", and understated London humour.',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_en_gb_non_rhotic',
+      focusLabel: 'Non-rhotic syllable-final "-r"',
+      contrastPair: 'car (kah) · park (pahk) · water (WAW-tuh)',
+      targetPhrase: 'Park the car near the corner and grab some fresh water.',
+      segments: annotatePhonetics('Park the car near the corner and grab some fresh water.', {
+        park: 'pahk',
+        car: 'kah',
+        corner: 'KAW-nuh',
+        water: 'WAW-tuh',
+      }),
+      phoneticCue: 'pahk · kah · KAW-nuh · WAW-tuh',
+      mouthFeelCue:
+        'Let your tongue stay flat and relaxed after the vowel instead of curling back — "-ar/-or" lengthens smoothly and "-er" floats out as a calm "uh".',
+      meaning: 'Southern British speakers drop written "r" at the end of syllables unless a vowel follows directly.',
+    },
+    {
+      id: 'accent_en_gb_trap_bath',
+      focusLabel: 'TRAP–BATH broad "a"',
+      contrastPair: 'cat (a) vs bath / can’t / half (ah)',
+      targetPhrase: 'I can’t believe half the bath went cold already.',
+      segments: annotatePhonetics('I can’t believe half the bath went cold already.', {
+        "can't": 'kahnt',
+        half: 'hahf',
+        bath: 'bah-th',
+      }),
+      phoneticCue: 'kahnt · hahf · bah-th',
+      mouthFeelCue:
+        'Drop your jaw slightly and open the back of your throat into a warm, unhurried "ah" — the same open vowel in bath, can’t, half, path, and draught.',
+      meaning: 'Southern England splits words like "bath", "can’t", and "half" into a broad, open back "ah".',
+    },
+    {
+      id: 'accent_en_gb_crisp_t',
+      focusLabel: 'Crisp un-flapped middle "t"',
+      contrastPair: 'better · water · bottle',
+      targetPhrase: 'A bottle of cold water always feels miles better.',
+      segments: annotatePhonetics('A bottle of cold water always feels miles better.', {
+        bottle: 'BO-tul',
+        water: 'WAW-tuh',
+        better: 'BEH-tuh',
+      }),
+      phoneticCue: 'BO-tul · WAW-tuh · BEH-tuh',
+      mouthFeelCue:
+        'Touch the tip of your tongue cleanly behind your top teeth with a neat, light release of air — never letting middle "t" soften into an American "d".',
+      meaning: 'Keeping intervocalic "t" crisp is one of the quickest ways to sound unmistakably British.',
+    },
+    {
+      id: 'accent_en_gb_rounded_o',
+      focusLabel: 'Rounded short British "o"',
+      contrastPair: 'hot · coffee · shop · pop',
+      targetPhrase: 'Pop into the coffee shop for a hot cuppa.',
+      segments: annotatePhonetics('Pop into the coffee shop for a hot cuppa.', {
+        coffee: 'KOF-ee',
+        cuppa: 'KUH-puh',
+      }),
+      phoneticCue: 'pop · KOF-ee · shop · hot (neat round lips)',
+      mouthFeelCue:
+        'Bring your lips gently forward into a neat little circle while keeping the vowel short and tidy — closer to a crisp rounded "o" than wide US "ah".',
+      meaning: 'Words like "hot", "coffee", "shop", and "proper" carry a compact, rounded vowel in UK English.',
+    },
+    {
+      id: 'accent_en_gb_linking_r',
+      focusLabel: 'Smooth linking "r"',
+      contrastPair: 'idea of (idea‿r‿of) · car is (car‿is)',
+      targetPhrase: 'No idea of the time, but the car is parked over here.',
+      segments: annotatePhonetics('No idea of the time, but the car is parked over here.', {
+        'idea of': 'eye-DEE-uh‿r‿uv',
+        'car is': 'kah‿riz',
+        over: 'OH-vuh',
+      }),
+      phoneticCue: 'eye-DEE-uh‿r‿uv · kah‿riz',
+      mouthFeelCue:
+        'Whenever a word ending in a soft "-uh" or silent "-r" meets a vowel right after it, let a feather-light "r" bridge the two words smoothly.',
+      meaning: 'Linking "r" keeps non-rhotic British speech gliding gracefully across vowels without glottal stops.',
+    },
+    {
+      id: 'accent_en_gb_politeness_cadence',
+      focusLabel: 'Understated British politeness cadence',
+      contrastPair: 'warm rise-fall softener',
+      targetPhrase: 'Lovely — mind if I pop over around half past four?',
+      segments: annotatePhonetics('Lovely — mind if I pop over around half past four?', {
+        lovely: 'LUV-lee',
+        over: 'OH-vuh',
+        half: 'hahf',
+        four: 'faw',
+      }),
+      phoneticCue: 'LUV-lee ↗↘ · mind if I pop OH-vuh ↗',
+      mouthFeelCue:
+        'Keep your voice calm and lightly buoyant — lift gently on polite softeners ("lovely", "mind if I…") and settle smoothly without heavy volume.',
+      meaning: 'Everyday London warmth relies on gentle melodic rise-fall curves rather than loud emphasis.',
     },
   ],
   flashcards: [

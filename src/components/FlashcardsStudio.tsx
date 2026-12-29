@@ -1,7 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   type GestureResponderEvent,
   Platform,
@@ -14,14 +22,28 @@ import Reanimated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { EXPAND_ENTERING, EXPAND_EXITING } from '@/components/Motion';
+import { ACCENT_DRILL_CARDS, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
-import { getLanguagePack, getPenpalAccent } from '@/languages/registry';
-import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
+import {
+  getLanguagePack,
+  getPenpalAccent,
+  supportsRubyReadings,
+} from '@/languages/registry';
+import { readAudioUriAsBase64 } from '@/services/audioFiles';
+import { evaluateSpokenPracticeWithGemini } from '@/services/geminiPractice';
+import {
+  playAudioUri,
+  speakWithDeviceVoice,
+  stopAllAudioPlayback,
+} from '@/services/speech';
 import type {
+  AccentDrillCard,
   ConjugationCard,
+  EchoCoachResponse,
+  EchoPracticeItem,
   LanguageCode,
   PhraseFamiliarity,
   SavedPhrase,
@@ -29,7 +51,7 @@ import type {
   VocabFlashcard,
 } from '@/types/penpal';
 
-type SubDeckMode = 'vocab' | 'conjugation';
+type SubDeckMode = 'vocab' | 'accent' | 'conjugation';
 type FlipDirection = 'target-first' | 'meaning-first';
 
 interface UnifiedVocabCard {
@@ -47,8 +69,43 @@ interface UnifiedVocabCard {
   source: 'phrasebook' | 'curated';
 }
 
+interface ActiveSpokenTarget {
+  cardKey: string;
+  kind: 'conjugation' | 'accent';
+  targetText: string;
+  targetSegments: TextSegment[];
+  targetMeaning: string;
+  contextHint: string;
+  accentCard?: AccentDrillCard;
+  conjugationCard?: ConjugationCard;
+}
+
 interface FlashcardsStudioProps {
   language?: LanguageCode;
+}
+
+const FAMILIARITY_RANK: Record<PhraseFamiliarity, number> = {
+  new: 0,
+  warming_up: 1,
+  natural: 2,
+};
+
+function getNonRegressingFamiliarity(
+  existing: PhraseFamiliarity | undefined,
+  requested: PhraseFamiliarity,
+): PhraseFamiliarity | null {
+  if (!existing) return requested;
+  if (FAMILIARITY_RANK[requested] > FAMILIARITY_RANK[existing]) {
+    return requested;
+  }
+  return null;
+}
+
+function formatTimer(millis: number): string {
+  const totalSeconds = Math.max(0, Math.floor(millis / 1000));
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 function normalizeCardKey(text: string): string {
@@ -220,6 +277,26 @@ function buildUnifiedVocabDeck(
   return deck;
 }
 
+function sortIdsByFamiliarity<T extends { id: string }>(
+  cards: T[],
+  cardFamMap: Record<string, PhraseFamiliarity>,
+): string[] {
+  const fresh: string[] = [];
+  const warming: string[] = [];
+  const natural: string[] = [];
+  for (const card of cards) {
+    const fam = cardFamMap[card.id];
+    if (!fam || fam === 'new') {
+      fresh.push(card.id);
+    } else if (fam === 'warming_up') {
+      warming.push(card.id);
+    } else {
+      natural.push(card.id);
+    }
+  }
+  return [...fresh, ...warming, ...natural];
+}
+
 function renderPromptSentenceWithBlank(
   sentence: string,
   accent: string,
@@ -256,6 +333,48 @@ function renderPromptSentenceWithBlank(
   );
 }
 
+function buildOfflineSpokenCheckDemo(
+  language: LanguageCode,
+  penpalName: string,
+  target: ActiveSpokenTarget,
+): EchoCoachResponse {
+  if (target.kind === 'accent' && target.accentCard) {
+    const card = target.accentCard;
+    return {
+      heardText: card.targetPhrase,
+      heardSegments: target.targetSegments,
+      warmFeedback: `Nice try out loud! Compare your voice side by side with ${penpalName} above — add a Gemini key in Settings for live accent listening.`,
+      rhythmTip: `Contrast focus: ${card.contrastPair}`,
+      soundSpotlights: [
+        {
+          targetWord: card.targetPhrase,
+          soundLabel: card.focusLabel,
+          whatWasHeard: `Offline preview · play Compare A → B to feel how ${penpalName} shapes this sound.`,
+          mouthFeelCue: card.mouthFeelCue,
+        },
+      ],
+    };
+  }
+
+  const syntheticItem: EchoPracticeItem = {
+    id: `offline_${target.cardKey}`,
+    language,
+    text: target.targetText,
+    segments: target.targetSegments,
+    meaning: target.targetMeaning,
+    contextHint: target.contextHint,
+    source: 'curated',
+  };
+  const demo = getOfflineEchoDemoCoach(syntheticItem);
+  const answerHint = target.conjugationCard?.answerForm;
+  return {
+    ...demo,
+    warmFeedback: answerHint
+      ? `Nice spoken reflex! Compare your clip against ${penpalName} saying “${target.targetText}” (feeling “${answerHint}” land smoothly) — add a Gemini key in Settings for live listening.`
+      : demo.warmFeedback,
+  };
+}
+
 export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioProps = {}) {
   const { colors, isDark } = useTheme();
   const { ui } = useI18n();
@@ -276,12 +395,23 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   const accent = getPenpalAccent(language, isDark);
   const accentSoft = isDark ? penpal.accentSoftDark : penpal.accentSoft;
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
+  const hasApiKey = settings.geminiApiKey.trim().length > 0;
+  const usesRuby = supportsRubyReadings(language);
+
+  const accentCards: AccentDrillCard[] = useMemo(
+    () => pack.accentCards ?? ACCENT_DRILL_CARDS[language] ?? [],
+    [language, pack.accentCards],
+  );
+  const hasAccentDeck = accentCards.length > 0;
 
   const conjugationCards: ConjugationCard[] = useMemo(
     () => pack.conjugationCards ?? [],
     [pack.conjugationCards],
   );
   const hasConjugationDeck = conjugationCards.length > 0;
+
+  const subDeckTabCount = 1 + (hasAccentDeck ? 1 : 0) + (hasConjugationDeck ? 1 : 0);
+  const hasSubDeckBar = subDeckTabCount > 1;
 
   const cardFamMap = useMemo(
     () => cardFamiliarityByLanguage[language] ?? {},
@@ -304,6 +434,14 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     return map;
   }, [liveVocabDeck]);
 
+  const liveAccentById = useMemo(() => {
+    const map = new Map<string, AccentDrillCard>();
+    for (const card of accentCards) {
+      map.set(card.id, card);
+    }
+    return map;
+  }, [accentCards]);
+
   const liveConjById = useMemo(() => {
     const map = new Map<string, ConjugationCard>();
     for (const card of conjugationCards) {
@@ -312,14 +450,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     return map;
   }, [conjugationCards]);
 
-  // Local session queues so "Again soon" re-queues cleanly 2 spots ahead and saving doesn't jump cards.
+  // Local session queues so re-queueing & familiarity updates never jump the current card unexpectedly.
   const [vocabQueue, setVocabQueue] = useState<string[]>(() =>
     liveVocabDeck.map((c) => c.key),
   );
   const [vocabIndex, setVocabIndex] = useState(0);
 
+  const [accentQueue, setAccentQueue] = useState<string[]>(() =>
+    sortIdsByFamiliarity(accentCards, cardFamMap),
+  );
+  const [accentIndex, setAccentIndex] = useState(0);
+
   const [conjQueue, setConjQueue] = useState<string[]>(() =>
-    conjugationCards.map((c) => c.id),
+    sortIdsByFamiliarity(conjugationCards, cardFamMap),
   );
   const [conjIndex, setConjIndex] = useState(0);
 
@@ -327,51 +470,191 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [sessionToast, setSessionToast] = useState<string | null>(null);
 
+  // Inline Speak & Check audio recorder + A→B coaching state (used by Conjugation & Accent & Flow).
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 120);
+  const [isRecordingLocal, setIsRecordingLocal] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [userRecordingUri, setUserRecordingUri] = useState<string | null>(null);
+  const [userDurationMs, setUserDurationMs] = useState(0);
+  const [isEvaluatingSpeech, setIsEvaluatingSpeech] = useState(false);
+  const [speechCoach, setSpeechCoach] = useState<EchoCoachResponse | null>(null);
+  const [isOfflineCoachPreview, setIsOfflineCoachPreview] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+
+  const isRecording = isRecordingLocal || recorderState.isRecording;
+  const isRecordingRef = useRef(false);
+  isRecordingRef.current = isRecording;
+
   const lastLanguageRef = useRef<LanguageCode>(language);
   const isMountedRef = useRef(true);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const compareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const compareSeqRef = useRef(0);
+  const evalSeqRef = useRef(0);
+  const recordSessionSeqRef = useRef(0);
+  const pressStartRef = useRef<number | null>(null);
+  const lastPointerPressInRef = useRef<number>(0);
+  const recordingStartRef = useRef(0);
+  const recorderDurationRef = useRef(0);
+  recorderDurationRef.current = recorderState.durationMillis ?? 0;
+
   const flipAnim = useRef(new Animated.Value(1)).current;
   const flipRotateAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
   const isFlippingRef = useRef(false);
+
+  const clearCompareTimer = () => {
+    if (compareTimerRef.current) {
+      clearTimeout(compareTimerRef.current);
+      compareTimerRef.current = null;
+    }
+  };
+
+  const resetAudioModeAfterRecording = async () => {
+    if (Platform.OS !== 'web') {
+      await setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+      }).catch(() => {});
+    }
+  };
+
+  const cancelActiveAudioAndRecording = async () => {
+    compareSeqRef.current += 1;
+    evalSeqRef.current += 1;
+    recordSessionSeqRef.current += 1;
+    clearCompareTimer();
+    await stopAllAudioPlayback();
+    if (isMountedRef.current) {
+      setPlayingKey(null);
+    }
+    if (isRecordingRef.current) {
+      pressStartRef.current = null;
+      if (isMountedRef.current) {
+        setIsRecordingLocal(false);
+      }
+      try {
+        await recorder.stop();
+      } catch {
+        // Ignore stop errors during cleanup/transition.
+      } finally {
+        await resetAudioModeAfterRecording();
+      }
+    }
+  };
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      compareSeqRef.current += 1;
+      evalSeqRef.current += 1;
+      clearCompareTimer();
       if (toastTimerRef.current) {
         clearTimeout(toastTimerRef.current);
       }
       void stopAllAudioPlayback();
+      if (isRecordingRef.current) {
+        void recorder
+          .stop()
+          .catch(() => {})
+          .finally(() => {
+            if (Platform.OS !== 'web') {
+              void setAudioModeAsync({
+                allowsRecording: false,
+                playsInSilentMode: true,
+              }).catch(() => {});
+            }
+          });
+      }
     };
-  }, []);
+  }, [recorder]);
+
+  // Recording elapsed timer & gentle pulse animation.
+  useEffect(() => {
+    if (!isRecording) {
+      recordingStartRef.current = 0;
+      setElapsedMs(0);
+      pulseAnim.setValue(1);
+      return;
+    }
+
+    if (!recordingStartRef.current) {
+      recordingStartRef.current = Date.now();
+    }
+
+    const updateElapsed = () => {
+      const wallElapsed = Math.max(0, Date.now() - recordingStartRef.current);
+      setElapsedMs(Math.max(recorderDurationRef.current, wallElapsed));
+    };
+    updateElapsed();
+    const interval = setInterval(updateElapsed, 150);
+
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.12,
+          duration: 620,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 620,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulseLoop.start();
+
+    return () => {
+      clearInterval(interval);
+      pulseLoop.stop();
+    };
+  }, [isRecording, pulseAnim]);
 
   // Reset sub-deck and queues cleanly when switching languages.
   useEffect(() => {
     const vocabKeys = liveVocabDeck.map((c) => c.key);
-    const conjIds = conjugationCards.map((c) => c.id);
+    const accentIds = sortIdsByFamiliarity(accentCards, cardFamMap);
+    const conjIds = sortIdsByFamiliarity(conjugationCards, cardFamMap);
 
     if (lastLanguageRef.current !== language) {
       lastLanguageRef.current = language;
-      if (!hasConjugationDeck) {
-        setSubDeck('vocab');
-      }
+      setSubDeck((prev) => {
+        if (prev === 'accent' && !hasAccentDeck) return 'vocab';
+        if (prev === 'conjugation' && !hasConjugationDeck) return 'vocab';
+        return prev;
+      });
       setVocabQueue(vocabKeys);
       setVocabIndex(0);
+      setAccentQueue(accentIds);
+      setAccentIndex(0);
       setConjQueue(conjIds);
       setConjIndex(0);
       setIsFlipped(false);
-      setPlayingKey(null);
       setSessionToast(null);
-      void stopAllAudioPlayback();
+      void cancelActiveAudioAndRecording();
       return;
     }
 
-    // Reconcile newly added/removed phrases without disturbing current card position.
+    // Reconcile newly added/removed items without disturbing current card position.
     setVocabQueue((prev) => {
       const liveSet = new Set(vocabKeys);
       const kept = prev.filter((k) => liveSet.has(k));
       const keptSet = new Set(kept);
       const added = vocabKeys.filter((k) => !keptSet.has(k));
+      if (added.length === 0 && kept.length === prev.length) {
+        return prev;
+      }
+      return [...kept, ...added];
+    });
+
+    setAccentQueue((prev) => {
+      const liveSet = new Set(accentIds);
+      const kept = prev.filter((id) => liveSet.has(id));
+      const keptSet = new Set(kept);
+      const added = accentIds.filter((id) => !keptSet.has(id));
       if (added.length === 0 && kept.length === prev.length) {
         return prev;
       }
@@ -388,7 +671,15 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       }
       return [...kept, ...added];
     });
-  }, [conjugationCards, hasConjugationDeck, language, liveVocabDeck]);
+  }, [
+    accentCards,
+    cardFamMap,
+    conjugationCards,
+    hasAccentDeck,
+    hasConjugationDeck,
+    language,
+    liveVocabDeck,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const orderedVocabDeck = useMemo(() => {
     const out: UnifiedVocabCard[] = [];
@@ -399,6 +690,15 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     return out.length > 0 ? out : liveVocabDeck;
   }, [liveVocabByKey, liveVocabDeck, vocabQueue]);
 
+  const orderedAccentDeck = useMemo(() => {
+    const out: AccentDrillCard[] = [];
+    for (const id of accentQueue) {
+      const card = liveAccentById.get(id);
+      if (card) out.push(card);
+    }
+    return out.length > 0 ? out : accentCards;
+  }, [accentCards, accentQueue, liveAccentById]);
+
   const orderedConjDeck = useMemo(() => {
     const out: ConjugationCard[] = [];
     for (const id of conjQueue) {
@@ -408,14 +708,70 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     return out.length > 0 ? out : conjugationCards;
   }, [conjQueue, conjugationCards, liveConjById]);
 
-  const activeSubDeck: SubDeckMode = hasConjugationDeck ? subDeck : 'vocab';
+  const activeSubDeck: SubDeckMode =
+    subDeck === 'accent' && hasAccentDeck
+      ? 'accent'
+      : subDeck === 'conjugation' && hasConjugationDeck
+        ? 'conjugation'
+        : 'vocab';
+
   const safeVocabIndex =
     orderedVocabDeck.length > 0 ? Math.min(vocabIndex, orderedVocabDeck.length - 1) : 0;
+  const safeAccentIndex =
+    orderedAccentDeck.length > 0 ? Math.min(accentIndex, orderedAccentDeck.length - 1) : 0;
   const safeConjIndex =
     orderedConjDeck.length > 0 ? Math.min(conjIndex, orderedConjDeck.length - 1) : 0;
 
   const currentVocabCard = orderedVocabDeck[safeVocabIndex];
+  const currentAccentCard = orderedAccentDeck[safeAccentIndex];
   const currentConjCard = orderedConjDeck[safeConjIndex];
+
+  const activeSpokenTarget: ActiveSpokenTarget | null = useMemo(() => {
+    if (activeSubDeck === 'conjugation' && currentConjCard) {
+      return {
+        cardKey: `conj:${language}:${currentConjCard.id}`,
+        kind: 'conjugation',
+        targetText: currentConjCard.fullSentence,
+        targetSegments:
+          currentConjCard.fullSegments.length > 0
+            ? currentConjCard.fullSegments
+            : [{ text: currentConjCard.fullSentence }],
+        targetMeaning: currentConjCard.meaning,
+        contextHint: `${currentConjCard.infinitive} · ${currentConjCard.tenseLabel} (${currentConjCard.pronoun} → ${currentConjCard.answerForm})`,
+        conjugationCard: currentConjCard,
+      };
+    }
+    if (activeSubDeck === 'accent' && currentAccentCard) {
+      return {
+        cardKey: `accent:${language}:${currentAccentCard.id}`,
+        kind: 'accent',
+        targetText: currentAccentCard.targetPhrase,
+        targetSegments:
+          currentAccentCard.segments.length > 0
+            ? currentAccentCard.segments
+            : [{ text: currentAccentCard.targetPhrase }],
+        targetMeaning: currentAccentCard.meaning,
+        contextHint: `${currentAccentCard.focusLabel} · ${currentAccentCard.contrastPair}`,
+        accentCard: currentAccentCard,
+      };
+    }
+    return null;
+  }, [activeSubDeck, currentAccentCard, currentConjCard, language]);
+
+  const activeSpokenCardKey = activeSpokenTarget?.cardKey ?? '';
+
+  // Reset inline voice check state cleanly whenever switching cards, sub-decks, or language.
+  useEffect(() => {
+    evalSeqRef.current += 1;
+    compareSeqRef.current += 1;
+    clearCompareTimer();
+    setUserRecordingUri(null);
+    setUserDurationMs(0);
+    setIsEvaluatingSpeech(false);
+    setSpeechCoach(null);
+    setIsOfflineCoachPreview(false);
+    setSpeechError(null);
+  }, [activeSpokenCardKey]);
 
   const getVocabFamiliarity = (card: UnifiedVocabCard): PhraseFamiliarity | undefined => {
     if (card.phraseId) {
@@ -430,8 +786,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     return cardFamMap[card.cardId];
   };
 
-  const getConjFamiliarity = (card: ConjugationCard): PhraseFamiliarity | undefined =>
-    cardFamMap[card.id];
+  const getCardFamiliarity = (cardId: string): PhraseFamiliarity | undefined =>
+    cardFamMap[cardId];
 
   const vocabNaturalCount = useMemo(() => {
     let count = 0;
@@ -444,6 +800,11 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     }
     return count;
   }, [cardFamMap, orderedVocabDeck, phrases]);
+
+  const accentNaturalCount = useMemo(
+    () => orderedAccentDeck.filter((card) => cardFamMap[card.id] === 'natural').length,
+    [cardFamMap, orderedAccentDeck],
+  );
 
   const conjNaturalCount = useMemo(
     () => orderedConjDeck.filter((card) => cardFamMap[card.id] === 'natural').length,
@@ -530,51 +891,319 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     });
   };
 
+  const stopPlayback = async () => {
+    compareSeqRef.current += 1;
+    clearCompareTimer();
+    await stopAllAudioPlayback();
+    if (isMountedRef.current) {
+      setPlayingKey(null);
+    }
+  };
+
   const handleSpeak = async (text: string, key: string, rate = 0.94) => {
     if (playingKey === key) {
-      await stopAllAudioPlayback();
-      setPlayingKey(null);
+      await stopPlayback();
       return;
     }
 
+    compareSeqRef.current += 1;
+    clearCompareTimer();
+    const seq = compareSeqRef.current;
     setPlayingKey(key);
     await speakWithDeviceVoice(text, language, {
       rate,
       onFinish: () => {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && compareSeqRef.current === seq) {
           setPlayingKey((prev) => (prev === key ? null : prev));
         }
       },
     }).catch(() => {
-      if (isMountedRef.current) {
+      if (isMountedRef.current && compareSeqRef.current === seq) {
         setPlayingKey((prev) => (prev === key ? null : prev));
       }
     });
   };
 
+  const handlePlayUserRecording = async () => {
+    if (!userRecordingUri || isRecording) return;
+    if (playingKey === 'user-clip') {
+      await stopPlayback();
+      return;
+    }
+
+    compareSeqRef.current += 1;
+    clearCompareTimer();
+    const seq = compareSeqRef.current;
+    setPlayingKey('user-clip');
+    await playAudioUri(userRecordingUri, {
+      rate: 1.0,
+      onFinish: () => {
+        if (isMountedRef.current && compareSeqRef.current === seq) {
+          setPlayingKey((prev) => (prev === 'user-clip' ? null : prev));
+        }
+      },
+    }).catch(() => {
+      if (isMountedRef.current && compareSeqRef.current === seq) {
+        setPlayingKey((prev) => (prev === 'user-clip' ? null : prev));
+      }
+    });
+  };
+
+  const handleCompareAB = async () => {
+    if (!userRecordingUri || !activeSpokenTarget || isRecording) return;
+    if (playingKey === 'compare-ab') {
+      await stopPlayback();
+      return;
+    }
+
+    compareSeqRef.current += 1;
+    clearCompareTimer();
+    const seq = compareSeqRef.current;
+    const targetPhrase = activeSpokenTarget.targetText;
+    setPlayingKey('compare-ab');
+
+    try {
+      await playAudioUri(userRecordingUri, {
+        rate: 1.0,
+        onFinish: () => {
+          if (!isMountedRef.current || compareSeqRef.current !== seq) return;
+          compareTimerRef.current = setTimeout(() => {
+            compareTimerRef.current = null;
+            if (!isMountedRef.current || compareSeqRef.current !== seq) return;
+            void speakWithDeviceVoice(targetPhrase, language, {
+              rate: 0.92,
+              onFinish: () => {
+                if (isMountedRef.current && compareSeqRef.current === seq) {
+                  setPlayingKey((prev) => (prev === 'compare-ab' ? null : prev));
+                }
+              },
+            }).catch(() => {
+              if (isMountedRef.current && compareSeqRef.current === seq) {
+                setPlayingKey((prev) => (prev === 'compare-ab' ? null : prev));
+              }
+            });
+          }, 240);
+        },
+      });
+    } catch {
+      if (isMountedRef.current && compareSeqRef.current === seq) {
+        setPlayingKey((prev) => (prev === 'compare-ab' ? null : prev));
+      }
+    }
+  };
+
+  const startVoiceCheckRecording = async () => {
+    if (isEvaluatingSpeech || isRecordingRef.current || !activeSpokenTarget) return;
+    const recordSeq = ++recordSessionSeqRef.current;
+    setSpeechError(null);
+
+    try {
+      await stopPlayback();
+
+      const permission = await requestRecordingPermissionsAsync();
+      if (!isMountedRef.current || recordSessionSeqRef.current !== recordSeq) {
+        await resetAudioModeAfterRecording();
+        return;
+      }
+      if (!permission.granted) {
+        setSpeechError(
+          'Microphone access is needed for Speak & Check. Enable mic permission in device or browser settings.',
+        );
+        return;
+      }
+
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
+        });
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      }
+
+      await recorder.prepareToRecordAsync();
+      if (!isMountedRef.current || recordSessionSeqRef.current !== recordSeq) {
+        await resetAudioModeAfterRecording();
+        return;
+      }
+      recordingStartRef.current = Date.now();
+      recorder.record();
+      setIsRecordingLocal(true);
+    } catch (err) {
+      pressStartRef.current = null;
+      setIsRecordingLocal(false);
+      await resetAudioModeAfterRecording();
+      if (isMountedRef.current) {
+        setSpeechError(
+          err instanceof Error
+            ? err.message
+            : 'Could not start recording. Give it another relaxed try.',
+        );
+      }
+    }
+  };
+
+  const stopVoiceCheckRecording = async (discard = false) => {
+    if (!isRecordingRef.current) return;
+
+    const measuredDuration = Math.max(
+      recorderState.durationMillis || 0,
+      Date.now() - recordingStartRef.current,
+    );
+    const snapshotTarget = activeSpokenTarget;
+
+    pressStartRef.current = null;
+    setIsRecordingLocal(false);
+
+    try {
+      try {
+        await recorder.stop();
+      } finally {
+        await resetAudioModeAfterRecording();
+      }
+
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(
+          discard
+            ? Haptics.NotificationFeedbackType.Warning
+            : Haptics.NotificationFeedbackType.Success,
+        ).catch(() => {});
+      }
+
+      if (discard || !snapshotTarget || !isMountedRef.current) return;
+
+      const uri = recorder.uri;
+      if (!uri) {
+        setSpeechError('Recording finished without an audio clip. Give it another try.');
+        return;
+      }
+
+      if (measuredDuration < 350) {
+        setSpeechError('That clip was very brief — hold or tap Speak & Check and say the full phrase.');
+        return;
+      }
+
+      setUserRecordingUri(uri);
+      setUserDurationMs(measuredDuration);
+      setSpeechError(null);
+
+      if (!hasApiKey) {
+        setSpeechCoach(buildOfflineSpokenCheckDemo(language, penpal.name, snapshotTarget));
+        setIsOfflineCoachPreview(true);
+        return;
+      }
+
+      const seq = ++evalSeqRef.current;
+      setIsEvaluatingSpeech(true);
+      setIsOfflineCoachPreview(false);
+
+      try {
+        const encoded = await readAudioUriAsBase64(uri);
+        const result = await evaluateSpokenPracticeWithGemini({
+          apiKey: settings.geminiApiKey,
+          model: settings.chatModel,
+          language,
+          targetText: snapshotTarget.targetText,
+          targetMeaning: snapshotTarget.targetMeaning,
+          mode: 'echo',
+          audioBase64: encoded.base64,
+          audioMimeType: encoded.mimeType,
+          nativeLanguage: settings.nativeLanguage,
+        });
+
+        if (!isMountedRef.current || evalSeqRef.current !== seq) return;
+        setSpeechCoach(result);
+        setIsOfflineCoachPreview(false);
+      } catch (err) {
+        if (!isMountedRef.current || evalSeqRef.current !== seq) return;
+        setSpeechError(
+          err instanceof Error
+            ? err.message
+            : 'Could not reach Gemini for live voice feedback. You can still replay Yours vs Listen above.',
+        );
+      } finally {
+        if (isMountedRef.current && evalSeqRef.current === seq) {
+          setIsEvaluatingSpeech(false);
+        }
+      }
+    } catch (err) {
+      await resetAudioModeAfterRecording();
+      if (isMountedRef.current) {
+        setSpeechError(
+          err instanceof Error ? err.message : 'Could not finish audio recording.',
+        );
+      }
+    }
+  };
+
+  const handleSpeakCheckPressIn = (e: GestureResponderEvent) => {
+    stopWebPropagation(e);
+    lastPointerPressInRef.current = Date.now();
+    if (isEvaluatingSpeech) return;
+    if (isRecordingRef.current) {
+      pressStartRef.current = null;
+      void stopVoiceCheckRecording(false);
+      return;
+    }
+    pressStartRef.current = Date.now();
+    void startVoiceCheckRecording();
+  };
+
+  const handleSpeakCheckPressOut = (e: GestureResponderEvent) => {
+    stopWebPropagation(e);
+    if (!pressStartRef.current) return;
+    const heldMs = Date.now() - pressStartRef.current;
+    pressStartRef.current = null;
+    // Push-to-talk: holding >= 400ms finishes on release; short tap stays recording until tapped again.
+    if (heldMs >= 400 && isRecordingRef.current) {
+      void stopVoiceCheckRecording(false);
+    }
+  };
+
+  const handleSpeakCheckFallbackPress = (e: GestureResponderEvent) => {
+    stopWebPropagation(e);
+    // Ignore when already handled by pointer onPressIn/onPressOut; supports keyboard/a11y activation.
+    if (Date.now() - lastPointerPressInRef.current < 1000) return;
+    if (isEvaluatingSpeech) return;
+    if (isRecordingRef.current) {
+      void stopVoiceCheckRecording(false);
+    } else {
+      void startVoiceCheckRecording();
+    }
+  };
+
+  const handlePreviewOfflineVoiceCheck = (e: GestureResponderEvent) => {
+    stopWebPropagation(e);
+    if (!activeSpokenTarget) return;
+    setSpeechError(null);
+    setSpeechCoach(buildOfflineSpokenCheckDemo(language, penpal.name, activeSpokenTarget));
+    setIsOfflineCoachPreview(true);
+  };
+
   const handleSwitchSubDeck = (next: SubDeckMode) => {
     if (next === activeSubDeck) return;
-    void stopAllAudioPlayback();
-    setPlayingKey(null);
+    void cancelActiveAudioAndRecording();
     setIsFlipped(false);
     setSessionToast(null);
     setSubDeck(next);
   };
 
   const handleToggleDirection = () => {
-    void stopAllAudioPlayback();
-    setPlayingKey(null);
+    void stopPlayback();
     setIsFlipped(false);
     setDirection((prev) => (prev === 'target-first' ? 'meaning-first' : 'target-first'));
   };
 
   const handleStep = (delta: number) => {
-    void stopAllAudioPlayback();
-    setPlayingKey(null);
+    void cancelActiveAudioAndRecording();
     setIsFlipped(false);
     if (activeSubDeck === 'vocab') {
       if (orderedVocabDeck.length <= 1) return;
       setVocabIndex((prev) => (prev + delta + orderedVocabDeck.length) % orderedVocabDeck.length);
+    } else if (activeSubDeck === 'accent') {
+      if (orderedAccentDeck.length <= 1) return;
+      setAccentIndex(
+        (prev) => (prev + delta + orderedAccentDeck.length) % orderedAccentDeck.length,
+      );
     } else {
       if (orderedConjDeck.length <= 1) return;
       setConjIndex((prev) => (prev + delta + orderedConjDeck.length) % orderedConjDeck.length);
@@ -583,12 +1212,14 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   };
 
   const handleShuffle = () => {
-    void stopAllAudioPlayback();
-    setPlayingKey(null);
+    void cancelActiveAudioAndRecording();
     setIsFlipped(false);
     if (activeSubDeck === 'vocab') {
       setVocabQueue(shuffleStrings(orderedVocabDeck.map((c) => c.key)));
       setVocabIndex(0);
+    } else if (activeSubDeck === 'accent') {
+      setAccentQueue(shuffleStrings(orderedAccentDeck.map((c) => c.id)));
+      setAccentIndex(0);
     } else {
       setConjQueue(shuffleStrings(orderedConjDeck.map((c) => c.id)));
       setConjIndex(0);
@@ -607,13 +1238,11 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     const currentKey = keys[idx];
     const withoutCurrent = keys.filter((_, i) => i !== idx);
     if (idx >= withoutCurrent.length) {
-      // Currently at the last card: wrap to start and place this card 2 spots in.
       const insertAt = Math.min(2, withoutCurrent.length);
       const nextQueue = [...withoutCurrent];
       nextQueue.splice(insertAt, 0, currentKey);
       return { nextQueue, nextIndex: 0 };
     }
-    // Stay at `idx` (which now points to the following card) and insert currentKey 2 cards ahead.
     const insertAt = Math.min(idx + 2, withoutCurrent.length);
     const nextQueue = [...withoutCurrent];
     nextQueue.splice(insertAt, 0, currentKey);
@@ -621,8 +1250,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   };
 
   const handleConfidenceAction = (action: 'again' | 'getting' | 'got') => {
-    void stopAllAudioPlayback();
-    setPlayingKey(null);
+    void cancelActiveAudioAndRecording();
 
     if (Platform.OS !== 'web') {
       void Haptics.impactAsync(
@@ -635,7 +1263,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     if (activeSubDeck === 'vocab' && currentVocabCard) {
       const existingFam = getVocabFamiliarity(currentVocabCard);
 
-      const persistVocabFamiliarity = (nextFam: PhraseFamiliarity) => {
+      const persistVocabFamiliarity = (requested: PhraseFamiliarity) => {
+        const nextFam = getNonRegressingFamiliarity(existingFam, requested);
+        if (!nextFam) return;
         if (currentVocabCard.phraseId) {
           updatePhraseFamiliarity(currentVocabCard.phraseId, nextFam);
         }
@@ -647,9 +1277,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       };
 
       if (action === 'again') {
-        if (!existingFam) {
-          persistVocabFamiliarity('new');
-        }
+        persistVocabFamiliarity('new');
         const currentKeys = orderedVocabDeck.map((c) => c.key);
         const { nextQueue, nextIndex } = requeueTwoAhead(currentKeys, safeVocabIndex);
         setVocabQueue(nextQueue);
@@ -675,11 +1303,12 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     }
 
     if (activeSubDeck === 'conjugation' && currentConjCard) {
-      const existingFam = getConjFamiliarity(currentConjCard);
+      const existingFam = getCardFamiliarity(currentConjCard.id);
 
       if (action === 'again') {
-        if (!existingFam) {
-          updateCardFamiliarity(language, currentConjCard.id, 'new');
+        const nextFam = getNonRegressingFamiliarity(existingFam, 'new');
+        if (nextFam) {
+          updateCardFamiliarity(language, currentConjCard.id, nextFam);
         }
         const currentIds = orderedConjDeck.map((c) => c.id);
         const { nextQueue, nextIndex } = requeueTwoAhead(currentIds, safeConjIndex);
@@ -695,11 +1324,11 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         return;
       }
 
-      updateCardFamiliarity(
-        language,
-        currentConjCard.id,
-        action === 'got' ? 'natural' : 'warming_up',
-      );
+      const requested: PhraseFamiliarity = action === 'got' ? 'natural' : 'warming_up';
+      const nextFam = getNonRegressingFamiliarity(existingFam, requested);
+      if (nextFam) {
+        updateCardFamiliarity(language, currentConjCard.id, nextFam);
+      }
       if (orderedConjDeck.length > 1) {
         setConjIndex((prev) => (prev + 1) % orderedConjDeck.length);
       }
@@ -709,13 +1338,47 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     }
   };
 
+  const handleAccentFamiliarity = (requested: PhraseFamiliarity) => {
+    if (!currentAccentCard) return;
+
+    if (Platform.OS !== 'web') {
+      void Haptics.impactAsync(
+        requested === 'natural'
+          ? Haptics.ImpactFeedbackStyle.Light
+          : Haptics.ImpactFeedbackStyle.Soft,
+      ).catch(() => {});
+    }
+
+    const existing = getCardFamiliarity(currentAccentCard.id);
+    const nextFam = getNonRegressingFamiliarity(existing, requested);
+    if (nextFam) {
+      updateCardFamiliarity(language, currentAccentCard.id, nextFam);
+      showToast(
+        nextFam === 'natural'
+          ? 'Marked as natural!'
+          : nextFam === 'warming_up'
+            ? 'Marked as warming up'
+            : 'Marked as new',
+      );
+      return;
+    }
+
+    if (existing && FAMILIARITY_RANK[requested] < FAMILIARITY_RANK[existing]) {
+      showToast(
+        existing === 'natural'
+          ? 'Progress kept as Natural — loop anytime'
+          : 'Progress kept as Warming up — loop anytime',
+      );
+    }
+  };
+
   const renderFamiliarityBadge = (familiarity?: PhraseFamiliarity) => {
     const label =
       familiarity === 'natural'
-        ? 'Feels natural'
+        ? ui.journal.feelsNatural
         : familiarity === 'warming_up'
-          ? 'Warming up'
-          : 'New';
+          ? ui.journal.familiarityWarming
+          : ui.journal.familiarityNew;
     const bg =
       familiarity === 'natural'
         ? colors.sageSoft
@@ -736,21 +1399,448 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     );
   };
 
+  const renderInlineSpeakCheckPanel = (target: ActiveSpokenTarget) => {
+    const hasAudioComparison = Boolean(userRecordingUri) || Boolean(speechCoach);
+    const nativePlayKey = `spoken-native-${target.kind}`;
+    const slowPlayKey = `spoken-slow-${target.kind}`;
+
+    return (
+      <View style={[styles.inlineSpeakSection, { borderTopColor: colors.border }]}>
+        <View style={styles.speakActionRow}>
+          {isRecording ? (
+            <Pressable
+              onPress={(e) => {
+                stopWebPropagation(e);
+                void stopVoiceCheckRecording(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel voice check recording"
+              style={[styles.cancelRecBtn, { backgroundColor: colors.dangerSoft }]}>
+              <Ionicons name="close" size={18} color={colors.danger} />
+            </Pressable>
+          ) : null}
+
+          <Animated.View style={[styles.speakBtnWrap, { transform: [{ scale: pulseAnim }] }]}>
+            <Pressable
+              onPress={handleSpeakCheckFallbackPress}
+              onPressIn={handleSpeakCheckPressIn}
+              onPressOut={handleSpeakCheckPressOut}
+              disabled={isEvaluatingSpeech}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isRecording ? 'Stop recording and check pronunciation' : 'Speak and check aloud'
+              }
+              style={({ pressed }) => [
+                styles.speakCheckBtn,
+                {
+                  backgroundColor: isRecording
+                    ? colors.danger
+                    : isEvaluatingSpeech
+                      ? colors.backgroundSelected
+                      : accent,
+                  opacity: pressed ? 0.9 : 1,
+                },
+              ]}>
+              {isEvaluatingSpeech ? (
+                <ActivityIndicator size="small" color={accent} />
+              ) : (
+                <Ionicons
+                  name={isRecording ? 'stop' : 'mic'}
+                  size={17}
+                  color={isRecording ? '#FFFFFF' : onAccentText}
+                />
+              )}
+              <Text
+                style={[
+                  styles.speakCheckBtnText,
+                  {
+                    color: isRecording
+                      ? '#FFFFFF'
+                      : isEvaluatingSpeech
+                        ? colors.textSecondary
+                        : onAccentText,
+                  },
+                ]}
+                numberOfLines={1}>
+                {isRecording
+                  ? `${ui.common.stop} · ${formatTimer(elapsedMs)}`
+                  : isEvaluatingSpeech
+                    ? `${penpal.name} is listening...`
+                    : userRecordingUri
+                      ? 'Speak & Check again'
+                      : 'Speak & Check'}
+              </Text>
+            </Pressable>
+          </Animated.View>
+
+          {!hasApiKey && !isRecording && !speechCoach ? (
+            <Pressable
+              onPress={handlePreviewOfflineVoiceCheck}
+              accessibilityRole="button"
+              accessibilityLabel="Preview offline voice check"
+              style={[
+                styles.demoCheckBtn,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Ionicons name="sparkles-outline" size={13} color={accent} />
+              <Text style={[styles.demoCheckBtnText, { color: colors.textSecondary }]}>
+                Demo
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Text style={[styles.speakMicroHint, { color: colors.textMuted }]}>
+          {isRecording
+            ? 'Release (if held) or tap Stop when done'
+            : 'Hold or tap to say it aloud & compare A → B'}
+        </Text>
+
+        {speechError ? (
+          <View
+            style={[
+              styles.speechErrorBox,
+              {
+                backgroundColor: colors.dangerSoft,
+                borderColor: `${colors.danger}40`,
+              },
+            ]}>
+            <Ionicons name="alert-circle-outline" size={15} color={colors.danger} />
+            <Text style={[styles.speechErrorText, { color: colors.danger }]}>
+              {speechError}
+            </Text>
+          </View>
+        ) : null}
+
+        {hasAudioComparison ? (
+          <Reanimated.View
+            entering={EXPAND_ENTERING}
+            style={[
+              styles.voiceCheckCard,
+              {
+                backgroundColor: colors.background,
+                borderColor: `${accent}35`,
+              },
+            ]}>
+            {/* Compact A -> B Audio Comparison Controls */}
+            <View style={styles.abControlsRow}>
+              {userRecordingUri ? (
+                <Pressable
+                  onPress={(e) => {
+                    stopWebPropagation(e);
+                    void handlePlayUserRecording();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Replay your recording"
+                  style={[
+                    styles.abPill,
+                    {
+                      backgroundColor:
+                        playingKey === 'user-clip' ? accent : colors.backgroundElement,
+                      borderColor:
+                        playingKey === 'user-clip' ? accent : colors.borderStrong,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={playingKey === 'user-clip' ? 'stop' : 'play'}
+                    size={13}
+                    color={playingKey === 'user-clip' ? onAccentText : colors.text}
+                  />
+                  <Text
+                    style={[
+                      styles.abPillText,
+                      { color: playingKey === 'user-clip' ? onAccentText : colors.text },
+                    ]}>
+                    {playingKey === 'user-clip'
+                      ? ui.common.stop
+                      : `${ui.feedback.yours}${userDurationMs ? ` (${formatTimer(userDurationMs)})` : ''}`}
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                onPress={(e) => {
+                  stopWebPropagation(e);
+                  void handleSpeak(target.targetText, nativePlayKey, 0.94);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Listen to ${target.targetText}`}
+                style={[
+                  styles.abPill,
+                  {
+                    backgroundColor: playingKey === nativePlayKey ? accent : accentSoft,
+                    borderColor: `${accent}45`,
+                  },
+                ]}>
+                <Ionicons
+                  name={playingKey === nativePlayKey ? 'stop' : 'volume-high'}
+                  size={13}
+                  color={playingKey === nativePlayKey ? onAccentText : accent}
+                />
+                <Text
+                  style={[
+                    styles.abPillText,
+                    { color: playingKey === nativePlayKey ? onAccentText : accent },
+                  ]}>
+                  {playingKey === nativePlayKey ? ui.common.stop : ui.common.listen}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={(e) => {
+                  stopWebPropagation(e);
+                  void handleSpeak(target.targetText, slowPlayKey, 0.75);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Listen slowly to ${target.targetText}`}
+                style={[
+                  styles.abPill,
+                  {
+                    backgroundColor:
+                      playingKey === slowPlayKey ? accent : colors.backgroundElement,
+                    borderColor: playingKey === slowPlayKey ? accent : colors.border,
+                  },
+                ]}>
+                <Ionicons
+                  name={playingKey === slowPlayKey ? 'stop' : 'ear-outline'}
+                  size={13}
+                  color={playingKey === slowPlayKey ? onAccentText : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.abPillText,
+                    {
+                      color:
+                        playingKey === slowPlayKey ? onAccentText : colors.textSecondary,
+                    },
+                  ]}>
+                  {playingKey === slowPlayKey ? ui.common.stop : '0.75×'}
+                </Text>
+              </Pressable>
+
+              {userRecordingUri ? (
+                <Pressable
+                  onPress={(e) => {
+                    stopWebPropagation(e);
+                    void handleCompareAB();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Compare your recording followed by native voice"
+                  style={[
+                    styles.abPill,
+                    {
+                      backgroundColor:
+                        playingKey === 'compare-ab' ? accent : colors.sageSoft,
+                      borderColor:
+                        playingKey === 'compare-ab' ? accent : `${colors.sage}50`,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={playingKey === 'compare-ab' ? 'stop' : 'swap-horizontal'}
+                    size={13}
+                    color={playingKey === 'compare-ab' ? onAccentText : colors.sage}
+                  />
+                  <Text
+                    style={[
+                      styles.abPillText,
+                      {
+                        color: playingKey === 'compare-ab' ? onAccentText : colors.sage,
+                      },
+                    ]}>
+                    {playingKey === 'compare-ab'
+                      ? ui.feedback.comparing
+                      : ui.feedback.compareAB}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+
+            {/* Warm Feedback & Mouth-Feel Tip */}
+            {speechCoach ? (
+              <View style={styles.coachBody}>
+                <View style={styles.coachHeaderRow}>
+                  <Text style={[styles.coachTitle, { color: accent }]}>
+                    {penpal.name}’s ear
+                  </Text>
+                  {isOfflineCoachPreview ? (
+                    <View
+                      style={[
+                        styles.offlinePill,
+                        { backgroundColor: colors.amberSoft },
+                      ]}>
+                      <Text style={[styles.offlinePillText, { color: colors.amber }]}>
+                        Offline preview
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {!isOfflineCoachPreview && speechCoach.heardText ? (
+                  <View
+                    style={[
+                      styles.heardRow,
+                      { backgroundColor: colors.backgroundPaper, borderColor: colors.border },
+                    ]}>
+                    <Text style={[styles.heardMicroLabel, { color: colors.textMuted }]}>
+                      HEARD
+                    </Text>
+                    <FuriganaText
+                      segments={speechCoach.heardSegments}
+                      language={language}
+                      showFurigana={settings.showFurigana}
+                      fontSize={15}
+                      accentColor={accent}
+                    />
+                  </View>
+                ) : null}
+
+                <Text style={[styles.coachFeedbackText, { color: colors.text }]}>
+                  {speechCoach.warmFeedback}
+                </Text>
+
+                {speechCoach.rhythmTip ? (
+                  <View
+                    style={[
+                      styles.rhythmTipRow,
+                      { backgroundColor: colors.amberSoft },
+                    ]}>
+                    <Ionicons name="musical-notes-outline" size={13} color={colors.amber} />
+                    <Text style={[styles.rhythmTipText, { color: colors.text }]}>
+                      {speechCoach.rhythmTip}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {speechCoach.soundSpotlights && speechCoach.soundSpotlights.length > 0 ? (
+                  <View style={styles.spotlightsStack}>
+                    {speechCoach.soundSpotlights.map((spotlight, idx) => {
+                      const spotKey = `spot-${target.cardKey}-${idx}`;
+                      const isSpotPlaying = playingKey === spotKey;
+                      return (
+                        <View
+                          key={spotKey}
+                          style={[
+                            styles.spotlightBox,
+                            {
+                              backgroundColor: accentSoft,
+                              borderColor: `${accent}35`,
+                            },
+                          ]}>
+                          <View style={styles.spotlightTop}>
+                            <Text
+                              style={[styles.spotlightLabel, { color: accent }]}
+                              numberOfLines={2}>
+                              {spotlight.soundLabel}
+                            </Text>
+                            <Pressable
+                              onPress={(e) => {
+                                stopWebPropagation(e);
+                                void handleSpeak(spotlight.targetWord, spotKey, 0.8);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Hear ${spotlight.targetWord}`}
+                              style={[
+                                styles.hearSpotBtn,
+                                {
+                                  backgroundColor: isSpotPlaying
+                                    ? accent
+                                    : colors.backgroundPaper,
+                                  borderColor: `${accent}45`,
+                                },
+                              ]}>
+                              <Ionicons
+                                name={isSpotPlaying ? 'stop' : 'volume-high-outline'}
+                                size={12}
+                                color={isSpotPlaying ? onAccentText : accent}
+                              />
+                              <Text
+                                style={[
+                                  styles.hearSpotBtnText,
+                                  { color: isSpotPlaying ? onAccentText : accent },
+                                ]}
+                                numberOfLines={1}>
+                                {isSpotPlaying ? ui.common.stop : spotlight.targetWord}
+                              </Text>
+                            </Pressable>
+                          </View>
+                          <Text
+                            style={[styles.spotlightCueText, { color: colors.text }]}>
+                            {spotlight.mouthFeelCue}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+
+                {speechCoach.naturalVariant ? (
+                  <View
+                    style={[
+                      styles.naturalVariantBox,
+                      {
+                        backgroundColor: colors.sageSoft,
+                        borderColor: `${colors.sage}35`,
+                      },
+                    ]}>
+                    <Text style={[styles.naturalVariantLabel, { color: colors.sage }]}>
+                      {ui.turnCard.naturally}
+                    </Text>
+                    <FuriganaText
+                      segments={speechCoach.naturalVariant.segments}
+                      language={language}
+                      showFurigana={settings.showFurigana}
+                      fontSize={15}
+                      accentColor={colors.sage}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </Reanimated.View>
+        ) : null}
+      </View>
+    );
+  };
+
   const deckCount =
-    activeSubDeck === 'vocab' ? orderedVocabDeck.length : orderedConjDeck.length;
-  const activeIndex = activeSubDeck === 'vocab' ? safeVocabIndex : safeConjIndex;
-  const naturalCount = activeSubDeck === 'vocab' ? vocabNaturalCount : conjNaturalCount;
+    activeSubDeck === 'vocab'
+      ? orderedVocabDeck.length
+      : activeSubDeck === 'accent'
+        ? orderedAccentDeck.length
+        : orderedConjDeck.length;
+  const activeIndex =
+    activeSubDeck === 'vocab'
+      ? safeVocabIndex
+      : activeSubDeck === 'accent'
+        ? safeAccentIndex
+        : safeConjIndex;
+  const naturalCount =
+    activeSubDeck === 'vocab'
+      ? vocabNaturalCount
+      : activeSubDeck === 'accent'
+        ? accentNaturalCount
+        : conjNaturalCount;
 
   const currentVocabSaved = currentVocabCard
     ? isPhraseSaved(language, currentVocabCard.frontText)
     : false;
   const currentVocabFam = currentVocabCard ? getVocabFamiliarity(currentVocabCard) : undefined;
-  const currentConjFam = currentConjCard ? getConjFamiliarity(currentConjCard) : undefined;
+  const currentAccentFam = currentAccentCard
+    ? getCardFamiliarity(currentAccentCard.id)
+    : undefined;
+  const currentConjFam = currentConjCard
+    ? getCardFamiliarity(currentConjCard.id)
+    : undefined;
+
+  const isThreeTabs = subDeckTabCount === 3;
 
   return (
     <View style={styles.container}>
-      {/* Optional Sub-Deck Toggle (rendered ONLY for inflected languages with conjugationCards) */}
-      {hasConjugationDeck ? (
+      {/* Up to 3 compact Sub-Deck Pill Tabs (390px-safe) */}
+      {hasSubDeckBar ? (
         <View
           style={[
             styles.subDeckBar,
@@ -762,6 +1852,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             accessibilityState={{ selected: activeSubDeck === 'vocab' }}
             style={[
               styles.subDeckPill,
+              isThreeTabs && styles.subDeckPillCompact,
+              isThreeTabs && { flex: 0.82 },
               activeSubDeck === 'vocab' && {
                 backgroundColor: colors.backgroundPaper,
                 shadowColor: colors.shadow,
@@ -773,55 +1865,99 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             ]}>
             <Ionicons
               name={activeSubDeck === 'vocab' ? 'layers' : 'layers-outline'}
-              size={14}
+              size={isThreeTabs ? 13 : 14}
               color={activeSubDeck === 'vocab' ? accent : colors.textSecondary}
             />
             <Text
               style={[
                 styles.subDeckPillText,
+                isThreeTabs && styles.subDeckPillTextCompact,
                 { color: activeSubDeck === 'vocab' ? colors.text : colors.textSecondary },
               ]}
               numberOfLines={1}>
-              Vocab & Phrases
+              Vocab
             </Text>
           </Pressable>
 
-          <Pressable
-            onPress={() => handleSwitchSubDeck('conjugation')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeSubDeck === 'conjugation' }}
-            style={[
-              styles.subDeckPill,
-              activeSubDeck === 'conjugation' && {
-                backgroundColor: colors.backgroundPaper,
-                shadowColor: colors.shadow,
-                shadowOpacity: 0.08,
-                shadowRadius: 4,
-                shadowOffset: { width: 0, height: 1 },
-                elevation: 2,
-              },
-            ]}>
-            <Ionicons
-              name={activeSubDeck === 'conjugation' ? 'flash' : 'flash-outline'}
-              size={14}
-              color={activeSubDeck === 'conjugation' ? accent : colors.textSecondary}
-            />
-            <Text
+          {hasAccentDeck ? (
+            <Pressable
+              onPress={() => handleSwitchSubDeck('accent')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeSubDeck === 'accent' }}
               style={[
-                styles.subDeckPillText,
-                { color: activeSubDeck === 'conjugation' ? colors.text : colors.textSecondary },
-              ]}
-              numberOfLines={1}>
-              Conjugation Muscle
-            </Text>
-          </Pressable>
+                styles.subDeckPill,
+                isThreeTabs && styles.subDeckPillCompact,
+                isThreeTabs && { flex: 1.18 },
+                activeSubDeck === 'accent' && {
+                  backgroundColor: colors.backgroundPaper,
+                  shadowColor: colors.shadow,
+                  shadowOpacity: 0.08,
+                  shadowRadius: 4,
+                  shadowOffset: { width: 0, height: 1 },
+                  elevation: 2,
+                },
+              ]}>
+              <Ionicons
+                name={activeSubDeck === 'accent' ? 'ear' : 'ear-outline'}
+                size={isThreeTabs ? 13 : 14}
+                color={activeSubDeck === 'accent' ? accent : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.subDeckPillText,
+                  isThreeTabs && styles.subDeckPillTextCompact,
+                  { color: activeSubDeck === 'accent' ? colors.text : colors.textSecondary },
+                ]}
+                numberOfLines={1}>
+                Accent & Flow
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {hasConjugationDeck ? (
+            <Pressable
+              onPress={() => handleSwitchSubDeck('conjugation')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeSubDeck === 'conjugation' }}
+              style={[
+                styles.subDeckPill,
+                isThreeTabs && styles.subDeckPillCompact,
+                isThreeTabs && { flex: 1.08 },
+                activeSubDeck === 'conjugation' && {
+                  backgroundColor: colors.backgroundPaper,
+                  shadowColor: colors.shadow,
+                  shadowOpacity: 0.08,
+                  shadowRadius: 4,
+                  shadowOffset: { width: 0, height: 1 },
+                  elevation: 2,
+                },
+              ]}>
+              <Ionicons
+                name={activeSubDeck === 'conjugation' ? 'flash' : 'flash-outline'}
+                size={isThreeTabs ? 13 : 14}
+                color={activeSubDeck === 'conjugation' ? accent : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.subDeckPillText,
+                  isThreeTabs && styles.subDeckPillTextCompact,
+                  {
+                    color:
+                      activeSubDeck === 'conjugation' ? colors.text : colors.textSecondary,
+                  },
+                ]}
+                numberOfLines={1}>
+                Conjugation
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
-      {/* Top Progress + Direction Controls */}
+      {/* Top Progress + Direction / Mode Badge */}
       <View style={styles.controlsRow}>
         <Text style={[styles.progressText, { color: colors.textSecondary }]} numberOfLines={1}>
-          Card {deckCount > 0 ? activeIndex + 1 : 0} of {deckCount} · {naturalCount} feel natural
+          Card {deckCount > 0 ? activeIndex + 1 : 0} of {deckCount} · {naturalCount} natural
         </Text>
 
         {activeSubDeck === 'vocab' ? (
@@ -842,6 +1978,13 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               {direction === 'target-first' ? 'Target → Meaning' : 'Meaning → Target'}
             </Text>
           </Pressable>
+        ) : activeSubDeck === 'accent' ? (
+          <View style={[styles.reflexPill, { backgroundColor: accentSoft }]}>
+            <Ionicons name="ear-outline" size={12} color={accent} />
+            <Text style={[styles.reflexPillText, { color: accent }]}>
+              Mouth-feel drill
+            </Text>
+          </View>
         ) : (
           <View style={[styles.reflexPill, { backgroundColor: accentSoft }]}>
             <Ionicons name="mic-outline" size={12} color={accent} />
@@ -852,7 +1995,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         )}
       </View>
 
-      {/* Tactile Paper Flip Card */}
+      {/* 1. VOCAB FLIP CARD */}
       {activeSubDeck === 'vocab' && currentVocabCard ? (
         <Animated.View style={flipCardAnimatedStyle}>
           <Pressable
@@ -954,14 +2097,14 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         styles.audioPrimaryText,
                         { color: playingKey === 'vocab-normal' ? onAccentText : accent },
                       ]}>
-                      {playingKey === 'vocab-normal' ? 'Stop' : '1.0× Listen'}
+                      {playingKey === 'vocab-normal' ? ui.common.stop : `1.0× ${ui.common.listen}`}
                     </Text>
                   </Pressable>
 
                   <Pressable
                     onPress={(e) => {
                       stopWebPropagation(e);
-                      void handleSpeak(currentVocabCard.frontText, 'vocab-slow', 0.72);
+                      void handleSpeak(currentVocabCard.frontText, 'vocab-slow', 0.75);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`Listen slowly to ${currentVocabCard.frontText}`}
@@ -987,7 +2130,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                             playingKey === 'vocab-slow' ? onAccentText : colors.textSecondary,
                         },
                       ]}>
-                      {playingKey === 'vocab-slow' ? 'Stop' : '0.75× Slow'}
+                      {playingKey === 'vocab-slow' ? ui.common.stop : `0.75× ${ui.common.slow}`}
                     </Text>
                   </Pressable>
                 </View>
@@ -1043,7 +2186,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                                     playingKey === 'vocab-example' ? onAccentText : accent,
                                 },
                               ]}>
-                              {playingKey === 'vocab-example' ? 'Stop' : 'Listen'}
+                              {playingKey === 'vocab-example' ? ui.common.stop : ui.common.listen}
                             </Text>
                           </Pressable>
                         </View>
@@ -1220,7 +2363,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                               color: playingKey === 'vocab-example' ? onAccentText : accent,
                             },
                           ]}>
-                          {playingKey === 'vocab-example' ? 'Stop' : 'Listen'}
+                          {playingKey === 'vocab-example' ? ui.common.stop : ui.common.listen}
                         </Text>
                       </Pressable>
                     </View>
@@ -1312,264 +2455,446 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             </View>
           </Pressable>
         </Animated.View>
-      ) : activeSubDeck === 'conjugation' && currentConjCard ? (
-        /* Conjugation Muscle Flip Card */
+      ) : activeSubDeck === 'accent' && currentAccentCard ? (
+        /* 2. ACCENT & FLOW DRILL CARD */
         <Animated.View style={flipCardAnimatedStyle}>
-          <Pressable
-            onPress={handleToggleFlip}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isFlipped
-                ? 'Conjugation card back. Tap to flip to front.'
-                : 'Conjugation card front. Say it aloud then tap to flip.'
-            }
-            style={({ pressed }) => [
+          <View
+            style={[
+              styles.paperCard,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+                borderTopColor: accent,
+                shadowColor: colors.shadow,
+              },
+            ]}>
+            {/* Top Row: focusLabel badge + familiarity badge */}
+            <View style={styles.conjTopRow}>
+              <View style={[styles.focusLabelPill, { backgroundColor: accentSoft }]}>
+                <Ionicons name="ear-outline" size={12} color={accent} />
+                <Text style={[styles.focusLabelText, { color: accent }]}>
+                  {currentAccentCard.focusLabel}
+                </Text>
+              </View>
+              {renderFamiliarityBadge(currentAccentFam)}
+            </View>
+
+            {/* Contrast Pair Highlight */}
+            <View
+              style={[
+                styles.contrastHighlightBox,
+                {
+                  backgroundColor: colors.amberSoft,
+                  borderColor: `${colors.amber}35`,
+                },
+              ]}>
+              <Ionicons name="swap-horizontal" size={14} color={colors.amber} />
+              <Text style={[styles.contrastPairText, { color: colors.text }]}>
+                {currentAccentCard.contrastPair}
+              </Text>
+            </View>
+
+            {/* Target Phrase + optional phoneticCue badge */}
+            <View style={styles.accentPhraseBlock}>
+              <FuriganaText
+                segments={
+                  currentAccentCard.segments.length > 0
+                    ? currentAccentCard.segments
+                    : [{ text: currentAccentCard.targetPhrase }]
+                }
+                language={language}
+                showFurigana={settings.showFurigana}
+                fontSize={22}
+                accentColor={accent}
+              />
+
+              {currentAccentCard.phoneticCue ? (
+                <View
+                  style={[
+                    styles.phoneticCueBadge,
+                    {
+                      backgroundColor: colors.backgroundElement,
+                      borderColor: colors.border,
+                    },
+                  ]}>
+                  <Ionicons name="radio-outline" size={12} color={accent} />
+                  <Text style={[styles.phoneticCueText, { color: colors.textSecondary }]}>
+                    {currentAccentCard.phoneticCue}
+                  </Text>
+                </View>
+              ) : null}
+
+              {currentAccentCard.meaning ? (
+                <Text style={[styles.conjBackMeaning, { color: colors.textSecondary }]}>
+                  “{currentAccentCard.meaning}”
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Concrete Mouth-Feel Cue Card */}
+            <View
+              style={[
+                styles.mouthFeelCard,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: `${accent}35`,
+                  borderLeftColor: accent,
+                },
+              ]}>
+              <Text style={[styles.mouthFeelEyebrow, { color: accent }]}>
+                MOUTH-FEEL CUE
+              </Text>
+              <Text style={[styles.mouthFeelText, { color: colors.text }]}>
+                {currentAccentCard.mouthFeelCue}
+              </Text>
+            </View>
+
+            {/* Listen 1.0x + 0.75x */}
+            <View style={styles.audioRow}>
+              <Pressable
+                onPress={(e) => {
+                  stopWebPropagation(e);
+                  void handleSpeak(currentAccentCard.targetPhrase, 'accent-normal', 0.94);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Listen to ${currentAccentCard.targetPhrase}`}
+                style={[
+                  styles.audioPrimaryBtn,
+                  {
+                    backgroundColor: playingKey === 'accent-normal' ? accent : accentSoft,
+                  },
+                ]}>
+                <Ionicons
+                  name={playingKey === 'accent-normal' ? 'stop' : 'volume-high'}
+                  size={15}
+                  color={playingKey === 'accent-normal' ? onAccentText : accent}
+                />
+                <Text
+                  style={[
+                    styles.audioPrimaryText,
+                    { color: playingKey === 'accent-normal' ? onAccentText : accent },
+                  ]}>
+                  {playingKey === 'accent-normal' ? ui.common.stop : `1.0× ${ui.common.listen}`}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={(e) => {
+                  stopWebPropagation(e);
+                  void handleSpeak(currentAccentCard.targetPhrase, 'accent-slow', 0.75);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Listen slowly to ${currentAccentCard.targetPhrase}`}
+                style={[
+                  styles.audioSecondaryBtn,
+                  {
+                    backgroundColor:
+                      playingKey === 'accent-slow' ? accent : colors.backgroundElement,
+                  },
+                ]}>
+                <Ionicons
+                  name={playingKey === 'accent-slow' ? 'stop' : 'ear-outline'}
+                  size={14}
+                  color={playingKey === 'accent-slow' ? onAccentText : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.audioSecondaryText,
+                    {
+                      color:
+                        playingKey === 'accent-slow' ? onAccentText : colors.textSecondary,
+                    },
+                  ]}>
+                  {playingKey === 'accent-slow' ? ui.common.stop : '0.75×'}
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Inline Speak & Check + A -> B Accent Coaching */}
+            {activeSpokenTarget ? renderInlineSpeakCheckPanel(activeSpokenTarget) : null}
+          </View>
+        </Animated.View>
+      ) : activeSubDeck === 'conjugation' && currentConjCard ? (
+        /* 3. SPOKEN CONJUGATION MUSCLE CARD (works for fr, es, de, ja, ko & any pack with conjugationCards) */
+        <Animated.View style={flipCardAnimatedStyle}>
+          <View
+            style={[
               styles.paperCard,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: isFlipped ? `${accent}50` : colors.border,
                 borderTopColor: accent,
                 shadowColor: colors.shadow,
-                opacity: pressed ? 0.97 : 1,
               },
             ]}>
-            {/* Top Infinitive + Tense + Familiarity Row */}
-            <View style={styles.conjTopRow}>
-              <View style={styles.conjMetaPills}>
-                <View style={[styles.infinitivePill, { backgroundColor: accentSoft }]}>
-                  <Text style={[styles.infinitivePillText, { color: accent }]}>
-                    {currentConjCard.infinitive}
-                  </Text>
-                </View>
-                <View style={[styles.tenseBadge, { backgroundColor: colors.amberSoft }]}>
-                  <Text style={[styles.tenseBadgeText, { color: colors.amber }]}>
-                    {currentConjCard.tenseLabel}
-                  </Text>
-                </View>
-              </View>
-              {renderFamiliarityBadge(currentConjFam)}
-            </View>
-
-            {!isFlipped ? (
-              <View style={styles.cardMainBody}>
-                <View style={styles.pronounRow}>
-                  <Text style={[styles.pronounLabel, { color: colors.textMuted }]}>
-                    SPEAKER CUE
-                  </Text>
-                  <View
-                    style={[
-                      styles.pronounChip,
-                      { backgroundColor: accent },
-                    ]}>
-                    <Text style={[styles.pronounChipText, { color: onAccentText }]}>
-                      {currentConjCard.pronoun}
+            <Pressable
+              onPress={handleToggleFlip}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isFlipped
+                  ? 'Conjugation card back. Tap to flip to front.'
+                  : 'Conjugation card front. Say it aloud or tap to flip.'
+              }
+              style={({ pressed }) => [
+                styles.conjFlipZone,
+                { opacity: pressed ? 0.96 : 1 },
+              ]}>
+              {/* Top Infinitive + Tense + Familiarity Row */}
+              <View style={styles.conjTopRow}>
+                <View style={styles.conjMetaPills}>
+                  <View style={[styles.infinitivePill, { backgroundColor: accentSoft }]}>
+                    <Text style={[styles.infinitivePillText, { color: accent }]}>
+                      {currentConjCard.infinitive}
+                    </Text>
+                  </View>
+                  <View style={[styles.tenseBadge, { backgroundColor: colors.amberSoft }]}>
+                    <Text style={[styles.tenseBadgeText, { color: colors.amber }]}>
+                      {currentConjCard.tenseLabel}
                     </Text>
                   </View>
                 </View>
-
-                <View style={styles.conjPromptWrap}>
-                  {renderPromptSentenceWithBlank(
-                    currentConjCard.promptSentence,
-                    accent,
-                    accentSoft,
-                    colors.text,
-                  )}
-                </View>
-
-                <Text style={[styles.conjMeaningHint, { color: colors.textSecondary }]}>
-                  “{currentConjCard.meaning}”
-                </Text>
+                {renderFamiliarityBadge(currentConjFam)}
               </View>
-            ) : (
-              <View style={styles.cardMainBody}>
-                {/* Highlighted Answer Form */}
-                <View style={styles.answerCalloutRow}>
-                  <View style={[styles.answerPill, { backgroundColor: accentSoft, borderColor: `${accent}45` }]}>
-                    <Text style={[styles.answerPronoun, { color: colors.textSecondary }]}>
-                      {currentConjCard.pronoun}
+
+              {!isFlipped ? (
+                <View style={styles.cardMainBody}>
+                  <View style={styles.pronounRow}>
+                    <Text style={[styles.pronounLabel, { color: colors.textMuted }]}>
+                      SPEAKER CUE
                     </Text>
-                    <Ionicons name="arrow-forward" size={14} color={accent} />
-                    <Text style={[styles.answerFormText, { color: accent }]}>
-                      {currentConjCard.answerForm}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Full Natural Sentence */}
-                <View style={styles.conjFullSentenceWrap}>
-                  <FuriganaText
-                    segments={
-                      currentConjCard.fullSegments.length > 0
-                        ? currentConjCard.fullSegments
-                        : [{ text: currentConjCard.fullSentence }]
-                    }
-                    language={language}
-                    showFurigana={settings.showFurigana}
-                    fontSize={21}
-                    accentColor={accent}
-                  />
-                </View>
-
-                <Text style={[styles.conjBackMeaning, { color: colors.textSecondary }]}>
-                  {currentConjCard.meaning}
-                </Text>
-
-                {/* Audio Row */}
-                <View style={styles.audioRow}>
-                  <Pressable
-                    onPress={(e) => {
-                      stopWebPropagation(e);
-                      void handleSpeak(currentConjCard.fullSentence, 'conj-normal', 0.94);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Listen to ${currentConjCard.fullSentence}`}
-                    style={[
-                      styles.audioPrimaryBtn,
-                      {
-                        backgroundColor: playingKey === 'conj-normal' ? accent : accentSoft,
-                      },
-                    ]}>
-                    <Ionicons
-                      name={playingKey === 'conj-normal' ? 'stop' : 'volume-high'}
-                      size={15}
-                      color={playingKey === 'conj-normal' ? onAccentText : accent}
-                    />
-                    <Text
-                      style={[
-                        styles.audioPrimaryText,
-                        { color: playingKey === 'conj-normal' ? onAccentText : accent },
-                      ]}>
-                      {playingKey === 'conj-normal' ? 'Stop' : '1.0× Listen'}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={(e) => {
-                      stopWebPropagation(e);
-                      void handleSpeak(currentConjCard.fullSentence, 'conj-slow', 0.72);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Listen slowly to ${currentConjCard.fullSentence}`}
-                    style={[
-                      styles.audioSecondaryBtn,
-                      {
-                        backgroundColor:
-                          playingKey === 'conj-slow' ? accent : colors.backgroundElement,
-                      },
-                    ]}>
-                    <Ionicons
-                      name={playingKey === 'conj-slow' ? 'stop' : 'ear-outline'}
-                      size={14}
-                      color={
-                        playingKey === 'conj-slow' ? onAccentText : colors.textSecondary
-                      }
-                    />
-                    <Text
-                      style={[
-                        styles.audioSecondaryText,
-                        {
-                          color:
-                            playingKey === 'conj-slow' ? onAccentText : colors.textSecondary,
-                        },
-                      ]}>
-                      {playingKey === 'conj-slow' ? 'Stop' : '0.75× Slow'}
-                    </Text>
-                  </Pressable>
-                </View>
-
-                {/* Hear the Pattern Row */}
-                {currentConjCard.miniPattern.length > 0 ? (
-                  <View
-                    style={[
-                      styles.patternBox,
-                      {
-                        backgroundColor: colors.background,
-                        borderColor: colors.border,
-                      },
-                    ]}>
-                    <View style={styles.patternHeader}>
-                      <Ionicons name="musical-notes-outline" size={13} color={accent} />
-                      <Text style={[styles.patternTitle, { color: accent }]}>
-                        HEAR THE PATTERN · TAP ANY FORM
+                    <View style={[styles.pronounChip, { backgroundColor: accent }]}>
+                      <Text style={[styles.pronounChipText, { color: onAccentText }]}>
+                        {currentConjCard.pronoun}
                       </Text>
                     </View>
-                    <View style={styles.patternChipsRow}>
-                      {currentConjCard.miniPattern.map((form, idx) => {
-                        const chipKey = `pattern-${currentConjCard.id}-${idx}`;
-                        const isSpeaking = playingKey === chipKey;
-                        const formTokens = form
-                          .toLowerCase()
-                          .split(/[\s’'.,!?;:]+/)
-                          .filter(Boolean);
-                        const matchesAnswer = formTokens.includes(
-                          currentConjCard.answerForm.toLowerCase().trim(),
-                        );
-                        return (
-                          <Pressable
-                            key={chipKey}
-                            onPress={(e) => {
-                              stopWebPropagation(e);
-                              void handleSpeak(form, chipKey, 0.88);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Hear ${form}`}
-                            style={({ pressed }) => [
-                              styles.patternChip,
-                              {
-                                backgroundColor: isSpeaking
-                                  ? accent
-                                  : matchesAnswer
-                                    ? accentSoft
-                                    : colors.backgroundPaper,
-                                borderColor: isSpeaking
-                                  ? accent
-                                  : matchesAnswer
-                                    ? `${accent}55`
-                                    : colors.border,
-                                opacity: pressed ? 0.85 : 1,
-                              },
-                            ]}>
-                            <Ionicons
-                              name={isSpeaking ? 'stop' : 'volume-medium-outline'}
-                              size={13}
-                              color={
-                                isSpeaking
-                                  ? onAccentText
-                                  : matchesAnswer
-                                    ? accent
-                                    : colors.textSecondary
-                              }
-                            />
-                            <Text
-                              style={[
-                                styles.patternChipText,
+                  </View>
+
+                  <View style={styles.conjPromptWrap}>
+                    {renderPromptSentenceWithBlank(
+                      currentConjCard.promptSentence,
+                      accent,
+                      accentSoft,
+                      colors.text,
+                    )}
+                  </View>
+
+                  <Text style={[styles.conjMeaningHint, { color: colors.textSecondary }]}>
+                    “{currentConjCard.meaning}”
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.cardMainBody}>
+                  {/* Highlighted Answer Form */}
+                  <View style={styles.answerCalloutRow}>
+                    <View
+                      style={[
+                        styles.answerPill,
+                        { backgroundColor: accentSoft, borderColor: `${accent}45` },
+                      ]}>
+                      <Text style={[styles.answerPronoun, { color: colors.textSecondary }]}>
+                        {currentConjCard.pronoun}
+                      </Text>
+                      <Ionicons name="arrow-forward" size={14} color={accent} />
+                      <Text style={[styles.answerFormText, { color: accent }]}>
+                        {currentConjCard.answerForm}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Full Natural Sentence */}
+                  <View style={styles.conjFullSentenceWrap}>
+                    <FuriganaText
+                      segments={
+                        currentConjCard.fullSegments.length > 0
+                          ? currentConjCard.fullSegments
+                          : [{ text: currentConjCard.fullSentence }]
+                      }
+                      language={language}
+                      showFurigana={settings.showFurigana}
+                      fontSize={21}
+                      accentColor={accent}
+                    />
+                  </View>
+
+                  <Text style={[styles.conjBackMeaning, { color: colors.textSecondary }]}>
+                    {currentConjCard.meaning}
+                  </Text>
+
+                  {/* Audio Row */}
+                  <View style={styles.audioRow}>
+                    <Pressable
+                      onPress={(e) => {
+                        stopWebPropagation(e);
+                        void handleSpeak(currentConjCard.fullSentence, 'conj-normal', 0.94);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Listen to ${currentConjCard.fullSentence}`}
+                      style={[
+                        styles.audioPrimaryBtn,
+                        {
+                          backgroundColor: playingKey === 'conj-normal' ? accent : accentSoft,
+                        },
+                      ]}>
+                      <Ionicons
+                        name={playingKey === 'conj-normal' ? 'stop' : 'volume-high'}
+                        size={15}
+                        color={playingKey === 'conj-normal' ? onAccentText : accent}
+                      />
+                      <Text
+                        style={[
+                          styles.audioPrimaryText,
+                          { color: playingKey === 'conj-normal' ? onAccentText : accent },
+                        ]}>
+                        {playingKey === 'conj-normal'
+                          ? ui.common.stop
+                          : `1.0× ${ui.common.listen}`}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={(e) => {
+                        stopWebPropagation(e);
+                        void handleSpeak(currentConjCard.fullSentence, 'conj-slow', 0.75);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Listen slowly to ${currentConjCard.fullSentence}`}
+                      style={[
+                        styles.audioSecondaryBtn,
+                        {
+                          backgroundColor:
+                            playingKey === 'conj-slow' ? accent : colors.backgroundElement,
+                        },
+                      ]}>
+                      <Ionicons
+                        name={playingKey === 'conj-slow' ? 'stop' : 'ear-outline'}
+                        size={14}
+                        color={
+                          playingKey === 'conj-slow' ? onAccentText : colors.textSecondary
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.audioSecondaryText,
+                          {
+                            color:
+                              playingKey === 'conj-slow' ? onAccentText : colors.textSecondary,
+                          },
+                        ]}>
+                        {playingKey === 'conj-slow' ? ui.common.stop : '0.75×'}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {/* Hear the Pattern Row */}
+                  {currentConjCard.miniPattern.length > 0 ? (
+                    <View
+                      style={[
+                        styles.patternBox,
+                        {
+                          backgroundColor: colors.background,
+                          borderColor: colors.border,
+                        },
+                      ]}>
+                      <View style={styles.patternHeader}>
+                        <Ionicons name="musical-notes-outline" size={13} color={accent} />
+                        <Text style={[styles.patternTitle, { color: accent }]}>
+                          HEAR THE PATTERN · TAP ANY FORM
+                        </Text>
+                      </View>
+                      <View style={styles.patternChipsRow}>
+                        {currentConjCard.miniPattern.map((form, idx) => {
+                          const chipKey = `pattern-${currentConjCard.id}-${idx}`;
+                          const isSpeaking = playingKey === chipKey;
+                          const normalizedAnswer = currentConjCard.answerForm
+                            .toLowerCase()
+                            .trim();
+                          const normalizedForm = form.toLowerCase().trim();
+                          const formTokens = normalizedForm
+                            .split(/[\s’'.,!?;:、。！？「」()→/]+/)
+                            .filter(Boolean);
+                          const matchesAnswer =
+                            normalizedAnswer.length > 0 &&
+                            (normalizedForm === normalizedAnswer ||
+                              formTokens.includes(normalizedAnswer) ||
+                              ((usesRuby || language === 'ko') &&
+                                normalizedForm.includes(normalizedAnswer)));
+
+                          const spokenForm = form
+                            .replace(/\s*→\s*/g, language === 'ja' ? '、' : ', ')
+                            .trim();
+
+                          return (
+                            <Pressable
+                              key={chipKey}
+                              onPress={(e) => {
+                                stopWebPropagation(e);
+                                void handleSpeak(spokenForm, chipKey, 0.88);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Hear ${form}`}
+                              style={({ pressed }) => [
+                                styles.patternChip,
                                 {
-                                  color: isSpeaking
+                                  backgroundColor: isSpeaking
+                                    ? accent
+                                    : matchesAnswer
+                                      ? accentSoft
+                                      : colors.backgroundPaper,
+                                  borderColor: isSpeaking
+                                    ? accent
+                                    : matchesAnswer
+                                      ? `${accent}55`
+                                      : colors.border,
+                                  opacity: pressed ? 0.85 : 1,
+                                },
+                              ]}>
+                              <Ionicons
+                                name={isSpeaking ? 'stop' : 'volume-medium-outline'}
+                                size={13}
+                                color={
+                                  isSpeaking
                                     ? onAccentText
                                     : matchesAnswer
                                       ? accent
-                                      : colors.text,
-                                },
-                              ]}>
-                              {form}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
+                                      : colors.textSecondary
+                                }
+                              />
+                              <Text
+                                style={[
+                                  styles.patternChipText,
+                                  {
+                                    color: isSpeaking
+                                      ? onAccentText
+                                      : matchesAnswer
+                                        ? accent
+                                        : colors.text,
+                                  },
+                                ]}>
+                                {form}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
                     </View>
-                  </View>
-                ) : null}
-              </View>
-            )}
+                  ) : null}
+                </View>
+              )}
 
-            {/* Flip Footer Cue */}
-            <View style={[styles.flipFooter, { borderTopColor: colors.border }]}>
-              <Ionicons name="repeat-outline" size={14} color={colors.textMuted} />
-              <Text style={[styles.flipFooterText, { color: colors.textMuted }]}>
-                {isFlipped ? 'Tap card to flip back' : 'Say it aloud, then tap to flip'}
-              </Text>
-            </View>
-          </Pressable>
+              {/* Flip Footer Cue */}
+              <View style={[styles.flipFooter, { borderTopColor: colors.border }]}>
+                <Ionicons name="repeat-outline" size={14} color={colors.textMuted} />
+                <Text style={[styles.flipFooterText, { color: colors.textMuted }]}>
+                  {isFlipped
+                    ? 'Tap above to flip back to prompt'
+                    : 'Tap above to flip & see full pattern'}
+                </Text>
+              </View>
+            </Pressable>
+
+            {/* Inline Speak & Check Microphone + A -> B Voice Check */}
+            {activeSpokenTarget ? renderInlineSpeakCheckPanel(activeSpokenTarget) : null}
+          </View>
         </Animated.View>
       ) : null}
 
@@ -1584,75 +2909,161 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         </Reanimated.View>
       ) : null}
 
-      {/* Organic Confidence Actions */}
-      <View
-        style={[
-          styles.confidenceCard,
-          {
-            backgroundColor: colors.backgroundPaper,
-            borderColor: colors.border,
-          },
-        ]}>
-        <Text style={[styles.confidenceHeading, { color: colors.textSecondary }]}>
-          {isFlipped ? 'How did that feel?' : 'Tap the card to flip, or mark anytime'}
-        </Text>
+      {/* Organic Non-Regressing Familiarity Actions */}
+      {activeSubDeck === 'accent' && currentAccentCard ? (
+        <View
+          style={[
+            styles.confidenceCard,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Text style={[styles.confidenceHeading, { color: colors.textSecondary }]}>
+            How does this sound feel in your mouth?
+          </Text>
 
-        <View style={styles.confidenceRow}>
-          <Pressable
-            onPress={() => handleConfidenceAction('again')}
-            accessibilityRole="button"
-            accessibilityLabel="Practice again soon"
-            style={({ pressed }) => [
-              styles.confidenceBtn,
-              {
-                backgroundColor: colors.backgroundElement,
-                borderColor: colors.borderStrong,
-                opacity: pressed ? 0.84 : 1,
-              },
-            ]}>
-            <Ionicons name="refresh-outline" size={15} color={colors.text} />
-            <Text style={[styles.confidenceBtnText, { color: colors.text }]} numberOfLines={1}>
-              Again soon
-            </Text>
-          </Pressable>
+          <View style={styles.confidenceRow}>
+            {(
+              [
+                {
+                  value: 'new' as PhraseFamiliarity,
+                  label: ui.journal.familiarityNew,
+                  icon: 'leaf-outline' as const,
+                },
+                {
+                  value: 'warming_up' as PhraseFamiliarity,
+                  label: ui.journal.familiarityWarming,
+                  icon: 'sunny-outline' as const,
+                },
+                {
+                  value: 'natural' as PhraseFamiliarity,
+                  label: ui.journal.familiarityNatural,
+                  icon: 'checkmark-circle-outline' as const,
+                },
+              ] as const
+            ).map((opt) => {
+              const effectiveFam = currentAccentFam ?? 'new';
+              const isSelected = effectiveFam === opt.value;
+              const isHigherAlready =
+                Boolean(currentAccentFam) &&
+                FAMILIARITY_RANK[opt.value] < FAMILIARITY_RANK[currentAccentFam!];
+              const activeBg =
+                opt.value === 'natural'
+                  ? colors.sageSoft
+                  : opt.value === 'warming_up'
+                    ? colors.amberSoft
+                    : accentSoft;
+              const activeFg =
+                opt.value === 'natural'
+                  ? colors.sage
+                  : opt.value === 'warming_up'
+                    ? colors.amber
+                    : accent;
 
-          <Pressable
-            onPress={() => handleConfidenceAction('getting')}
-            accessibilityRole="button"
-            accessibilityLabel="Getting it"
-            style={({ pressed }) => [
-              styles.confidenceBtn,
-              {
-                backgroundColor: colors.amberSoft,
-                borderColor: `${colors.amber}45`,
-                opacity: pressed ? 0.84 : 1,
-              },
-            ]}>
-            <Ionicons name="sunny-outline" size={15} color={colors.amber} />
-            <Text style={[styles.confidenceBtnText, { color: colors.amber }]} numberOfLines={1}>
-              Getting it
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => handleConfidenceAction('got')}
-            accessibilityRole="button"
-            accessibilityLabel="Got it"
-            style={({ pressed }) => [
-              styles.confidenceBtn,
-              {
-                backgroundColor: colors.sageSoft,
-                borderColor: `${colors.sage}50`,
-                opacity: pressed ? 0.84 : 1,
-              },
-            ]}>
-            <Ionicons name="checkmark-circle-outline" size={15} color={colors.sage} />
-            <Text style={[styles.confidenceBtnText, { color: colors.sage }]} numberOfLines={1}>
-              Got it
-            </Text>
-          </Pressable>
+              return (
+                <Pressable
+                  key={opt.value}
+                  onPress={() => handleAccentFamiliarity(opt.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={`Mark accent card as ${opt.label}`}
+                  style={({ pressed }) => [
+                    styles.confidenceBtn,
+                    {
+                      backgroundColor: isSelected ? activeBg : colors.backgroundElement,
+                      borderColor: isSelected ? `${activeFg}55` : colors.border,
+                      opacity: pressed ? 0.84 : isHigherAlready ? 0.6 : 1,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={opt.icon}
+                    size={14}
+                    color={isSelected ? activeFg : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.confidenceBtnText,
+                      { color: isSelected ? activeFg : colors.textSecondary },
+                    ]}
+                    numberOfLines={1}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-      </View>
+      ) : (
+        <View
+          style={[
+            styles.confidenceCard,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Text style={[styles.confidenceHeading, { color: colors.textSecondary }]}>
+            {isFlipped ? 'How did that feel?' : 'Tap the card to flip, or mark anytime'}
+          </Text>
+
+          <View style={styles.confidenceRow}>
+            <Pressable
+              onPress={() => handleConfidenceAction('again')}
+              accessibilityRole="button"
+              accessibilityLabel="Practice again soon"
+              style={({ pressed }) => [
+                styles.confidenceBtn,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.borderStrong,
+                  opacity: pressed ? 0.84 : 1,
+                },
+              ]}>
+              <Ionicons name="refresh-outline" size={15} color={colors.text} />
+              <Text style={[styles.confidenceBtnText, { color: colors.text }]} numberOfLines={1}>
+                Again soon
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleConfidenceAction('getting')}
+              accessibilityRole="button"
+              accessibilityLabel="Getting it"
+              style={({ pressed }) => [
+                styles.confidenceBtn,
+                {
+                  backgroundColor: colors.amberSoft,
+                  borderColor: `${colors.amber}45`,
+                  opacity: pressed ? 0.84 : 1,
+                },
+              ]}>
+              <Ionicons name="sunny-outline" size={15} color={colors.amber} />
+              <Text style={[styles.confidenceBtnText, { color: colors.amber }]} numberOfLines={1}>
+                Getting it
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleConfidenceAction('got')}
+              accessibilityRole="button"
+              accessibilityLabel="Got it"
+              style={({ pressed }) => [
+                styles.confidenceBtn,
+                {
+                  backgroundColor: colors.sageSoft,
+                  borderColor: `${colors.sage}50`,
+                  opacity: pressed ? 0.84 : 1,
+                },
+              ]}>
+              <Ionicons name="checkmark-circle-outline" size={15} color={colors.sage} />
+              <Text style={[styles.confidenceBtnText, { color: colors.sage }]} numberOfLines={1}>
+                Got it
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
 
       {/* Subtle Prev / Shuffle / Next Navigation */}
       <View style={styles.stepperRow}>
@@ -1724,17 +3135,26 @@ const styles = StyleSheet.create({
   },
   subDeckPill: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
     paddingVertical: 9,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm + 2,
   },
+  subDeckPillCompact: {
+    gap: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 8,
+  },
   subDeckPillText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  subDeckPillTextCompact: {
+    fontSize: 11,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -1786,6 +3206,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
+  conjFlipZone: {
+    gap: Spacing.md,
+  },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1808,6 +3231,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radius.pill,
+    flexShrink: 0,
   },
   famBadgeText: {
     fontSize: 11,
@@ -1958,6 +3382,266 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
+  /* Accent & Flow Card Styles */
+  focusLabelPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    flexShrink: 1,
+  },
+  focusLabelText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  contrastHighlightBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  contrastPairText: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  accentPhraseBlock: {
+    gap: Spacing.sm,
+    paddingVertical: 2,
+  },
+  phoneticCueBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    maxWidth: '100%',
+  },
+  phoneticCueText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  mouthFeelCard: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    padding: Spacing.md,
+    gap: 4,
+  },
+  mouthFeelEyebrow: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  mouthFeelText: {
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  /* Inline Speak & Check + Compact A->B Voice Check */
+  inlineSpeakSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.md,
+    gap: Spacing.sm,
+  },
+  speakActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  cancelRecBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  speakBtnWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  speakCheckBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 11,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+  },
+  speakCheckBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  demoCheckBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  demoCheckBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  speakMicroHint: {
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  speechErrorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    padding: Spacing.sm + 2,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  speechErrorText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  voiceCheckCard: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.md,
+    gap: Spacing.sm + 2,
+  },
+  abControlsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  abPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  abPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  coachBody: {
+    gap: Spacing.sm,
+  },
+  coachHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  coachTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    fontFamily: Fonts?.serif,
+  },
+  offlinePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  offlinePillText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  heardRow: {
+    borderRadius: Radius.sm + 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
+    gap: 3,
+  },
+  heardMicroLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  coachFeedbackText: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  rhythmTipRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.sm + 2,
+  },
+  rhythmTipText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  spotlightsStack: {
+    gap: Spacing.xs + 2,
+  },
+  spotlightBox: {
+    borderRadius: Radius.sm + 2,
+    borderWidth: 1,
+    padding: Spacing.sm + 2,
+    gap: 6,
+  },
+  spotlightTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  spotlightLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  hearSpotBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    maxWidth: 170,
+  },
+  hearSpotBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  spotlightCueText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  naturalVariantBox: {
+    borderRadius: Radius.sm + 2,
+    borderWidth: 1,
+    padding: Spacing.sm + 2,
+    gap: 4,
+  },
+  naturalVariantLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
   /* Conjugation Muscle Card Styles */
   conjTopRow: {
     flexDirection: 'row',
@@ -1967,6 +3651,7 @@ const styles = StyleSheet.create({
   },
   conjMetaPills: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -1976,6 +3661,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.pill,
+    maxWidth: '100%',
   },
   infinitivePillText: {
     fontSize: 12,
@@ -1985,6 +3671,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: Radius.pill,
+    maxWidth: '100%',
   },
   tenseBadgeText: {
     fontSize: 11,
@@ -1992,6 +3679,7 @@ const styles = StyleSheet.create({
   },
   pronounRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.sm,
   },
@@ -2004,6 +3692,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: Radius.pill,
+    flexShrink: 1,
   },
   pronounChipText: {
     fontSize: 13,
@@ -2013,10 +3702,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   conjPromptSentence: {
-    fontSize: 23,
+    fontSize: 22,
     fontWeight: '700',
     fontFamily: Fonts?.serif,
-    lineHeight: 33,
+    lineHeight: 32,
   },
   conjBlankInline: {
     fontWeight: '800',
@@ -2034,12 +3723,14 @@ const styles = StyleSheet.create({
   },
   answerPill: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: Radius.pill,
     borderWidth: 1,
+    maxWidth: '100%',
   },
   answerPronoun: {
     fontSize: 14,
@@ -2124,6 +3815,7 @@ const styles = StyleSheet.create({
   },
   confidenceBtn: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

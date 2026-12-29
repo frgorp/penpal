@@ -207,7 +207,7 @@ test('Spanish Everyday Moments provide 4 authentic Mexico City scenes with tappa
   }
 });
 
-test('Spanish Vocab Flashcards (7) and Conjugation Muscle cards (6 spoken verbs) are complete and valid', () => {
+test('Spanish Vocab Flashcards (7) and Conjugation Muscle cards (16 spoken verbs w/ ustedes + pro-drop) are complete and valid', () => {
   const flashcards = VOCAB_FLASHCARDS.es;
   assert.equal(flashcards.length, 7);
   const seenFlashIds = new Set<string>();
@@ -226,8 +226,8 @@ test('Spanish Vocab Flashcards (7) and Conjugation Muscle cards (6 spoken verbs)
   }
 
   const conjCards = CONJUGATION_CARDS.es;
-  assert.ok(conjCards && conjCards.length >= 6, 'Expected at least 6 Spanish conjugationCards');
-  assert.equal(conjCards.length, 6);
+  assert.ok(conjCards && conjCards.length >= 16, 'Expected at least 16 Spanish conjugationCards');
+  assert.equal(conjCards.length, 16);
 
   const infinitives = conjCards.map((c) => c.infinitive.toLowerCase()).join(' ');
   for (const verb of ['ser', 'estar', 'ir', 'tener', 'hacer', 'querer']) {
@@ -248,28 +248,31 @@ test('Spanish Vocab Flashcards (7) and Conjugation Muscle cards (6 spoken verbs)
       `${card.id}: filling ___ with answerForm must equal fullSentence`,
     );
     assertSpanishWordSegments(card.fullSentence, card.fullSegments, `${card.id}.full`);
-    assert.equal(card.miniPattern.length, 4, `${card.id}: miniPattern must have 4 spoken forms`);
+    assert.equal(
+      card.miniPattern.length,
+      5,
+      `${card.id}: miniPattern must have 5 spoken forms (including ustedes)`,
+    );
     assert.ok(
-      card.miniPattern.some(
-        (form) =>
-          form
-            .toLowerCase()
-            .split(/[\s’'.,!?;:]+/)
-            .filter(Boolean)
-            .includes(card.answerForm.toLowerCase()),
+      card.miniPattern.some((form) => form.toLowerCase().includes('ustedes')),
+      `${card.id}: miniPattern must include Latin American "ustedes"`,
+    );
+    assert.ok(
+      card.miniPattern.some((form) =>
+        form.toLowerCase().includes(card.answerForm.toLowerCase()),
       ),
       `${card.id}: miniPattern must include answerForm "${card.answerForm}"`,
     );
   }
 
   const irCard = conjCards.find((c) => c.id === 'conj_es_ir');
-  assert.deepEqual(irCard?.miniPattern, ['voy', 'vas', 'va', 'vamos']);
+  assert.deepEqual(irCard?.miniPattern, ['voy', 'vas', 'va', 'vamos', 'ustedes van']);
   const tenerCard = conjCards.find((c) => c.id === 'conj_es_tener');
-  assert.equal(tenerCard?.promptSentence, '¿Tú ___ hambre ahorita?');
-  assert.equal(tenerCard?.answerForm, 'tienes');
+  assert.equal(tenerCard?.promptSentence, '¿___ hambre ahorita?');
+  assert.equal(tenerCard?.answerForm, 'Tienes');
 });
 
-test('Spanish Echo items (5), Reply Sparks (4), Offline Echo Coach, Level Check (3), and Clarification Hints work cleanly', () => {
+test('Spanish Echo items (5), Reply Sparks (4), Offline Echo Coach, Level Check (5), and Clarification Hints work cleanly', () => {
   const echoItems = CURATED_ECHO_ITEMS.es;
   assert.equal(echoItems.length, 5);
   for (const item of echoItems) {
@@ -322,11 +325,11 @@ test('Spanish Echo items (5), Reply Sparks (4), Offline Echo Coach, Level Check 
   assert.equal(customHints[0].meaning, 'What does “sobremesa” mean?');
   assertSpanishWordSegments(customHints[0].text, customHints[0].segments, 'customHint.meaning');
 
-  // Level check-in prompts & offline estimator
+  // Level check-in prompts (5 escalating tiers) & offline estimator
   const prompts = LEVEL_CHECK_PROMPTS.es;
   assert.deepEqual(
     prompts.map((p) => p.tier),
-    ['seedling', 'growing', 'conversational'],
+    ['first_words', 'seedling', 'growing', 'conversational', 'local'],
   );
   for (const prompt of prompts) {
     assertSpanishWordSegments(prompt.promptText, prompt.segments, prompt.id);
@@ -335,16 +338,16 @@ test('Spanish Echo items (5), Reply Sparks (4), Offline Echo Coach, Level Check 
   }
   const offlineEst = estimateLevelOffline('es', [
     {
-      promptId: prompts[0].id,
+      promptId: prompts[1].id,
       tier: 'seedling',
-      promptText: prompts[0].promptText,
+      promptText: prompts[1].promptText,
       spokenText: '¡Hola Sofía! Yo prefiero café por la mañana.',
       durationMs: 3600,
     },
     {
-      promptId: prompts[1].id,
+      promptId: prompts[2].id,
       tier: 'growing',
-      promptText: prompts[1].promptText,
+      promptText: prompts[2].promptText,
       spokenText: 'El fin de semana fui al mercado y comí tacos al pastor con mis amigos.',
       durationMs: 5200,
     },

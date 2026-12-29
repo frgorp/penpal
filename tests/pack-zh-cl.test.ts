@@ -332,7 +332,7 @@ test('sample_zh_cl_changan_tea has Fluency upgrade, mouth-feel cue, and rich idi
   assertValidPinyinSegments(samplePhrase.text, samplePhrase.segments, 'samplePhrase');
 });
 
-test('zh-CL Everyday Moments (4), Curated Echo Items (5), Flashcards (7), Sparks (4), and polyphone Pinyin accuracy', () => {
+test('zh-CL Everyday Moments (4), Curated Echo Items (5), Flashcards (13), Sparks (4), and polyphone Pinyin accuracy', () => {
   const moments = EVERYDAY_MOMENTS['zh-CL'];
   assert.equal(moments.length, 4);
   const momentTitles = moments.map((m) => m.title).join(' | ');
@@ -376,7 +376,7 @@ test('zh-CL Everyday Moments (4), Curated Echo Items (5), Flashcards (7), Sparks
   assert.equal(deck.length, 5);
 
   const flashcards = VOCAB_FLASHCARDS['zh-CL'];
-  assert.equal(flashcards.length, 7);
+  assert.equal(flashcards.length, 13);
   assert.equal(ZH_CL_PACK.conjugationCards, undefined);
   for (const card of flashcards) {
     assert.equal(card.language, 'zh-CL');
@@ -435,7 +435,7 @@ test('zh-CL Everyday Moments (4), Curated Echo Items (5), Flashcards (7), Sparks
   const changanSeg = ZH_CL_PACK.profile.greeting.segments.find((s) => s.text === '長安');
   assert.equal(changanSeg?.reading, 'Cháng’ān');
   const buYiLeHuSeg = ZH_CL_PACK.profile.greeting.segments.find((s) => s.text === '不亦樂乎');
-  assert.equal(buYiLeHuSeg?.reading, 'bù yì lè hū');
+  assert.equal(buYiLeHuSeg?.reading, 'bú yì lè hū');
 });
 
 test('zh-CL Camera Sample Signs (2) have aligned 0..1000 boxes, hit-testing, and tone-marked Pinyin', () => {
@@ -506,7 +506,7 @@ test('zh-CL Clarification Hints use 「<X>」作何解？, 敢問閣下可否再
   const extracted = extractClarificationWords(greetingMsg);
   assert.ok(extracted.length >= 2);
   assert.equal(extracted[0].text, '不亦樂乎');
-  assert.equal(extracted[0].reading, 'bù yì lè hū');
+  assert.equal(extracted[0].reading, 'bú yì lè hū');
 
   const fromGreeting = buildClarificationHints('zh-CL', greetingMsg);
   assert.equal(fromGreeting[0].text, '「不亦樂乎」作何解？');
@@ -521,12 +521,12 @@ test('zh-CL Clarification Hints use 「<X>」作何解？, 敢問閣下可否再
   assertValidPinyinSegments(customSlotted[0].text, customSlotted[0].segments, 'clarify.custom');
 });
 
-test('zh-CL Level Check-In has 3 escalating prompts and works with buildLevelCheckPrompt & estimateLevelOffline', () => {
+test('zh-CL Level Check-In has 5 escalating prompts and works with buildLevelCheckPrompt & estimateLevelOffline', () => {
   const prompts = LEVEL_CHECK_PROMPTS['zh-CL'];
-  assert.equal(prompts.length, 3);
+  assert.equal(prompts.length, 5);
   assert.deepEqual(
     prompts.map((p) => p.tier),
-    ['seedling', 'growing', 'conversational'],
+    ['first_words', 'seedling', 'growing', 'conversational', 'local'],
   );
 
   for (const prompt of prompts) {
@@ -544,21 +544,21 @@ test('zh-CL Level Check-In has 3 escalating prompts and works with buildLevelChe
     {
       promptId: 'level_zh_cl_1',
       tier: 'seedling',
-      promptText: prompts[0].promptText,
+      promptText: prompts[1].promptText,
       spokenText: '幸會墨卿！在下甚喜清茶，今日甚好！',
       durationMs: 4200,
     },
     {
       promptId: 'level_zh_cl_2',
       tier: 'growing',
-      promptText: prompts[1].promptText,
+      promptText: prompts[2].promptText,
       spokenText: '前幾日在下漫步公園，天朗氣清，曲徑通幽，心曠神怡。',
       durationMs: 5600,
     },
     {
       promptId: 'level_zh_cl_3',
       tier: 'conversational',
-      promptText: prompts[2].promptText,
+      promptText: prompts[3].promptText,
       spokenText:
         '若得閒遊歷長安一日，在下欲先於曲江品茶賞花，再往西市品嘗胡餅與尋覓好墨，可謂一舉兩得，不亦樂乎！',
       durationMs: 8200,

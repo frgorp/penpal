@@ -55,11 +55,17 @@ function assertWordLevelSegmentsValid(text: string, segments: TextSegment[], lab
     `${label}: segments must reconstruct exact text`,
   );
   for (const seg of segments) {
-    assert.equal(
-      seg.reading,
-      undefined,
-      `${label}: en-CAJ word segment "${seg.text}" must omit ruby reading`,
-    );
+    if (seg.reading !== undefined) {
+      assert.ok(
+        seg.reading.trim().length > 0,
+        `${label}: en-CAJ phonetic reading on "${seg.text}" must be non-empty`,
+      );
+      assert.notEqual(
+        seg.reading.trim().toLowerCase(),
+        seg.text.trim().toLowerCase(),
+        `${label}: en-CAJ phonetic reading on "${seg.text}" must differ from plain spelling`,
+      );
+    }
   }
   if (text.includes(' ')) {
     assert.ok(segments.length >= 3, `${label}: multi-word phrase should be word-segmented`);
@@ -218,7 +224,7 @@ test('EN_CAJ_PACK sample conversation and saved phrase include fluency upgrade, 
   assert.deepEqual(progress.cardFamiliarity, { card_en_caj_lagniappe: 'natural' });
 });
 
-test('EN_CAJ_PACK provides 4 authentic Everyday Moments, 5 Echo items, 7 Flashcards, 4 Reply Sparks, and 3 Level Check prompts', () => {
+test('EN_CAJ_PACK provides 4 authentic Everyday Moments, 5 Echo items, 7 Flashcards, 4 Reply Sparks, and 5 Level Check prompts', () => {
   const moments = EVERYDAY_MOMENTS['en-CAJ'];
   assert.equal(moments.length, 4);
   assert.deepEqual(
@@ -316,7 +322,7 @@ test('EN_CAJ_PACK provides 4 authentic Everyday Moments, 5 Echo items, 7 Flashca
   const levelPrompts = LEVEL_CHECK_PROMPTS['en-CAJ'];
   assert.deepEqual(
     levelPrompts.map((p) => p.tier),
-    ['seedling', 'growing', 'conversational'],
+    ['first_words', 'seedling', 'growing', 'conversational', 'local'],
   );
   for (const prompt of levelPrompts) {
     assertWordLevelSegmentsValid(prompt.promptText, prompt.segments, prompt.id);
@@ -432,14 +438,14 @@ test('EN_CAJ_PACK Clarification Hints, Prompts, Parser, and Offline Echo Coach w
     {
       promptId: 'level_en_caj_1',
       tier: 'seedling',
-      promptText: LEVEL_CHECK_PROMPTS['en-CAJ'][0].promptText,
+      promptText: LEVEL_CHECK_PROMPTS['en-CAJ'][1].promptText,
       spokenText: 'Mais hey Beau, I love hot boudin!',
       durationMs: 3200,
     },
     {
       promptId: 'level_en_caj_2',
       tier: 'growing',
-      promptText: LEVEL_CHECK_PROMPTS['en-CAJ'][1].promptText,
+      promptText: LEVEL_CHECK_PROMPTS['en-CAJ'][2].promptText,
       spokenText: 'We went make groceries and passed a good time on the porch.',
       durationMs: 4600,
     },

@@ -64,11 +64,13 @@ function assertKoreanSegmentsValid(text: string, segments: TextSegment[], label:
     `${label}: segments must reconstruct exact text`,
   );
   for (const seg of segments) {
-    assert.equal(
-      seg.reading,
-      undefined,
-      `${label}: Korean segment "${seg.text}" must omit ruby reading (rubySystem='none')`,
-    );
+    if (seg.reading !== undefined) {
+      assert.match(
+        seg.reading,
+        /^\[[\uac00-\ud7a3]+\]$/,
+        `${label}: Korean spoken-form reading "${seg.reading}" on "${seg.text}" must be bracketed Hangul (no romanization)`,
+      );
+    }
   }
   if (text.includes(' ')) {
     assert.ok(segments.length >= 3, `${label}: Korean sentence should be word-segmented`);
@@ -245,10 +247,13 @@ test('KO_PACK provides 4 Everyday Moments, 5 Curated Echo items, 7 Vocab Flashca
   const deck = buildPracticeDeck('ko', []);
   assert.equal(deck.length, 5);
 
-  // 7 Vocab Flashcards (no conjugationCards for Korean)
+  // 7 Vocab Flashcards + 12 Spoken Korean Conjugation Muscle cards
   const cards = VOCAB_FLASHCARDS.ko;
   assert.equal(cards.length, 7);
-  assert.equal(KO_PACK.conjugationCards, undefined);
+  assert.ok(
+    KO_PACK.conjugationCards && KO_PACK.conjugationCards.length >= 12,
+    'Expected at least 12 Korean spoken conjugationCards',
+  );
   const cardFronts = cards.map((c) => c.frontText);
   for (const expected of ['아아', '눈치', '수고했어요', '분위기 좋다', '치맥']) {
     assert.ok(cardFronts.includes(expected), `Expected flashcard for "${expected}"`);
@@ -356,7 +361,7 @@ test('KO_PACK clarification hints, Level Check prompts, and Gemini prompt propag
     fallbackHints.map((h) => h.kind),
     ['meaning', 'repeat', 'slower'],
   );
-  assert.equal(fallbackHints[0].text, '「이 말」 무슨 뜻이에요?');
+  assert.equal(fallbackHints[0].text, "'이 말' 무슨 뜻이에요?");
   assert.equal(fallbackHints[1].text, '다시 한 번 말해 줄래요?');
   assert.equal(fallbackHints[2].text, '조금만 천천히 말해 주세요');
   for (const hint of fallbackHints) {
@@ -373,15 +378,15 @@ test('KO_PACK clarification hints, Level Check prompts, and Gemini prompt propag
   assert.equal(extracted[0].text, '오늘 하루 어땠어요');
 
   const slotted = buildClarificationHints('ko', greetingMessage, '눈치');
-  assert.equal(slotted[0].text, '「눈치」 무슨 뜻이에요?');
+  assert.equal(slotted[0].text, "'눈치' 무슨 뜻이에요?");
   assert.equal(slotted[0].meaning, 'What does “눈치” mean?');
   assertKoreanSegmentsValid(slotted[0].text, slotted[0].segments, 'clarify.slotted');
 
-  // Level check prompts (3 escalating tiers) + offline estimator
+  // Level check prompts (5 escalating tiers) + offline estimator
   const prompts = LEVEL_CHECK_PROMPTS.ko;
   assert.deepEqual(
     prompts.map((p) => p.tier),
-    ['seedling', 'growing', 'conversational'],
+    ['first_words', 'seedling', 'growing', 'conversational', 'local'],
   );
   for (const p of prompts) {
     assertKoreanSegmentsValid(p.promptText, p.segments, p.id);
@@ -397,14 +402,14 @@ test('KO_PACK clarification hints, Level Check prompts, and Gemini prompt propag
     {
       promptId: 'level_ko_1',
       tier: 'seedling',
-      promptText: prompts[0].promptText,
+      promptText: prompts[1].promptText,
       spokenText: '안녕하세요 민지 씨, 저는 아이스 아메리카노 좋아해요!',
       durationMs: 3600,
     },
     {
       promptId: 'level_ko_2',
       tier: 'growing',
-      promptText: prompts[1].promptText,
+      promptText: prompts[2].promptText,
       spokenText: '지난 주말에 친구랑 한강에서 산책하고 떡볶이 먹었어요.',
       durationMs: 4800,
     },

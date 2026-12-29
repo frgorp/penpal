@@ -57,11 +57,17 @@ function assertEnglishSegmentsValid(text: string, segments: TextSegment[], label
     `${label}: segments must reconstruct exact text`,
   );
   for (const seg of segments) {
-    assert.equal(
-      seg.reading,
-      undefined,
-      `${label}: English segment "${seg.text}" must omit reading`,
-    );
+    if (seg.reading !== undefined) {
+      assert.ok(
+        seg.reading.trim().length > 0,
+        `${label}: English phonetic reading on "${seg.text}" must be non-empty`,
+      );
+      assert.notEqual(
+        seg.reading.trim().toLowerCase(),
+        seg.text.trim().toLowerCase(),
+        `${label}: English phonetic reading on "${seg.text}" must differ from plain spelling`,
+      );
+    }
   }
   if (text.includes(' ')) {
     assert.ok(segments.length >= 3, `${label}: multi-word English text should be word-segmented`);
@@ -175,7 +181,7 @@ test('EN_US_PACK sample conversation includes fluency meter, US recast, flap-t c
   assertEnglishSegmentsValid(samplePhrase.text, samplePhrase.segments, 'samplePhrase');
 });
 
-test('EN_US_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards, 4 Sparks, and 3 Level Check Prompts', () => {
+test('EN_US_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards, 4 Sparks, and 5 Level Check Prompts', () => {
   const moments = EVERYDAY_MOMENTS['en-US'];
   assert.equal(moments.length, 4);
   assert.deepEqual(
@@ -246,7 +252,7 @@ test('EN_US_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards
   const prompts = LEVEL_CHECK_PROMPTS['en-US'];
   assert.deepEqual(
     prompts.map((p) => p.tier),
-    ['seedling', 'growing', 'conversational'],
+    ['first_words', 'seedling', 'growing', 'conversational', 'local'],
   );
   for (const p of prompts) {
     assertEnglishSegmentsValid(p.promptText, p.segments, p.id);
@@ -254,16 +260,16 @@ test('EN_US_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards
 
   const offlineEst = estimateLevelOffline('en-US', [
     {
-      promptId: prompts[0].id,
+      promptId: prompts[1].id,
       tier: 'seedling',
-      promptText: prompts[0].promptText,
+      promptText: prompts[1].promptText,
       spokenText: "Hey Maya, I'm doing great! I'm definitely a coffee person.",
       durationMs: 3600,
     },
     {
-      promptId: prompts[1].id,
+      promptId: prompts[2].id,
       tier: 'growing',
-      promptText: prompts[1].promptText,
+      promptText: prompts[2].promptText,
       spokenText: 'I swung by a little bagel spot and grabbed a bite with friends.',
       durationMs: 4400,
     },

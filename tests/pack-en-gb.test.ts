@@ -67,11 +67,17 @@ function assertEnglishSegments(text: string, segments: TextSegment[], label: str
     `${label}: joined segments must exactly equal "${text}"`,
   );
   for (const seg of segments) {
-    assert.equal(
-      seg.reading,
-      undefined,
-      `${label}: English segment "${seg.text}" must omit ruby reading`,
-    );
+    if (seg.reading !== undefined) {
+      assert.ok(
+        seg.reading.trim().length > 0,
+        `${label}: English phonetic reading on "${seg.text}" must be non-empty`,
+      );
+      assert.notEqual(
+        seg.reading.trim().toLowerCase(),
+        seg.text.trim().toLowerCase(),
+        `${label}: English phonetic reading on "${seg.text}" must differ from plain spelling`,
+      );
+    }
   }
 }
 
@@ -318,7 +324,7 @@ test('EN_GB_PACK sample conversation & phrase showcase US→UK upgrade, crisp-t/
   assertEnglishSegments(savedPhrase.text, savedPhrase.segments, 'samplePhrase');
 });
 
-test('EN_GB_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards, 4 Reply Sparks, and 3 Level Check Prompts', () => {
+test('EN_GB_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards, 4 Reply Sparks, and 5 Level Check Prompts', () => {
   // 4 Everyday Moments
   const moments = EVERYDAY_MOMENTS['en-GB'];
   assert.equal(moments.length, 4);
@@ -403,11 +409,11 @@ test('EN_GB_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards
     assert.ok(spark.meaning.trim().length > 0);
   }
 
-  // 3 Escalating Level Check Prompts + offline estimator
+  // 5 Escalating Level Check Prompts + offline estimator
   const levelPrompts = LEVEL_CHECK_PROMPTS['en-GB'];
   assert.deepEqual(
     levelPrompts.map((p) => p.tier),
-    ['seedling', 'growing', 'conversational'],
+    ['first_words', 'seedling', 'growing', 'conversational', 'local'],
   );
   for (const p of levelPrompts) {
     assertEnglishSegments(p.promptText, p.segments, `level.${p.id}`);
@@ -416,16 +422,16 @@ test('EN_GB_PACK provides 4 Everyday Moments, 5 Curated Echo Items, 7 Flashcards
   }
   const offlineGrowing = estimateLevelOffline('en-GB', [
     {
-      promptId: levelPrompts[0].id,
+      promptId: levelPrompts[1].id,
       tier: 'seedling',
-      promptText: levelPrompts[0].promptText,
+      promptText: levelPrompts[1].promptText,
       spokenText: 'Hiya Oliver, I fancy a proper cuppa today!',
       durationMs: 3200,
     },
     {
-      promptId: levelPrompts[1].id,
+      promptId: levelPrompts[2].id,
       tier: 'growing',
-      promptText: levelPrompts[1].promptText,
+      promptText: levelPrompts[2].promptText,
       spokenText: 'I popped over to the park and grabbed a cheeky takeaway.',
       durationMs: 4400,
     },

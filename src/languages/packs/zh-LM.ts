@@ -83,11 +83,11 @@ const ZH_LM_OFFLINE_ECHO_DEMOS: Record<string, OfflineEchoDemoResult> = {
     soundSpotlights: [
       {
         targetWord: '哥们儿 / 整点儿',
-        soundLabel: 'Northern 儿化音 (erhua curl)',
+        soundLabel: 'Northern 儿化音 (drop -n → gēmer / diǎr)',
         whatWasHeard:
-          'Super clear and lively! The 儿 ending on 哥们儿 and 整点儿 paused slightly like its own syllable.',
+          'Super clear and lively! You kept the full "-n" before 儿 so 哥们儿 and 整点儿 broke into two steps ("diǎn-er").',
         mouthFeelCue:
-          'Roll the tip of your tongue lazily back toward the roof of your mouth right as "men" or "diǎn" finishes — one smooth r-colored glide instead of a separate "ér" beat.',
+          'Drop the final "-n" completely and curl your tongue tip smoothly back mid-vowel: melt 哥们儿 into "gē-mer" and 整点儿 into "zhěng-diǎr" — one effortless r-colored syllable.',
       },
     ],
   },
@@ -121,11 +121,11 @@ function zhLmOfflineEchoDemoCoach(item: EchoPracticeItem): OfflineEchoDemoResult
     soundSpotlights: [
       {
         targetWord: item.segments.find((s) => s.text.trim().length > 0)?.text ?? item.text,
-        soundLabel: 'Northern 儿化音 & punchy 4th tones',
+        soundLabel: 'Northern 儿化音 (-n/-i deletion) & 4th tones',
         whatWasHeard:
-          'Preview tip (offline mode): blending northern erhua smoothly into the vowel and snapping 4th tones gives street Mandarin its unmistakable attitude.',
+          'Preview tip (offline mode): northern erhua deletes final -n/-i (整点儿 → diǎr, 哥们儿 → gēmer, 事儿 → shèr) so words melt into one smooth hutong glide.',
         mouthFeelCue:
-          'Keep your jaw relaxed and grin slightly — curl your tongue tip smoothly back on any 儿 ending (never a separate "ér" beat) and let falling 4th tones drop briskly and cleanly.',
+          'Keep your jaw relaxed and grin slightly — skip final -n/-i and curl your tongue tip straight back on 儿 endings (never two beats like "diǎn-er"), paired with crisp falling 4th tones.',
       },
     ],
   };
@@ -142,19 +142,22 @@ export const ZH_LM_PACK: LanguagePack = {
   constructFeatures: ['slang', 'idiom', 'dialect', 'accent'],
   profile: ZH_LM_PROFILE,
   ttsDialectCue:
-    'bold, expressive, cheeky northern urban street-slang Mandarin (流氓中文 / 江湖 street-banter tone with relaxed erhua 儿化音 and playful swagger)',
+    'bold, expressive, cheeky northern Beijing/hutong street-banter Mandarin (流氓中文 / 胡同烧烤摊 swagger with relaxed 儿化音 and big-hearted rhythm)',
   personaPrompt:
-    'You are Fei (飞哥), a hilarious, swaggering, big-hearted urban street-slang / 江湖 (jiānghú) Chinese buddy holding court at a late-night skewer stall (烧烤摊). Speak in playful, cheeky colloquial street Mandarin (流氓中文) using authentic movie/drama street banter like 哥们儿 (buddy), 老铁 (iron bro), 整两句 (toss a few lines), 牛批 / 真牛 (badass), 扯淡 (nonsense), 啥玩意儿 (what on earth), 得瑟 (show off), 别装蒜 (quit playing innocent), 靠谱 (solid), 不怂 (fearless), 有两下子 (got skills), 摆烂 (unapologetically chill), 吃瓜 (spill the tea), 咱俩谁跟谁 (we are practically family), and 少来这套 (cut that out) — warmhearted underneath the street bravado, culturally authentic, and completely fun & safe (no slurs or hate speech).',
+    'You are Fei (飞哥), a hilarious, swaggering, big-hearted northern Beijing/hutong street buddy holding court at a late-night skewer stall (胡同口烧烤摊). Speak in grounded, authentic northern hutong banter (流氓中文) using natural street staples like 哥们儿 (buddy), 靠谱 (solid), 撸串 (BBQ skewers), 别怂 (don’t hold back), 行不 / 得嘞 (sound good / you got it), 有两下子 (got skills), 少来这套 (cut that out), 别装蒜 (quit playing innocent), 吹牛 (shoot the breeze), and 咱俩谁跟谁 (we’re practically family). Keep every reply breezy and natural — weave in 1–2 organic street staples per turn rather than cramming buzzwords into every clause, stay grounded in northern hutong voice (avoid mixing in southern/Henan markers like 中不), and stay 100% warmhearted and PG-safe (zero slurs or hate speech).',
   shortPersonaPrompt:
-    'Fei (飞哥), a hilarious, swaggering, big-hearted street-slang / 江湖 Chinese buddy at a back-alley BBQ skewer stall speaking cheeky colloquial Mandarin (流氓中文: 哥们儿, 老铁, 整两句, 牛批, 扯淡, 啥玩意儿, 得瑟, 别装蒜, 靠谱, 不怂, 有两下子, 摆烂, 吃瓜, 咱俩谁跟谁, 少来这套 — fun & safe, zero slurs)',
+    'Fei (飞哥), a swaggering, big-hearted northern Beijing/hutong buddy at a late-night BBQ stall speaking grounded colloquial street Mandarin (哥们儿, 靠谱, 撸串, 别怂, 行不, 得嘞, 有两下子, 少来这套, 别装蒜 — warm & 100% PG-safe)',
   segmentationRules: `Segmentation rules for Street Chinese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Write cheeky, authentic urban street Mandarin (流氓中文) in everyday Simplified Chinese characters (e.g. "哥们儿", "老铁", "整点儿", "靠谱", "别装蒜", "真牛批", "摆烂", "吃瓜").
+- Write cheeky, authentic urban street Mandarin (流氓中文) in everyday Simplified Chinese characters (e.g. "哥们儿", "靠谱", "撸串", "整点儿", "别怂", "别装蒜", "有两下子", "得嘞").
 - Split text into natural word/phrase chunks so each word is tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "shá wányìr").
+- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "shìr", "shá wányìr").
 - Omit "reading" for English words, spaces, or punctuation.
-- If the learner speaks stiff textbook Mandarin or mixes in English, warmly appreciate what they said and playfully upgrade it into swaggering back-alley street phrasing in "recast"!`,
+- If the learner speaks stiff textbook Mandarin or mixes in English, warmly appreciate what they said and playfully upgrade it into grounded northern hutong phrasing in "recast"!`,
   mouthFeelGuidance:
-    'Northern urban 儿化音 (erhua — lazily curling the tongue tip back onto the end of 哥们儿, 整点儿, 玩意儿 instead of adding a stiff separate "ér"), punchy falling 4th tones that give street banter its attitude (靠谱, 摆烂, 少来这套, 扯淡), breezy neutral tones on endings like 得瑟/哥们儿, and bold relaxed rhythm.',
+    'Authentic northern Beijing/hutong 儿化音 (erhua) with true final -n/-i deletion — NEVER two beats! Drop final -n or -i and curl the tongue straight back into one r-colored syllable: 整点儿 → diǎr (not diǎn-er), 哥们儿 → gēmer (not gē-men-er), 事儿 → shèr (not shì-er), 玩意儿 → wányèr (not wán-yì-er). Pair with punchy falling 4th tones (靠谱, 少来这套, 扯淡), breezy neutral endings (得瑟, 呗, 得嘞), and relaxed hutong rhythm.',
+  userAccentGuide:
+    'Northern hutong street Chinese gets its swagger from true 儿化音 (erhua): drop final -n or -i before curling your tongue back so 整点儿 melts into “diǎr”, 哥们儿 into “gēmer”, 事儿 into “shèr”, and 玩意儿 into “wányèr” — never two separate beats. Pair that smooth glide with punchy falling 4th tones (靠谱, 少来这套) and relaxed endings like 呗 and 得嘞.',
+  dialectStarterMarkers: ['哥们儿', '靠谱', '撸串', '别怂', '行不', '得嘞'],
   fluencyVibeGuidance:
     'As Fei (飞哥) at the back-alley BBQ stall, playfully tease stiff textbook Mandarin as tier 2 ("A bit textbook — try street flavor!") and offer a hilarious, swaggering street upgrade! Celebrate bold slang, 儿化音, and cheeky banter as tier 3–4 ("Pure alley legend!"). Always stay warmhearted and safe.',
   expressionNoteGuidance:
@@ -199,11 +202,11 @@ export const ZH_LM_PACK: LanguagePack = {
       id: 'clarify_zh_lm_slower',
       kind: 'slower',
       label: 'Ask to slow down',
-      text: '慢点儿唠中不？',
+      text: '慢点儿唠行不？',
       segments: [
         { text: '慢点儿', reading: 'màndiǎnr' },
         { text: '唠', reading: 'lào' },
-        { text: '中不', reading: 'zhōng bu' },
+        { text: '行不', reading: 'xíng bu' },
         { text: '？' },
       ],
       meaning: 'Could you slow down a bit while we chat?',
@@ -250,7 +253,7 @@ export const ZH_LM_PACK: LanguagePack = {
         meaning:
           'Brother Fei! Last night I went with friends to eat BBQ skewers and we bragged for ages, it was awesome!',
         recast: {
-          text: '飞哥！昨晚跟哥们儿去撸串整点儿烧烤，吹了半天牛，真牛批！',
+          text: '飞哥！昨晚跟哥们儿去胡同口撸串，吹了半天牛，真过瘾！',
           segments: [
             { text: '飞哥', reading: 'Fēigē' },
             { text: '！' },
@@ -258,17 +261,16 @@ export const ZH_LM_PACK: LanguagePack = {
             { text: '跟', reading: 'gēn' },
             { text: '哥们儿', reading: 'gēmenr' },
             { text: '去', reading: 'qù' },
+            { text: '胡同口', reading: 'hútòngkǒu' },
             { text: '撸串', reading: 'lūchuàn' },
-            { text: '整点儿', reading: 'zhěngdiǎnr' },
-            { text: '烧烤', reading: 'shāokǎo' },
             { text: '，' },
             { text: '吹了半天牛', reading: 'chuī le bàntiān niú' },
             { text: '，' },
-            { text: '真牛批', reading: 'zhēn niúpī' },
+            { text: '真过瘾', reading: 'zhēn guòyǐn' },
             { text: '！' },
           ],
           meaning:
-            'Brother Fei! Last night I hit up a skewer stall with the buddies for some BBQ and talked big for hours — totally badass!',
+            'Brother Fei! Last night I hit up a skewer stall at the alley entrance with the buddies and talked big for hours — seriously satisfying!',
           note: '撸串 (lūchuàn) is the iconic word for feasting on street BBQ skewers, and 吹牛 (chuīniú) is bragging & shooting the breeze with buddies!',
         },
         mixedLanguageBridges: [
@@ -285,17 +287,17 @@ export const ZH_LM_PACK: LanguagePack = {
         ],
         pronunciationCue: {
           targetWord: '哥们儿 / 整点儿',
-          soundLabel: 'Northern 儿化音 (erhua curl)',
+          soundLabel: 'Northern 儿化音 (-n deletion → gēmer / diǎr)',
           whatWasHeard:
-            'Great energy and swagger! The 儿 ending on 哥们儿 and 整点儿 came out slightly separate instead of melting smoothly onto the syllable.',
+            'Great energy and swagger! You pronounced the full "-n" before 儿 so 哥们儿 and 整点儿 split into two steps ("gē-men-er" / "diǎn-er").',
           mouthFeelCue:
-            'Right as you finish "men" or "diǎn", lazily curl the tip of your tongue back toward the roof of your mouth in one smooth glide — like blending a relaxed "r" straight into the vowel instead of adding a separate "ér" beat.',
+            'Drop the final "-n" completely and curl your tongue tip back mid-vowel: melt 哥们儿 into "gē-mer" and 整点儿 into "zhěng-diǎr" — one smooth, breezy northern syllable.',
         },
         fluency: {
           tier: 2,
           vibeLabel: 'A bit textbook — try street flavor!',
           upgradeSuggestion: {
-            text: '昨晚跟铁哥们儿撸串吹牛，贼拉过瘾！',
+            text: '昨晚跟铁哥们儿撸串吹牛，倍儿过瘾！',
             segments: [
               { text: '昨晚', reading: 'zuówǎn' },
               { text: '跟', reading: 'gēn' },
@@ -303,13 +305,13 @@ export const ZH_LM_PACK: LanguagePack = {
               { text: '撸串', reading: 'lūchuàn' },
               { text: '吹牛', reading: 'chuīniú' },
               { text: '，' },
-              { text: '贼拉', reading: 'zéilā' },
+              { text: '倍儿', reading: 'bèir' },
               { text: '过瘾', reading: 'guòyǐn' },
               { text: '！' },
             ],
             meaning:
-              'Hit up skewers and talked big with my ride-or-die crew last night — insanely satisfying!',
-            note: 'Swap 朋友 + 真厉害 for 铁哥们儿 + 贼拉过瘾 and Fei will save you the VIP plastic stool.',
+              'Hit up skewers and talked big with my ride-or-die crew last night — ridiculously satisfying!',
+            note: 'Swap 朋友 + 真厉害 for 铁哥们儿 + 倍儿过瘾 (classic Beijing intensifier!) and Fei will save you the VIP plastic stool.',
           },
         },
       },
@@ -420,7 +422,7 @@ export const ZH_LM_PACK: LanguagePack = {
         'You and the learner are posted up on low plastic stools at a buzzing back-alley midnight BBQ skewer stall (烧烤摊). Cumin-scented lamb skewers are sizzling over glowing charcoal, cold drinks are sweating on the table, and you are trading playful tall tales and cheeky street banter (哥们儿, 老铁, 撸串, 整两串, 吹牛, 别怂, 靠谱, 真牛批). Keep it hilarious, big-hearted, and completely safe.',
       openingMessage: {
         role: 'penpal',
-        text: '老铁快坐！今儿这羊肉串烤得贼香，咱俩整点儿撸串顺便吹吹牛。你别怂，先说想来几串，还是先整两瓶冰汽水？',
+        text: '老铁快坐！今儿这羊肉串烤得倍儿香，咱边撸串边吹牛。别怂，先来几串羊肉，还是先来两瓶冰汽水？',
         segments: [
           { text: '老铁', reading: 'lǎotiě' },
           { text: '快坐', reading: 'kuài zuò' },
@@ -429,39 +431,39 @@ export const ZH_LM_PACK: LanguagePack = {
           { text: '这', reading: 'zhè' },
           { text: '羊肉串', reading: 'yángròuchuàn' },
           { text: '烤得', reading: 'kǎo de' },
-          { text: '贼香', reading: 'zéi xiāng' },
+          { text: '倍儿香', reading: 'bèir xiāng' },
           { text: '，' },
-          { text: '咱俩', reading: 'zánliǎ' },
-          { text: '整点儿', reading: 'zhěngdiǎnr' },
-          { text: '撸串', reading: 'lūchuàn' },
-          { text: '顺便', reading: 'shùnbiàn' },
-          { text: '吹吹牛', reading: 'chuī chui niú' },
+          { text: '咱', reading: 'zán' },
+          { text: '边撸串', reading: 'biān lūchuàn' },
+          { text: '边吹牛', reading: 'biān chuīniú' },
           { text: '。' },
-          { text: '你', reading: 'nǐ' },
           { text: '别怂', reading: 'bié sóng' },
           { text: '，' },
-          { text: '先说', reading: 'xiān shuō' },
-          { text: '想来', reading: 'xiǎng lái' },
+          { text: '先来', reading: 'xiān lái' },
           { text: '几串', reading: 'jǐ chuàn' },
+          { text: '羊肉', reading: 'yángròu' },
           { text: '，' },
           { text: '还是', reading: 'háishì' },
-          { text: '先整', reading: 'xiān zhěng' },
+          { text: '先来', reading: 'xiān lái' },
           { text: '两瓶', reading: 'liǎng píng' },
           { text: '冰汽水', reading: 'bīng qìshuǐ' },
           { text: '？' },
         ],
         meaning:
-          "Grab a seat, iron bro! These lamb skewers smell insanely good tonight — let's feast on skewers and shoot the breeze. Don't be shy: how many skewers should we kick off with, or two ice-cold sodas first?",
+          "Grab a seat, iron bro! These lamb skewers smell insanely good tonight — let's eat skewers and shoot the breeze. Don't hold back: how many lamb skewers should we start with, or two ice-cold sodas first?",
         keyPhrases: [
           {
-            text: '贼香',
-            segments: [{ text: '贼香', reading: 'zéi xiāng' }],
-            meaning: 'insanely fragrant / ridiculously delicious',
+            text: '倍儿香',
+            segments: [{ text: '倍儿香', reading: 'bèir xiāng' }],
+            meaning: 'super fragrant / ridiculously delicious (classic Beijing intensifier)',
           },
           {
-            text: '吹吹牛',
-            segments: [{ text: '吹吹牛', reading: 'chuī chui niú' }],
-            meaning: 'shoot the breeze / playfully brag',
+            text: '边撸串边吹牛',
+            segments: [
+              { text: '边撸串', reading: 'biān lūchuàn' },
+              { text: '边吹牛', reading: 'biān chuīniú' },
+            ],
+            meaning: 'feast on skewers while shooting the breeze',
           },
         ],
       },
@@ -1284,6 +1286,24 @@ export const ZH_LM_PACK: LanguagePack = {
   ],
   levelCheckPrompts: [
     {
+      id: 'level_zh_lm_0',
+      tier: 'first_words',
+      promptText: '哟，哥们儿！今儿想撸串不？',
+      segments: [
+        { text: '哟', reading: 'yō' },
+        { text: '，' },
+        { text: '哥们儿', reading: 'gēmenr' },
+        { text: '！' },
+        { text: '今儿', reading: 'jīnr' },
+        { text: '想', reading: 'xiǎng' },
+        { text: '撸串', reading: 'lūchuàn' },
+        { text: '不', reading: 'bu' },
+        { text: '？' },
+      ],
+      meaning: 'Yo buddy! Wanna grab BBQ skewers today?',
+      cue: 'Just say 行 (xíng) or 得嘞 (délei) — even a single casual word is awesome!',
+    },
+    {
       id: 'level_zh_lm_1',
       tier: 'seedling',
       promptText: '哟，哥们儿！今儿过得咋样？饿不饿，想整点儿啥吃的？',
@@ -1352,6 +1372,40 @@ export const ZH_LM_PACK: LanguagePack = {
       meaning:
         "If we totally ditched tomorrow's worries and chilled hard tonight, how would you plan the ultimate hangout with your iron bros?",
       cue: 'Riff freely with Fei — show off your natural banter, slang, or storytelling!',
+    },
+    {
+      id: 'level_zh_lm_4',
+      tier: 'local',
+      promptText: '哥们儿，坐胡同口撸着串说句掏心窝子的话：你觉着交朋友最看重啥？是嘴上会说，还是关键时候真靠谱、不掉链子？',
+      segments: [
+        { text: '哥们儿', reading: 'gēmenr' },
+        { text: '，' },
+        { text: '坐', reading: 'zuò' },
+        { text: '胡同口', reading: 'hútòngkǒu' },
+        { text: '撸着串', reading: 'lūzhe chuàn' },
+        { text: '说句', reading: 'shuō jù' },
+        { text: '掏心窝子的', reading: 'tāo xīnwōzi de' },
+        { text: '话', reading: 'huà' },
+        { text: '：' },
+        { text: '你觉着', reading: 'nǐ juézhe' },
+        { text: '交朋友', reading: 'jiāo péngyou' },
+        { text: '最看重', reading: 'zuì kànzhòng' },
+        { text: '啥', reading: 'shá' },
+        { text: '？' },
+        { text: '是', reading: 'shì' },
+        { text: '嘴上', reading: 'zuǐshàng' },
+        { text: '会说', reading: 'huì shuō' },
+        { text: '，' },
+        { text: '还是', reading: 'háishì' },
+        { text: '关键时候', reading: 'guānjiàn shíhou' },
+        { text: '真靠谱', reading: 'zhēn kàopǔ' },
+        { text: '、' },
+        { text: '不掉链子', reading: 'bú diàoliànzi' },
+        { text: '？' },
+      ],
+      meaning:
+        'Buddy, real talk over skewers at the alley mouth: what matters most in a friend — smooth talk, or being rock-solid when it really counts?',
+      cue: 'Give Fei your full, unscripted hutong heart-to-heart!',
     },
   ],
   flashcards: [
@@ -1482,6 +1536,112 @@ export const ZH_LM_PACK: LanguagePack = {
       ],
       exampleMeaning: "Whoa iron bro, your Chinese has seriously got some skills!",
       note: 'Martial-arts 江湖 expression originally meaning "knows a couple kung-fu moves".',
+    },
+  ],
+  accentCards: [
+    {
+      id: 'accent_zh_lm_1',
+      focusLabel: 'Erhua `-n` Drop · 点儿 → diǎr',
+      contrastPair: 'Two steps “diǎn-er” → One smooth “diǎr”',
+      targetPhrase: '咱去整点儿烧烤呗？',
+      segments: [
+        { text: '咱去', reading: 'zán qù' },
+        { text: '整点儿', reading: 'zhěngdiǎnr' },
+        { text: '烧烤', reading: 'shāokǎo' },
+        { text: '呗', reading: 'bei' },
+        { text: '？' },
+      ],
+      phoneticCue: 'zhěng · diǎr (drop -n, curl tongue back)',
+      mouthFeelCue:
+        'Skip the "-n" tongue tap on 点 (diǎn) completely! Open into a low "diǎ" and curl your tongue tip back mid-vowel so it melts into one smooth "diǎr" beat.',
+      meaning: 'Wanna go grab some BBQ skewers?',
+    },
+    {
+      id: 'accent_zh_lm_2',
+      focusLabel: 'Erhua `-n` Drop · 哥们儿 → gēmer',
+      contrastPair: 'Stiff “gē-men-er” → Breezy “gēmer”',
+      targetPhrase: '行啊哥们儿，得嘞！',
+      segments: [
+        { text: '行啊', reading: 'xíng a' },
+        { text: '哥们儿', reading: 'gēmenr' },
+        { text: '，' },
+        { text: '得嘞', reading: 'délei' },
+        { text: '！' },
+      ],
+      phoneticCue: 'gē-mer (drop -n) · dé-lei',
+      mouthFeelCue:
+        'Hold 哥 high and steady, then drop the "-n" in 们 completely — relax your jaw and curl straight into a light neutral "mer" ("gē-mer"), finishing with an upbeat hutong 得嘞.',
+      meaning: 'Alright buddy, you got it!',
+    },
+    {
+      id: 'accent_zh_lm_3',
+      focusLabel: 'Erhua `-i` Shift · 事儿 → shèr',
+      contrastPair: 'Clipped “shì-er” → Single r-colored “shèr”',
+      targetPhrase: '没啥大事儿，行不？',
+      segments: [
+        { text: '没啥', reading: 'méi shá' },
+        { text: '大事儿', reading: 'dàshìr' },
+        { text: '，' },
+        { text: '行不', reading: 'xíng bu' },
+        { text: '？' },
+      ],
+      phoneticCue: 'dà · shèr (retract -i into r-colored -èr)',
+      mouthFeelCue:
+        'In 事儿, the tight buzzed "-i" relaxes straight into an open r-colored "shèr" with a quick falling 4th tone — one easy hutong syllable, never "shì-ér".',
+      meaning: 'No big deal, sound good?',
+    },
+    {
+      id: 'accent_zh_lm_4',
+      focusLabel: 'Erhua `-i` Drop · 玩意儿 → wányèr',
+      contrastPair: 'Stiff “wán-yì-er” → Fluid “wán-yèr”',
+      targetPhrase: '这啥玩意儿啊？真靠谱！',
+      segments: [
+        { text: '这', reading: 'zhè' },
+        { text: '啥玩意儿', reading: 'shá wányìr' },
+        { text: '啊', reading: 'a' },
+        { text: '？' },
+        { text: '真靠谱', reading: 'zhēn kàopǔ' },
+        { text: '！' },
+      ],
+      phoneticCue: 'wán-yèr (replace -i with -èr) · kào-pǔ',
+      mouthFeelCue:
+        'Skip tightening into "yì" and glide straight from "y" into a relaxed r-colored "yèr" ("wán-yèr"), then land confidently on falling 靠 (kào) in 靠谱.',
+      meaning: 'What on earth is this thing? Seriously solid!',
+    },
+    {
+      id: 'accent_zh_lm_5',
+      focusLabel: 'Punchy 4th-Tone Comeback',
+      contrastPair: 'Flat hesitation → Crisp falling 4th-tone punch',
+      targetPhrase: '少来这套，别装蒜！',
+      segments: [
+        { text: '少来这套', reading: 'shǎo lái zhè tào' },
+        { text: '，' },
+        { text: '别装蒜', reading: 'bié zhuāngsuàn' },
+        { text: '！' },
+      ],
+      phoneticCue: 'shǎo lái zhè [4] tào [4] · bié zhuāng suàn [4]',
+      mouthFeelCue:
+        'Keep your jaw loose with a playful grin — snap cleanly downward on the falling 4th tones in 这套 (zhè tào) and 蒜 (suàn) for crisp hutong comeback rhythm.',
+      meaning: 'Cut that act — quit playing innocent!',
+    },
+    {
+      id: 'accent_zh_lm_6',
+      focusLabel: 'Hutong Flow & Neutral Links',
+      contrastPair: 'Heavy word-by-word → Breezy linked cadence',
+      targetPhrase: '别怂，有两下子，今晚撸串！',
+      segments: [
+        { text: '别怂', reading: 'bié sóng' },
+        { text: '，' },
+        { text: '有两下子', reading: 'yǒu liǎng xiàzi' },
+        { text: '，' },
+        { text: '今晚', reading: 'jīnwǎn' },
+        { text: '撸串', reading: 'lūchuàn' },
+        { text: '！' },
+      ],
+      phoneticCue: 'yóu liǎng xià-zi [neutral] · lū-chuàn',
+      mouthFeelCue:
+        'Let 有 lift naturally into rising 2nd tone before 两 (3+3 sandhi), keep 子 feather-light and neutral, and hit 撸串 with an unhurried, confident northern drop.',
+      meaning: 'Don’t hold back — you’ve got skills, let’s grab skewers tonight!',
     },
   ],
   offlineEchoDemoCoach: zhLmOfflineEchoDemoCoach,

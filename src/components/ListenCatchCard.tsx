@@ -11,19 +11,28 @@ import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
-import type { EchoPracticeItem, LanguageCode, PenpalExpression } from '@/types/penpal';
+import type { EchoPracticeItem, PenpalExpression } from '@/types/penpal';
 
 function phraseKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function ListenCatchCard() {
+interface ListenCatchCardProps {
+  practiceDeck?: EchoPracticeItem[];
+  adaptiveKey?: string;
+}
+
+export function ListenCatchCard({
+  practiceDeck,
+  adaptiveKey,
+}: ListenCatchCardProps = {}) {
   const { colors, isDark } = useTheme();
   const { ui } = useI18n();
   const {
     settings,
     activeLanguage,
     phrases,
+    learnerMemory,
     isPhraseSaved,
     toggleSavedPhrase,
   } = usePenpal();
@@ -33,16 +42,28 @@ export function ListenCatchCard() {
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const onAccentSubText = isDark ? 'rgba(22,20,18,0.75)' : 'rgba(255,255,255,0.85)';
 
-  const liveDeck = useMemo(
-    () => buildPracticeDeck(activeLanguage, phrases),
-    [activeLanguage, phrases],
+  const activeLevel = settings.levels[activeLanguage] ?? 'seedling';
+  const weakSoundHints = useMemo(
+    () => learnerMemory[activeLanguage]?.weakSoundHints ?? [],
+    [activeLanguage, learnerMemory],
   );
+  const liveDeck = useMemo(
+    () =>
+      practiceDeck ??
+      buildPracticeDeck(activeLanguage, phrases, {
+        level: activeLevel,
+        weakSoundHints,
+      }),
+    [activeLanguage, activeLevel, phrases, practiceDeck, weakSoundHints],
+  );
+  const resolvedAdaptiveKey =
+    adaptiveKey ?? `${activeLanguage}|${activeLevel}|${weakSoundHints.join('|')}`;
 
   const [orderedKeys, setOrderedKeys] = useState<string[]>(() =>
     liveDeck.map((item) => phraseKey(item.text)),
   );
   const [currentIndex, setCurrentIndex] = useState(0);
-  const lastLanguageRef = useRef<LanguageCode>(activeLanguage);
+  const lastAdaptiveKeyRef = useRef<string>(resolvedAdaptiveKey);
 
   const liveByKey = useMemo(() => {
     const map = new Map<string, EchoPracticeItem>();
@@ -54,8 +75,8 @@ export function ListenCatchCard() {
 
   useEffect(() => {
     const liveKeys = liveDeck.map((item) => phraseKey(item.text));
-    if (lastLanguageRef.current !== activeLanguage) {
-      lastLanguageRef.current = activeLanguage;
+    if (lastAdaptiveKeyRef.current !== resolvedAdaptiveKey) {
+      lastAdaptiveKeyRef.current = resolvedAdaptiveKey;
       setOrderedKeys(liveKeys);
       setCurrentIndex(0);
       return;
@@ -71,7 +92,7 @@ export function ListenCatchCard() {
       }
       return [...added, ...kept];
     });
-  }, [activeLanguage, liveDeck]);
+  }, [liveDeck, resolvedAdaptiveKey]);
 
   const deck = useMemo(() => {
     const ordered: EchoPracticeItem[] = [];
