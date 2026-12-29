@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,7 +36,7 @@ function buildWordSegments(
   word: CameraDetectedWord,
   language: LanguageCode,
 ): TextSegment[] {
-  if (language === 'fr') {
+  if (!supportsRubyReadings(language)) {
     const tokens = word.text.split(/(\s+)/).filter((t) => t.length > 0);
     return tokens.length > 0 ? tokens.map((text) => ({ text })) : [{ text: word.text }];
   }

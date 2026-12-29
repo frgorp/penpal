@@ -1,5 +1,6 @@
 import { FR_PACK } from '@/languages/packs/fr';
 import { JA_PACK } from '@/languages/packs/ja';
+import { YUE_PACK } from '@/languages/packs/yue';
 import { ZH_HEN_PACK } from '@/languages/packs/zh-HEN';
 import { ZH_LM_PACK } from '@/languages/packs/zh-LM';
 import { ZH_TW_PACK } from '@/languages/packs/zh-TW';
@@ -15,6 +16,7 @@ export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
   fr: FR_PACK,
   'zh-TW': ZH_TW_PACK,
   'zh-HEN': ZH_HEN_PACK,
+  yue: YUE_PACK,
   'zh-LM': ZH_LM_PACK,
 };
 

@@ -196,11 +196,12 @@ test('parseGeminiTurnResponse omits redundant recast when identical to heardText
   assert.ok(parsed.penpalReplySegments.length >= 3);
 });
 
-test('buildPenpalSystemInstruction configures personas for Japanese, French, Traditional Chinese, Henan dialect, and Street Chinese', () => {
+test('buildPenpalSystemInstruction configures personas for Japanese, French, Traditional Chinese, Henan dialect, Cantonese, and Street Chinese', () => {
   const jaPrompt = buildPenpalSystemInstruction('ja', 'seedling');
   const frPrompt = buildPenpalSystemInstruction('fr', 'conversational');
   const zhPrompt = buildPenpalSystemInstruction('zh-TW', 'growing');
   const henPrompt = buildPenpalSystemInstruction('zh-HEN', 'seedling');
+  const yuePrompt = buildPenpalSystemInstruction('yue', 'growing');
   const lmPrompt = buildPenpalSystemInstruction('zh-LM', 'growing');
 
   assert.match(jaPrompt, /Haru/);
@@ -213,6 +214,12 @@ test('buildPenpalSystemInstruction configures personas for Japanese, French, Tra
   assert.match(henPrompt, /Xiao Lei/);
   assert.match(henPrompt, /河南话/);
   assert.match(henPrompt, /弄啥嘞/);
+  assert.match(yuePrompt, /Wing/);
+  assert.match(yuePrompt, /阿Wing/);
+  assert.match(yuePrompt, /粵語/);
+  assert.match(yuePrompt, /Jyutping/i);
+  assert.match(yuePrompt, /食咗飯未/);
+  assert.match(yuePrompt, /唔該/);
   assert.match(lmPrompt, /Fei/);
   assert.match(lmPrompt, /飞哥/);
   assert.match(lmPrompt, /流氓中文/);
@@ -220,7 +227,7 @@ test('buildPenpalSystemInstruction configures personas for Japanese, French, Tra
   assert.match(lmPrompt, /Pinyin/i);
 });
 
-test('normalizeSegments keeps Pinyin on Traditional Chinese, Henan dialect, and Street Chinese characters', () => {
+test('normalizeSegments keeps Pinyin/Jyutping on Traditional Chinese, Henan dialect, Cantonese, and Street Chinese characters', () => {
   const twSegments = normalizeSegments(
     [
       { text: '夜市', reading: 'yèshì' },
@@ -255,6 +262,30 @@ test('normalizeSegments keeps Pinyin on Traditional Chinese, Henan dialect, and 
     { text: '真得劲', reading: 'zhēn déjìn' },
   ]);
 
+  const yueSegments = normalizeSegments(
+    [
+      { text: '阿', reading: 'aa3' },
+      { text: 'Wing', reading: 'Wing' },
+      { text: '！', reading: '!' },
+      { text: '凍檸茶', reading: 'dung3 ling4 caa4' },
+      { text: '同', reading: 'tung4' },
+      { text: '𠮶間', reading: 'go2 gaan1' },
+      { text: '菠蘿油', reading: 'bo1 lo4 jau4' },
+    ],
+    '阿Wing！凍檸茶同𠮶間菠蘿油',
+    'yue',
+  );
+
+  assert.deepEqual(yueSegments, [
+    { text: '阿', reading: 'aa3' },
+    { text: 'Wing' },
+    { text: '！' },
+    { text: '凍檸茶', reading: 'dung3 ling4 caa4' },
+    { text: '同', reading: 'tung4' },
+    { text: '𠮶間', reading: 'go2 gaan1' },
+    { text: '菠蘿油', reading: 'bo1 lo4 jau4' },
+  ]);
+
   const lmSegments = normalizeSegments(
     [
       { text: '哥们儿', reading: 'gēmenr' },
@@ -274,21 +305,41 @@ test('normalizeSegments keeps Pinyin on Traditional Chinese, Henan dialect, and 
   ]);
 });
 
-test('bonus language visibility helpers, ruby support, and Fei (zh-LM) profile & sample work cleanly', () => {
-  assert.deepEqual(CORE_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN']);
+test('bonus language visibility helpers, ruby support, Wing (yue) and Fei (zh-LM) profiles & samples work cleanly', () => {
+  assert.deepEqual(CORE_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue']);
   assert.deepEqual(BONUS_LANGUAGES, ['zh-LM']);
-  assert.deepEqual(ALL_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM']);
-  assert.deepEqual(getVisibleLanguages(false), ['ja', 'fr', 'zh-TW', 'zh-HEN']);
-  assert.deepEqual(getVisibleLanguages(true), ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM']);
+  assert.deepEqual(ALL_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue', 'zh-LM']);
+  assert.deepEqual(getVisibleLanguages(false), ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue']);
+  assert.deepEqual(getVisibleLanguages(true), ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue', 'zh-LM']);
 
   assert.equal(supportsRubyReadings('ja'), true);
   assert.equal(supportsRubyReadings('fr'), false);
   assert.equal(supportsRubyReadings('zh-TW'), true);
   assert.equal(supportsRubyReadings('zh-HEN'), true);
+  assert.equal(supportsRubyReadings('yue'), true);
   assert.equal(supportsRubyReadings('zh-LM'), true);
 
   assert.equal(DEFAULT_SETTINGS.unlockBonusLanguages, false);
+  assert.equal(DEFAULT_SETTINGS.levels.yue, 'seedling');
   assert.equal(DEFAULT_SETTINGS.levels['zh-LM'], 'seedling');
+
+  const wing = PENPALS.yue;
+  assert.equal(wing.id, 'wing');
+  assert.equal(wing.name, 'Wing');
+  assert.equal(wing.nativeName, '阿Wing');
+  assert.equal(wing.languageLabel, 'Cantonese');
+  assert.equal(wing.nativeLanguageLabel, '粵語');
+  assert.equal(wing.city, 'Hong Kong');
+  assert.equal(wing.speechLocale, 'zh-HK');
+  assert.equal(wing.geminiVoiceName, 'Zephyr');
+  assert.equal(wing.accent, '#B4435C');
+  assert.equal(wing.accentDark, '#E6829A');
+  assert.equal(wing.accentSoft, '#FBEBEF');
+  assert.equal(wing.accentSoftDark, '#361B23');
+  assert.equal(wing.monogram, '詠');
+  assert.equal(wing.greeting.segments.map((s) => s.text).join(''), wing.greeting.text);
+  assert.match(getLanguagePack('yue').ttsDialectCue, /Hong Kong Cantonese/);
+  assert.match(getLanguagePack('yue').ttsDialectCue, /粵語/);
 
   const fei = PENPALS['zh-LM'];
   assert.equal(fei.id, 'fei');
@@ -304,6 +355,23 @@ test('bonus language visibility helpers, ruby support, and Fei (zh-LM) profile &
   assert.equal(fei.greeting.segments.map((s) => s.text).join(''), fei.greeting.text);
 
   const sample = createSampleConversations();
+  const yueSample = sample.conversations.find((c) => c.id === 'sample_yue_cha_chaan_teng');
+  assert.ok(yueSample, 'Expected sample_yue_cha_chaan_teng in createSampleConversations()');
+  assert.equal(yueSample.language, 'yue');
+  assert.equal(yueSample.penpalId, 'wing');
+  assert.equal(yueSample.messages.length, 3);
+  assert.ok(yueSample.messages[1].mixedLanguageBridges?.some((b) => b.target === '凍檸茶'));
+  assert.ok(yueSample.messages[1].mixedLanguageBridges?.some((b) => b.target === '菠蘿油'));
+  assert.ok(yueSample.messages[1].recast?.text.includes('好正'));
+  assert.ok(yueSample.messages[1].pronunciationCue?.targetWord.includes('食'));
+  assert.ok(yueSample.messages[1].fluency?.tier === 3);
+  const yueNotes = yueSample.messages[2].expressionNotes?.map((n) => n.expression).join(' ') ?? '';
+  assert.match(yueNotes, /唔該/);
+  assert.match(yueNotes, /多謝/);
+  assert.match(yueNotes, /飲茶/);
+  assert.match(yueNotes, /好正/);
+  assert.ok(sample.phrases.some((p) => p.language === 'yue'));
+
   const lmSample = sample.conversations.find((c) => c.id === 'sample_zh_lm_skewer_night');
   assert.ok(lmSample, 'Expected sample_zh_lm_skewer_night in createSampleConversations()');
   assert.equal(lmSample.language, 'zh-LM');
@@ -340,6 +408,7 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages/nat
       fr: 'seedling' as const,
       'zh-TW': 'seedling' as const,
       'zh-HEN': 'seedling' as const,
+      yue: 'seedling' as const,
       'zh-LM': 'seedling' as const,
     },
     activeLanguage: 'ja' as const,
@@ -373,6 +442,7 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages/nat
       fr: 'seedling',
       'zh-TW': 'conversational',
       'zh-HEN': 'growing',
+      yue: 'growing',
       'zh-LM': 'conversational',
     },
   });
@@ -545,18 +615,19 @@ test('mergePhrases deduplicates by language and text while keeping latest timest
 });
 
 test('LANGUAGE_PACKS registry invariants, dark-mode accents, enabledLanguages filtering, and NATIVE_LANGUAGES', () => {
-  assert.equal(ALL_LANGUAGE_PACKS.length, 5);
+  assert.equal(ALL_LANGUAGE_PACKS.length, 6);
   assert.deepEqual(Object.keys(LANGUAGE_PACKS), ALL_LANGUAGES);
   assert.deepEqual(buildDefaultLevels(), {
     ja: 'seedling',
     fr: 'seedling',
     'zh-TW': 'seedling',
     'zh-HEN': 'seedling',
+    yue: 'seedling',
     'zh-LM': 'seedling',
   });
 
   // getVisibleLanguages filters cleanly with optional enabledLanguages
-  assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-TW']), ['ja', 'zh-TW']);
+  assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-TW', 'yue']), ['ja', 'zh-TW', 'yue']);
   assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-LM']), ['ja']);
   assert.deepEqual(getVisibleLanguages(true, ['ja', 'zh-LM']), ['ja', 'zh-LM']);
   assert.deepEqual(getVisibleLanguages(false, []), CORE_LANGUAGES);
@@ -566,8 +637,11 @@ test('LANGUAGE_PACKS registry invariants, dark-mode accents, enabledLanguages fi
   assert.equal(getRubyLabel('fr'), undefined);
   assert.equal(getRubyLabel('zh-TW'), 'Pinyin');
   assert.equal(getRubyLabel('zh-HEN'), 'Pinyin');
+  assert.equal(getRubyLabel('yue'), '粵拼');
   assert.equal(getRubyLabel('zh-LM'), 'Pinyin');
 
+  assert.equal(getPenpalAccent('yue', false), '#B4435C');
+  assert.equal(getPenpalAccent('yue', true), '#E6829A');
   assert.equal(getPenpalAccent('zh-LM', false), '#4E4A6E');
   assert.equal(getPenpalAccent('zh-LM', true), '#A69EE0');
 
@@ -949,4 +1023,155 @@ test('groupConversationsByDialect and groupPhrasesByDialect partition items clea
 
   const subset = groupConversationsByDialect(sample.conversations.filter((c) => c.language === 'ja'));
   assert.deepEqual(Object.keys(subset), ['ja']);
+});
+
+test('Cantonese (yue) pack enforces strictly Traditional Chinese and 1-to-1 Jyutping syllable counts across all content', () => {
+  const yue = getLanguagePack('yue');
+  assert.equal(yue.code, 'yue');
+  assert.equal(yue.family, 'chinese');
+  assert.equal(yue.familyLabel, 'Chinese');
+  assert.equal(yue.category, 'dialect');
+  assert.equal(yue.rubySystem, 'jyutping');
+  assert.equal(yue.rubyLabel, '粵拼');
+  assert.deepEqual(yue.constructFeatures, ['dialect', 'concept', 'idiom']);
+
+  const simplifiedChars =
+    /[这么样买点还没关系过时馆热闹队饼内带园浆红谢温两风顺请问几边刚气凉乌龙远欢种帮发松听开马对们着闻来说个试吗里块钱觉现东厅乐错轻钟头车给饮粤广话讲冻柠烧虾饺肠鸡鱼卖单铁扫酿宝环维轮离选拣学写读词]/;
+  const cjkGlobal = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/gu;
+  const jyutpingSyllable = /^[a-z]+[1-6]$/i;
+
+  const checkTraditional = (label: string, text: string) => {
+    assert.equal(
+      simplifiedChars.test(text),
+      false,
+      `yue ${label} must strictly use Traditional Chinese, found Simplified char in "${text}"`,
+    );
+  };
+
+  const checkSegments = (
+    label: string,
+    text: string,
+    segments: { text: string; reading?: string }[],
+  ) => {
+    checkTraditional(label, text);
+    assert.equal(segments.map((s) => s.text).join(''), text, `${label} segment concat mismatch`);
+    for (const seg of segments) {
+      const cjkCount = seg.text.match(cjkGlobal)?.length ?? 0;
+      if (cjkCount > 0) {
+        const syllables = (seg.reading ?? '').trim().split(/\s+/).filter(Boolean);
+        assert.equal(
+          syllables.length,
+          cjkCount,
+          `${label}: segment "${seg.text}" (${cjkCount} CJK chars) must have ${cjkCount} Jyutping syllables, got "${seg.reading}"`,
+        );
+        for (const syl of syllables) {
+          assert.match(
+            syl,
+            jyutpingSyllable,
+            `${label}: invalid Jyutping syllable "${syl}" on "${seg.text}"`,
+          );
+        }
+      } else {
+        assert.equal(
+          seg.reading,
+          undefined,
+          `${label}: non-CJK segment "${seg.text}" must omit reading`,
+        );
+      }
+    }
+  };
+
+  // Profile, prompts & guidance
+  for (const [k, v] of Object.entries({
+    nativeName: yue.profile.nativeName,
+    nativeLanguageLabel: yue.profile.nativeLanguageLabel,
+    monogram: yue.profile.monogram,
+    bio: yue.profile.bio,
+    starterPromptHint: yue.profile.starterPromptHint,
+    ttsDialectCue: yue.ttsDialectCue,
+    personaPrompt: yue.personaPrompt,
+    shortPersonaPrompt: yue.shortPersonaPrompt,
+    segmentationRules: yue.segmentationRules,
+    mouthFeelGuidance: yue.mouthFeelGuidance,
+    fluencyVibeGuidance: yue.fluencyVibeGuidance,
+    expressionNoteGuidance: yue.expressionNoteGuidance,
+    cameraPromptNote: yue.cameraPromptNote,
+  })) {
+    checkTraditional(k, v);
+  }
+
+  checkSegments('greeting', yue.profile.greeting.text, yue.profile.greeting.segments);
+  for (const kp of yue.profile.greeting.keyPhrases ?? []) {
+    checkSegments(`greeting.kp(${kp.text})`, kp.text, kp.segments);
+  }
+
+  // Sample conversation & phrase
+  const conv = yue.sampleConversation({
+    t1: '2026-12-29T00:00:00Z',
+    t2: '2026-12-29T00:01:00Z',
+    t3: '2026-12-29T00:02:00Z',
+  });
+  for (const msg of conv.messages) {
+    checkSegments(`sample.${msg.id}`, msg.text, msg.segments);
+    if (msg.recast) {
+      checkSegments(`sample.${msg.id}.recast`, msg.recast.text, msg.recast.segments);
+      if (msg.recast.note) checkTraditional(`sample.${msg.id}.recast.note`, msg.recast.note);
+    }
+    for (const bridge of msg.mixedLanguageBridges ?? []) {
+      if (bridge.segments) {
+        checkSegments(`sample.${msg.id}.bridge(${bridge.target})`, bridge.target, bridge.segments);
+      }
+    }
+    if (msg.fluency?.upgradeSuggestion) {
+      checkSegments(
+        `sample.${msg.id}.upgrade`,
+        msg.fluency.upgradeSuggestion.text,
+        msg.fluency.upgradeSuggestion.segments,
+      );
+    }
+    for (const kp of msg.keyPhrases ?? []) {
+      checkSegments(`sample.${msg.id}.kp(${kp.text})`, kp.text, kp.segments);
+    }
+    for (const note of msg.expressionNotes ?? []) {
+      checkSegments(`sample.${msg.id}.note(${note.expression})`, note.expression, note.segments);
+      checkTraditional(`sample.${msg.id}.note.explanation`, note.explanation);
+    }
+  }
+
+  const phrase = yue.samplePhrase('2026-12-29T00:01:00Z', conv.id);
+  checkSegments('samplePhrase', phrase.text, phrase.segments);
+
+  // Moments, Echo items, Reply sparks, Camera signs, Level check prompts, Flashcards
+  for (const moment of yue.everydayMoments) {
+    checkTraditional(`moment.${moment.id}.title`, moment.title);
+    checkSegments(`moment.${moment.id}.opening`, moment.openingMessage.text, moment.openingMessage.segments);
+    for (const p of moment.pocketPhrases) {
+      checkSegments(`moment.${moment.id}.pocket(${p.text})`, p.text, p.segments);
+    }
+  }
+  for (const item of yue.curatedEchoItems) {
+    checkSegments(`echo.${item.id}`, item.text, item.segments);
+  }
+  for (const spark of yue.offlineReplySparks) {
+    checkSegments(`spark.${spark.text}`, spark.text, spark.segments);
+  }
+  for (const sign of yue.cameraSampleSigns) {
+    checkTraditional(`sign.${sign.id}.title`, sign.title);
+    checkTraditional(`sign.${sign.id}.headerTag`, sign.headerTag);
+    for (const block of sign.result.blocks) {
+      checkSegments(`sign.${sign.id}.${block.id}`, block.originalText, block.segments);
+      for (const word of block.words) {
+        checkSegments(`sign.${sign.id}.${word.id}`, word.text, [
+          { text: word.text, ...(word.reading ? { reading: word.reading } : {}) },
+        ]);
+      }
+    }
+  }
+  for (const prompt of yue.levelCheckPrompts) {
+    checkSegments(`level.${prompt.id}`, prompt.promptText, prompt.segments);
+  }
+  for (const card of yue.flashcards) {
+    checkSegments(`card.${card.id}.front`, card.frontText, card.frontSegments);
+    checkSegments(`card.${card.id}.example`, card.exampleText, card.exampleSegments);
+  }
 });

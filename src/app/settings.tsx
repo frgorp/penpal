@@ -742,10 +742,10 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Furigana & Pinyin
+                  Furigana, Pinyin & Jyutping
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Show hiragana above Japanese kanji and Pinyin above Chinese characters
+                  Show hiragana above Japanese kanji, Pinyin above Chinese, and Jyutping above Cantonese
                 </Text>
               </View>
               <Switch

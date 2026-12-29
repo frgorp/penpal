@@ -169,11 +169,12 @@ test('findHitWordAtPoint handles exact hits, tap padding, smallest overlapping b
 // cameraTranslation.ts tests
 // ---------------------------------------------------------------------------
 
-test('buildCameraTranslationPrompt covers all 5 languages and both live & capture modes', () => {
+test('buildCameraTranslationPrompt covers all 6 languages and both live & capture modes', () => {
   const jaCapture = buildCameraTranslationPrompt('ja', 'capture');
   const frLive = buildCameraTranslationPrompt('fr', 'live');
   const zhTwCapture = buildCameraTranslationPrompt('zh-TW', 'capture');
   const zhHenLive = buildCameraTranslationPrompt('zh-HEN', 'live');
+  const yueCapture = buildCameraTranslationPrompt('yue', 'capture');
   const zhLmCapture = buildCameraTranslationPrompt('zh-LM', 'capture');
 
   assert.match(jaCapture, /Furigana|hiragana/i);
@@ -192,6 +193,11 @@ test('buildCameraTranslationPrompt covers all 5 languages and both live & captur
   assert.match(zhHenLive, /河南话/);
   assert.match(zhHenLive, /得劲|胡辣汤/);
   assert.match(zhHenLive, /Pinyin/i);
+
+  assert.match(yueCapture, /粵語/);
+  assert.match(yueCapture, /NEVER.*Simplified/i);
+  assert.match(yueCapture, /Jyutping/i);
+  assert.match(yueCapture, /凍檸茶|菠蘿油/);
 
   assert.match(zhLmCapture, /流氓中文/);
   assert.match(zhLmCapture, /撸串|靠谱/);
@@ -216,6 +222,7 @@ test('buildCameraTranslationPrompt covers all 5 languages and both live & captur
 test('GEMINI_CAMERA_TRANSLATION_SCHEMA defines expected structure', () => {
   assert.equal(GEMINI_CAMERA_TRANSLATION_SCHEMA.type, 'OBJECT');
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage);
+  assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum.includes('yue'));
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum.includes('zh-LM'));
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.sceneSummary);
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.fullTranslation);
@@ -358,6 +365,34 @@ test('parseCameraTranslationResponse handles Pinyin filtering and empty no-text 
   // Full translation falls back to joining block translations when empty
   assert.equal(twParsed.fullTranslation, 'Bubble milk tea!');
 
+  // Cantonese (yue) preserves tone-numbered Jyutping & strips punctuation readings
+  const yueRaw = JSON.stringify({
+    detectedLanguage: 'yue',
+    sceneSummary: 'Hong Kong cha chaan teng sign',
+    fullTranslation: 'Iced lemon tea, no sugar!',
+    blocks: [
+      {
+        originalText: '凍檸茶走甜！',
+        segments: [
+          { text: '凍檸茶', reading: 'dung3 ling4 caa4' },
+          { text: '走甜', reading: 'zau2 tim4' },
+          { text: '！', reading: '!' },
+        ],
+        translation: 'Iced lemon tea, no sugar!',
+        box: { ymin: 100, xmin: 100, ymax: 300, xmax: 800 },
+        words: [{ text: '凍檸茶', reading: 'dung3 ling4 caa4', meaning: 'iced lemon tea' }],
+      },
+    ],
+  });
+  const yueParsed = parseCameraTranslationResponse(yueRaw, 'yue');
+  assert.equal(yueParsed.detectedLanguage, 'yue');
+  assert.deepEqual(yueParsed.blocks[0].segments, [
+    { text: '凍檸茶', reading: 'dung3 ling4 caa4' },
+    { text: '走甜', reading: 'zau2 tim4' },
+    { text: '！' },
+  ]);
+  assert.equal(yueParsed.words[0].reading, 'dung3 ling4 caa4');
+
   // Street Chinese (zh-LM) preserves tone-marked Pinyin & strips punctuation readings
   const lmRaw = JSON.stringify({
     detectedLanguage: 'zh-LM',
@@ -487,11 +522,12 @@ test('translateCameraImageWithGemini calls Gemini Vision endpoint and parses res
 // cameraSamples.ts tests
 // ---------------------------------------------------------------------------
 
-test('CAMERA_SAMPLE_SIGNS covers all 5 languages with valid boxes, readings, and language invariants', () => {
-  const languages: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM'];
-  const cjkRegex = /[\u4e00-\u9fff\u3400-\u4dbf]/;
-  const commonSimplifiedOnlyChars = /[点买汤馆红现饼浆热请结帐鲜萝内东车门饭面]/;
+test('CAMERA_SAMPLE_SIGNS covers all 6 languages with valid boxes, readings, and language invariants', () => {
+  const languages: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue', 'zh-LM'];
+  const cjkRegex = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u;
+  const commonSimplifiedOnlyChars = /[点买汤馆红现饼浆热请结帐鲜萝内东车门饭面粤广话厅冻柠烧虾饺肠鸡鱼卖单铁]/;
   const toneMarkedPinyinRegex = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i;
+  const jyutpingSyllableRegex = /^[a-z]+[1-6]$/i;
 
   for (const lang of languages) {
     const signs = CAMERA_SAMPLE_SIGNS[lang];
@@ -543,20 +579,27 @@ test('CAMERA_SAMPLE_SIGNS covers all 5 languages with valid boxes, readings, and
               `${lang} word "${word.text}" must include tone-marked Pinyin`,
             );
           }
+          if (lang === 'yue' && cjkRegex.test(word.text)) {
+            const syllables = (word.reading ?? '').trim().split(/\s+/).filter(Boolean);
+            assert.ok(
+              syllables.length > 0 && syllables.every((s) => jyutpingSyllableRegex.test(s)),
+              `yue word "${word.text}" must include tone-numbered Jyutping (1-6), got "${word.reading}"`,
+            );
+          }
         }
 
-        if (lang === 'zh-TW') {
+        if (lang === 'zh-TW' || lang === 'yue') {
           assert.equal(
             commonSimplifiedOnlyChars.test(block.originalText),
             false,
-            `zh-TW block "${block.originalText}" must strictly use Traditional Chinese`,
+            `${lang} block "${block.originalText}" must strictly use Traditional Chinese`,
           );
         }
       }
     }
   }
 
-  // Verify signature authentic expressions exist in zh-TW and zh-HEN samples
+  // Verify signature authentic expressions exist in zh-TW, zh-HEN, yue, and zh-LM samples
   const twAllText = CAMERA_SAMPLE_SIGNS['zh-TW']
     .flatMap((s) => s.result.blocks.map((b) => b.originalText))
     .join(' ');
@@ -571,6 +614,19 @@ test('CAMERA_SAMPLE_SIGNS covers all 5 languages with valid boxes, readings, and
   assert.match(henAllText, /胡辣汤/);
   assert.match(henAllText, /得劲/);
   assert.match(henAllText, /中/);
+
+  const yueAllText = CAMERA_SAMPLE_SIGNS.yue
+    .flatMap((s) => [s.title, s.headerTag, ...s.result.blocks.map((b) => b.originalText)])
+    .join(' ');
+  assert.match(yueAllText, /茶餐廳餐牌/);
+  assert.match(yueAllText, /凍檸茶/);
+  assert.match(yueAllText, /菠蘿油/);
+  assert.match(yueAllText, /走甜/);
+  assert.match(yueAllText, /每日新鮮點心/);
+  assert.match(yueAllText, /蝦餃/);
+  assert.match(yueAllText, /燒賣/);
+  assert.match(yueAllText, /即叫即整/);
+  assert.match(yueAllText, /飲茶/);
 
   const lmAllText = CAMERA_SAMPLE_SIGNS['zh-LM']
     .flatMap((s) => s.result.blocks.map((b) => b.originalText))

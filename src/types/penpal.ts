@@ -1,4 +1,4 @@
-export type LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN' | 'zh-LM';
+export type LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN' | 'yue' | 'zh-LM';
 
 export type NativeLanguageCode =
   | 'en'
@@ -26,7 +26,7 @@ export type RubySystem = 'furigana' | 'pinyin' | 'jyutping' | 'none';
 
 export type ProficiencyLevel = 'seedling' | 'growing' | 'conversational';
 
-export type PenpalId = 'haru' | 'camille' | 'an' | 'lei' | 'fei';
+export type PenpalId = 'haru' | 'camille' | 'an' | 'lei' | 'wing' | 'fei';
 
 export interface TextSegment {
   /** Surface text to display (e.g. kanji "今日", kana "は", or French word "Bonjour"). */

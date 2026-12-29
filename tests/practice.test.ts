@@ -41,12 +41,13 @@ import {
 import type { LanguageCode, SavedPhrase, TextSegment, TurnMessage } from '../src/types/penpal.ts';
 import { applyRemoteSettings, pickSyncableSettings } from '../src/utils/syncMerge.ts';
 
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM'];
-const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
+const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN', 'yue', 'zh-LM'];
+const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u;
 const HIRAGANA_ONLY_REGEX = /^[\u3040-\u309fー]+$/;
 const PINYIN_TONE_MARK_REGEX = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i;
+const JYUTPING_SYLLABLE_REGEX = /^[a-z]+[1-6]$/i;
 const SIMPLIFIED_ONLY_CHARS_REGEX =
-  /[这么样买点还没关系过时馆热闹队饼内带园浆红谢温两风顺请问几边刚气凉乌龙远欢种帮发松听开马对们着闻来说个试吗里块钱觉现东厅乐错轻钟头车给饮]/;
+  /[这么样买点还没关系过时馆热闹队饼内带园浆红谢温两风顺请问几边刚气凉乌龙远欢种帮发松听开马对们着闻来说个试吗里块钱觉现东厅乐错轻钟头车给饮粤广话讲冻柠烧虾饺肠鸡鱼卖单铁扫酿宝环维轮离选拣学写读词]/;
 
 function assertSegmentsValid(
   text: string,
@@ -87,6 +88,25 @@ function assertSegmentsValid(
     if (text.includes(' ')) {
       assert.ok(segments.length >= 3, `${label}: French text should be word-segmented`);
     }
+  } else if (language === 'yue') {
+    let hasJyutping = false;
+    for (const seg of segments) {
+      if (CJK_IDEOGRAPH_REGEX.test(seg.text)) {
+        const syllables = (seg.reading ?? '').trim().split(/\s+/).filter(Boolean);
+        assert.ok(
+          syllables.length > 0 && syllables.every((s) => JYUTPING_SYLLABLE_REGEX.test(s)),
+          `${label}: Cantonese segment "${seg.text}" must have tone-numbered Jyutping (1-6), got "${seg.reading}"`,
+        );
+        hasJyutping = true;
+      } else {
+        assert.equal(
+          seg.reading,
+          undefined,
+          `${label}: non-CJK Cantonese segment "${seg.text}" should omit reading`,
+        );
+      }
+    }
+    assert.ok(hasJyutping, `${label}: Cantonese phrase must include tone-numbered Jyutping`);
   } else {
     let hasToneMarkedPinyin = false;
     for (const seg of segments) {
@@ -109,16 +129,16 @@ function assertSegmentsValid(
     assert.ok(hasToneMarkedPinyin, `${label}: Chinese phrase must include tone-marked Pinyin`);
   }
 
-  if (language === 'zh-TW') {
+  if (language === 'zh-TW' || language === 'yue') {
     assert.equal(
       SIMPLIFIED_ONLY_CHARS_REGEX.test(text),
       false,
-      `${label}: zh-TW text must strictly use Traditional Chinese, found Simplified character in "${text}"`,
+      `${label}: ${language} text must strictly use Traditional Chinese, found Simplified character in "${text}"`,
     );
     assert.equal(
       text.includes('老板'),
       false,
-      `${label}: zh-TW should use 老闆 instead of Simplified 老板`,
+      `${label}: ${language} should use 老闆 instead of Simplified 老板`,
     );
   }
 }
@@ -195,6 +215,31 @@ test('EVERYDAY_MOMENTS provides 4 cozy scenarios per language with valid reading
     );
   }
 
+  // Authentic Hong Kong Cantonese markers across yue moments
+  const allYueMomentText = EVERYDAY_MOMENTS.yue
+    .flatMap((m) => [m.title, m.openingMessage.text, ...m.pocketPhrases.map((p) => p.text)])
+    .join(' ');
+  for (const marker of [
+    '飲茶',
+    '茶餐廳',
+    '凍檸茶',
+    '菠蘿油',
+    '走甜',
+    '唔該',
+    '好正',
+    '港鐵',
+    '掃街',
+    '蝦餃',
+    '燒賣',
+    '咖喱魚蛋',
+    '雞蛋仔',
+  ]) {
+    assert.ok(
+      allYueMomentText.includes(marker),
+      `yue everyday moments should include authentic Cantonese expression "${marker}"`,
+    );
+  }
+
   // Authentic Street Chinese (流氓中文) markers across zh-LM moments
   const allLmMomentText = EVERYDAY_MOMENTS['zh-LM']
     .flatMap((m) => [m.openingMessage.text, ...m.pocketPhrases.map((p) => p.text)])
@@ -221,7 +266,7 @@ test('EVERYDAY_MOMENTS provides 4 cozy scenarios per language with valid reading
   }
 });
 
-test('CURATED_ECHO_ITEMS and OFFLINE_REPLY_SPARKS cover all 5 languages with accurate readings', () => {
+test('CURATED_ECHO_ITEMS and OFFLINE_REPLY_SPARKS cover all 6 languages with accurate readings', () => {
   const seenEchoIds = new Set<string>();
 
   for (const lang of LANGUAGES) {
@@ -254,6 +299,17 @@ test('CURATED_ECHO_ITEMS and OFFLINE_REPLY_SPARKS cover all 5 languages with acc
     assert.ok(
       allHenanExtraText.includes(marker),
       `zh-HEN curated items & sparks should include "${marker}"`,
+    );
+  }
+
+  const allYueExtraText = [
+    ...CURATED_ECHO_ITEMS.yue.map((i) => i.text),
+    ...OFFLINE_REPLY_SPARKS.yue.map((s) => s.text),
+  ].join(' ');
+  for (const marker of ['食咗飯未', '唔該', '凍檸茶', '菠蘿油', '好正', '多謝', '犀利', '飲茶', '乜嘢']) {
+    assert.ok(
+      allYueExtraText.includes(marker),
+      `yue curated items & sparks should include "${marker}"`,
     );
   }
 
@@ -394,6 +450,17 @@ test('buildEchoCoachPrompt and parseEchoCoachResponse handle echo/recall, fenced
   assert.match(recallPrompt, /Xiao Lei/);
   assert.match(recallPrompt, /Gentle Recall/);
   assert.match(recallPrompt, /河南话/);
+
+  const yueEchoPrompt = buildEchoCoachPrompt(
+    'yue',
+    '唔該，要一杯凍檸茶少甜！',
+    'Excuse me, one iced lemon tea, less sweet please!',
+    'echo',
+  );
+  assert.match(yueEchoPrompt, /Wing/);
+  assert.match(yueEchoPrompt, /粵語/);
+  assert.match(yueEchoPrompt, /Jyutping/i);
+  assert.match(yueEchoPrompt, /unreleased final stops/i);
 
   const lmEchoPrompt = buildEchoCoachPrompt(
     'zh-LM',
@@ -933,7 +1000,7 @@ test('buildEchoCoachPrompt and parseEchoCoachResponse handle soundSpotlights cle
   assert.deepEqual(broken.soundSpotlights, []);
 });
 
-test('getOfflineEchoDemoCoach provides warm language-tailored mouth-feel previews across all 5 languages', () => {
+test('getOfflineEchoDemoCoach provides warm language-tailored mouth-feel previews across all 6 languages', () => {
   for (const lang of LANGUAGES) {
     // Curated item preview
     const curatedPreview = getOfflineEchoDemoCoach(CURATED_ECHO_ITEMS[lang][0]);
@@ -946,12 +1013,12 @@ test('getOfflineEchoDemoCoach provides warm language-tailored mouth-feel preview
     assert.ok(spotlight.whatWasHeard.length > 0);
     assert.ok(spotlight.mouthFeelCue.length > 0);
 
-    if (lang === 'zh-TW') {
+    if (lang === 'zh-TW' || lang === 'yue') {
       const combined = `${curatedPreview.warmFeedback} ${curatedPreview.rhythmTip ?? ''} ${spotlight.targetWord} ${spotlight.whatWasHeard} ${spotlight.mouthFeelCue}`;
       assert.equal(
         SIMPLIFIED_ONLY_CHARS_REGEX.test(combined),
         false,
-        `zh-TW offline demo coach must strictly use Traditional Chinese: ${combined}`,
+        `${lang} offline demo coach must strictly use Traditional Chinese: ${combined}`,
       );
     }
 
@@ -1009,7 +1076,7 @@ test('showPronunciationTips defaults to true, syncs via syncMerge, and sample co
     assert.ok(cue.soundLabel.trim().length > 0);
     assert.ok(cue.whatWasHeard.trim().length > 0);
     assert.ok(cue.mouthFeelCue.trim().length > 0);
-    if (language === 'zh-TW') {
+    if (language === 'zh-TW' || language === 'yue') {
       const text = `${cue.targetWord} ${cue.whatWasHeard} ${cue.mouthFeelCue}`;
       assert.equal(SIMPLIFIED_ONLY_CHARS_REGEX.test(text), false);
     }
@@ -1071,6 +1138,17 @@ test('extractClarificationWords extracts up to 5 clean, deduplicated words prior
   assert.equal(zhHenWords[0].text, '弄啥嘞');
   assert.equal(zhHenWords[0].reading, 'nòng shá lei');
 
+  // yue preserves authentic Cantonese expressions & Jyutping
+  const yueMessage: TurnMessage = {
+    ...PENPALS.yue.greeting,
+    id: 'yue_m',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const yueWords = extractClarificationWords(yueMessage);
+  assert.equal(yueWords[0].text, '食咗飯未呀');
+  assert.equal(yueWords[0].reading, 'sik6 zo2 faan6 mei6 aa3');
+  assert.equal(SIMPLIFIED_ONLY_CHARS_REGEX.test(yueWords.map((w) => w.text).join('')), false);
+
   // zh-LM preserves authentic street expressions & Pinyin
   const zhLmMessage: TurnMessage = {
     ...PENPALS['zh-LM'].greeting,
@@ -1082,13 +1160,14 @@ test('extractClarificationWords extracts up to 5 clean, deduplicated words prior
   assert.equal(zhLmWords[0].reading, 'zánliǎ shuí gēn shuí a');
 });
 
-test('buildClarificationHints builds 3 target-language clarification prompts with dynamic slotting across all 5 languages', () => {
+test('buildClarificationHints builds 3 target-language clarification prompts with dynamic slotting across all 6 languages', () => {
   // Fallback words when there is no prior penpal message
   const expectedFallbacks: Record<LanguageCode, string> = {
     ja: '「それ」ってどういう意味？',
     fr: 'Ça veut dire quoi, « ce mot » ?',
     'zh-TW': '「這個詞」是什麼意思？',
     'zh-HEN': '「这个词」是啥意思嘞？',
+    yue: '「呢個詞」即係點解呀？',
     'zh-LM': '「这词儿」啥玩意儿意思？',
   };
 
@@ -1154,6 +1233,20 @@ test('buildClarificationHints builds 3 target-language clarification prompts wit
     assertSegmentsValid(hint.text, hint.segments, 'zh-HEN', `zhHenDefault.${hint.id}`);
   }
 
+  // Authentic Hong Kong Cantonese hints & default extraction from greeting
+  const yueMsg: TurnMessage = {
+    ...PENPALS.yue.greeting,
+    id: 'yue_slot',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const yueDefault = buildClarificationHints('yue', yueMsg);
+  assert.equal(yueDefault[0].text, '「食咗飯未呀」即係點解呀？');
+  assert.equal(yueDefault[1].text, '可唔可以講多次呀？');
+  assert.equal(yueDefault[2].text, '可唔可以講慢少少呀？');
+  for (const hint of yueDefault) {
+    assertSegmentsValid(hint.text, hint.segments, 'yue', `yueDefault.${hint.id}`);
+  }
+
   // Authentic Street Chinese (流氓中文) hints & default extraction from greeting
   const zhLmMsg: TurnMessage = {
     ...PENPALS['zh-LM'].greeting,
@@ -1200,6 +1293,17 @@ test('LANGUAGE_PACKS flashcards (>= 6 per pack) and French conjugationCards (>= 
     if (lang !== 'fr') {
       assert.equal(LANGUAGE_PACKS[lang].conjugationCards, undefined);
     }
+  }
+
+  assert.equal(LANGUAGE_PACKS.yue.flashcards.length, 7, 'Expected 7 Cantonese flashcards');
+  const yueCardText = LANGUAGE_PACKS.yue.flashcards
+    .flatMap((c) => [c.frontText, c.exampleText])
+    .join(' ');
+  for (const marker of ['唔該', '多謝', '飲茶', '好正', '走甜', '食咗飯未', '掃街', '犀利', '佢', '冇']) {
+    assert.ok(
+      yueCardText.includes(marker),
+      `Expected Cantonese flashcards to include "${marker}"`,
+    );
   }
 
   const frConjugations = LANGUAGE_PACKS.fr.conjugationCards;

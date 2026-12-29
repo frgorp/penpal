@@ -199,7 +199,7 @@ export function getOfflineEchoDemoCoach(item: EchoPracticeItem): EchoCoachRespon
   };
 }
 
-const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
+const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u;
 const HIRAGANA_ONLY_REGEX = /^[\u3040-\u309fー]+$/;
 const EDGE_PUNCTUATION_REGEX =
   /^[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+|[\s.,!?;:()「」『』«»“”"'、。！？…—–-]+$/g;
@@ -245,7 +245,7 @@ const LOW_PRIORITY_CLARIFICATION_TOKENS = new Set([
   'tu',
   'un',
   'y',
-  // Bare Chinese grammatical/filler single chars (keep rich dialect words like 中, 俺, 啥)
+  // Bare Chinese / Cantonese grammatical & filler single chars (keep rich dialect words like 中, 俺, 啥, 係, 冇)
   '的',
   '了',
   '嗎',
@@ -265,6 +265,13 @@ const LOW_PRIORITY_CLARIFICATION_TOKENS = new Set([
   '她',
   '哇',
   '嗨',
+  '嘅',
+  '咗',
+  '呀',
+  '喇',
+  '囉',
+  '喎',
+  '㗎',
 ]);
 
 function trimEdgePunctuation(raw: string): string {

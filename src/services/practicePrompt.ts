@@ -529,7 +529,7 @@ export function parseLevelCheckResponse(rawText: string): LevelCheckAssessment {
   };
 }
 
-const CJK_OR_KANA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/g;
+const CJK_OR_KANA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\u{20000}-\u{2a6df}]/gu;
 
 function estimateSampleComfortUnits(
   sample: LevelCheckSampleInput,
