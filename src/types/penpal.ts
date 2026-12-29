@@ -1,8 +1,8 @@
-export type LanguageCode = 'ja' | 'fr' | 'zh-TW';
+export type LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN';
 
 export type ProficiencyLevel = 'seedling' | 'growing' | 'conversational';
 
-export type PenpalId = 'haru' | 'camille' | 'an';
+export type PenpalId = 'haru' | 'camille' | 'an' | 'lei';
 
 export interface TextSegment {
   /** Surface text to display (e.g. kanji "今日", kana "は", or French word "Bonjour"). */

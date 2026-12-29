@@ -25,7 +25,7 @@ import { testGeminiConnection } from '@/services/gemini';
 import type { LanguageCode, ProficiencyLevel } from '@/types/penpal';
 
 const LEVELS: ProficiencyLevel[] = ['seedling', 'growing', 'conversational'];
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW'];
+const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
 export default function SettingsScreen() {
   const { colors, isDark } = useTheme();
@@ -235,7 +235,7 @@ export default function SettingsScreen() {
                   Furigana & Pinyin
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Show hiragana above Japanese kanji and Pinyin above Traditional Chinese
+                  Show hiragana above Japanese kanji and Pinyin above Chinese characters
                 </Text>
               </View>
               <Switch
@@ -362,7 +362,7 @@ export default function SettingsScreen() {
                 style={[styles.secondaryBtn, { backgroundColor: colors.backgroundElement }]}>
                 <Ionicons name="sparkles-outline" size={16} color={colors.text} />
                 <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                  Load sample Japanese, French & Chinese chats
+                  Load sample chats for all 4 penpals
                 </Text>
               </Pressable>
               {sampleLoadedNotice ? (

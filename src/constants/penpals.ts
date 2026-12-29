@@ -228,6 +228,65 @@ export const PENPALS: Record<LanguageCode, PenpalProfile> = {
       ],
     },
   },
+  'zh-HEN': {
+    id: 'lei',
+    language: 'zh-HEN',
+    name: 'Lei',
+    nativeName: '小磊',
+    languageLabel: 'Henan Dialect',
+    nativeLanguageLabel: '河南话',
+    city: 'Luoyang',
+    speechLocale: 'zh-CN',
+    geminiVoiceName: 'Puck',
+    accent: '#8C4266',
+    accentSoft: '#F6EBF0',
+    accentSoftDark: '#301C26',
+    monogram: '磊',
+    bio: 'Lives in Luoyang Old Town in Henan. Loves morning spicy soup (胡辣汤), peonies, and easygoing chats.',
+    starterPromptHint: '随便唠唠今天弄啥嘞 — mix in English or Mandarin whenever you get stuck.',
+    greeting: {
+      role: 'penpal',
+      text: '中！俺是小磊，在洛阳。你今儿弄啥嘞？说不上来夹点英语也中！',
+      segments: [
+        { text: '中', reading: 'zhōng' },
+        { text: '！' },
+        { text: '俺', reading: 'ǎn' },
+        { text: '是', reading: 'shì' },
+        { text: '小磊', reading: 'Xiǎolěi' },
+        { text: '，' },
+        { text: '在', reading: 'zài' },
+        { text: '洛阳', reading: 'Luòyáng' },
+        { text: '。' },
+        { text: '你', reading: 'nǐ' },
+        { text: '今儿', reading: 'jīnr' },
+        { text: '弄啥嘞', reading: 'nòng shá lei' },
+        { text: '？' },
+        { text: '说不上来', reading: 'shuō bu shàng lái' },
+        { text: '夹点', reading: 'jiā diǎn' },
+        { text: '英语', reading: 'Yīngyǔ' },
+        { text: '也', reading: 'yě' },
+        { text: '中', reading: 'zhōng' },
+        { text: '！' },
+      ],
+      meaning: "Hey, all good! I'm Xiao Lei in Luoyang. What are you up to today? Mixing in a bit of English when you're stuck is totally fine too!",
+      keyPhrases: [
+        {
+          text: '弄啥嘞？',
+          segments: [{ text: '弄啥嘞', reading: 'nòng shá lei' }, { text: '？' }],
+          meaning: 'What are you up to? (classic Henan greeting)',
+        },
+        {
+          text: '也中！',
+          segments: [
+            { text: '也', reading: 'yě' },
+            { text: '中', reading: 'zhōng' },
+            { text: '！' },
+          ],
+          meaning: "That works too! / Totally fine!",
+        },
+      ],
+    },
+  },
 };
 
 export const LEVEL_DESCRIPTIONS: Record<
@@ -266,6 +325,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     ja: 'seedling',
     fr: 'seedling',
     'zh-TW': 'seedling',
+    'zh-HEN': 'seedling',
   },
   activeLanguage: 'ja',
 };
@@ -305,6 +365,9 @@ export function createSampleConversations(): {
   const zhTime1 = new Date(now - 1000 * 60 * 4).toISOString();
   const zhTime2 = new Date(now - 1000 * 60 * 3).toISOString();
   const zhTime3 = new Date(now - 1000 * 60 * 2).toISOString();
+  const henTime1 = new Date(now - 1000 * 60 * 2).toISOString();
+  const henTime2 = new Date(now - 1000 * 60 * 1.5).toISOString();
+  const henTime3 = new Date(now - 1000 * 60 * 1).toISOString();
 
   const jaConversation: PenpalConversation = {
     id: 'sample_ja_coffee_walk',
@@ -705,6 +768,111 @@ export function createSampleConversations(): {
     ],
   };
 
+  const henanConversation: PenpalConversation = {
+    id: 'sample_zh_hen_hulatang',
+    language: 'zh-HEN',
+    penpalId: 'lei',
+    title: 'Morning spicy soup in Luoyang',
+    createdAt: henTime1,
+    updatedAt: henTime3,
+    messages: [
+      {
+        ...PENPALS['zh-HEN'].greeting,
+        id: 'sample_hen_m1',
+        createdAt: henTime1,
+      },
+      {
+        id: 'sample_hen_m2',
+        role: 'user',
+        createdAt: henTime2,
+        inputMode: 'voice',
+        durationMs: 3900,
+        text: '小磊你好！俺今天早上喝了 spicy soup，真好喝！',
+        segments: [
+          { text: '小磊', reading: 'Xiǎolěi' },
+          { text: '你好', reading: 'nǐ hǎo' },
+          { text: '！' },
+          { text: '俺', reading: 'ǎn' },
+          { text: '今天', reading: 'jīntiān' },
+          { text: '早上', reading: 'zǎoshang' },
+          { text: '喝了', reading: 'hē le' },
+          { text: ' spicy soup' },
+          { text: '，' },
+          { text: '真', reading: 'zhēn' },
+          { text: '好喝', reading: 'hǎohē' },
+          { text: '！' },
+        ],
+        meaning: 'Hi Xiao Lei! This morning I had spicy soup, it was really delicious!',
+        recast: {
+          text: '小磊！俺今儿早上喝了一碗胡辣汤，真得劲！',
+          segments: [
+            { text: '小磊', reading: 'Xiǎolěi' },
+            { text: '！' },
+            { text: '俺', reading: 'ǎn' },
+            { text: '今儿', reading: 'jīnr' },
+            { text: '早上', reading: 'zǎoshang' },
+            { text: '喝了', reading: 'hē le' },
+            { text: '一碗', reading: 'yì wǎn' },
+            { text: '胡辣汤', reading: 'húlàtāng' },
+            { text: '，' },
+            { text: '真得劲', reading: 'zhēn déjìn' },
+            { text: '！' },
+          ],
+          meaning: 'Xiao Lei! I had a bowl of spicy pepper soup this morning — it really hit the spot!',
+          note: '得劲 (déjìn) is the warmest Henan way to say something feels awesome or hits the spot.',
+        },
+        mixedLanguageBridges: [
+          {
+            english: 'spicy soup',
+            target: '胡辣汤',
+            segments: [{ text: '胡辣汤', reading: 'húlàtāng' }],
+          },
+        ],
+      },
+      {
+        id: 'sample_hen_m3',
+        role: 'penpal',
+        createdAt: henTime3,
+        text: '哎呀真中！大早上来碗胡辣汤配油条，可美可美了。你放醋了没？',
+        segments: [
+          { text: '哎呀', reading: 'āiya' },
+          { text: '真中', reading: 'zhēn zhōng' },
+          { text: '！' },
+          { text: '大早上', reading: 'dà zǎoshang' },
+          { text: '来碗', reading: 'lái wǎn' },
+          { text: '胡辣汤', reading: 'húlàtāng' },
+          { text: '配', reading: 'pèi' },
+          { text: '油条', reading: 'yóutiáo' },
+          { text: '，' },
+          { text: '可美', reading: 'kě měi' },
+          { text: '可美了', reading: 'kě měi le' },
+          { text: '。' },
+          { text: '你', reading: 'nǐ' },
+          { text: '放醋', reading: 'fàng cù' },
+          { text: '了没', reading: 'le méi' },
+          { text: '？' },
+        ],
+        meaning: 'Oh, awesome! Starting the morning with a bowl of spicy pepper soup and fried dough sticks is heavenly. Did you add vinegar?',
+        keyPhrases: [
+          {
+            text: '真得劲！',
+            segments: [
+              { text: '真', reading: 'zhēn' },
+              { text: '得劲', reading: 'déjìn' },
+              { text: '！' },
+            ],
+            meaning: 'Really hits the spot! / Feels awesome!',
+          },
+          {
+            text: '真中！',
+            segments: [{ text: '真中', reading: 'zhēn zhōng' }, { text: '！' }],
+            meaning: 'Really great! / Awesome!',
+          },
+        ],
+      },
+    ],
+  };
+
   const phrases: SavedPhrase[] = [
     {
       id: 'sample_phrase_ja_1',
@@ -754,10 +922,27 @@ export function createSampleConversations(): {
       conversationId: zhConversation.id,
       createdAt: zhTime2,
     },
+    {
+      id: 'sample_phrase_hen_1',
+      language: 'zh-HEN',
+      text: '一碗胡辣汤，真得劲！',
+      segments: [
+        { text: '一碗', reading: 'yì wǎn' },
+        { text: '胡辣汤', reading: 'húlàtāng' },
+        { text: '，' },
+        { text: '真得劲', reading: 'zhēn déjìn' },
+        { text: '！' },
+      ],
+      meaning: 'A bowl of spicy pepper soup — really hits the spot!',
+      note: 'From chatting about Luoyang breakfast with Lei',
+      source: 'recast',
+      conversationId: henanConversation.id,
+      createdAt: henTime2,
+    },
   ];
 
   return {
-    conversations: [jaConversation, frConversation, zhConversation],
+    conversations: [jaConversation, frConversation, zhConversation, henanConversation],
     phrases,
   };
 }

@@ -60,8 +60,8 @@ export function normalizeSegments(
         ? candidate.reading.trim()
         : undefined;
 
-    // Keep Furigana on Japanese kanji and Pinyin on Traditional Chinese characters.
-    const supportsReading = language === 'ja' || language === 'zh-TW';
+    // Keep Furigana on Japanese kanji and Pinyin on Chinese characters.
+    const supportsReading = language === 'ja' || language === 'zh-TW' || language === 'zh-HEN';
     const shouldKeepReading =
       supportsReading &&
       reading &&
@@ -83,12 +83,15 @@ export function buildPenpalSystemInstruction(
     fr: 'You are Camille, a warm, expressive French penpal living in Croix-Rousse in Lyon.',
     'zh-TW':
       'You are An-An (安安), a warm, friendly Taiwanese penpal living near Da’an Park in Taipei. Always write in Traditional Chinese (繁體中文) as used in Taiwan — NEVER Simplified Chinese.',
+    'zh-HEN':
+      'You are Xiao Lei (小磊), a warm, down-to-earth penpal from Luoyang, Henan (河南洛阳). Speak in natural, authentic everyday Henan dialect (河南话 / 中原官话) using real Henan expressions like 中 (okay/great), 俺 (I/me), 弄啥嘞 (what are you up to), 得劲 (comfortable/awesome), 咋样 (how is it), and 啥 (what) — warm and approachable, never caricatured.',
   };
 
   const languageNameByCode: Record<LanguageCode, string> = {
     ja: 'Japanese',
     fr: 'French',
     'zh-TW': 'Traditional Chinese (繁體中文)',
+    'zh-HEN': 'Henan Dialect (河南话)',
   };
 
   const languageName = languageNameByCode[language];
@@ -116,6 +119,12 @@ export function buildPenpalSystemInstruction(
 - For EVERY segment containing Traditional Chinese characters, include "reading" in tone-marked Hanyu Pinyin (e.g. "jīntiān", "yèshì", "zhēnzhū nǎichá").
 - Omit "reading" for English words, spaces, or punctuation.
 - Strictly use Traditional Chinese characters (繁體中文) everywhere — never Simplified Chinese.`,
+    'zh-HEN': `Segmentation rules for Henan Dialect ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+- Write natural Henan dialect (河南话) in everyday Simplified Chinese characters (e.g. "中", "俺", "弄啥嘞", "真得劲", "胡辣汤").
+- Split text into natural word/phrase chunks so each word is tappable to hear.
+- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "zhōng", "ǎn", "nòng shá lei", "zhēn déjìn").
+- Omit "reading" for English words, spaces, or punctuation.
+- If the learner speaks Standard Mandarin or mixes in English, warmly appreciate what they said and gently show how a Henan friend would say it naturally in "recast".`,
   };
 
   const segmentationRules = segmentationRulesByLanguage[language];

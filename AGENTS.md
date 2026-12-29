@@ -1,6 +1,118 @@
+# AGENTS.md — Penpal Project Guide
+
+This document defines the product philosophy, architecture, and non-negotiable design decisions for **Penpal** so humans and LLMs can iterate on the codebase safely without accidentally breaking core design choices.
+
+---
+
+## 1. Product Philosophy (Do Not Compromise)
+
+Penpal is an **organic, mobile-first voice language-learning app** designed to help users acquire languages **the way a child does** — by talking freely to a friendly penpal, seeing what they actually said written down, and absorbing natural phrasing through conversation.
+
+### Core UX Principles
+- **Conversation first, never a textbook or quiz:** Do **not** add red X marks, grammar scores, streaks/XP gamification, multiple-choice drills, or grammar lectures ("wrong particle", "conjugation error", etc.).
+- **Write down what the user actually said:** Always preserve the user's real spoken utterance in `heardText` — including English words when they code-switch mid-sentence. Never silently erase their effort.
+- **Gentle natural recasts only when helpful:** The sage *"Naturally:"* box (`recast`) appears **only** when the learner mixed in English, stumbled, or phrased something awkwardly. If what they said already sounds natural, `recast` must be `null`/omitted.
+- **Normalize mixed-language speaking:** When a learner slips in an English word because they got stuck, highlight it warmly with compact bridge pills (`mixedLanguageBridges`, e.g. `night market → 夜市`) and weave the target-language word naturally into the penpal's reply.
+- **Comprehension before translation:** English meanings (`meaning`) on penpal replies are hidden by default behind a subtle *"Peek meaning"* toggle (user-configurable in Settings).
+- **Every word is hearable:** All Japanese, French, Traditional Chinese, and Henan dialect segments in messages, recasts, and saved phrases are individually tappable to hear pronounced aloud, and full penpal replies support both normal (`1.0×`) and slow (`0.75×`) playback.
+
+---
+
+## 2. Supported Languages & Personas
+
+Languages are defined by `LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN'` in `src/types/penpal.ts` and `PENPALS` in `src/constants/penpals.ts`:
+
+| Code | Language | Penpal | City | Locale | Gemini Voice | Accent | Reading Aid |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ja` | Japanese (`日本語`) | Haru (`ハル`) | Kyoto | `ja-JP` | `Kore` | `#C85A32` (terracotta) | Hiragana **Furigana** above kanji |
+| `fr` | French (`Français`) | Camille | Lyon | `fr-FR` | `Aoede` | `#2E6185` (French blue) | Word-level tappable segments |
+| `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | Taipei | `zh-TW` | `Leda` | `#2F7A68` (jade teal) | Tone-marked **Pinyin** above characters |
+| `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | Luoyang | `zh-CN` | `Puck` | `#8C4266` (Luoyang peony) | Tone-marked **Pinyin** above characters |
+
+### Language Invariants
+- **`zh-TW` must strictly use Traditional Chinese (繁體中文)** as used in Taiwan — **never Simplified Chinese** in prompts, sample data, or UI copy.
+- **`zh-HEN` must use authentic, warm Henan dialect (河南话 / 中原官话)** expressions (`中`, `俺`, `弄啥嘞`, `得劲`, etc.) written in everyday Simplified Chinese with Pinyin, and pass a Henan accent cue to Gemini TTS in `src/services/gemini.ts`.
+- Each language has an independent comfort level (`seedling`, `growing`, `conversational`) stored in `settings.levels[language]`.
+- Keep the **offline sample conversations** (`createSampleConversations()` in `src/constants/penpals.ts`) up to date for every supported language so users can preview the full UI without an API key.
+
+### Checklist for Adding a New Language
+If asked to add another language later, update all of these together:
+1. `src/types/penpal.ts` (`LanguageCode`, `PenpalId`)
+2. `src/constants/penpals.ts` (`PENPALS`, `DEFAULT_SETTINGS.levels`, `createSampleConversations`)
+3. `src/services/penpalPrompt.ts` (`personaByLanguage`, `languageNameByCode`, `segmentationRulesByLanguage`, and `normalizeSegments` if ruby readings apply)
+4. `src/components/FuriganaText.tsx` (if the language displays ruby readings above characters)
+5. `src/context/PenpalContext.tsx` (starter conversations, `activeConversationIds`, `isDefaultTitle`, `loadSampleJournal`)
+6. `src/app/index.tsx`, `src/app/journal.tsx`, `src/app/settings.tsx` (`LANGUAGES` arrays, header ruby toggle if applicable, filter chips)
+7. `app.json` (microphone usage strings) and `tests/penpal.test.ts`
+
+---
+
+## 3. Architecture & Technical Decisions
+
+### Framework & Navigation
+- **Expo SDK 58 + React Native + TypeScript (`strict: true`)** with **Expo Router** (`src/app/`).
+- **Cross-platform mobile-first:** Must work cleanly on **iOS**, **Android**, and **Web** (`web.output: "single"` in `app.json`). Do not add native-only code paths without clean `Platform.OS === 'web'` handling.
+- **3-tab bottom navigation** in `src/app/_layout.tsx`:
+  - `src/app/index.tsx` — **Talk** (penpal switcher, conversation canvas, push-to-talk dock)
+  - `src/app/journal.tsx` — **Journal** (saved past letters + personal phrasebook)
+  - `src/app/settings.tsx` — **Settings** (Gemini API key, models, per-language comfort levels, reading/audio aids)
+
+### Audio, Microphone & File System (Expo SDK 58)
+- **Use `expo-audio`** (`useAudioRecorder`, `useAudioRecorderState`, `createAudioPlayer`, `setAudioModeAsync`), **never** deprecated `expo-av`.
+- **Use `expo-file-system` v2 class API** (`File`, `Directory`, `Paths`), **never** legacy `readAsStringAsync`/`writeAsStringAsync`.
+- **iOS speaker routing invariant:** Call `setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })` right before starting recording, and reset `allowsRecording: false` right after stopping so playback routes through the main loudspeaker instead of the earpiece.
+- **Dual push-to-talk gesture invariant:** `src/components/PushToTalkDock.tsx` intentionally supports **both** press-and-hold (`>= 400ms` sends on release) and tap-to-start / tap-to-stop, plus a cancel (`✕`) button and a compact keyboard fallback for quiet places. Do not remove either recording mode.
+- **Pure-TS binary/audio helpers:** `src/utils/audioWav.ts` implements base64 encode/decode and 16-bit PCM-to-WAV wrapping in pure TypeScript without Node's `Buffer` so it runs identically in Hermes (iOS/Android), Web browsers, and Node tests.
+
+### Gemini AI Integration
+- **Client-direct BYOK:** The Gemini API key is stored locally via `AsyncStorage` (Settings) or pre-populated via `EXPO_PUBLIC_GEMINI_API_KEY` in `.env` (gitignored). Do **not** hardcode keys or introduce a mandatory backend server unless explicitly requested.
+- **Single-turn multimodal JSON contract:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`.
+- **TTS with graceful fallback:** `synthesizePenpalSpeech` calls `settings.ttsModel` (default `gemini-2.5-flash-preview-tts`) with `responseModalities: ["AUDIO"]`, wraps raw PCM into WAV via `pcm16ToWavBytes`, and persists it via `src/services/audioFiles.ts`. If Gemini TTS is disabled, rate-limited, or errors, the app **must** fall back seamlessly to `expo-speech` without failing the conversation turn.
+- **Keep pure logic testable in Node:** `src/services/penpalPrompt.ts` and `src/utils/audioWav.ts` must stay free of React Native / Expo runtime imports so `npm test` (`node --test`) can import and test them directly without mocking React Native.
+
+### Visual Design System
+- Warm stationery palette in `src/constants/theme.ts`: cream paper (`#FAF6F0`), paper cards (`#FFFFFF`), dark mode espresso (`#161412`), serif titles, sage (`#4F775A`) for natural recasts, amber (`#B97828`) for mixed-language bridges, and distinct accent colors per penpal.
+- Design for **390px mobile width** first (avoid horizontal clipping in headers/cards), centered at `MaxContentWidth = 680` on wider screens.
+
+---
+
+## 4. Key Files Map
+
+- `src/app/_layout.tsx` — Root `SafeAreaProvider`, `PenpalProvider`, bottom tabs
+- `src/app/index.tsx` — Talk screen & voice turn orchestration
+- `src/app/journal.tsx` — Saved letters & phrasebook screen
+- `src/app/settings.tsx` — API key, comfort levels, reading aids, model config
+- `src/components/FuriganaText.tsx` — Interactive word-tap + Japanese Furigana / Traditional Chinese Pinyin renderer
+- `src/components/TurnCard.tsx` — User transcript, bridge pills, gentle recast, and penpal reply cards
+- `src/components/PushToTalkDock.tsx` — Microphone recorder dock (`expo-audio` + `expo-haptics`)
+- `src/context/PenpalContext.tsx` — App state and `AsyncStorage` hydration/persistence
+- `src/constants/penpals.ts` — Penpal profiles, starter greetings, defaults, sample conversations
+- `src/constants/theme.ts` — Warm stationery color tokens, typography, spacing
+- `src/services/gemini.ts` — Gemini REST client (multimodal audio/text + TTS + connection test)
+- `src/services/penpalPrompt.ts` — System instructions, JSON schema, segment normalization, response parser
+- `src/services/audioFiles.ts` — Cross-platform base64 reading & local audio persistence
+- `src/services/speech.ts` — Unified playback coordinator (`expo-audio` + Web `Audio` + `expo-speech`)
+- `src/services/storage.ts` — `AsyncStorage` load/save helpers
+- `src/utils/audioWav.ts` — Pure-TS base64 & RIFF/WAVE header wrapping
+- `tests/penpal.test.ts` — Unit tests run via `node --test`
+
+---
+
+## 5. Verification & Git Hygiene
+
+Before finishing any change:
+1. Run `npm run typecheck` (`tsc --noEmit`) — must pass with 0 errors. Note: `tests/` is excluded from `tsconfig.json` because it uses Node's built-in `node:test` runner and `.ts` relative specifiers.
+2. Run `npm test` (`node --test tests/*.test.ts`) — keep tests passing and add tests for any changes to prompt parsing, segmentation, or WAV/audio utilities.
+3. When modifying routes, native plugins, or platform-specific code, verify bundling with `npx expo export -p web` (and `ios`/`android` where relevant).
+4. Never commit `.env` or real API keys. Keep `docs/screenshots/` updated if major UI changes ship.
+
+---
+
+## Expo Guidelines & SDK Rules
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
-## Expo has changed — do not trust your training data
+### Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo SDK, Expo Services, or React Native API:
 
@@ -8,13 +120,13 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 2. If the CLI can't find docs for this SDK, use the major version of `expo` in `package.json` to fetch `https://docs.expo.dev/versions/v<major>.0.0/`.
 3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
-## Navigation & Routing
+### Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
-## Expo Services
+### Expo Services
 
 - Use Expo Build (`eas build`, formerly EAS Build) to build and sign the app in the cloud without local Xcode or Android Studio.
 - Use Expo Submit (`eas submit`, formerly EAS Submit) to submit builds to the app stores.
@@ -23,12 +135,12 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 Run EAS CLI as `bunx eas-cli <command>` in Bun projects or `npx eas-cli@latest <command>` otherwise. Use that form wherever the docs show `eas <command>`.
 Docs: https://docs.expo.dev/eas/index.md
 
-## Rules
+### Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library, run `npx @expo/agent-cli status` to learn whether the app is compatible with Expo Go or needs a development build.
 - Install packages with `npx @expo/agent-cli install <package>`, never with npm, yarn, pnpm, or bun add. It resolves SDK-compatible versions.
-- Before you declare a task done, run `npx @expo/agent-cli typecheck` and `npx @expo/agent-cli lint`.
+- Before you declare a task done, run `npm run typecheck`, `npm test`, and `npx @expo/agent-cli lint` (when available).
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies.
 
 <!-- BEGIN EXPO AGENT CLI MANAGED BLOCK -->

@@ -31,7 +31,7 @@ import {
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode, TurnMessage } from '@/types/penpal';
 
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW'];
+const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
 export default function TalkScreen() {
   const router = useRouter();
@@ -264,7 +264,7 @@ export default function TalkScreen() {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.pageShell}>
-          {/* Top Penpal Switcher & Session Header */}
+          {/* Top 4-Way Penpal Switcher */}
           <View
             style={[
               styles.header,
@@ -327,9 +327,26 @@ export default function TalkScreen() {
                 );
               })}
             </View>
+          </View>
+
+          {/* Subtle Letter Title, Level & Reading Aid Ribbon */}
+          <View style={styles.subHeader}>
+            <Text style={[styles.letterTitle, { color: colors.text }]} numberOfLines={1}>
+              {activeConversation.title}
+            </Text>
 
             <View style={styles.headerActions}>
-              {activeLanguage === 'ja' || activeLanguage === 'zh-TW' ? (
+              <Pressable
+                onPress={() => router.push('/settings')}
+                style={[styles.levelPill, { backgroundColor: colors.backgroundElement }]}>
+                <Text style={[styles.levelPillText, { color: colors.textSecondary }]}>
+                  {LEVEL_DESCRIPTIONS[currentLevel].shortLabel}
+                </Text>
+              </Pressable>
+
+              {activeLanguage === 'ja' ||
+              activeLanguage === 'zh-TW' ||
+              activeLanguage === 'zh-HEN' ? (
                 <Pressable
                   onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                   style={[
@@ -345,7 +362,7 @@ export default function TalkScreen() {
                   accessibilityLabel={
                     activeLanguage === 'ja'
                       ? 'Toggle Japanese Furigana'
-                      : 'Toggle Traditional Chinese Pinyin'
+                      : 'Toggle Chinese Pinyin'
                   }>
                   <Text
                     style={[
@@ -366,23 +383,9 @@ export default function TalkScreen() {
                 }}
                 style={[styles.iconPill, { backgroundColor: colors.backgroundElement }]}
                 accessibilityLabel="Start a new letter">
-                <Ionicons name="add" size={20} color={colors.text} />
+                <Ionicons name="add" size={18} color={colors.text} />
               </Pressable>
             </View>
-          </View>
-
-          {/* Subtle Letter Title & Level Ribbon */}
-          <View style={styles.subHeader}>
-            <Text style={[styles.letterTitle, { color: colors.text }]} numberOfLines={1}>
-              {activeConversation.title}
-            </Text>
-            <Pressable
-              onPress={() => router.push('/settings')}
-              style={[styles.levelPill, { backgroundColor: colors.backgroundElement }]}>
-              <Text style={[styles.levelPillText, { color: colors.textSecondary }]}>
-                {LEVEL_DESCRIPTIONS[currentLevel].shortLabel}
-              </Text>
-            </Pressable>
           </View>
 
           {/* First-run / Missing API Key Setup Banner */}
@@ -555,15 +558,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   iconPill: {
-    height: 36,
-    minWidth: 36,
-    paddingHorizontal: 10,
+    height: 30,
+    minWidth: 30,
+    paddingHorizontal: 9,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   furiganaPillText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
   subHeader: {

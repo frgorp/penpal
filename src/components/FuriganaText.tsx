@@ -32,7 +32,8 @@ export function FuriganaText({
 
   const textColor = color ?? colors.text;
   const readingColor = colors.textSecondary;
-  const supportsRuby = language === 'ja' || language === 'zh-TW';
+  const supportsRuby = language === 'ja' || language === 'zh-TW' || language === 'zh-HEN';
+  const isPinyinLanguage = language === 'zh-TW' || language === 'zh-HEN';
   const hasAnyReading =
     supportsRuby && showFurigana && segments.some((seg) => Boolean(seg.reading));
 
@@ -91,7 +92,7 @@ export function FuriganaText({
             style={({ pressed }) => [
               styles.segmentColumn,
               styles.tappableSegment,
-              showRuby && language === 'zh-TW' && styles.pinyinSegmentSpacing,
+              showRuby && isPinyinLanguage && styles.pinyinSegmentSpacing,
               (pressed || isHighlighted) && {
                 backgroundColor: accentColor ? `${accentColor}22` : colors.backgroundSelected,
               },

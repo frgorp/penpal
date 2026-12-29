@@ -134,6 +134,7 @@ export default function JournalScreen() {
                 { key: 'ja', label: '日本語 · Haru' },
                 { key: 'fr', label: 'Français · Camille' },
                 { key: 'zh-TW', label: '繁體中文 · An' },
+                { key: 'zh-HEN', label: '河南话 · Lei' },
               ] as const
             ).map((item) => {
               const active = filter === item.key;
@@ -255,8 +256,8 @@ export default function JournalScreen() {
                   No saved phrases yet
                 </Text>
                 <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
-                  Bookmark any natural recast or phrase while talking with Haru, Camille, or An to
-                  build your personal voice phrasebook.
+                  Bookmark any natural recast or phrase while talking with Haru, Camille, An, or
+                  Lei to build your personal voice phrasebook.
                 </Text>
                 <Pressable
                   onPress={loadSampleJournal}

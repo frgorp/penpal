@@ -65,12 +65,14 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     createStarterConversation('ja'),
     createStarterConversation('fr'),
     createStarterConversation('zh-TW'),
+    createStarterConversation('zh-HEN'),
   ]);
   const [phrases, setPhrases] = useState<SavedPhrase[]>([]);
   const [activeConversationIds, setActiveConversationIds] = useState<Record<LanguageCode, string>>({
     ja: '',
     fr: '',
     'zh-TW': '',
+    'zh-HEN': '',
   });
 
   useEffect(() => {
@@ -83,6 +85,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         const hasJa = loadedConversations.some((c) => c.language === 'ja');
         const hasFr = loadedConversations.some((c) => c.language === 'fr');
         const hasZhTw = loadedConversations.some((c) => c.language === 'zh-TW');
+        const hasZhHen = loadedConversations.some((c) => c.language === 'zh-HEN');
 
         if (!hasJa) {
           loadedConversations = [createStarterConversation('ja'), ...loadedConversations];
@@ -93,10 +96,14 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         if (!hasZhTw) {
           loadedConversations = [...loadedConversations, createStarterConversation('zh-TW')];
         }
+        if (!hasZhHen) {
+          loadedConversations = [...loadedConversations, createStarterConversation('zh-HEN')];
+        }
 
         const latestJa = loadedConversations.find((c) => c.language === 'ja');
         const latestFr = loadedConversations.find((c) => c.language === 'fr');
         const latestZhTw = loadedConversations.find((c) => c.language === 'zh-TW');
+        const latestZhHen = loadedConversations.find((c) => c.language === 'zh-HEN');
 
         setSettings(persisted.settings);
         setConversations(loadedConversations);
@@ -105,6 +112,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
           ja: latestJa?.id ?? '',
           fr: latestFr?.id ?? '',
           'zh-TW': latestZhTw?.id ?? '',
+          'zh-HEN': latestZhHen?.id ?? '',
         });
         setHydrated(true);
       })
@@ -214,7 +222,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         const isDefaultTitle =
           conv.title === 'New chat with Haru' ||
           conv.title === 'New chat with Camille' ||
-          conv.title === 'New chat with An';
+          conv.title === 'New chat with An' ||
+          conv.title === 'New chat with Lei';
         return {
           ...conv,
           title: isDefaultTitle && suggestedTitle ? suggestedTitle : conv.title,
@@ -276,6 +285,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       ja: sample.conversations[0].id,
       fr: sample.conversations[1].id,
       'zh-TW': sample.conversations[2].id,
+      'zh-HEN': sample.conversations[3].id,
     });
   };
 

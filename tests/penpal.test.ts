@@ -159,10 +159,11 @@ test('parseGeminiTurnResponse omits redundant recast when identical to heardText
   assert.ok(parsed.penpalReplySegments.length >= 3);
 });
 
-test('buildPenpalSystemInstruction configures personas for Japanese, French, and Traditional Chinese', () => {
+test('buildPenpalSystemInstruction configures personas for Japanese, French, Traditional Chinese, and Henan dialect', () => {
   const jaPrompt = buildPenpalSystemInstruction('ja', 'seedling');
   const frPrompt = buildPenpalSystemInstruction('fr', 'conversational');
   const zhPrompt = buildPenpalSystemInstruction('zh-TW', 'growing');
+  const henPrompt = buildPenpalSystemInstruction('zh-HEN', 'seedling');
 
   assert.match(jaPrompt, /Haru/);
   assert.match(jaPrompt, /hiragana/i);
@@ -171,10 +172,13 @@ test('buildPenpalSystemInstruction configures personas for Japanese, French, and
   assert.match(zhPrompt, /An-An/);
   assert.match(zhPrompt, /繁體中文/);
   assert.match(zhPrompt, /Pinyin/i);
+  assert.match(henPrompt, /Xiao Lei/);
+  assert.match(henPrompt, /河南话/);
+  assert.match(henPrompt, /弄啥嘞/);
 });
 
-test('normalizeSegments keeps Pinyin on Traditional Chinese characters and strips punctuation readings', () => {
-  const segments = normalizeSegments(
+test('normalizeSegments keeps Pinyin on Traditional Chinese and Henan dialect characters', () => {
+  const twSegments = normalizeSegments(
     [
       { text: '夜市', reading: 'yèshì' },
       { text: '！', reading: '!' },
@@ -185,10 +189,26 @@ test('normalizeSegments keeps Pinyin on Traditional Chinese characters and strip
     'zh-TW',
   );
 
-  assert.deepEqual(segments, [
+  assert.deepEqual(twSegments, [
     { text: '夜市', reading: 'yèshì' },
     { text: '！' },
     { text: ' bubble tea ' },
     { text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' },
+  ]);
+
+  const henSegments = normalizeSegments(
+    [
+      { text: '胡辣汤', reading: 'húlàtāng' },
+      { text: '，', reading: ',' },
+      { text: '真得劲', reading: 'zhēn déjìn' },
+    ],
+    '胡辣汤，真得劲',
+    'zh-HEN',
+  );
+
+  assert.deepEqual(henSegments, [
+    { text: '胡辣汤', reading: 'húlàtāng' },
+    { text: '，' },
+    { text: '真得劲', reading: 'zhēn déjìn' },
   ]);
 });

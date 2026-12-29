@@ -200,9 +200,13 @@ export async function synthesizePenpalSpeech(
   params: SynthesizeSpeechParams,
 ): Promise<Uint8Array> {
   const penpal = PENPALS[params.language];
+  const dialectCue =
+    params.language === 'zh-HEN'
+      ? 'authentic warm Henan dialect (河南话 / Luoyang-Zhengzhou accent)'
+      : `natural ${penpal.languageLabel}`;
   const pacePrompt = params.slow
-    ? `Speak clearly and gently at a slightly slower, relaxed pace in natural ${penpal.languageLabel}:`
-    : `Speak warmly and naturally like a friendly penpal in ${penpal.languageLabel}:`;
+    ? `Speak clearly and gently at a slightly slower, relaxed pace in ${dialectCue}:`
+    : `Speak warmly and naturally like a friendly penpal in ${dialectCue}:`;
 
   const response = await callGenerateContent(params.apiKey, params.ttsModel, {
     contents: [
