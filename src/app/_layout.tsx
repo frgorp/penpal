@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SMOOTH_EASING, TactilePressable } from '@/components/Motion';
 import { SpeechStatusBanner } from '@/components/SpeechStatusBanner';
 import { AuthProvider } from '@/context/AuthContext';
 import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
@@ -46,7 +47,10 @@ function AnimatedTabIcon({
       stiffness: 260,
       mass: 0.6,
     });
-    pillOpacity.value = withTiming(focused ? 1 : 0, { duration: 180 });
+    pillOpacity.value = withTiming(focused ? 1 : 0, {
+      duration: 180,
+      easing: SMOOTH_EASING,
+    });
   }, [focused, pillOpacity, scale]);
 
   const iconStyle = useAnimatedStyle(() => ({
@@ -76,6 +80,37 @@ function AnimatedTabIcon({
     </Animated.View>
   );
 }
+
+type TabScreenOptions = Exclude<
+  React.ComponentProps<typeof Tabs>['screenOptions'],
+  ((...args: never[]) => unknown) | undefined
+>;
+type TabBarButtonProps = Parameters<NonNullable<TabScreenOptions['tabBarButton']>>[0];
+
+function TactileTabBarButton({
+  ref: _ref,
+  href: _href,
+  hoverEffect: _hoverEffect,
+  pressColor: _pressColor,
+  pressOpacity: _pressOpacity,
+  style,
+  children,
+  ...rest
+}: TabBarButtonProps) {
+  return (
+    <TactilePressable
+      {...rest}
+      pressedScale={0.92}
+      pressedOpacity={0.85}
+      style={style}>
+      {children}
+    </TactilePressable>
+  );
+}
+
+const renderTabBarButton = (props: TabBarButtonProps) => (
+  <TactileTabBarButton {...props} />
+);
 
 function PenpalTabsNavigator() {
   const { colors, isDark } = useTheme();
@@ -129,6 +164,7 @@ function PenpalTabsNavigator() {
               easing: Easing.out(Easing.cubic),
             },
           },
+          tabBarButton: renderTabBarButton,
           tabBarActiveTintColor: activeAccent,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarStyle: {

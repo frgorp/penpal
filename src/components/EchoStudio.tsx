@@ -13,7 +13,6 @@ import {
   ActivityIndicator,
   Animated,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -21,7 +20,7 @@ import {
 import Reanimated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { CARD_ENTERING } from '@/components/Motion';
+import { CARD_ENTERING, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
@@ -76,12 +75,14 @@ export function PracticeCoachingCard({
   isNaturalVariantSaved = false,
   onRetry,
   onNext,
-  nextLabel = 'Next phrase',
+  nextLabel,
 }: PracticeCoachingCardProps) {
   const { colors, isDark } = useTheme();
+  const { ui, fmt } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
+  const resolvedNextLabel = nextLabel ?? ui.practice.nextPhrase;
   const [speakingSpotlightKey, setSpeakingSpotlightKey] = useState<string | null>(null);
   const [speakingRecast, setSpeakingRecast] = useState(false);
 
@@ -135,7 +136,7 @@ export function PracticeCoachingCard({
         <View style={coachingStyles.headerLeft}>
           <PenpalAvatar language={language} size={36} expression={expression} />
           <Text style={[coachingStyles.headerTitle, { color: colors.text }]}>
-            {penpal.name}’s ear
+            {fmt(ui.echo.penpalsEar, { name: penpal.name })}
           </Text>
         </View>
 
@@ -147,7 +148,7 @@ export function PracticeCoachingCard({
             ]}>
             <Ionicons name="sparkles-outline" size={11} color={colors.amber} />
             <Text style={[coachingStyles.previewPillText, { color: colors.amber }]}>
-              Offline preview
+              {ui.echo.offlinePreview}
             </Text>
           </View>
         ) : null}
@@ -160,7 +161,7 @@ export function PracticeCoachingCard({
           { backgroundColor: colors.backgroundElement },
         ]}>
         <Text style={[coachingStyles.microLabel, { color: colors.textMuted }]}>
-          {isOfflinePreview ? 'Sample phrase echoed' : 'What you said'}
+          {isOfflinePreview ? ui.echo.samplePhraseEchoed : ui.echo.whatYouSaid}
         </Text>
         <FuriganaText
           segments={coach.heardSegments}
@@ -199,7 +200,7 @@ export function PracticeCoachingCard({
           <View style={coachingStyles.sectionHeadingRow}>
             <Ionicons name="ear-outline" size={14} color={accent} />
             <Text style={[coachingStyles.sectionHeading, { color: accent }]}>
-              Mouth-feel sound spotlight
+              {ui.echo.mouthFeelSpotlight}
             </Text>
           </View>
 
@@ -229,7 +230,7 @@ export function PracticeCoachingCard({
                     </Text>
                   </View>
 
-                  <Pressable
+                  <TactilePressable
                     onPress={() => handleHearSpotlight(spotlight.targetWord, spotKey)}
                     style={[
                       coachingStyles.hearWordButton,
@@ -239,7 +240,11 @@ export function PracticeCoachingCard({
                       },
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel={`Hear ${spotlight.targetWord}`}>
+                    accessibilityLabel={
+                      isSpeaking
+                        ? ui.common.stop
+                        : fmt(ui.echo.hearWord, { word: spotlight.targetWord })
+                    }>
                     <Ionicons
                       name={isSpeaking ? 'stop' : 'volume-high-outline'}
                       size={14}
@@ -251,9 +256,11 @@ export function PracticeCoachingCard({
                         { color: isSpeaking ? onAccentText : accent },
                       ]}
                       numberOfLines={1}>
-                      {isSpeaking ? 'Stop' : `Hear ${spotlight.targetWord}`}
+                      {isSpeaking
+                        ? ui.common.stop
+                        : fmt(ui.echo.hearWord, { word: spotlight.targetWord })}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
 
                 <Text style={[coachingStyles.whatWasHeardText, { color: colors.textSecondary }]}>
@@ -266,7 +273,7 @@ export function PracticeCoachingCard({
                     { backgroundColor: colors.backgroundPaper },
                   ]}>
                   <Text style={[coachingStyles.mouthCueLabel, { color: accent }]}>
-                    Feel it
+                    {ui.echo.feelIt}
                   </Text>
                   <Text style={[coachingStyles.mouthCueText, { color: colors.text }]}>
                     {spotlight.mouthFeelCue}
@@ -292,33 +299,41 @@ export function PracticeCoachingCard({
             <View style={coachingStyles.recastLabelRow}>
               <Ionicons name="sparkles-outline" size={14} color={colors.sage} />
               <Text style={[coachingStyles.recastLabel, { color: colors.sage }]}>
-                Naturally
+                {ui.turnCard.naturally}
               </Text>
             </View>
             <View style={coachingStyles.recastActions}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={handleHearRecast}
                 style={coachingStyles.iconActionBtn}
-                accessibilityLabel="Hear natural phrasing">
+                accessibilityRole="button"
+                accessibilityLabel={
+                  speakingRecast
+                    ? ui.common.stop
+                    : `${ui.common.hear} · ${ui.turnCard.naturally}`
+                }>
                 <Ionicons
                   name={speakingRecast ? 'stop' : 'volume-high-outline'}
                   size={16}
                   color={colors.sage}
                 />
-              </Pressable>
+              </TactilePressable>
               {onSaveNaturalVariant ? (
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.94}
                   onPress={onSaveNaturalVariant}
                   style={coachingStyles.iconActionBtn}
+                  accessibilityRole="button"
                   accessibilityLabel={
-                    isNaturalVariantSaved ? 'Remove saved phrase' : 'Save natural phrase'
+                    isNaturalVariantSaved ? ui.common.saved : ui.takeaways.savePhrase
                   }>
                   <Ionicons
                     name={isNaturalVariantSaved ? 'bookmark' : 'bookmark-outline'}
                     size={16}
                     color={colors.sage}
                   />
-                </Pressable>
+                </TactilePressable>
               ) : null}
             </View>
           </View>
@@ -348,7 +363,7 @@ export function PracticeCoachingCard({
       {onRetry || onNext ? (
         <View style={[coachingStyles.actionFooter, { borderTopColor: colors.border }]}>
           {onRetry ? (
-            <Pressable
+            <TactilePressable
               onPress={() => {
                 void stopAllAudioPlayback();
                 onRetry();
@@ -361,28 +376,28 @@ export function PracticeCoachingCard({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Try saying it again">
+              accessibilityLabel={ui.common.retry}>
               <Ionicons name="refresh-outline" size={14} color={colors.text} />
               <Text style={[coachingStyles.retryBtnText, { color: colors.text }]}>
-                Try again
+                {ui.common.retry}
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
 
           {onNext ? (
-            <Pressable
+            <TactilePressable
               onPress={() => {
                 void stopAllAudioPlayback();
                 onNext();
               }}
               style={[coachingStyles.nextBtn, { backgroundColor: accent }]}
               accessibilityRole="button"
-              accessibilityLabel={nextLabel}>
+              accessibilityLabel={resolvedNextLabel}>
               <Text style={[coachingStyles.nextBtnText, { color: onAccentText }]}>
-                {nextLabel}
+                {resolvedNextLabel}
               </Text>
               <Ionicons name="arrow-forward" size={14} color={onAccentText} />
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
       ) : null}
@@ -398,12 +413,6 @@ interface EchoStudioProps {
   adaptiveKey?: string;
 }
 
-const FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] = [
-  { value: 'new', label: 'New' },
-  { value: 'warming_up', label: 'Warming up' },
-  { value: 'natural', label: 'Feels natural' },
-];
-
 export function EchoStudio({
   initialPhraseId,
   onConsumedInitialPhrase,
@@ -413,7 +422,7 @@ export function EchoStudio({
 }: EchoStudioProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -685,9 +694,7 @@ export function EchoStudio({
 
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        setErrorBanner(
-          'Microphone access is needed to record your echo. Enable microphone permission in your device or browser settings.',
-        );
+        setErrorBanner(ui.echo.micPermissionError);
         return;
       }
 
@@ -711,7 +718,7 @@ export function EchoStudio({
           playsInSilentMode: true,
         }).catch(() => {});
       }
-      const msg = err instanceof Error ? err.message : 'Could not start microphone recording.';
+      const msg = err instanceof Error ? err.message : ui.dock.startRecordingError;
       setErrorBanner(msg);
     }
   };
@@ -743,12 +750,12 @@ export function EchoStudio({
 
       const uri = recorder.uri;
       if (!uri) {
-        setErrorBanner('Recording finished without an audio clip. Give it another relaxed try.');
+        setErrorBanner(ui.echo.emptyRecordingError);
         return;
       }
 
       if (measuredDuration < 350) {
-        setErrorBanner('That recording was very brief — tap the mic and speak the phrase aloud.');
+        setErrorBanner(ui.echo.shortRecordingError);
         return;
       }
 
@@ -784,7 +791,7 @@ export function EchoStudio({
       } catch (err) {
         if (!isMountedRef.current || requestSeqRef.current !== seq) return;
         const msg =
-          err instanceof Error ? err.message : 'Could not get voice feedback from Gemini.';
+          err instanceof Error ? err.message : ui.echo.geminiFeedbackError;
         setErrorBanner(msg);
       } finally {
         if (isMountedRef.current && requestSeqRef.current === seq) {
@@ -798,7 +805,7 @@ export function EchoStudio({
           playsInSilentMode: true,
         }).catch(() => {});
       }
-      const msg = err instanceof Error ? err.message : 'Could not finish audio recording.';
+      const msg = err instanceof Error ? err.message : ui.dock.finishRecordingError;
       setErrorBanner(msg);
     }
   };
@@ -865,12 +872,14 @@ export function EchoStudio({
                 color: currentItem.source === 'phrasebook' ? accent : colors.textSecondary,
               },
             ]}>
-            {currentItem.source === 'phrasebook' ? 'From your phrasebook' : 'Everyday expression'}
+            {currentItem.source === 'phrasebook'
+              ? ui.echo.fromPhrasebook
+              : ui.echo.everydayExpression}
           </Text>
         </View>
 
         <Text style={[styles.counterText, { color: colors.textMuted }]}>
-          {safeIndex + 1} of {deck.length}
+          {fmt(ui.practice.counterOf, { current: safeIndex + 1, total: deck.length })}
         </Text>
       </View>
 
@@ -888,11 +897,11 @@ export function EchoStudio({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
             <PenpalAvatar language={activeLanguage} size={30} expression={echoExpression} />
             <Text style={[styles.cardEyebrow, { color: colors.textMuted, flexShrink: 1 }]}>
-              LISTEN & SPEAK ALONG · TAP ANY WORD
+              {ui.echo.cardEyebrow}
             </Text>
           </View>
           {!matchedSavedPhrase ? (
-            <Pressable
+            <TactilePressable
               onPress={() =>
                 toggleSavedPhrase({
                   language: activeLanguage,
@@ -907,12 +916,13 @@ export function EchoStudio({
                 styles.savePill,
                 { backgroundColor: colors.backgroundElement },
               ]}
-              accessibilityLabel="Save phrase to phrasebook">
+              accessibilityRole="button"
+              accessibilityLabel={ui.flashcards.saveToPhrasebook}>
               <Ionicons name="bookmark-outline" size={13} color={colors.textSecondary} />
               <Text style={[styles.savePillText, { color: colors.textSecondary }]}>
-                Save phrase
+                {ui.takeaways.savePhrase}
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
 
@@ -932,8 +942,9 @@ export function EchoStudio({
 
         {/* Collapsible Peek Meaning */}
         <View style={styles.meaningSection}>
-          <Pressable
+          <TactilePressable
             onPress={() => setMeaningVisible((v) => !v)}
+            accessibilityRole="button"
             style={styles.meaningToggle}
             hitSlop={6}>
             <Ionicons
@@ -942,9 +953,9 @@ export function EchoStudio({
               color={colors.textMuted}
             />
             <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
-              {meaningVisible ? 'Hide meaning' : 'Peek meaning'}
+              {meaningVisible ? ui.turnCard.hideMeaning : ui.turnCard.peekMeaning}
             </Text>
-          </Pressable>
+          </TactilePressable>
           {meaningVisible ? (
             <Text style={[styles.meaningText, { color: colors.text }]}>
               {currentItem.meaning}
@@ -954,8 +965,9 @@ export function EchoStudio({
 
         {/* Listen Controls */}
         <View style={styles.listenControlsRow}>
-          <Pressable
+          <TactilePressable
             onPress={() => void handlePlayPenpal(false)}
+            accessibilityRole="button"
             style={[
               styles.listenPrimaryBtn,
               {
@@ -977,12 +989,13 @@ export function EchoStudio({
                 styles.listenPrimaryText,
                 { color: playingMode === 'penpal' ? onAccentText : accent },
               ]}>
-              {playingMode === 'penpal' ? 'Stop' : '1.0× Listen'}
+              {playingMode === 'penpal' ? ui.common.stop : ui.practice.listen1x}
             </Text>
-          </Pressable>
+          </TactilePressable>
 
-          <Pressable
+          <TactilePressable
             onPress={() => void handlePlayPenpal(true)}
+            accessibilityRole="button"
             style={[
               styles.listenSecondaryBtn,
               {
@@ -1000,9 +1013,9 @@ export function EchoStudio({
                 styles.listenSecondaryText,
                 { color: playingMode === 'slow' ? onAccentText : colors.textSecondary },
               ]}>
-              {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
+              {playingMode === 'slow' ? ui.common.stop : ui.practice.listenSlow075}
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       </View>
 
@@ -1018,9 +1031,14 @@ export function EchoStudio({
           ]}>
           <Ionicons name="alert-circle-outline" size={17} color={colors.danger} />
           <Text style={[styles.errorBannerText, { color: colors.danger }]}>{errorBanner}</Text>
-          <Pressable onPress={() => setErrorBanner(null)} hitSlop={8}>
+          <TactilePressable
+            pressedScale={0.94}
+            onPress={() => setErrorBanner(null)}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.close}
+            hitSlop={8}>
             <Ionicons name="close" size={17} color={colors.danger} />
-          </Pressable>
+          </TactilePressable>
         </View>
       ) : null}
 
@@ -1036,12 +1054,14 @@ export function EchoStudio({
         <View style={styles.recorderRow}>
           <View style={styles.recorderSideSlot}>
             {isRecording ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => void stopRecording(true)}
                 style={[styles.cancelBtn, { backgroundColor: colors.dangerSoft }]}
-                accessibilityLabel="Cancel echo recording">
+                accessibilityRole="button"
+                accessibilityLabel={ui.dock.a11yCancelRecording}>
                 <Ionicons name="close" size={20} color={colors.danger} />
-              </Pressable>
+              </TactilePressable>
             ) : null}
           </View>
 
@@ -1058,12 +1078,17 @@ export function EchoStudio({
                   ]}
                 />
               ) : null}
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={handleToggleMic}
                 disabled={isEvaluating}
                 accessibilityRole="button"
-                accessibilityLabel={isRecording ? 'Stop echo recording' : 'Record your echo'}
-                style={({ pressed }) => [
+                accessibilityLabel={
+                  isRecording
+                    ? ui.common.stop
+                    : fmt(ui.echo.tapToEchoBeside, { name: penpal.name })
+                }
+                style={[
                   styles.micButton,
                   {
                     backgroundColor: isRecording
@@ -1071,7 +1096,6 @@ export function EchoStudio({
                       : isEvaluating
                         ? colors.backgroundSelected
                         : accent,
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
                   },
                 ]}>
                 {isEvaluating ? (
@@ -1083,7 +1107,7 @@ export function EchoStudio({
                     color={isRecording ? '#FFFFFF' : onAccentText}
                   />
                 )}
-              </Pressable>
+              </TactilePressable>
             </View>
 
             <Text
@@ -1092,12 +1116,12 @@ export function EchoStudio({
                 { color: isRecording ? colors.danger : colors.textSecondary },
               ]}>
               {isRecording
-                ? `Listening · ${formatTimer(elapsedMs)} · Tap to finish`
+                ? fmt(ui.echo.listeningTimer, { time: formatTimer(elapsedMs) })
                 : isEvaluating
-                  ? `${penpal.name} is listening to your echo...`
+                  ? fmt(ui.talk.echoListeningStatus, { name: penpal.name })
                   : userRecordingUri
-                    ? 'Tap to try another echo'
-                    : `Tap to echo aloud & hear yourself beside ${penpal.name}`}
+                    ? ui.echo.tapAnotherEcho
+                    : fmt(ui.echo.tapToEchoBeside, { name: penpal.name })}
             </Text>
           </View>
 
@@ -1108,11 +1132,12 @@ export function EchoStudio({
         {userRecordingUri ? (
           <View style={[styles.compareBox, { borderTopColor: colors.border }]}>
             <Text style={[styles.compareLabel, { color: colors.textMuted }]}>
-              COMPARE SIDE BY SIDE
+              {ui.echo.compareSideBySide}
             </Text>
             <View style={styles.compareRow}>
-              <Pressable
+              <TactilePressable
                 onPress={() => void handlePlayUserRecording()}
+                accessibilityRole="button"
                 style={[
                   styles.compareBtn,
                   {
@@ -1134,13 +1159,16 @@ export function EchoStudio({
                   ]}
                   numberOfLines={1}>
                   {playingMode === 'user'
-                    ? 'Stop yours'
-                    : `Replay yours${userDurationMs ? ` (${formatTimer(userDurationMs)})` : ''}`}
+                    ? ui.echo.stopYours
+                    : userDurationMs
+                      ? fmt(ui.echo.replayYoursTimed, { time: formatTimer(userDurationMs) })
+                      : ui.echo.replayYours}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
                 onPress={() => void handlePlayPenpal(false)}
+                accessibilityRole="button"
                 style={[
                   styles.compareBtn,
                   {
@@ -1164,9 +1192,11 @@ export function EchoStudio({
                     { color: playingMode === 'penpal' ? onAccentText : accent },
                   ]}
                   numberOfLines={1}>
-                  {playingMode === 'penpal' ? 'Stop' : `${penpal.name}’s voice`}
+                  {playingMode === 'penpal'
+                    ? ui.common.stop
+                    : fmt(ui.echo.penpalsVoice, { name: penpal.name })}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           </View>
         ) : null}
@@ -1175,12 +1205,12 @@ export function EchoStudio({
         {!hasApiKey ? (
           <View style={[styles.offlineBox, { borderTopColor: colors.border }]}>
             <Text style={[styles.offlineCopy, { color: colors.textSecondary }]}>
-              No Gemini key connected yet — you can still record & replay your voice above, or
-              preview physical mouth-feel coaching below.
+              {ui.echo.offlineHint}
             </Text>
             <View style={styles.offlineActions}>
-              <Pressable
+              <TactilePressable
                 onPress={handlePreviewOfflineCoach}
+                accessibilityRole="button"
                 style={[
                   styles.previewCoachBtn,
                   {
@@ -1190,19 +1220,20 @@ export function EchoStudio({
                 ]}>
                 <Ionicons name="sparkles-outline" size={15} color={accent} />
                 <Text style={[styles.previewCoachBtnText, { color: accent }]}>
-                  Preview mouth-feel coaching
+                  {ui.echo.previewCoaching}
                 </Text>
-              </Pressable>
-              <Pressable
+              </TactilePressable>
+              <TactilePressable
                 onPress={() => router.push('/settings')}
+                accessibilityRole="button"
                 style={[
                   styles.settingsMiniBtn,
                   { backgroundColor: colors.backgroundElement },
                 ]}>
                 <Text style={[styles.settingsMiniBtnText, { color: colors.textSecondary }]}>
-                  Settings
+                  {ui.tabs.settings}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           </View>
         ) : null}
@@ -1251,10 +1282,16 @@ export function EchoStudio({
             },
           ]}>
           <Text style={[styles.familiarityLabel, { color: colors.textSecondary }]}>
-            How does this phrase feel in your mouth?
+            {ui.echo.howDoesPhraseFeel}
           </Text>
           <View style={styles.familiarityRow}>
-            {FAMILIARITY_OPTIONS.map((opt) => {
+            {(
+              [
+                { value: 'new', label: ui.journal.familiarityNew },
+                { value: 'warming_up', label: ui.journal.familiarityWarming },
+                { value: 'natural', label: ui.journal.feelsNatural },
+              ] as const
+            ).map((opt) => {
               const selected = currentFamiliarity === opt.value;
               const activeBg =
                 opt.value === 'natural'
@@ -1272,9 +1309,11 @@ export function EchoStudio({
                     : accent;
 
               return (
-                <Pressable
+                <TactilePressable
                   key={opt.value}
                   onPress={() => updatePhraseFamiliarity(matchedSavedPhrase.id, opt.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
                   style={[
                     styles.familiarityPill,
                     {
@@ -1290,7 +1329,7 @@ export function EchoStudio({
                     numberOfLines={1}>
                     {opt.label}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               );
             })}
           </View>
@@ -1299,8 +1338,9 @@ export function EchoStudio({
 
       {/* Phrase Stepper */}
       <View style={styles.stepperRow}>
-        <Pressable
+        <TactilePressable
           onPress={() => void handleStep(-1)}
+          accessibilityRole="button"
           style={[
             styles.stepperBtn,
             {
@@ -1312,14 +1352,15 @@ export function EchoStudio({
           <Text style={[styles.stepperBtnText, { color: colors.text }]}>
             {ui.common.previous}
           </Text>
-        </Pressable>
+        </TactilePressable>
 
         <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
           {safeIndex + 1} / {deck.length}
         </Text>
 
-        <Pressable
+        <TactilePressable
           onPress={() => void handleStep(1)}
+          accessibilityRole="button"
           style={[
             styles.stepperBtn,
             {
@@ -1331,7 +1372,7 @@ export function EchoStudio({
             {ui.common.next}
           </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
-        </Pressable>
+        </TactilePressable>
       </View>
     </View>
   );

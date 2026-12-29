@@ -7,8 +7,10 @@ import {
   View,
 } from 'react-native';
 
+import { AnimatedPopover, TactilePressable } from '@/components/Motion';
 import { getPenpalAccent } from '@/constants/penpals';
 import { Radius } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import type {
   CameraDetectedBlock,
@@ -82,6 +84,7 @@ export function CameraWordOverlay({
   onPressLiveBlock,
 }: CameraWordOverlayProps) {
   const { isDark } = useTheme();
+  const { ui } = useI18n();
   const accent = getPenpalAccent(language, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
 
@@ -139,18 +142,22 @@ export function CameraWordOverlay({
                   },
                 ]}
               />
-              <Pressable
+              <TactilePressable
+                pressedScale={0.96}
                 onPress={() => onPressLiveBlock?.(block)}
                 accessibilityRole="button"
-                accessibilityLabel={`Inspect ${block.originalText}: ${block.translation}`}
-                style={({ pressed }) => [
+                accessibilityLabel={
+                  block.translation
+                    ? `${block.originalText}: ${block.translation}`
+                    : block.originalText
+                }
+                style={[
                   styles.livePill,
                   {
                     left: clampedLeft,
                     top: clampedTop,
                     maxWidth: maxPillWidth,
                     borderColor: `${accent}BB`,
-                    opacity: pressed ? 0.88 : 1,
                   },
                 ]}>
                 <View style={styles.livePillTopRow}>
@@ -164,7 +171,7 @@ export function CameraWordOverlay({
                     {block.translation}
                   </Text>
                 ) : null}
-              </Pressable>
+              </TactilePressable>
             </React.Fragment>
           );
         })}
@@ -260,7 +267,7 @@ export function CameraWordOverlay({
         style={StyleSheet.absoluteFill}
         onPress={handleFramePress}
         accessibilityRole="button"
-        accessibilityLabel="Tap any detected word on the image"
+        accessibilityLabel={ui.camera.tapWordOnImage}
       />
 
       {/* Subtle block frames when a block has no individual word boxes */}
@@ -297,8 +304,9 @@ export function CameraWordOverlay({
         const firstWord = block.words[0];
         const isSelected = Boolean(firstWord && firstWord.id === selectedWordId);
         return (
-          <Pressable
+          <TactilePressable
             key={`block-target-${block.id}`}
+            pressedScale={0.96}
             onPress={() => {
               if (firstWord && onSelectWord) {
                 onSelectWord(firstWord);
@@ -339,12 +347,15 @@ export function CameraWordOverlay({
         const isSelected = word.id === selectedWordId;
 
         return (
-          <Pressable
+          <TactilePressable
             key={word.id}
+            pressedScale={0.96}
             onPress={() => onSelectWord?.(word)}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel={`Inspect ${word.text}: ${word.meaning}`}
+            accessibilityLabel={
+              word.meaning ? `${word.text}: ${word.meaning}` : word.text
+            }
             style={({ pressed }) => [
               styles.wordBox,
               {
@@ -368,7 +379,8 @@ export function CameraWordOverlay({
 
       {/* Floating meaning pill anchored to the selected word */}
       {selectedWordObj && selectedRect && selectedWordObj.meaning ? (
-        <View
+        <AnimatedPopover
+          key={selectedWordObj.id}
           pointerEvents="none"
           style={[
             styles.selectedTooltip,
@@ -384,7 +396,7 @@ export function CameraWordOverlay({
             numberOfLines={1}>
             {selectedWordObj.meaning}
           </Text>
-        </View>
+        </AnimatedPopover>
       ) : null}
     </View>
   );

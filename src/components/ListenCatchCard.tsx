@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck } from '@/constants/practiceData';
@@ -27,7 +28,7 @@ export function ListenCatchCard({
   adaptiveKey,
 }: ListenCatchCardProps = {}) {
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -174,11 +175,11 @@ export function ListenCatchCard({
           ]}>
           <Ionicons name="ear-outline" size={12} color={accent} />
           <Text style={[styles.eyebrowPillText, { color: accent }]}>
-            Ear first · listen before reading
+            {ui.listen.badge}
           </Text>
         </View>
         <Text style={[styles.counterText, { color: colors.textMuted }]}>
-          {safeIndex + 1} of {deck.length}
+          {fmt(ui.practice.counterOf, { current: safeIndex + 1, total: deck.length })}
         </Text>
       </View>
 
@@ -195,24 +196,27 @@ export function ListenCatchCard({
           <PenpalAvatar language={activeLanguage} size={42} expression={listenExpression} />
           <View style={styles.penpalCopy}>
             <Text style={[styles.audioTitle, { color: colors.text }]}>
-              Catch what {penpal.name} is saying
+              {fmt(ui.listen.title, { name: penpal.name })}
             </Text>
             <Text style={[styles.audioSubtitle, { color: colors.textSecondary }]}>
-              Let the rhythm land first — try slow speed anytime.
+              {ui.listen.subtitle}
             </Text>
           </View>
         </View>
 
         <View style={styles.bigControlsRow}>
-          <Pressable
+          <TactilePressable
             onPress={() => void handlePlay(false)}
             accessibilityRole="button"
-            accessibilityLabel={playingMode === 'normal' ? 'Stop audio' : 'Listen at normal speed'}
-            style={({ pressed }) => [
+            accessibilityLabel={
+              playingMode === 'normal'
+                ? ui.common.stop
+                : `${ui.common.listen} · ${ui.listen.naturalSpeed}`
+            }
+            style={[
               styles.bigListenBtn,
               {
                 backgroundColor: accent,
-                opacity: pressed ? 0.9 : 1,
               },
             ]}>
             <Ionicons
@@ -222,19 +226,23 @@ export function ListenCatchCard({
             />
             <View>
               <Text style={[styles.bigListenTitle, { color: onAccentText }]}>
-                {playingMode === 'normal' ? 'Stop' : 'Listen'}
+                {playingMode === 'normal' ? ui.common.stop : ui.common.listen}
               </Text>
               <Text style={[styles.bigListenSub, { color: onAccentSubText }]}>
-                1.0× natural
+                {ui.listen.naturalSpeed}
               </Text>
             </View>
-          </Pressable>
+          </TactilePressable>
 
-          <Pressable
+          <TactilePressable
             onPress={() => void handlePlay(true)}
             accessibilityRole="button"
-            accessibilityLabel={playingMode === 'slow' ? 'Stop slow audio' : 'Listen slowly'}
-            style={({ pressed }) => [
+            accessibilityLabel={
+              playingMode === 'slow'
+                ? ui.common.stop
+                : `${ui.practice.listenSlow075} · ${ui.listen.gentlePace}`
+            }
+            style={[
               styles.bigSlowBtn,
               {
                 backgroundColor:
@@ -244,7 +252,6 @@ export function ListenCatchCard({
                       ? penpal.accentSoftDark
                       : penpal.accentSoft,
                 borderColor: `${accent}40`,
-                opacity: pressed ? 0.9 : 1,
               },
             ]}>
             <Ionicons
@@ -258,7 +265,7 @@ export function ListenCatchCard({
                   styles.bigSlowTitle,
                   { color: playingMode === 'slow' ? onAccentText : accent },
                 ]}>
-                {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
+                {playingMode === 'slow' ? ui.common.stop : ui.practice.listenSlow075}
               </Text>
               <Text
                 style={[
@@ -268,10 +275,10 @@ export function ListenCatchCard({
                       playingMode === 'slow' ? onAccentSubText : colors.textSecondary,
                   },
                 ]}>
-                Gentle pace
+                {ui.listen.gentlePace}
               </Text>
             </View>
-          </Pressable>
+          </TactilePressable>
         </View>
       </View>
 
@@ -295,42 +302,43 @@ export function ListenCatchCard({
               <Ionicons name="ear-outline" size={24} color={accent} />
             </View>
             <Text style={[styles.veiledTitle, { color: colors.text }]}>
-              Words gently hidden
+              {ui.listen.veiledTitle}
             </Text>
             <Text style={[styles.veiledCopy, { color: colors.textSecondary }]}>
-              Listen once or twice — reveal the words when you’re ready
+              {ui.listen.veiledCopy}
             </Text>
-            <Pressable
+            <TactilePressable
               onPress={() => setRevealed(true)}
-              style={({ pressed }) => [
+              accessibilityRole="button"
+              style={[
                 styles.revealBtn,
                 {
                   backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
                   borderColor: `${accent}45`,
-                  opacity: pressed ? 0.88 : 1,
                 },
               ]}>
               <Ionicons name="eye-outline" size={16} color={accent} />
               <Text style={[styles.revealBtnText, { color: accent }]}>
-                Reveal words
+                {ui.listen.revealWords}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         ) : (
           <View style={styles.revealedState}>
             <View style={styles.revealedHeader}>
               <Text style={[styles.revealedEyebrow, { color: colors.textMuted }]}>
-                TAP ANY WORD TO HEAR IT
+                {ui.flashcards.eyebrowTapWord}
               </Text>
-              <Pressable
+              <TactilePressable
                 onPress={() => setRevealed(false)}
+                accessibilityRole="button"
                 hitSlop={6}
                 style={styles.hideLink}>
                 <Ionicons name="eye-off-outline" size={14} color={colors.textMuted} />
                 <Text style={[styles.hideLinkText, { color: colors.textMuted }]}>
                   {ui.practice.veil}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
 
             <FuriganaText
@@ -347,8 +355,9 @@ export function ListenCatchCard({
 
             {/* Collapsible Peek Meaning */}
             <View style={styles.meaningSection}>
-              <Pressable
+              <TactilePressable
                 onPress={() => setMeaningVisible((v) => !v)}
+                accessibilityRole="button"
                 style={styles.meaningToggle}
                 hitSlop={6}>
                 <Ionicons
@@ -357,9 +366,9 @@ export function ListenCatchCard({
                   color={colors.textMuted}
                 />
                 <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
-                  {meaningVisible ? 'Hide meaning' : 'Peek meaning'}
+                  {meaningVisible ? ui.turnCard.hideMeaning : ui.turnCard.peekMeaning}
                 </Text>
-              </Pressable>
+              </TactilePressable>
               {meaningVisible ? (
                 <Text style={[styles.meaningText, { color: colors.text }]}>
                   {currentItem.meaning}
@@ -369,7 +378,7 @@ export function ListenCatchCard({
 
             {/* Save to Phrasebook Button */}
             <View style={[styles.saveFooter, { borderTopColor: colors.border }]}>
-              <Pressable
+              <TactilePressable
                 onPress={() =>
                   toggleSavedPhrase({
                     language: activeLanguage,
@@ -380,6 +389,7 @@ export function ListenCatchCard({
                     source: 'practice',
                   })
                 }
+                accessibilityRole="button"
                 style={[
                   styles.bookmarkBtn,
                   {
@@ -401,9 +411,9 @@ export function ListenCatchCard({
                     styles.bookmarkBtnText,
                     { color: saved ? accent : colors.textSecondary },
                   ]}>
-                  {saved ? 'Saved in phrasebook' : 'Save phrase to phrasebook'}
+                  {saved ? ui.flashcards.savedInPhrasebook : ui.flashcards.saveToPhrasebook}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           </View>
         )}
@@ -411,8 +421,9 @@ export function ListenCatchCard({
 
       {/* Prev / Next Navigation */}
       <View style={styles.stepperRow}>
-        <Pressable
+        <TactilePressable
           onPress={() => void handleStep(-1)}
+          accessibilityRole="button"
           style={[
             styles.stepperBtn,
             {
@@ -424,14 +435,15 @@ export function ListenCatchCard({
           <Text style={[styles.stepperBtnText, { color: colors.text }]}>
             {ui.common.previous}
           </Text>
-        </Pressable>
+        </TactilePressable>
 
         <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
           {safeIndex + 1} / {deck.length}
         </Text>
 
-        <Pressable
+        <TactilePressable
           onPress={() => void handleStep(1)}
+          accessibilityRole="button"
           style={[
             styles.stepperBtn,
             {
@@ -443,7 +455,7 @@ export function ListenCatchCard({
             {ui.common.next}
           </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
-        </Pressable>
+        </TactilePressable>
       </View>
     </View>
   );

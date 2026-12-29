@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EchoStudio } from '@/components/EchoStudio';
@@ -9,7 +9,7 @@ import { FlashcardsStudio } from '@/components/FlashcardsStudio';
 import { LevelCheckModal } from '@/components/LevelCheckModal';
 import { ListenCatchCard } from '@/components/ListenCatchCard';
 import { MomentsGrid } from '@/components/MomentsGrid';
-import { AnimatedSection } from '@/components/Motion';
+import { AnimatedSection, TactilePressable } from '@/components/Motion';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { RecallDeck } from '@/components/RecallDeck';
 import {
@@ -28,21 +28,20 @@ import type { LanguageCode, PracticeMode } from '@/types/penpal';
 
 const PRACTICE_MODES: {
   key: PracticeMode;
-  label: string;
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: 'echo', label: 'Echo', icon: 'mic-outline', activeIcon: 'mic' },
-  { key: 'cards', label: 'Cards', icon: 'layers-outline', activeIcon: 'layers' },
-  { key: 'moments', label: 'Moments', icon: 'compass-outline', activeIcon: 'compass' },
-  { key: 'recall', label: 'Recall', icon: 'bulb-outline', activeIcon: 'bulb' },
-  { key: 'listen', label: 'Listen', icon: 'ear-outline', activeIcon: 'ear' },
+  { key: 'echo', icon: 'mic-outline', activeIcon: 'mic' },
+  { key: 'cards', icon: 'layers-outline', activeIcon: 'layers' },
+  { key: 'moments', icon: 'compass-outline', activeIcon: 'compass' },
+  { key: 'recall', icon: 'bulb-outline', activeIcon: 'bulb' },
+  { key: 'listen', icon: 'ear-outline', activeIcon: 'ear' },
 ];
 
 export default function PracticeScreen() {
   const isFocused = useIsFocused();
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -155,7 +154,7 @@ export default function PracticeScreen() {
           </View>
 
           {supportsRuby && rubyLabel ? (
-            <Pressable
+            <TactilePressable
               onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
               style={[
                 styles.rubyPill,
@@ -169,7 +168,7 @@ export default function PracticeScreen() {
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Toggle ${rubyLabel}`}>
+              accessibilityLabel={fmt(ui.common.a11yToggleRuby, { label: rubyLabel })}>
               <Text
                 style={[
                   styles.rubyPillText,
@@ -180,7 +179,7 @@ export default function PracticeScreen() {
                 numberOfLines={1}>
                 {rubyLabel}
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
 
@@ -189,26 +188,25 @@ export default function PracticeScreen() {
           <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
             {ui.tabs.practice} · {penpal.name}
           </Text>
-          <Pressable
+          <TactilePressable
             onPress={() => {
               void stopAllAudioPlayback();
               setLevelCheckOpen(true);
             }}
             accessibilityRole="button"
             accessibilityLabel={ui.dropdown.checkMyLevel}
-            style={({ pressed }) => [
+            style={[
               styles.levelChip,
               {
                 backgroundColor: colors.backgroundElement,
                 borderColor: colors.border,
-                opacity: pressed ? 0.8 : 1,
               },
             ]}>
             <Ionicons name="sparkles-outline" size={11} color={accent} />
             <Text style={[styles.levelChipText, { color: colors.textSecondary }]} numberOfLines={1}>
               {ui.levels[activeLevel]}
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
 
         {/* Subtle Focus Chip when recent Talk accent feedback is active */}
@@ -224,7 +222,7 @@ export default function PracticeScreen() {
               ]}>
               <Ionicons name="ear-outline" size={13} color={accent} />
               <Text style={[styles.focusChipLabel, { color: accent }]} numberOfLines={1}>
-                Focusing on:
+                {ui.practice.focusingOn}:
               </Text>
               <Text style={[styles.focusChipText, { color: colors.text }]} numberOfLines={1}>
                 {primaryFocusHint}
@@ -248,7 +246,7 @@ export default function PracticeScreen() {
             {PRACTICE_MODES.map((item) => {
               const selected = mode === item.key;
               return (
-                <Pressable
+                <TactilePressable
                   key={item.key}
                   onPress={() => handleSelectMode(item.key)}
                   accessibilityRole="tab"
@@ -277,7 +275,7 @@ export default function PracticeScreen() {
                     numberOfLines={1}>
                     {ui.practice[item.key]}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               );
             })}
           </View>

@@ -20,7 +20,12 @@ import {
 } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 
-import { EXPAND_ENTERING, RecordingWaveform, SMOOTH_EASING } from '@/components/Motion';
+import {
+  EXPAND_ENTERING,
+  RecordingWaveform,
+  SMOOTH_EASING,
+  TactilePressable,
+} from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
@@ -158,9 +163,7 @@ export function PushToTalkDock({
       await stopAllAudioPlayback();
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        onError(
-          'Microphone access is needed so your penpal can hear you. Enable microphone permission in your device or browser settings.',
-        );
+        onError(ui.dock.micPermissionError);
         return;
       }
 
@@ -184,7 +187,7 @@ export function PushToTalkDock({
           playsInSilentMode: true,
         }).catch(() => {});
       }
-      const msg = err instanceof Error ? err.message : 'Could not start microphone recording.';
+      const msg = err instanceof Error ? err.message : ui.dock.startRecordingError;
       onError(msg);
     }
   };
@@ -218,12 +221,12 @@ export function PushToTalkDock({
 
       const uri = recorder.uri;
       if (!uri) {
-        onError('Recording finished without an audio file. Please try speaking again.');
+        onError(ui.dock.emptyRecordingError);
         return;
       }
 
       if (measuredDuration < 350) {
-        onError('That recording was very short — try holding or tapping to speak a full phrase.');
+        onError(ui.dock.shortRecordingError);
         return;
       }
 
@@ -235,7 +238,7 @@ export function PushToTalkDock({
           playsInSilentMode: true,
         }).catch(() => {});
       }
-      const msg = err instanceof Error ? err.message : 'Could not finish audio recording.';
+      const msg = err instanceof Error ? err.message : ui.dock.finishRecordingError;
       onError(msg);
     }
   };
@@ -297,12 +300,14 @@ export function PushToTalkDock({
         <Reanimated.View
           entering={FadeIn.duration(180).easing(SMOOTH_EASING)}
           style={styles.textInputRow}>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.94}
             onPress={() => setShowKeyboard(false)}
             style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
-            accessibilityLabel="Switch back to microphone">
+            accessibilityRole="button"
+            accessibilityLabel={ui.dock.a11ySwitchToMic}>
             <Ionicons name="mic-outline" size={20} color={colors.text} />
-          </Pressable>
+          </TactilePressable>
           <TextInput
             value={draftText}
             onChangeText={setDraftText}
@@ -319,9 +324,12 @@ export function PushToTalkDock({
               },
             ]}
           />
-          <Pressable
+          <TactilePressable
+            pressedScale={0.94}
             onPress={handleSubmitText}
             disabled={!draftText.trim() || isProcessing || disabled}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.send}
             style={[
               styles.sendTextButton,
               {
@@ -336,7 +344,7 @@ export function PushToTalkDock({
               size={18}
               color={draftText.trim() && !isProcessing && !disabled ? onAccentText : '#FFFFFF'}
             />
-          </Pressable>
+          </TactilePressable>
         </Reanimated.View>
       ) : (
         <Reanimated.View
@@ -344,20 +352,24 @@ export function PushToTalkDock({
           style={styles.voiceDockContent}>
           <View style={styles.sideSlot}>
             {isRecording ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => stopRecording(true)}
                 style={[styles.sideButton, { backgroundColor: colors.dangerSoft }]}
-                accessibilityLabel="Cancel recording">
+                accessibilityRole="button"
+                accessibilityLabel={ui.dock.a11yCancelRecording}>
                 <Ionicons name="close" size={20} color={colors.danger} />
-              </Pressable>
+              </TactilePressable>
             ) : (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => setShowKeyboard(true)}
                 disabled={isProcessing}
                 style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
-                accessibilityLabel="Type instead of speaking">
+                accessibilityRole="button"
+                accessibilityLabel={ui.dock.a11yTypeInstead}>
                 <Ionicons name="keypad-outline" size={18} color={colors.textSecondary} />
-              </Pressable>
+              </TactilePressable>
             )}
           </View>
 
@@ -405,7 +417,9 @@ export function PushToTalkDock({
                 disabled={isProcessing || disabled}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  isRecording ? 'Stop recording and send' : `Talk to ${penpal.name}`
+                  isRecording
+                    ? ui.dock.a11yStopAndSend
+                    : fmt(ui.dock.a11yTalkTo, { name: penpal.name })
                 }
                 style={({ pressed }) => [
                   styles.micButton,
@@ -456,7 +470,8 @@ export function PushToTalkDock({
 
           <View style={styles.sideSlot}>
             {!isRecording && onToggleSparks ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={onToggleSparks}
                 disabled={isProcessing}
                 style={[
@@ -474,14 +489,14 @@ export function PushToTalkDock({
                 accessibilityRole="button"
                 accessibilityState={{ expanded: Boolean(sparksOpen) }}
                 accessibilityLabel={
-                  sparksOpen ? 'Hide hint responses' : 'Show hint responses if stuck'
+                  sparksOpen ? ui.dock.a11yHideHints : ui.dock.a11yShowHints
                 }>
                 <Ionicons
                   name={sparksOpen ? 'bulb' : 'bulb-outline'}
                   size={19}
                   color={sparksOpen ? accent : colors.textSecondary}
                 />
-              </Pressable>
+              </TactilePressable>
             ) : null}
           </View>
         </Reanimated.View>

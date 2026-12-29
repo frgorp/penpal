@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { AnimatedExpand, TactilePressable } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
@@ -26,7 +27,7 @@ export function MomentBanner({
   onStartFreeChat,
 }: MomentBannerProps) {
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
@@ -72,27 +73,30 @@ export function MomentBanner({
         },
       ]}>
       <View style={styles.topRow}>
-        <Pressable
+        <TactilePressable
+          pressedScale={0.98}
+          disabled={!hasPocketPhrases}
           onPress={hasPocketPhrases ? () => setExpanded((prev) => !prev) : undefined}
           style={styles.titleBlock}
           accessibilityRole={hasPocketPhrases ? 'button' : undefined}
           accessibilityLabel={
             hasPocketPhrases
-              ? `${scenarioTitle}. Tap to ${expanded ? 'hide' : 'show'} pocket phrases.`
+              ? `${scenarioTitle} · ${fmt(ui.moments.pocketPhrasesCount, { count: phrases.length })}`
               : scenarioTitle
           }>
           <View style={[styles.sceneBadge, { backgroundColor: softAccentBg }]}>
             <Ionicons name="compass-outline" size={11} color={accent} />
             <Text style={[styles.sceneBadgeText, { color: accent }]}>
-              Everyday Moment
+              {ui.moments.everydayMomentBadge}
             </Text>
           </View>
           <Text style={[styles.scenarioTitle, { color: colors.text }]} numberOfLines={1}>
             {scenarioTitle}
           </Text>
-        </Pressable>
+        </TactilePressable>
 
-        <Pressable
+        <TactilePressable
+          pressedScale={0.95}
           onPress={() => {
             void stopAllAudioPlayback();
             onStartFreeChat();
@@ -105,17 +109,18 @@ export function MomentBanner({
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Start a free chat letter">
+          accessibilityLabel={ui.practice.freeChat}>
           <Ionicons name="leaf-outline" size={13} color={colors.textSecondary} />
           <Text style={[styles.freeChatText, { color: colors.textSecondary }]}>
             {ui.practice.freeChat}
           </Text>
-        </Pressable>
+        </TactilePressable>
       </View>
 
       {hasPocketPhrases ? (
         <>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.98}
             onPress={() => setExpanded((prev) => !prev)}
             style={[
               styles.pocketToggleRow,
@@ -128,11 +133,11 @@ export function MomentBanner({
             <View style={styles.pocketToggleLeft}>
               <Ionicons name="sparkles-outline" size={13} color={accent} />
               <Text style={[styles.pocketToggleLabel, { color: colors.textSecondary }]}>
-                Pocket phrases ({phrases.length})
+                {fmt(ui.moments.pocketPhrasesCount, { count: phrases.length })}
               </Text>
               {expanded ? (
                 <Text style={[styles.pocketHint, { color: colors.textMuted }]}>
-                  · tap to hear
+                  {ui.moments.tapToHear}
                 </Text>
               ) : null}
             </View>
@@ -141,10 +146,10 @@ export function MomentBanner({
               size={15}
               color={colors.textMuted}
             />
-          </Pressable>
+          </TactilePressable>
 
           {expanded ? (
-            <View style={styles.phrasesList}>
+            <AnimatedExpand style={styles.phrasesList}>
               {phrases.map((phrase, index) => {
                 const isPlaying = playingIndex === index;
                 return (
@@ -169,7 +174,8 @@ export function MomentBanner({
                       </Text>
                     </View>
 
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.94}
                       onPress={() => void handleSpeakPhrase(phrase, index)}
                       style={[
                         styles.hearBtn,
@@ -178,17 +184,17 @@ export function MomentBanner({
                         },
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel={`Hear ${phrase.text}`}>
+                      accessibilityLabel={`${ui.common.hear} ${phrase.text}`}>
                       <Ionicons
                         name={isPlaying ? 'stop' : 'volume-high-outline'}
                         size={15}
                         color={isPlaying ? onAccentText : accent}
                       />
-                    </Pressable>
+                    </TactilePressable>
                   </View>
                 );
               })}
-            </View>
+            </AnimatedExpand>
           ) : null}
         </>
       ) : null}

@@ -1,9 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -11,9 +9,9 @@ import {
   View,
 } from 'react-native';
 
-import { AnimatedSheet } from '@/components/Motion';
+import { AnimatedModal, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
-import { LEVEL_DESCRIPTIONS, PENPALS } from '@/constants/penpals';
+import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
@@ -24,7 +22,7 @@ import {
   getVisibleLanguages,
 } from '@/languages/registry';
 import type { LanguagePack } from '@/languages/types';
-import type { LanguageCode, PenpalExpression } from '@/types/penpal';
+import type { LanguageCode, LanguageFamily, PenpalExpression } from '@/types/penpal';
 
 export interface PenpalDropdownProps {
   activeLanguage: LanguageCode;
@@ -36,24 +34,24 @@ export interface PenpalDropdownProps {
 type DropdownView = 'choose' | 'swap';
 
 interface PackGroup {
-  familyLabel: string;
+  family: LanguageFamily;
   packs: LanguagePack[];
 }
 
 function groupPacksByFamily(packs: LanguagePack[]): PackGroup[] {
   const groups: PackGroup[] = [];
-  const byFamily = new Map<string, PackGroup>();
+  const byFamily = new Map<LanguageFamily, PackGroup>();
 
   for (const pack of packs) {
-    const existing = byFamily.get(pack.familyLabel);
+    const existing = byFamily.get(pack.family);
     if (existing) {
       existing.packs.push(pack);
     } else {
       const next: PackGroup = {
-        familyLabel: pack.familyLabel,
+        family: pack.family,
         packs: [pack],
       };
-      byFamily.set(pack.familyLabel, next);
+      byFamily.set(pack.family, next);
       groups.push(next);
     }
   }
@@ -137,7 +135,7 @@ export function PenpalDropdown({
       levelCheckTimerRef.current = setTimeout(() => {
         levelCheckTimerRef.current = null;
         onOpenLevelCheck();
-      }, 180);
+      }, 220);
     } else {
       onOpenLevelCheck();
     }
@@ -145,17 +143,17 @@ export function PenpalDropdown({
 
   return (
     <>
-      <Pressable
+      <TactilePressable
+        pressedScale={0.96}
         onPress={handleOpen}
         accessibilityRole="button"
-        accessibilityLabel={`Switch penpal, currently ${activeProfile.name} for ${activeProfile.languageLabel}`}
-        style={({ pressed }) => [
+        accessibilityLabel={`${ui.dropdown.yourPenpals}: ${activeProfile.name} · ${ui.languageNames[activeLanguage]}`}
+        style={[
           styles.triggerPill,
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: colors.border,
             shadowColor: colors.shadow,
-            opacity: pressed ? 0.86 : 1,
           },
         ]}>
         <PenpalAvatar language={activeLanguage} size={26} expression={activeExpression} />
@@ -166,358 +164,352 @@ export function PenpalDropdown({
           {activeProfile.name} · {activeProfile.nativeLanguageLabel}
         </Text>
         <Ionicons name="chevron-down" size={15} color={colors.textSecondary} />
-      </Pressable>
+      </TactilePressable>
 
-      <Modal
+      <AnimatedModal
         visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={handleClose}>
-        <View style={styles.backdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={handleClose}
-            accessibilityLabel="Close penpal selector"
-          />
-
-          <AnimatedSheet
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: colors.backgroundPaper,
-                borderColor: colors.border,
-                shadowColor: colors.shadow,
-              },
-            ]}>
-            {/* Modal Header */}
-            <View style={[styles.header, { borderBottomColor: colors.border }]}>
-              <View style={styles.headerTopRow}>
-                <View style={styles.headerTitleBlock}>
-                  <Text style={[styles.sheetTitle, { color: colors.text }]}>
-                    {view === 'choose' ? ui.dropdown.yourPenpals : ui.dropdown.managePenpals}
-                  </Text>
-                  <Text style={[styles.sheetSubtitle, { color: colors.textSecondary }]}>
-                    {view === 'choose'
-                      ? fmt(ui.dropdown.chooseSubtitle, { count: visibleEnabledCodes.length })
-                      : ui.dropdown.swapSubtitle}
-                  </Text>
-                </View>
-
-                <Pressable
-                  onPress={handleClose}
-                  style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={ui.common.close}>
-                  <Ionicons name="close" size={18} color={colors.textSecondary} />
-                </Pressable>
-              </View>
-
-              {/* Header Toggle: Choose penpal vs Swap dialects */}
-              <View
-                style={[
-                  styles.modeToggleBar,
-                  { backgroundColor: colors.backgroundElement },
-                ]}>
-                <Pressable
-                  onPress={() => setView('choose')}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: view === 'choose' }}
-                  style={[
-                    styles.modeToggleBtn,
-                    view === 'choose' && {
-                      backgroundColor: colors.backgroundPaper,
-                      shadowColor: colors.shadow,
-                      shadowOpacity: 0.08,
-                      shadowRadius: 3,
-                      shadowOffset: { width: 0, height: 1 },
-                      elevation: 1,
-                    },
-                  ]}>
-                  <Ionicons
-                    name="chatbubbles-outline"
-                    size={14}
-                    color={view === 'choose' ? activeAccent : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.modeToggleText,
-                      { color: view === 'choose' ? colors.text : colors.textSecondary },
-                    ]}>
-                    {ui.dropdown.yourPenpals}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setView('swap')}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: view === 'swap' }}
-                  style={[
-                    styles.modeToggleBtn,
-                    view === 'swap' && {
-                      backgroundColor: colors.backgroundPaper,
-                      shadowColor: colors.shadow,
-                      shadowOpacity: 0.08,
-                      shadowRadius: 3,
-                      shadowOffset: { width: 0, height: 1 },
-                      elevation: 1,
-                    },
-                  ]}>
-                  <Ionicons
-                    name="swap-horizontal-outline"
-                    size={14}
-                    color={view === 'swap' ? activeAccent : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.modeToggleText,
-                      { color: view === 'swap' ? colors.text : colors.textSecondary },
-                    ]}>
-                    {ui.dropdown.managePenpals}
-                  </Text>
-                </Pressable>
-              </View>
+        onRequestClose={handleClose}
+        variant="sheet"
+        backdropStyle={styles.backdrop}
+        backdropAccessibilityLabel={ui.common.close}
+        contentStyle={[
+          styles.sheet,
+          {
+            backgroundColor: colors.backgroundPaper,
+            borderColor: colors.border,
+            shadowColor: colors.shadow,
+          },
+        ]}>
+        {/* Modal Header */}
+        <View style={[styles.header, { borderBottomColor: colors.border }]}>
+          <View style={styles.headerTopRow}>
+            <View style={styles.headerTitleBlock}>
+              <Text style={[styles.sheetTitle, { color: colors.text }]}>
+                {view === 'choose' ? ui.dropdown.yourPenpals : ui.dropdown.managePenpals}
+              </Text>
+              <Text style={[styles.sheetSubtitle, { color: colors.textSecondary }]}>
+                {view === 'choose'
+                  ? fmt(ui.dropdown.chooseSubtitle, { count: visibleEnabledCodes.length })
+                  : ui.dropdown.swapSubtitle}
+              </Text>
             </View>
 
-            {/* Modal Body */}
-            <ScrollView
-              style={styles.bodyScroll}
-              contentContainerStyle={styles.bodyContent}
-              showsVerticalScrollIndicator={false}>
-              {view === 'choose' ? (
-                chooseGroups.map((group) => (
-                  <View key={group.familyLabel} style={styles.familySection}>
-                    <Text style={[styles.familyHeading, { color: colors.textMuted }]}>
-                      {group.familyLabel}
-                    </Text>
+            <TactilePressable
+              pressedScale={0.92}
+              onPress={handleClose}
+              style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
+              accessibilityRole="button"
+              accessibilityLabel={ui.common.close}>
+              <Ionicons name="close" size={18} color={colors.textSecondary} />
+            </TactilePressable>
+          </View>
 
-                    <View style={styles.packList}>
-                      {group.packs.map((pack) => {
-                        const isSelected = pack.code === activeLanguage;
-                        const packAccent = getPenpalAccent(pack.code, isDark);
-                        const packSoftBg = isDark
-                          ? pack.profile.accentSoftDark
-                          : pack.profile.accentSoft;
-                        const progress = getDialectProgress(pack.code);
-                        const levelInfo = LEVEL_DESCRIPTIONS[progress.level];
-
-                        return (
-                          <Pressable
-                            key={pack.code}
-                            onPress={() => handleChooseLanguage(pack.code)}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: isSelected }}
-                            accessibilityLabel={`Switch to ${pack.profile.name}, ${pack.profile.languageLabel}`}
-                            style={({ pressed }) => [
-                              styles.packRow,
-                              {
-                                backgroundColor: isSelected
-                                  ? packSoftBg
-                                  : colors.backgroundElement,
-                                borderColor: isSelected ? packAccent : 'transparent',
-                                opacity: pressed ? 0.88 : 1,
-                              },
-                            ]}>
-                            <PenpalAvatar language={pack.code} size={44} />
-
-                            <View style={styles.packMeta}>
-                              <View style={styles.packTitleRow}>
-                                <Text
-                                  style={[styles.packName, { color: colors.text }]}
-                                  numberOfLines={1}>
-                                  {pack.profile.name} · {pack.profile.nativeLanguageLabel}
-                                </Text>
-                                {pack.hiddenByDefault ? (
-                                  <View
-                                    style={[
-                                      styles.bonusPill,
-                                      {
-                                        backgroundColor: colors.backgroundPaper,
-                                        borderColor: `${packAccent}55`,
-                                      },
-                                    ]}>
-                                    <Text
-                                      style={[styles.bonusPillText, { color: packAccent }]}
-                                      numberOfLines={1}>
-                                      {ui.settings.backAlleyBonus}
-                                    </Text>
-                                  </View>
-                                ) : null}
-                              </View>
-
-                              <Text
-                                style={[styles.packCityLine, { color: colors.textSecondary }]}
-                                numberOfLines={1}>
-                                {pack.profile.city} · {pack.profile.languageLabel}
-                              </Text>
-
-                              <View style={styles.packBadgesRow}>
-                                <View
-                                  style={[
-                                    styles.metaChip,
-                                    {
-                                      backgroundColor: colors.backgroundPaper,
-                                      borderColor: colors.border,
-                                    },
-                                  ]}>
-                                  <Text
-                                    style={[styles.metaChipText, { color: packAccent }]}
-                                    numberOfLines={1}>
-                                    {ui.levels[progress.level] ?? levelInfo.shortLabel}
-                                  </Text>
-                                </View>
-
-                                <Text
-                                  style={[styles.phraseCountText, { color: colors.textMuted }]}
-                                  numberOfLines={1}>
-                                  {progress.phraseCount}{' '}
-                                  {progress.phraseCount === 1
-                                    ? ui.journal.phraseSingular
-                                    : ui.journal.phrasePlural}
-                                </Text>
-                              </View>
-                            </View>
-
-                            {isSelected ? (
-                              <Ionicons
-                                name="checkmark-circle"
-                                size={22}
-                                color={packAccent}
-                              />
-                            ) : (
-                              <Ionicons
-                                name="chevron-forward"
-                                size={16}
-                                color={colors.textMuted}
-                              />
-                            )}
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ))
-              ) : (
-                swapGroups.map((group) => (
-                  <View key={group.familyLabel} style={styles.familySection}>
-                    <Text style={[styles.familyHeading, { color: colors.textMuted }]}>
-                      {group.familyLabel}
-                    </Text>
-
-                    <View style={styles.packList}>
-                      {group.packs.map((pack) => {
-                        const isEnabled = visibleEnabledSet.has(pack.code);
-                        const isLastActive =
-                          isEnabled && visibleEnabledCodes.length <= 1;
-                        const packAccent = getPenpalAccent(pack.code, isDark);
-                        const packSoftBg = isDark
-                          ? pack.profile.accentSoftDark
-                          : pack.profile.accentSoft;
-                        const progress = getDialectProgress(pack.code);
-
-                        return (
-                          <View
-                            key={pack.code}
-                            style={[
-                              styles.swapRow,
-                              {
-                                backgroundColor: isEnabled
-                                  ? colors.backgroundElement
-                                  : colors.background,
-                                borderColor: isEnabled ? colors.border : colors.border,
-                                opacity: isEnabled ? 1 : 0.78,
-                              },
-                            ]}>
-                            <PenpalAvatar language={pack.code} size={44} />
-
-                            <View style={styles.packMeta}>
-                              <View style={styles.packTitleRow}>
-                                <Text
-                                  style={[styles.packName, { color: colors.text }]}
-                                  numberOfLines={1}>
-                                  {pack.profile.name} · {pack.profile.nativeLanguageLabel}
-                                </Text>
-                                {pack.hiddenByDefault ? (
-                                  <View
-                                    style={[
-                                      styles.bonusPill,
-                                      {
-                                        backgroundColor: packSoftBg,
-                                        borderColor: `${packAccent}55`,
-                                      },
-                                    ]}>
-                                    <Text
-                                      style={[styles.bonusPillText, { color: packAccent }]}
-                                      numberOfLines={1}>
-                                      {ui.settings.backAlleyBonus}
-                                    </Text>
-                                  </View>
-                                ) : null}
-                              </View>
-
-                              <Text
-                                style={[styles.packCityLine, { color: colors.textSecondary }]}
-                                numberOfLines={1}>
-                                {pack.profile.city} · {progress.phraseCount}{' '}
-                                {progress.phraseCount === 1
-                                  ? ui.journal.phraseSingular
-                                  : ui.journal.phrasePlural}
-                                {isLastActive ? ` · ${ui.dropdown.keepOneActive}` : ''}
-                              </Text>
-                            </View>
-
-                            <Switch
-                              value={isEnabled}
-                              disabled={isLastActive}
-                              onValueChange={(val) =>
-                                toggleLanguageEnabled(pack.code, val)
-                              }
-                              trackColor={{ true: packAccent }}
-                              accessibilityLabel={`${isEnabled ? 'Hide' : 'Show'} ${pack.profile.name} (${pack.profile.languageLabel})`}
-                            />
-                          </View>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-
-            {/* Footer Level Check Pill */}
-            {view === 'choose' && onOpenLevelCheck ? (
-              <View
+          {/* Header Toggle: Choose penpal vs Swap dialects */}
+          <View
+            style={[
+              styles.modeToggleBar,
+              { backgroundColor: colors.backgroundElement },
+            ]}>
+            <TactilePressable
+              pressedScale={0.96}
+              onPress={() => setView('choose')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: view === 'choose' }}
+              style={[
+                styles.modeToggleBtn,
+                view === 'choose' && {
+                  backgroundColor: colors.backgroundPaper,
+                  shadowColor: colors.shadow,
+                  shadowOpacity: 0.08,
+                  shadowRadius: 3,
+                  shadowOffset: { width: 0, height: 1 },
+                  elevation: 1,
+                },
+              ]}>
+              <Ionicons
+                name="chatbubbles-outline"
+                size={14}
+                color={view === 'choose' ? activeAccent : colors.textSecondary}
+              />
+              <Text
                 style={[
-                  styles.footer,
-                  {
-                    borderTopColor: colors.border,
-                    backgroundColor: colors.backgroundPaper,
-                  },
+                  styles.modeToggleText,
+                  { color: view === 'choose' ? colors.text : colors.textSecondary },
                 ]}>
-                <Pressable
-                  onPress={handleTriggerLevelCheck}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${ui.dropdown.checkMyLevel} · ${activeProfile.name}`}
-                  style={({ pressed }) => [
-                    styles.levelCheckPill,
-                    {
-                      backgroundColor: activeSoftBg,
-                      borderColor: `${activeAccent}45`,
-                      opacity: pressed ? 0.84 : 1,
-                    },
-                  ]}>
-                  <Ionicons name="mic-outline" size={16} color={activeAccent} />
-                  <Text
-                    style={[styles.levelCheckPillText, { color: activeAccent }]}
-                    numberOfLines={2}>
-                    {ui.dropdown.checkMyLevel} · {activeProfile.name}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={15} color={activeAccent} />
-                </Pressable>
-              </View>
-            ) : null}
-          </AnimatedSheet>
+                {ui.dropdown.yourPenpals}
+              </Text>
+            </TactilePressable>
+
+            <TactilePressable
+              pressedScale={0.96}
+              onPress={() => setView('swap')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: view === 'swap' }}
+              style={[
+                styles.modeToggleBtn,
+                view === 'swap' && {
+                  backgroundColor: colors.backgroundPaper,
+                  shadowColor: colors.shadow,
+                  shadowOpacity: 0.08,
+                  shadowRadius: 3,
+                  shadowOffset: { width: 0, height: 1 },
+                  elevation: 1,
+                },
+              ]}>
+              <Ionicons
+                name="swap-horizontal-outline"
+                size={14}
+                color={view === 'swap' ? activeAccent : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.modeToggleText,
+                  { color: view === 'swap' ? colors.text : colors.textSecondary },
+                ]}>
+                {ui.dropdown.managePenpals}
+              </Text>
+            </TactilePressable>
+          </View>
         </View>
-      </Modal>
+
+        {/* Modal Body */}
+        <ScrollView
+          style={styles.bodyScroll}
+          contentContainerStyle={styles.bodyContent}
+          showsVerticalScrollIndicator={false}>
+          {view === 'choose' ? (
+            chooseGroups.map((group) => (
+              <View key={group.family} style={styles.familySection}>
+                <Text style={[styles.familyHeading, { color: colors.textMuted }]}>
+                  {ui.languageFamilies[group.family]}
+                </Text>
+
+                <View style={styles.packList}>
+                  {group.packs.map((pack) => {
+                    const isSelected = pack.code === activeLanguage;
+                    const packAccent = getPenpalAccent(pack.code, isDark);
+                    const packSoftBg = isDark
+                      ? pack.profile.accentSoftDark
+                      : pack.profile.accentSoft;
+                    const progress = getDialectProgress(pack.code);
+
+                    return (
+                      <TactilePressable
+                        key={pack.code}
+                        pressedScale={0.98}
+                        onPress={() => handleChooseLanguage(pack.code)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        accessibilityLabel={`${pack.profile.name} · ${ui.languageNames[pack.code]}`}
+                        style={[
+                          styles.packRow,
+                          {
+                            backgroundColor: isSelected
+                              ? packSoftBg
+                              : colors.backgroundElement,
+                            borderColor: isSelected ? packAccent : 'transparent',
+                          },
+                        ]}>
+                        <PenpalAvatar language={pack.code} size={44} />
+
+                        <View style={styles.packMeta}>
+                          <View style={styles.packTitleRow}>
+                            <Text
+                              style={[styles.packName, { color: colors.text }]}
+                              numberOfLines={1}>
+                              {pack.profile.name} · {pack.profile.nativeLanguageLabel}
+                            </Text>
+                            {pack.hiddenByDefault ? (
+                              <View
+                                style={[
+                                  styles.bonusPill,
+                                  {
+                                    backgroundColor: colors.backgroundPaper,
+                                    borderColor: `${packAccent}55`,
+                                  },
+                                ]}>
+                                <Text
+                                  style={[styles.bonusPillText, { color: packAccent }]}
+                                  numberOfLines={1}>
+                                  {ui.settings.backAlleyBonus}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+
+                          <Text
+                            style={[styles.packCityLine, { color: colors.textSecondary }]}
+                            numberOfLines={1}>
+                            {pack.profile.city} · {ui.languageNames[pack.code]}
+                          </Text>
+
+                          <View style={styles.packBadgesRow}>
+                            <View
+                              style={[
+                                styles.metaChip,
+                                {
+                                  backgroundColor: colors.backgroundPaper,
+                                  borderColor: colors.border,
+                                },
+                              ]}>
+                              <Text
+                                style={[styles.metaChipText, { color: packAccent }]}
+                                numberOfLines={1}>
+                                {ui.levels[progress.level]}
+                              </Text>
+                            </View>
+
+                            <Text
+                              style={[styles.phraseCountText, { color: colors.textMuted }]}
+                              numberOfLines={1}>
+                              {progress.phraseCount}{' '}
+                              {progress.phraseCount === 1
+                                ? ui.journal.phraseSingular
+                                : ui.journal.phrasePlural}
+                            </Text>
+                          </View>
+                        </View>
+
+                        {isSelected ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={22}
+                            color={packAccent}
+                          />
+                        ) : (
+                          <Ionicons
+                            name="chevron-forward"
+                            size={16}
+                            color={colors.textMuted}
+                          />
+                        )}
+                      </TactilePressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))
+          ) : (
+            swapGroups.map((group) => (
+              <View key={group.family} style={styles.familySection}>
+                <Text style={[styles.familyHeading, { color: colors.textMuted }]}>
+                  {ui.languageFamilies[group.family]}
+                </Text>
+
+                <View style={styles.packList}>
+                  {group.packs.map((pack) => {
+                    const isEnabled = visibleEnabledSet.has(pack.code);
+                    const isLastActive =
+                      isEnabled && visibleEnabledCodes.length <= 1;
+                    const packAccent = getPenpalAccent(pack.code, isDark);
+                    const packSoftBg = isDark
+                      ? pack.profile.accentSoftDark
+                      : pack.profile.accentSoft;
+                    const progress = getDialectProgress(pack.code);
+
+                    return (
+                      <View
+                        key={pack.code}
+                        style={[
+                          styles.swapRow,
+                          {
+                            backgroundColor: isEnabled
+                              ? colors.backgroundElement
+                              : colors.background,
+                            borderColor: isEnabled ? colors.border : colors.border,
+                            opacity: isEnabled ? 1 : 0.78,
+                          },
+                        ]}>
+                        <PenpalAvatar language={pack.code} size={44} />
+
+                        <View style={styles.packMeta}>
+                          <View style={styles.packTitleRow}>
+                            <Text
+                              style={[styles.packName, { color: colors.text }]}
+                              numberOfLines={1}>
+                              {pack.profile.name} · {pack.profile.nativeLanguageLabel}
+                            </Text>
+                            {pack.hiddenByDefault ? (
+                              <View
+                                style={[
+                                  styles.bonusPill,
+                                  {
+                                    backgroundColor: packSoftBg,
+                                    borderColor: `${packAccent}55`,
+                                  },
+                                ]}>
+                                <Text
+                                  style={[styles.bonusPillText, { color: packAccent }]}
+                                  numberOfLines={1}>
+                                  {ui.settings.backAlleyBonus}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+
+                          <Text
+                            style={[styles.packCityLine, { color: colors.textSecondary }]}
+                            numberOfLines={1}>
+                            {pack.profile.city} · {ui.languageNames[pack.code]} ·{' '}
+                            {progress.phraseCount}{' '}
+                            {progress.phraseCount === 1
+                              ? ui.journal.phraseSingular
+                              : ui.journal.phrasePlural}
+                            {isLastActive ? ` · ${ui.dropdown.keepOneActive}` : ''}
+                          </Text>
+                        </View>
+
+                        <Switch
+                          value={isEnabled}
+                          disabled={isLastActive}
+                          onValueChange={(val) =>
+                            toggleLanguageEnabled(pack.code, val)
+                          }
+                          trackColor={{ true: packAccent }}
+                          accessibilityLabel={`${pack.profile.name} · ${ui.languageNames[pack.code]}`}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+
+        {/* Footer Level Check Pill */}
+        {view === 'choose' && onOpenLevelCheck ? (
+          <View
+            style={[
+              styles.footer,
+              {
+                borderTopColor: colors.border,
+                backgroundColor: colors.backgroundPaper,
+              },
+            ]}>
+            <TactilePressable
+              pressedScale={0.96}
+              onPress={handleTriggerLevelCheck}
+              accessibilityRole="button"
+              accessibilityLabel={`${ui.dropdown.checkMyLevel} · ${activeProfile.name}`}
+              style={[
+                styles.levelCheckPill,
+                {
+                  backgroundColor: activeSoftBg,
+                  borderColor: `${activeAccent}45`,
+                },
+              ]}>
+              <Ionicons name="mic-outline" size={16} color={activeAccent} />
+              <Text
+                style={[styles.levelCheckPillText, { color: activeAccent }]}
+                numberOfLines={2}>
+                {ui.dropdown.checkMyLevel} · {activeProfile.name}
+              </Text>
+              <Ionicons name="chevron-forward" size={15} color={activeAccent} />
+            </TactilePressable>
+          </View>
+        ) : null}
+      </AnimatedModal>
     </>
   );
 }

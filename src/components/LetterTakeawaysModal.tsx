@@ -1,8 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,7 +8,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { AnimatedSheet } from '@/components/Motion';
+import { AnimatedModal, TactilePressable } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
@@ -79,7 +77,7 @@ export function LetterTakeawaysModal({
             ? bridge.segments
             : fallbackSegmentText(bridge.target, language),
         meaning: bridge.english,
-        note: `Bridged from “${bridge.english}”`,
+        note: fmt(ui.takeaways.bridgedFromNote, { word: bridge.english }),
         source: 'spoken',
       });
     }
@@ -104,7 +102,7 @@ export function LetterTakeawaysModal({
     }
 
     return items;
-  }, [language, takeaways]);
+  }, [fmt, language, takeaways, ui.takeaways.bridgedFromNote]);
 
   const unsavedItems = useMemo(
     () => allSaveableItems.filter((item) => !isPhraseSaved(item.text)),
@@ -153,381 +151,387 @@ export function LetterTakeawaysModal({
   };
 
   return (
-    <Modal
+    <AnimatedModal
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={handleClose}>
-      <View style={styles.backdrop}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={handleClose}
-          accessibilityLabel={ui.common.close}
-        />
+      onRequestClose={handleClose}
+      variant="sheet"
+      backdropStyle={styles.backdrop}
+      backdropAccessibilityLabel={ui.common.close}
+      contentStyle={[
+        styles.sheet,
+        {
+          backgroundColor: colors.backgroundPaper,
+          borderColor: colors.border,
+          shadowColor: colors.shadow,
+        },
+      ]}>
+      {/* Header */}
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <View style={styles.headerText}>
+          <View style={[styles.kickerBadge, { backgroundColor: softAccentBg }]}>
+            <Ionicons name="bookmarks-outline" size={11} color={accent} />
+            <Text style={[styles.kickerText, { color: accent }]}>
+              {ui.takeaways.title}
+            </Text>
+          </View>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+            {letterTitle}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+            {fmt(ui.takeaways.subtitle, {
+              count: takeaways.totalCount,
+              name: penpal.name,
+            })}
+          </Text>
+        </View>
 
-        <AnimatedSheet
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-              shadowColor: colors.shadow,
-            },
-          ]}>
-          {/* Header */}
-          <View style={[styles.header, { borderBottomColor: colors.border }]}>
-            <View style={styles.headerText}>
-              <View style={[styles.kickerBadge, { backgroundColor: softAccentBg }]}>
-                <Ionicons name="bookmarks-outline" size={11} color={accent} />
-                <Text style={[styles.kickerText, { color: accent }]}>
-                  {ui.takeaways.title}
-                </Text>
-              </View>
-              <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-                {letterTitle}
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-                {fmt(ui.takeaways.subtitle, {
-                  count: takeaways.totalCount,
-                  name: penpal.name,
-                })}
+        <TactilePressable
+          pressedScale={0.92}
+          onPress={handleClose}
+          style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
+          accessibilityRole="button"
+          accessibilityLabel={ui.common.close}>
+          <Ionicons name="close" size={18} color={colors.textSecondary} />
+        </TactilePressable>
+      </View>
+
+      {/* Body */}
+      <ScrollView
+        style={styles.bodyScroll}
+        contentContainerStyle={styles.bodyContent}
+        showsVerticalScrollIndicator={false}>
+        {takeaways.totalCount === 0 ? (
+          <View
+            style={[
+              styles.emptyBox,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="bookmarks-outline" size={24} color={colors.textMuted} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              {ui.takeaways.empty}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Section 1: Words you bridged */}
+        {takeaways.bridges.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="swap-horizontal-outline" size={14} color={colors.amber} />
+              <Text style={[styles.sectionTitle, { color: colors.amber }]}>
+                {ui.takeaways.bridgedWords}
               </Text>
             </View>
 
-            <Pressable
-              onPress={handleClose}
-              style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
-              accessibilityRole="button"
-              accessibilityLabel={ui.common.close}>
-              <Ionicons name="close" size={18} color={colors.textSecondary} />
-            </Pressable>
+            <View style={styles.cardList}>
+              {takeaways.bridges.map((bridge, idx) => {
+                const saved = isPhraseSaved(bridge.target);
+                const playId = `bridge-${idx}-${bridge.target}`;
+                const isPlaying = playingKey === playId;
+                const segments =
+                  bridge.segments && bridge.segments.length > 0
+                    ? bridge.segments
+                    : fallbackSegmentText(bridge.target, language);
+
+                return (
+                  <View
+                    key={playId}
+                    style={[
+                      styles.itemCard,
+                      {
+                        backgroundColor: colors.amberSoft,
+                        borderColor: `${colors.amber}35`,
+                      },
+                    ]}>
+                    <View style={styles.itemBody}>
+                      <View style={styles.bridgeRow}>
+                        <Text style={[styles.bridgeEnglish, { color: colors.amber }]}>
+                          {bridge.english}
+                        </Text>
+                        <Ionicons name="arrow-forward" size={12} color={colors.amber} />
+                        <View style={styles.bridgeTargetWrap}>
+                          <FuriganaText
+                            segments={segments}
+                            language={language}
+                            showFurigana={showFurigana}
+                            fontSize={16}
+                            accentColor={colors.amber}
+                          />
+                        </View>
+                      </View>
+                    </View>
+
+                    <View style={styles.itemActions}>
+                      <TactilePressable
+                        pressedScale={0.92}
+                        onPress={() => void handleSpeak(playId, bridge.target, 0.85)}
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${ui.common.hear}: ${bridge.target}`}>
+                        <Ionicons
+                          name={isPlaying ? 'stop-circle' : 'volume-high-outline'}
+                          size={18}
+                          color={colors.amber}
+                        />
+                      </TactilePressable>
+                      <TactilePressable
+                        pressedScale={0.92}
+                        onPress={() =>
+                          onToggleSavePhrase({
+                            text: bridge.target,
+                            segments,
+                            meaning: bridge.english,
+                            note: fmt(ui.takeaways.bridgedFromNote, { word: bridge.english }),
+                            source: 'spoken',
+                          })
+                        }
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          saved ? ui.takeaways.saved : ui.takeaways.savePhrase
+                        }>
+                        <Ionicons
+                          name={saved ? 'bookmark' : 'bookmark-outline'}
+                          size={17}
+                          color={colors.amber}
+                        />
+                      </TactilePressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
           </View>
+        ) : null}
 
-          {/* Body */}
-          <ScrollView
-            style={styles.bodyScroll}
-            contentContainerStyle={styles.bodyContent}
-            showsVerticalScrollIndicator={false}>
-            {takeaways.totalCount === 0 ? (
-              <View
-                style={[
-                  styles.emptyBox,
-                  {
-                    backgroundColor: colors.backgroundElement,
-                    borderColor: colors.border,
-                  },
-                ]}>
-                <Ionicons name="bookmarks-outline" size={24} color={colors.textMuted} />
-                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                  {ui.takeaways.empty}
-                </Text>
-              </View>
-            ) : null}
+        {/* Section 2: Natural phrasing */}
+        {takeaways.recasts.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="sparkles-outline" size={14} color={colors.sage} />
+              <Text style={[styles.sectionTitle, { color: colors.sage }]}>
+                {ui.takeaways.naturalPhrasing}
+              </Text>
+            </View>
 
-            {/* Section 1: Words you bridged */}
-            {takeaways.bridges.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Ionicons name="swap-horizontal-outline" size={14} color={colors.amber} />
-                  <Text style={[styles.sectionTitle, { color: colors.amber }]}>
-                    {ui.takeaways.bridgedWords}
-                  </Text>
-                </View>
+            <View style={styles.cardList}>
+              {takeaways.recasts.map((recast, idx) => {
+                const saved = isPhraseSaved(recast.text);
+                const playId = `recast-${idx}-${recast.text}`;
+                const isPlaying = playingKey === playId;
 
-                <View style={styles.cardList}>
-                  {takeaways.bridges.map((bridge, idx) => {
-                    const saved = isPhraseSaved(bridge.target);
-                    const playId = `bridge-${idx}-${bridge.target}`;
-                    const isPlaying = playingKey === playId;
-                    const segments =
-                      bridge.segments && bridge.segments.length > 0
-                        ? bridge.segments
-                        : fallbackSegmentText(bridge.target, language);
+                return (
+                  <View
+                    key={playId}
+                    style={[
+                      styles.itemCard,
+                      {
+                        backgroundColor: colors.sageSoft,
+                        borderColor: `${colors.sage}35`,
+                      },
+                    ]}>
+                    <View style={styles.itemBody}>
+                      <FuriganaText
+                        segments={recast.segments}
+                        language={language}
+                        showFurigana={showFurigana}
+                        fontSize={16}
+                        accentColor={colors.sage}
+                      />
+                      {recast.meaning ? (
+                        <Text style={[styles.itemMeaning, { color: colors.textSecondary }]}>
+                          {recast.meaning}
+                        </Text>
+                      ) : null}
+                      {recast.note ? (
+                        <Text style={[styles.itemNote, { color: colors.textMuted }]}>
+                          {recast.note}
+                        </Text>
+                      ) : null}
+                    </View>
 
-                    return (
-                      <View
-                        key={playId}
-                        style={[
-                          styles.itemCard,
-                          {
-                            backgroundColor: colors.amberSoft,
-                            borderColor: `${colors.amber}35`,
-                          },
-                        ]}>
-                        <View style={styles.itemBody}>
-                          <View style={styles.bridgeRow}>
-                            <Text style={[styles.bridgeEnglish, { color: colors.amber }]}>
-                              {bridge.english}
-                            </Text>
-                            <Ionicons name="arrow-forward" size={12} color={colors.amber} />
-                            <View style={styles.bridgeTargetWrap}>
-                              <FuriganaText
-                                segments={segments}
-                                language={language}
-                                showFurigana={showFurigana}
-                                fontSize={16}
-                                accentColor={colors.amber}
-                              />
-                            </View>
-                          </View>
-                        </View>
+                    <View style={styles.itemActions}>
+                      <TactilePressable
+                        pressedScale={0.92}
+                        onPress={() => void handleSpeak(playId, recast.text, 0.88)}
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${ui.common.hear}: ${recast.text}`}>
+                        <Ionicons
+                          name={isPlaying ? 'stop-circle' : 'volume-high-outline'}
+                          size={18}
+                          color={colors.sage}
+                        />
+                      </TactilePressable>
+                      <TactilePressable
+                        pressedScale={0.92}
+                        onPress={() =>
+                          onToggleSavePhrase({
+                            text: recast.text,
+                            segments: recast.segments,
+                            meaning: recast.meaning,
+                            note: recast.note,
+                            source: 'recast',
+                          })
+                        }
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          saved ? ui.takeaways.saved : ui.takeaways.savePhrase
+                        }>
+                        <Ionicons
+                          name={saved ? 'bookmark' : 'bookmark-outline'}
+                          size={17}
+                          color={colors.sage}
+                        />
+                      </TactilePressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
 
-                        <View style={styles.itemActions}>
-                          <Pressable
-                            onPress={() => void handleSpeak(playId, bridge.target, 0.85)}
-                            style={styles.iconBtn}
-                            accessibilityLabel={`Hear ${bridge.target}`}>
-                            <Ionicons
-                              name={isPlaying ? 'stop-circle' : 'volume-high-outline'}
-                              size={18}
-                              color={colors.amber}
-                            />
-                          </Pressable>
-                          <Pressable
-                            onPress={() =>
-                              onToggleSavePhrase({
-                                text: bridge.target,
-                                segments,
-                                meaning: bridge.english,
-                                note: `Bridged from “${bridge.english}”`,
-                                source: 'spoken',
-                              })
-                            }
-                            style={styles.iconBtn}
-                            accessibilityLabel={
-                              saved ? ui.takeaways.saved : ui.takeaways.savePhrase
-                            }>
-                            <Ionicons
-                              name={saved ? 'bookmark' : 'bookmark-outline'}
-                              size={17}
-                              color={colors.amber}
-                            />
-                          </Pressable>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
+        {/* Section 3: Memorable phrases */}
+        {takeaways.keyPhrases.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="bookmark-outline" size={14} color={accent} />
+              <Text style={[styles.sectionTitle, { color: accent }]}>
+                {ui.takeaways.memorablePhrases}
+              </Text>
+            </View>
 
-            {/* Section 2: Natural phrasing */}
-            {takeaways.recasts.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Ionicons name="sparkles-outline" size={14} color={colors.sage} />
-                  <Text style={[styles.sectionTitle, { color: colors.sage }]}>
-                    {ui.takeaways.naturalPhrasing}
-                  </Text>
-                </View>
+            <View style={styles.cardList}>
+              {takeaways.keyPhrases.map((phrase, idx) => {
+                const saved = isPhraseSaved(phrase.text);
+                const playId = `phrase-${idx}-${phrase.text}`;
+                const isPlaying = playingKey === playId;
 
-                <View style={styles.cardList}>
-                  {takeaways.recasts.map((recast, idx) => {
-                    const saved = isPhraseSaved(recast.text);
-                    const playId = `recast-${idx}-${recast.text}`;
-                    const isPlaying = playingKey === playId;
+                return (
+                  <View
+                    key={playId}
+                    style={[
+                      styles.itemCard,
+                      {
+                        backgroundColor: colors.backgroundElement,
+                        borderColor: saved ? `${accent}50` : colors.border,
+                      },
+                    ]}>
+                    <View style={styles.itemBody}>
+                      <FuriganaText
+                        segments={phrase.segments}
+                        language={language}
+                        showFurigana={showFurigana}
+                        fontSize={16}
+                        accentColor={accent}
+                      />
+                      <Text style={[styles.itemMeaning, { color: colors.textSecondary }]}>
+                        {phrase.meaning}
+                      </Text>
+                    </View>
 
-                    return (
-                      <View
-                        key={playId}
-                        style={[
-                          styles.itemCard,
-                          {
-                            backgroundColor: colors.sageSoft,
-                            borderColor: `${colors.sage}35`,
-                          },
-                        ]}>
-                        <View style={styles.itemBody}>
-                          <FuriganaText
-                            segments={recast.segments}
-                            language={language}
-                            showFurigana={showFurigana}
-                            fontSize={16}
-                            accentColor={colors.sage}
-                          />
-                          {recast.meaning ? (
-                            <Text style={[styles.itemMeaning, { color: colors.textSecondary }]}>
-                              {recast.meaning}
-                            </Text>
-                          ) : null}
-                          {recast.note ? (
-                            <Text style={[styles.itemNote, { color: colors.textMuted }]}>
-                              {recast.note}
-                            </Text>
-                          ) : null}
-                        </View>
+                    <View style={styles.itemActions}>
+                      <TactilePressable
+                        pressedScale={0.92}
+                        onPress={() => void handleSpeak(playId, phrase.text, 0.86)}
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${ui.common.hear}: ${phrase.text}`}>
+                        <Ionicons
+                          name={isPlaying ? 'stop-circle' : 'volume-high-outline'}
+                          size={18}
+                          color={accent}
+                        />
+                      </TactilePressable>
+                      <TactilePressable
+                        pressedScale={0.92}
+                        onPress={() =>
+                          onToggleSavePhrase({
+                            text: phrase.text,
+                            segments: phrase.segments,
+                            meaning: phrase.meaning,
+                            source: 'penpal',
+                          })
+                        }
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          saved ? ui.takeaways.saved : ui.takeaways.savePhrase
+                        }>
+                        <Ionicons
+                          name={saved ? 'bookmark' : 'bookmark-outline'}
+                          size={17}
+                          color={saved ? accent : colors.textSecondary}
+                        />
+                      </TactilePressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+      </ScrollView>
 
-                        <View style={styles.itemActions}>
-                          <Pressable
-                            onPress={() => void handleSpeak(playId, recast.text, 0.88)}
-                            style={styles.iconBtn}
-                            accessibilityLabel={`Hear ${recast.text}`}>
-                            <Ionicons
-                              name={isPlaying ? 'stop-circle' : 'volume-high-outline'}
-                              size={18}
-                              color={colors.sage}
-                            />
-                          </Pressable>
-                          <Pressable
-                            onPress={() =>
-                              onToggleSavePhrase({
-                                text: recast.text,
-                                segments: recast.segments,
-                                meaning: recast.meaning,
-                                note: recast.note,
-                                source: 'recast',
-                              })
-                            }
-                            style={styles.iconBtn}
-                            accessibilityLabel={
-                              saved ? ui.takeaways.saved : ui.takeaways.savePhrase
-                            }>
-                            <Ionicons
-                              name={saved ? 'bookmark' : 'bookmark-outline'}
-                              size={17}
-                              color={colors.sage}
-                            />
-                          </Pressable>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-
-            {/* Section 3: Memorable phrases */}
-            {takeaways.keyPhrases.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Ionicons name="bookmark-outline" size={14} color={accent} />
-                  <Text style={[styles.sectionTitle, { color: accent }]}>
-                    {ui.takeaways.memorablePhrases}
-                  </Text>
-                </View>
-
-                <View style={styles.cardList}>
-                  {takeaways.keyPhrases.map((phrase, idx) => {
-                    const saved = isPhraseSaved(phrase.text);
-                    const playId = `phrase-${idx}-${phrase.text}`;
-                    const isPlaying = playingKey === playId;
-
-                    return (
-                      <View
-                        key={playId}
-                        style={[
-                          styles.itemCard,
-                          {
-                            backgroundColor: colors.backgroundElement,
-                            borderColor: saved ? `${accent}50` : colors.border,
-                          },
-                        ]}>
-                        <View style={styles.itemBody}>
-                          <FuriganaText
-                            segments={phrase.segments}
-                            language={language}
-                            showFurigana={showFurigana}
-                            fontSize={16}
-                            accentColor={accent}
-                          />
-                          <Text style={[styles.itemMeaning, { color: colors.textSecondary }]}>
-                            {phrase.meaning}
-                          </Text>
-                        </View>
-
-                        <View style={styles.itemActions}>
-                          <Pressable
-                            onPress={() => void handleSpeak(playId, phrase.text, 0.86)}
-                            style={styles.iconBtn}
-                            accessibilityLabel={`Hear ${phrase.text}`}>
-                            <Ionicons
-                              name={isPlaying ? 'stop-circle' : 'volume-high-outline'}
-                              size={18}
-                              color={accent}
-                            />
-                          </Pressable>
-                          <Pressable
-                            onPress={() =>
-                              onToggleSavePhrase({
-                                text: phrase.text,
-                                segments: phrase.segments,
-                                meaning: phrase.meaning,
-                                source: 'penpal',
-                              })
-                            }
-                            style={styles.iconBtn}
-                            accessibilityLabel={
-                              saved ? ui.takeaways.saved : ui.takeaways.savePhrase
-                            }>
-                            <Ionicons
-                              name={saved ? 'bookmark' : 'bookmark-outline'}
-                              size={17}
-                              color={saved ? accent : colors.textSecondary}
-                            />
-                          </Pressable>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-          </ScrollView>
-
-          {/* Footer actions */}
-          <View
+      {/* Footer actions */}
+      <View
+        style={[
+          styles.footer,
+          {
+            borderTopColor: colors.border,
+            backgroundColor: colors.backgroundPaper,
+          },
+        ]}>
+        <TactilePressable
+          pressedScale={0.96}
+          onPress={handleSaveAll}
+          disabled={unsavedItems.length === 0}
+          style={[
+            styles.secondaryBtn,
+            {
+              backgroundColor:
+                unsavedItems.length === 0 ? colors.sageSoft : colors.backgroundElement,
+              borderColor:
+                unsavedItems.length === 0 ? `${colors.sage}40` : colors.border,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={
+            unsavedItems.length === 0 ? ui.takeaways.allSaved : ui.takeaways.saveAll
+          }>
+          <Ionicons
+            name={unsavedItems.length === 0 ? 'checkmark-circle' : 'bookmarks-outline'}
+            size={15}
+            color={unsavedItems.length === 0 ? colors.sage : colors.text}
+          />
+          <Text
             style={[
-              styles.footer,
-              {
-                borderTopColor: colors.border,
-                backgroundColor: colors.backgroundPaper,
-              },
-            ]}>
-            <Pressable
-              onPress={handleSaveAll}
-              disabled={unsavedItems.length === 0}
-              style={[
-                styles.secondaryBtn,
-                {
-                  backgroundColor:
-                    unsavedItems.length === 0 ? colors.sageSoft : colors.backgroundElement,
-                  borderColor:
-                    unsavedItems.length === 0 ? `${colors.sage}40` : colors.border,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={
-                unsavedItems.length === 0 ? ui.takeaways.allSaved : ui.takeaways.saveAll
-              }>
-              <Ionicons
-                name={unsavedItems.length === 0 ? 'checkmark-circle' : 'bookmarks-outline'}
-                size={15}
-                color={unsavedItems.length === 0 ? colors.sage : colors.text}
-              />
-              <Text
-                style={[
-                  styles.secondaryBtnText,
-                  { color: unsavedItems.length === 0 ? colors.sage : colors.text },
-                ]}
-                numberOfLines={1}>
-                {unsavedItems.length === 0 ? ui.takeaways.allSaved : ui.takeaways.saveAll}
-              </Text>
-            </Pressable>
+              styles.secondaryBtnText,
+              { color: unsavedItems.length === 0 ? colors.sage : colors.text },
+            ]}
+            numberOfLines={1}>
+            {unsavedItems.length === 0 ? ui.takeaways.allSaved : ui.takeaways.saveAll}
+          </Text>
+        </TactilePressable>
 
-            <Pressable
-              onPress={handlePractice}
-              style={[styles.primaryBtn, { backgroundColor: accent }]}
-              accessibilityRole="button"
-              accessibilityLabel={ui.takeaways.practiceAloud}>
-              <Ionicons name="mic-outline" size={15} color={onAccentText} />
-              <Text style={[styles.primaryBtnText, { color: onAccentText }]} numberOfLines={1}>
-                {ui.takeaways.practiceAloud}
-              </Text>
-            </Pressable>
-          </View>
-        </AnimatedSheet>
+        <TactilePressable
+          pressedScale={0.96}
+          onPress={handlePractice}
+          style={[styles.primaryBtn, { backgroundColor: accent }]}
+          accessibilityRole="button"
+          accessibilityLabel={ui.takeaways.practiceAloud}>
+          <Ionicons name="mic-outline" size={15} color={onAccentText} />
+          <Text style={[styles.primaryBtnText, { color: onAccentText }]} numberOfLines={1}>
+            {ui.takeaways.practiceAloud}
+          </Text>
+        </TactilePressable>
       </View>
-    </Modal>
+    </AnimatedModal>
   );
 }
 

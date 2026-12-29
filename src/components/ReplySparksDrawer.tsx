@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,7 +10,7 @@ import {
 import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { DRAWER_ENTERING } from '@/components/Motion';
+import { AnimatedExpand, DRAWER_ENTERING, TactilePressable } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import {
   buildClarificationHints,
@@ -74,7 +73,7 @@ export function ReplySparksDrawer({
   onClose,
 }: ReplySparksDrawerProps) {
   const { colors, isDark } = useTheme();
-  const { locale, ui, fmt } = useI18n();
+  const { ui, fmt } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
@@ -284,25 +283,19 @@ export function ReplySparksDrawer({
   };
 
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
-  const listenLabel = ui.common.listen || 'Listen';
-  const stopLabel = ui.common.stop || 'Stop';
-  const peekMeaningLabel = ui.turnCard.peekMeaning || 'Peek meaning';
-  const hideMeaningLabel = ui.turnCard.hideMeaning || 'Hide meaning';
-  const levelLabel = ui.levels[level] || level;
-  const drawerHeaderTitle =
-    locale === 'en'
-      ? `Ask in ${penpal.languageLabel}`
-      : `${fmt(ui.talk.askPenpal, { name: penpal.name })} · ${penpal.languageLabel}`;
+  const listenLabel = ui.common.listen;
+  const stopLabel = ui.common.stop;
+  const peekMeaningLabel = ui.turnCard.peekMeaning;
+  const hideMeaningLabel = ui.turnCard.hideMeaning;
+  const levelLabel = ui.levels[level];
+  const drawerHeaderTitle = fmt(ui.sparks.askInLanguage, {
+    language: ui.languageNames[language],
+  });
   const level2ToggleLabel = level2Open
-    ? locale === 'en'
-      ? 'Hide reply ideas'
-      : `${ui.common.close || 'Hide'} · ${ui.talk.sparks || 'Sparks'}`
-    : locale === 'en'
-      ? 'Still stuck? Show reply ideas'
-      : ui.talk.sparks || 'Still stuck? Show reply ideas';
-  const level2TitleLabel =
-    locale === 'en' ? 'Reply inspiration' : ui.talk.sparks || 'Reply inspiration';
-  const refreshLabel = locale === 'en' ? 'Refresh' : ui.common.shuffle || 'Refresh';
+    ? ui.sparks.hideReplyIdeas
+    : ui.sparks.showReplyIdeas;
+  const level2TitleLabel = ui.sparks.replyInspiration;
+  const refreshLabel = ui.sparks.refresh;
 
   return (
     <Animated.View
@@ -325,12 +318,13 @@ export function ReplySparksDrawer({
               {drawerHeaderTitle}
             </Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Try asking {penpal.name} aloud first — say it in your own voice!
+              {fmt(ui.sparks.subtitle, { name: penpal.name })}
             </Text>
           </View>
         </View>
 
-        <Pressable
+        <TactilePressable
+          pressedScale={0.94}
           onPress={() => {
             void stopAllAudioPlayback();
             setLevel2Open(false);
@@ -338,9 +332,9 @@ export function ReplySparksDrawer({
           }}
           style={[styles.headerIconBtn, { backgroundColor: colors.backgroundElement }]}
           accessibilityRole="button"
-          accessibilityLabel={ui.common.close || 'Hide hint responses'}>
+          accessibilityLabel={ui.dock.a11yHideHints}>
           <Ionicons name="close" size={16} color={colors.textSecondary} />
-        </Pressable>
+        </TactilePressable>
       </View>
 
       <ScrollView
@@ -353,7 +347,7 @@ export function ReplySparksDrawer({
         {clarificationWords.length > 0 ? (
           <View style={styles.wordPickerSection}>
             <Text style={[styles.wordPickerLabel, { color: colors.textMuted }]}>
-              Ask about a word:
+              {ui.sparks.askAboutWord}
             </Text>
             <ScrollView
               horizontal
@@ -362,8 +356,9 @@ export function ReplySparksDrawer({
               {clarificationWords.map((word, idx) => {
                 const isSelected = idx === Math.min(selectedWordIndex, clarificationWords.length - 1);
                 return (
-                  <Pressable
+                  <TactilePressable
                     key={`${word.text}-${idx}`}
+                    pressedScale={0.95}
                     onPress={() => setSelectedWordIndex(idx)}
                     style={[
                       styles.wordChip,
@@ -374,7 +369,7 @@ export function ReplySparksDrawer({
                     ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={`Ask what ${word.text} means`}>
+                    accessibilityLabel={fmt(ui.sparks.clarifyMeaningWord, { word: word.text })}>
                     <Text
                       style={[
                         styles.wordChipText,
@@ -383,7 +378,7 @@ export function ReplySparksDrawer({
                       numberOfLines={1}>
                       {word.text}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
             </ScrollView>
@@ -396,6 +391,15 @@ export function ReplySparksDrawer({
             const key = `clarify-${hint.id}`;
             const isMeaningShown = meaningVisibility[key] ?? showMeaningByDefault;
             const isPlaying = playingKey === key;
+            const hintLabel = ui.sparks.clarifyLabels[hint.kind];
+            const hintMeaning =
+              hint.kind === 'meaning'
+                ? selectedWord?.text
+                  ? fmt(ui.sparks.clarifyMeaningWord, { word: selectedWord.text })
+                  : ui.sparks.clarifyMeaningGeneric
+                : hint.kind === 'repeat'
+                  ? ui.sparks.clarifyRepeatMeaning
+                  : ui.sparks.clarifySlowerMeaning;
 
             return (
               <View
@@ -413,11 +417,12 @@ export function ReplySparksDrawer({
                     <Text
                       style={[styles.vibePillText, { color: accent }]}
                       numberOfLines={1}>
-                      {hint.label}
+                      {hintLabel}
                     </Text>
                   </View>
 
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.95}
                     onPress={() => void handleListen(key, hint.text, 0.85)}
                     style={[
                       styles.actionPill,
@@ -427,7 +432,7 @@ export function ReplySparksDrawer({
                     ]}
                     accessibilityRole="button"
                     accessibilityLabel={
-                      isPlaying ? 'Stop listening' : `Listen to ${hint.label}`
+                      isPlaying ? stopLabel : `${listenLabel}: ${hintLabel}`
                     }>
                     <Ionicons
                       name={isPlaying ? 'stop' : 'volume-high-outline'}
@@ -441,7 +446,7 @@ export function ReplySparksDrawer({
                       ]}>
                       {isPlaying ? stopLabel : listenLabel}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
 
                 <FuriganaText
@@ -453,7 +458,8 @@ export function ReplySparksDrawer({
                 />
 
                 <View style={styles.meaningWrap}>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => handleToggleMeaning(key)}
                     hitSlop={6}
                     style={styles.meaningToggle}>
@@ -465,11 +471,13 @@ export function ReplySparksDrawer({
                     <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
                       {isMeaningShown ? hideMeaningLabel : peekMeaningLabel}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                   {isMeaningShown ? (
-                    <Text style={[styles.meaningText, { color: colors.textSecondary }]}>
-                      {hint.meaning}
-                    </Text>
+                    <AnimatedExpand>
+                      <Text style={[styles.meaningText, { color: colors.textSecondary }]}>
+                        {hintMeaning}
+                      </Text>
+                    </AnimatedExpand>
                   ) : null}
                 </View>
               </View>
@@ -478,7 +486,8 @@ export function ReplySparksDrawer({
         </View>
 
         {/* Level 2 Progressive Toggle (Collapsed by default inside the drawer) */}
-        <Pressable
+        <TactilePressable
+          pressedScale={0.97}
           onPress={() => {
             setLevel2Open((prev) => {
               const next = !prev;
@@ -519,11 +528,11 @@ export function ReplySparksDrawer({
             size={15}
             color={level2Open ? accent : colors.textMuted}
           />
-        </Pressable>
+        </TactilePressable>
 
         {/* Level 2: Reply Inspiration (only rendered & fetched when expanded) */}
         {level2Open ? (
-          <View style={styles.level2Section}>
+          <AnimatedExpand style={styles.level2Section}>
             <View style={styles.level2HeaderRow}>
               <View style={styles.level2TitleGroup}>
                 <Text style={[styles.level2Title, { color: colors.text }]}>
@@ -537,13 +546,14 @@ export function ReplySparksDrawer({
                 {!hasApiKey || usedFallback ? (
                   <View style={[styles.modeBadge, { backgroundColor: colors.backgroundElement }]}>
                     <Text style={[styles.modeBadgeText, { color: colors.textMuted }]}>
-                      Starter ideas
+                      {ui.sparks.starterIdeas}
                     </Text>
                   </View>
                 ) : null}
               </View>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={handleRefreshSparks}
                 disabled={isLoading}
                 style={[
@@ -554,16 +564,16 @@ export function ReplySparksDrawer({
                   },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="Refresh reply ideas">
+                accessibilityLabel={refreshLabel}>
                 <Ionicons name="refresh-outline" size={13} color={colors.textSecondary} />
                 <Text style={[styles.refreshPillText, { color: colors.textSecondary }]}>
                   {refreshLabel}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
 
             <Text style={[styles.level2Subtitle, { color: colors.textMuted }]}>
-              Use these just for inspiration — say your own reply aloud!
+              {ui.sparks.level2Subtitle}
             </Text>
 
             {isLoading ? (
@@ -577,7 +587,7 @@ export function ReplySparksDrawer({
                 ]}>
                 <ActivityIndicator size="small" color={accent} />
                 <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-                  Gathering natural ways to reply to {penpal.name}...
+                  {fmt(ui.sparks.loadingSparks, { name: penpal.name })}
                 </Text>
               </View>
             ) : (
@@ -610,7 +620,8 @@ export function ReplySparksDrawer({
                           <View />
                         )}
 
-                        <Pressable
+                        <TactilePressable
+                          pressedScale={0.95}
                           onPress={() => void handleListen(key, spark.text, 0.88)}
                           style={[
                             styles.actionPill,
@@ -619,9 +630,7 @@ export function ReplySparksDrawer({
                             },
                           ]}
                           accessibilityRole="button"
-                          accessibilityLabel={
-                            isPlaying ? 'Stop listening' : 'Listen to reply idea'
-                          }>
+                          accessibilityLabel={isPlaying ? stopLabel : listenLabel}>
                           <Ionicons
                             name={isPlaying ? 'stop' : 'volume-high-outline'}
                             size={13}
@@ -634,7 +643,7 @@ export function ReplySparksDrawer({
                             ]}>
                             {isPlaying ? stopLabel : listenLabel}
                           </Text>
-                        </Pressable>
+                        </TactilePressable>
                       </View>
 
                       <FuriganaText
@@ -646,7 +655,8 @@ export function ReplySparksDrawer({
                       />
 
                       <View style={styles.meaningWrap}>
-                        <Pressable
+                        <TactilePressable
+                          pressedScale={0.96}
                           onPress={() => handleToggleMeaning(key)}
                           hitSlop={6}
                           style={styles.meaningToggle}>
@@ -658,11 +668,13 @@ export function ReplySparksDrawer({
                           <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
                             {isMeaningShown ? hideMeaningLabel : peekMeaningLabel}
                           </Text>
-                        </Pressable>
+                        </TactilePressable>
                         {isMeaningShown ? (
-                          <Text style={[styles.meaningText, { color: colors.textSecondary }]}>
-                            {spark.meaning}
-                          </Text>
+                          <AnimatedExpand>
+                            <Text style={[styles.meaningText, { color: colors.textSecondary }]}>
+                              {spark.meaning}
+                            </Text>
+                          </AnimatedExpand>
                         ) : null}
                       </View>
                     </View>
@@ -670,7 +682,7 @@ export function ReplySparksDrawer({
                 })}
               </View>
             )}
-          </View>
+          </AnimatedExpand>
         ) : null}
       </ScrollView>
     </Animated.View>

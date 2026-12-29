@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   Animated,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -20,6 +19,7 @@ import {
 
 import { PracticeCoachingCard } from '@/components/EchoStudio';
 import { FuriganaText } from '@/components/FuriganaText';
+import { TactilePressable } from '@/components/Motion';
 import { getPenpalAccent, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -79,12 +79,6 @@ function getOpeningHintSegments(item: EchoPracticeItem): TextSegment[] {
   return segments.slice(0, endIdx + 1);
 }
 
-const RECALL_FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] = [
-  { value: 'new', label: 'Still new' },
-  { value: 'warming_up', label: 'Warming up' },
-  { value: 'natural', label: 'Feels natural' },
-];
-
 interface RecallDeckProps {
   nativeLanguage?: NativeLanguageCode;
   practiceDeck?: EchoPracticeItem[];
@@ -97,7 +91,7 @@ export function RecallDeck({
   adaptiveKey,
 }: RecallDeckProps = {}) {
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -362,9 +356,7 @@ export function RecallDeck({
 
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        setErrorBanner(
-          'Microphone access is needed so you can speak your answer aloud. Enable microphone permission in your device or browser settings.',
-        );
+        setErrorBanner(ui.recall.micPermissionError);
         return;
       }
 
@@ -388,7 +380,7 @@ export function RecallDeck({
           playsInSilentMode: true,
         }).catch(() => {});
       }
-      const msg = err instanceof Error ? err.message : 'Could not start microphone recording.';
+      const msg = err instanceof Error ? err.message : ui.dock.startRecordingError;
       setErrorBanner(msg);
     }
   };
@@ -420,12 +412,12 @@ export function RecallDeck({
 
       const uri = recorder.uri;
       if (!uri) {
-        setErrorBanner('Recording finished without an audio clip. Give it another try.');
+        setErrorBanner(ui.echo.emptyRecordingError);
         return;
       }
 
       if (measuredDuration < 350) {
-        setErrorBanner('That recording was very brief — tap the mic and try saying it aloud.');
+        setErrorBanner(ui.recall.shortRecordingError);
         return;
       }
 
@@ -461,7 +453,7 @@ export function RecallDeck({
       } catch (err) {
         if (!isMountedRef.current || requestSeqRef.current !== seq) return;
         const msg =
-          err instanceof Error ? err.message : 'Could not get spoken feedback from Gemini.';
+          err instanceof Error ? err.message : ui.echo.geminiFeedbackError;
         setErrorBanner(msg);
       } finally {
         if (isMountedRef.current && requestSeqRef.current === seq) {
@@ -475,7 +467,7 @@ export function RecallDeck({
           playsInSilentMode: true,
         }).catch(() => {});
       }
-      const msg = err instanceof Error ? err.message : 'Could not finish audio recording.';
+      const msg = err instanceof Error ? err.message : ui.dock.finishRecordingError;
       setErrorBanner(msg);
     }
   };
@@ -520,11 +512,11 @@ export function RecallDeck({
           ]}>
           <Ionicons name="bulb-outline" size={12} color={accent} />
           <Text style={[styles.eyebrowPillText, { color: accent }]}>
-            Say it your way
+            {ui.recall.badge}
           </Text>
         </View>
         <Text style={[styles.counterText, { color: colors.textMuted }]}>
-          {safeIndex + 1} of {deck.length}
+          {fmt(ui.practice.counterOf, { current: safeIndex + 1, total: deck.length })}
         </Text>
       </View>
 
@@ -539,7 +531,7 @@ export function RecallDeck({
           },
         ]}>
         <Text style={[styles.cueHeading, { color: colors.textMuted }]}>
-          HOW WOULD YOU SAY THIS TO {penpal.name.toUpperCase()}?
+          {fmt(ui.recall.promptHeading, { name: penpal.name })}
         </Text>
 
         <Text style={[styles.englishMeaning, { color: colors.text }]}>
@@ -567,14 +559,13 @@ export function RecallDeck({
             <View style={styles.hiddenContent}>
               <Ionicons name="sparkles-outline" size={18} color={colors.textMuted} />
               <Text style={[styles.hiddenPrompt, { color: colors.textSecondary }]}>
-                Speak it aloud in your own words first — there’s more than one natural way to say
-                it!
+                {ui.recall.hiddenPrompt}
               </Text>
             </View>
           ) : revealStage === 'hint' ? (
             <View style={styles.hintContent}>
               <Text style={[styles.hintEyebrow, { color: accent }]}>
-                OPENING HINT
+                {ui.recall.openingHint}
               </Text>
               <View style={styles.hintPhraseRow}>
                 <FuriganaText
@@ -591,10 +582,10 @@ export function RecallDeck({
             <View style={styles.revealedContent}>
               <View style={styles.revealedHeaderRow}>
                 <Text style={[styles.hintEyebrow, { color: accent }]}>
-                  ONE NATURAL WAY · TAP WORDS
+                  {ui.recall.oneNaturalWay}
                 </Text>
                 {!matchedSavedPhrase ? (
-                  <Pressable
+                  <TactilePressable
                     onPress={() =>
                       toggleSavedPhrase({
                         language: activeLanguage,
@@ -605,15 +596,16 @@ export function RecallDeck({
                         source: 'practice',
                       })
                     }
+                    accessibilityRole="button"
                     style={[
                       styles.saveMiniBtn,
                       { backgroundColor: colors.backgroundElement },
                     ]}>
                     <Ionicons name="bookmark-outline" size={13} color={colors.textSecondary} />
                     <Text style={[styles.saveMiniText, { color: colors.textSecondary }]}>
-                      Save
+                      {ui.common.save}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 ) : null}
               </View>
 
@@ -626,8 +618,9 @@ export function RecallDeck({
               />
 
               <View style={styles.revealedAudioRow}>
-                <Pressable
+                <TactilePressable
                   onPress={() => void handlePlayPenpal(false)}
+                  accessibilityRole="button"
                   style={[
                     styles.audioChip,
                     {
@@ -649,12 +642,13 @@ export function RecallDeck({
                       styles.audioChipText,
                       { color: playingMode === 'penpal' ? onAccentText : accent },
                     ]}>
-                    {playingMode === 'penpal' ? 'Stop' : '1.0× Listen'}
+                    {playingMode === 'penpal' ? ui.common.stop : ui.practice.listen1x}
                   </Text>
-                </Pressable>
+                </TactilePressable>
 
-                <Pressable
+                <TactilePressable
                   onPress={() => void handlePlayPenpal(true)}
+                  accessibilityRole="button"
                   style={[
                     styles.audioChip,
                     {
@@ -667,9 +661,9 @@ export function RecallDeck({
                       styles.audioChipText,
                       { color: playingMode === 'slow' ? onAccentText : colors.textSecondary },
                     ]}>
-                    {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
+                    {playingMode === 'slow' ? ui.common.stop : ui.practice.listenSlow075}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               </View>
             </View>
           )}
@@ -678,8 +672,9 @@ export function RecallDeck({
         {/* Hint & Reveal Controls */}
         {revealStage !== 'revealed' ? (
           <View style={styles.revealActionsRow}>
-            <Pressable
+            <TactilePressable
               onPress={handleHint}
+              accessibilityRole="button"
               style={[
                 styles.hintBtn,
                 {
@@ -689,12 +684,13 @@ export function RecallDeck({
               ]}>
               <Ionicons name="bulb-outline" size={15} color={colors.text} />
               <Text style={[styles.hintBtnText, { color: colors.text }]}>
-                {revealStage === 'hint' ? 'Hear hint again' : 'Hint'}
+                {revealStage === 'hint' ? ui.recall.hearHintAgain : ui.recall.hint}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               onPress={handleRevealAndHear}
+              accessibilityRole="button"
               style={[
                 styles.revealBtn,
                 {
@@ -704,9 +700,9 @@ export function RecallDeck({
               ]}>
               <Ionicons name="eye-outline" size={15} color={accent} />
               <Text style={[styles.revealBtnText, { color: accent }]}>
-                Reveal & hear
+                {ui.recall.revealAndHear}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         ) : null}
       </View>
@@ -723,9 +719,14 @@ export function RecallDeck({
           ]}>
           <Ionicons name="alert-circle-outline" size={17} color={colors.danger} />
           <Text style={[styles.errorBannerText, { color: colors.danger }]}>{errorBanner}</Text>
-          <Pressable onPress={() => setErrorBanner(null)} hitSlop={8}>
+          <TactilePressable
+            pressedScale={0.94}
+            onPress={() => setErrorBanner(null)}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.close}
+            hitSlop={8}>
             <Ionicons name="close" size={17} color={colors.danger} />
-          </Pressable>
+          </TactilePressable>
         </View>
       ) : null}
 
@@ -741,12 +742,14 @@ export function RecallDeck({
         <View style={styles.recorderRow}>
           <View style={styles.recorderSideSlot}>
             {isRecording ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => void stopRecording(true)}
                 style={[styles.cancelBtn, { backgroundColor: colors.dangerSoft }]}
-                accessibilityLabel="Cancel recording">
+                accessibilityRole="button"
+                accessibilityLabel={ui.dock.a11yCancelRecording}>
                 <Ionicons name="close" size={20} color={colors.danger} />
-              </Pressable>
+              </TactilePressable>
             ) : null}
           </View>
 
@@ -763,7 +766,8 @@ export function RecallDeck({
                   ]}
                 />
               ) : null}
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => {
                   if (isEvaluating) return;
                   if (isRecording) {
@@ -774,8 +778,8 @@ export function RecallDeck({
                 }}
                 disabled={isEvaluating}
                 accessibilityRole="button"
-                accessibilityLabel={isRecording ? 'Stop recording' : 'Speak it aloud'}
-                style={({ pressed }) => [
+                accessibilityLabel={isRecording ? ui.common.stop : ui.recall.tapToSpeak}
+                style={[
                   styles.micButton,
                   {
                     backgroundColor: isRecording
@@ -783,7 +787,6 @@ export function RecallDeck({
                       : isEvaluating
                         ? colors.backgroundSelected
                         : accent,
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
                   },
                 ]}>
                 {isEvaluating ? (
@@ -795,7 +798,7 @@ export function RecallDeck({
                     color={isRecording ? '#FFFFFF' : onAccentText}
                   />
                 )}
-              </Pressable>
+              </TactilePressable>
             </View>
 
             <Text
@@ -804,10 +807,10 @@ export function RecallDeck({
                 { color: isRecording ? colors.danger : colors.textSecondary },
               ]}>
               {isRecording
-                ? `Listening · ${formatTimer(elapsedMs)} · Tap to finish`
+                ? fmt(ui.echo.listeningTimer, { time: formatTimer(elapsedMs) })
                 : isEvaluating
-                  ? `${penpal.name} is listening to how you said it...`
-                  : 'Tap to say it aloud in your own voice'}
+                  ? fmt(ui.recall.penpalListening, { name: penpal.name })
+                  : ui.recall.tapToSpeak}
             </Text>
           </View>
 
@@ -816,8 +819,9 @@ export function RecallDeck({
 
         {userRecordingUri ? (
           <View style={[styles.replayRow, { borderTopColor: colors.border }]}>
-            <Pressable
+            <TactilePressable
               onPress={() => void handlePlayUserRecording()}
+              accessibilityRole="button"
               style={[
                 styles.replayBtn,
                 {
@@ -836,21 +840,22 @@ export function RecallDeck({
                   { color: playingMode === 'user' ? onAccentText : colors.text },
                 ]}>
                 {playingMode === 'user'
-                  ? 'Stop your recording'
-                  : `Replay yours (${formatTimer(userDurationMs)})`}
+                  ? ui.echo.stopYours
+                  : fmt(ui.echo.replayYoursTimed, { time: formatTimer(userDurationMs) })}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         ) : null}
 
         {!hasApiKey ? (
           <View style={[styles.offlineRow, { borderTopColor: colors.border }]}>
-            <Pressable
+            <TactilePressable
               onPress={() => {
                 setErrorBanner(null);
                 setCoachResponse(getOfflineEchoDemoCoach(currentItem));
                 setIsOfflinePreview(true);
               }}
+              accessibilityRole="button"
               style={[
                 styles.offlinePreviewBtn,
                 {
@@ -860,9 +865,9 @@ export function RecallDeck({
               ]}>
               <Ionicons name="sparkles-outline" size={14} color={accent} />
               <Text style={[styles.offlinePreviewText, { color: accent }]}>
-                Preview mouth-feel coaching
+                {ui.echo.previewCoaching}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         ) : null}
       </View>
@@ -908,10 +913,16 @@ export function RecallDeck({
           },
         ]}>
         <Text style={[styles.familiarityLabel, { color: colors.textSecondary }]}>
-          How did that feel?
+          {ui.flashcards.howDidThatFeel}
         </Text>
         <View style={styles.familiarityRow}>
-          {RECALL_FAMILIARITY_OPTIONS.map((opt) => {
+          {(
+            [
+              { value: 'new', label: ui.recall.stillNew },
+              { value: 'warming_up', label: ui.journal.familiarityWarming },
+              { value: 'natural', label: ui.journal.feelsNatural },
+            ] as const
+          ).map((opt) => {
             const selected = currentFamiliarity === opt.value;
             const activeBg =
               opt.value === 'natural'
@@ -929,9 +940,11 @@ export function RecallDeck({
                   : accent;
 
             return (
-              <Pressable
+              <TactilePressable
                 key={opt.value}
                 onPress={() => handleSelectFamiliarity(opt.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
                 style={[
                   styles.familiarityPill,
                   {
@@ -947,7 +960,7 @@ export function RecallDeck({
                   numberOfLines={1}>
                   {opt.label}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             );
           })}
         </View>
@@ -955,8 +968,9 @@ export function RecallDeck({
 
       {/* Prev / Next Navigation */}
       <View style={styles.stepperRow}>
-        <Pressable
+        <TactilePressable
           onPress={() => void handleStep(-1)}
+          accessibilityRole="button"
           style={[
             styles.stepperBtn,
             {
@@ -968,14 +982,15 @@ export function RecallDeck({
           <Text style={[styles.stepperBtnText, { color: colors.text }]}>
             {ui.common.previous}
           </Text>
-        </Pressable>
+        </TactilePressable>
 
         <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
           {safeIndex + 1} / {deck.length}
         </Text>
 
-        <Pressable
+        <TactilePressable
           onPress={() => void handleStep(1)}
+          accessibilityRole="button"
           style={[
             styles.stepperBtn,
             {
@@ -987,7 +1002,7 @@ export function RecallDeck({
             {ui.common.next}
           </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
-        </Pressable>
+        </TactilePressable>
       </View>
     </View>
   );

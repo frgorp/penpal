@@ -14,7 +14,6 @@ import {
   LayoutChangeEvent,
   Linking,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CameraWordOverlay } from '@/components/CameraWordOverlay';
+import { TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { SampleSignCanvas } from '@/components/SampleSignCanvas';
@@ -106,7 +106,7 @@ export default function CameraLensScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -151,6 +151,7 @@ export default function CameraLensScreen() {
   activeLanguageRef.current = activeLanguage;
 
   const penpal = PENPALS[activeLanguage];
+  const activeLanguageName = ui.languageNames[activeLanguage];
   const activeAccent = getPenpalAccent(activeLanguage, isDark);
   const primaryTextOnAccent = isDark ? '#161412' : '#FFFFFF';
   const rubyLabel = getRubyLabel(activeLanguage);
@@ -271,7 +272,7 @@ export default function CameraLensScreen() {
         const message =
           err instanceof Error
             ? err.message
-            : 'Could not read text from this photo right now.';
+            : ui.camera.readPhotoError;
         setErrorBanner(message);
       } finally {
         if (isMountedRef.current && captureAbortRef.current === controller) {
@@ -279,7 +280,12 @@ export default function CameraLensScreen() {
         }
       }
     },
-    [settings.chatModel, settings.geminiApiKey, settings.nativeLanguage],
+    [
+      settings.chatModel,
+      settings.geminiApiKey,
+      settings.nativeLanguage,
+      ui.camera.readPhotoError,
+    ],
   );
 
   // Serialized Live Scan loop: captures a lightweight frame ~3.5s after the previous scan finishes.
@@ -515,7 +521,7 @@ export default function CameraLensScreen() {
         picture.uri || (rawBase64 ? `data:image/jpeg;base64,${rawBase64}` : '');
 
       if (!displayUri) {
-        setErrorBanner('Could not capture photo data from the camera. Please try again.');
+        setErrorBanner(ui.camera.captureDataError);
         return;
       }
 
@@ -538,7 +544,7 @@ export default function CameraLensScreen() {
     } catch (err) {
       if (!isMountedRef.current) return;
       const message =
-        err instanceof Error ? err.message : 'Could not capture a photo right now.';
+        err instanceof Error ? err.message : ui.camera.captureError;
       setErrorBanner(message);
     }
   };
@@ -592,7 +598,7 @@ export default function CameraLensScreen() {
         asset.uri || (rawBase64 ? `data:${mimeType};base64,${rawBase64}` : '');
 
       if (!displayUri) {
-        setErrorBanner('Could not open that photo. Try choosing another image.');
+        setErrorBanner(ui.camera.openPhotoError);
         return;
       }
 
@@ -610,7 +616,7 @@ export default function CameraLensScreen() {
       setViewMode('captured');
 
       if (!rawBase64) {
-        setErrorBanner('Could not read image data from that photo. Please try a JPEG or PNG image.');
+        setErrorBanner(ui.camera.readImageDataError);
         return;
       }
 
@@ -619,7 +625,7 @@ export default function CameraLensScreen() {
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Could not open your photo library.';
+        err instanceof Error ? err.message : ui.camera.libraryError;
       setErrorBanner(message);
     }
   };
@@ -632,9 +638,7 @@ export default function CameraLensScreen() {
     }
     const response = await requestPermission();
     if (!response.granted) {
-      setErrorBanner(
-        'Camera access is off. You can enable it anytime in Settings, pick a photo, or explore sample signs below.',
-      );
+      setErrorBanner(ui.camera.permissionOffError);
     }
   };
 
@@ -668,13 +672,6 @@ export default function CameraLensScreen() {
 
   const supportsRuby = supportsRubyReadings(activeLanguage);
 
-  const subHeaderTitle =
-    viewMode === 'sample'
-      ? currentSample.title
-      : viewMode === 'captured'
-        ? 'Frozen photo · tap a word'
-        : `Camera Lens · ${penpal.city}`;
-
   const capturedAspectRatio = clampAspectRatio(capturedPhoto?.width, capturedPhoto?.height);
 
   return (
@@ -698,7 +695,8 @@ export default function CameraLensScreen() {
 
           <View style={styles.headerActions}>
             {supportsRuby && rubyLabel ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                 style={[
                   styles.iconPill,
@@ -712,7 +710,7 @@ export default function CameraLensScreen() {
                   },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={`Toggle ${rubyLabel}`}>
+                accessibilityLabel={fmt(ui.common.a11yToggleRuby, { label: rubyLabel })}>
                 <Text
                   style={[
                     styles.furiganaPillText,
@@ -722,7 +720,7 @@ export default function CameraLensScreen() {
                   ]}>
                   {rubyLabel}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             ) : null}
           </View>
         </View>
@@ -747,9 +745,14 @@ export default function CameraLensScreen() {
             <Text style={[styles.errorBannerText, { color: colors.danger }]}>
               {errorBanner}
             </Text>
-            <Pressable onPress={() => setErrorBanner(null)} hitSlop={8}>
+            <TactilePressable
+              pressedScale={0.92}
+              onPress={() => setErrorBanner(null)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={ui.common.close}>
               <Ionicons name="close" size={18} color={colors.danger} />
-            </Pressable>
+            </TactilePressable>
           </View>
         ) : null}
 
@@ -782,7 +785,7 @@ export default function CameraLensScreen() {
                     onMountError={(event) => {
                       setCameraReady(false);
                       setCameraMountError(
-                        event.message || 'Camera preview is unavailable on this device.',
+                        event.message || ui.camera.previewUnavailable,
                       );
                     }}
                   />
@@ -802,14 +805,15 @@ export default function CameraLensScreen() {
 
                   {/* Floating Top Bar inside Viewfinder */}
                   <View style={styles.viewfinderTopBar}>
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.95}
                       onPress={() =>
                         updateSettings({
                           cameraLiveScanEnabled: !settings.cameraLiveScanEnabled,
                         })
                       }
                       accessibilityRole="button"
-                      accessibilityLabel="Toggle live scan"
+                      accessibilityLabel={ui.camera.liveScan}
                       style={[
                         styles.liveTogglePill,
                         {
@@ -840,19 +844,20 @@ export default function CameraLensScreen() {
                         {settings.cameraLiveScanEnabled
                           ? hasApiKey
                             ? liveScanning
-                              ? 'Scanning...'
-                              : 'Live Scan'
-                            : 'Live · Add key'
-                          : 'Live Off'}
+                              ? ui.camera.liveScanning
+                              : ui.camera.liveScan
+                            : ui.camera.liveAddKey
+                          : ui.camera.liveOff}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
 
                     <View style={styles.viewfinderTopRight}>
                       {Platform.OS !== 'web' && facing === 'back' ? (
-                        <Pressable
+                        <TactilePressable
+                          pressedScale={0.92}
                           onPress={() => setTorchEnabled((v) => !v)}
                           accessibilityRole="button"
-                          accessibilityLabel={torchEnabled ? 'Turn torch off' : 'Turn torch on'}
+                          accessibilityLabel={ui.camera.cameraBtn}
                           style={[
                             styles.viewfinderIconBtn,
                             torchEnabled && { backgroundColor: activeAccent },
@@ -862,10 +867,11 @@ export default function CameraLensScreen() {
                             size={18}
                             color={torchEnabled ? primaryTextOnAccent : '#FFFFFF'}
                           />
-                        </Pressable>
+                        </TactilePressable>
                       ) : null}
 
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.92}
                         onPress={() => {
                           setFacing((prev) => {
                             const next = prev === 'back' ? 'front' : 'back';
@@ -874,10 +880,10 @@ export default function CameraLensScreen() {
                           });
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel="Flip camera"
+                        accessibilityLabel={ui.camera.cameraBtn}
                         style={styles.viewfinderIconBtn}>
                         <Ionicons name="camera-reverse-outline" size={19} color="#FFFFFF" />
-                      </Pressable>
+                      </TactilePressable>
                     </View>
                   </View>
 
@@ -887,20 +893,21 @@ export default function CameraLensScreen() {
                       <View style={styles.liveCaptionCard}>
                         <View style={styles.liveCaptionCopy}>
                           <Text style={styles.liveCaptionSummary}>
-                            Add a Gemini key for instant translations
+                            {ui.camera.liveNoKeyTitle}
                           </Text>
                           <Text style={styles.liveCaptionText}>
-                            Or tap Samples below to try interactive signs offline.
+                            {ui.camera.liveNoKeyBody}
                           </Text>
                         </View>
-                        <Pressable
+                        <TactilePressable
+                          pressedScale={0.96}
                           onPress={() => router.push('/settings')}
                           style={[styles.liveCaptionCta, { backgroundColor: activeAccent }]}>
                           <Text
                             style={[styles.liveCaptionCtaText, { color: primaryTextOnAccent }]}>
-                            Settings
+                            {ui.tabs.settings}
                           </Text>
-                        </Pressable>
+                        </TactilePressable>
                       </View>
                     ) : liveResult && liveResult.fullTranslation ? (
                       <View style={styles.liveCaptionCard}>
@@ -912,7 +919,8 @@ export default function CameraLensScreen() {
                             {liveResult.fullTranslation}
                           </Text>
                         </View>
-                        <Pressable
+                        <TactilePressable
+                          pressedScale={0.96}
                           onPress={() => handleFreezeFromLive()}
                           style={[styles.liveCaptionCta, { backgroundColor: activeAccent }]}>
                           <Ionicons
@@ -922,17 +930,16 @@ export default function CameraLensScreen() {
                           />
                           <Text
                             style={[styles.liveCaptionCtaText, { color: primaryTextOnAccent }]}>
-                            Freeze & pick words
+                            {ui.camera.freezeAndPick}
                           </Text>
-                        </Pressable>
+                        </TactilePressable>
                       </View>
                     ) : (
                       <View style={styles.liveHintPill}>
                         <Text style={styles.liveHintText} numberOfLines={2}>
                           {liveScanning
-                            ? `Looking for ${penpal.languageLabel} signs & menus...`
-                            : liveResult?.sceneSummary ||
-                              'Point at a sign, menu, or book — tap Capture to pick any word.'}
+                            ? fmt(ui.camera.lookingForSigns, { language: activeLanguageName })
+                            : liveResult?.sceneSummary || ui.camera.livePointHint}
                         </Text>
                       </View>
                     )}
@@ -953,21 +960,24 @@ export default function CameraLensScreen() {
 
                   <Text style={[styles.fallbackTitle, { color: colors.text }]}>
                     {cameraMountError || !cameraAvailable
-                      ? 'Explore signs & photos with Lens'
-                      : 'Point, translate & tap any word'}
+                      ? ui.camera.fallbackTitleUnavailable
+                      : ui.camera.fallbackTitlePermission}
                   </Text>
 
                   <Text style={[styles.fallbackCopy, { color: colors.textSecondary }]}>
                     {cameraMountError
-                      ? 'Live camera preview isn’t available on this device. Choose any photo from your library or try an interactive sample sign below.'
+                      ? ui.camera.fallbackCopyMountError
                       : !cameraAvailable
-                        ? 'No onboard camera was detected in this browser. Pick a photo to translate or tap a sample sign to explore offline.'
-                        : `Allow camera access to translate ${penpal.languageLabel} menus, street signs, and book pages live — or try an interactive sample sign right away.`}
+                        ? ui.camera.fallbackCopyNoCamera
+                        : fmt(ui.camera.fallbackCopyPermission, {
+                            language: activeLanguageName,
+                          })}
                   </Text>
 
                   <View style={styles.fallbackButtonsRow}>
                     {cameraAvailable && !cameraMountError && !permission?.granted ? (
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.96}
                         onPress={() => void handleRequestCameraPermission()}
                         style={[styles.primaryPillBtn, { backgroundColor: activeAccent }]}>
                         <Ionicons
@@ -981,13 +991,14 @@ export default function CameraLensScreen() {
                             { color: primaryTextOnAccent },
                           ]}>
                           {permission && !permission.canAskAgain && Platform.OS !== 'web'
-                            ? 'Open Settings'
-                            : 'Enable Camera'}
+                            ? ui.talk.openSettings
+                            : ui.camera.enableCamera}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
                     ) : null}
 
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.96}
                       onPress={() => void handlePickPhoto()}
                       style={[
                         styles.secondaryPillBtn,
@@ -998,20 +1009,21 @@ export default function CameraLensScreen() {
                       ]}>
                       <Ionicons name="images-outline" size={16} color={colors.text} />
                       <Text style={[styles.secondaryPillBtnText, { color: colors.text }]}>
-                        Choose a Photo
+                        {ui.camera.choosePhoto}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
                   </View>
 
                   {/* Interactive Sample Sign Previews for active language */}
                   <View style={[styles.samplePreviewSection, { borderTopColor: colors.border }]}>
                     <Text style={[styles.samplePreviewHeading, { color: colors.textMuted }]}>
-                      Try a sample {penpal.languageLabel} sign (offline)
+                      {fmt(ui.camera.trySampleHeading, { language: activeLanguageName })}
                     </Text>
                     <View style={styles.samplePreviewList}>
                       {languageSamples.map((sample, idx) => (
-                        <Pressable
+                        <TactilePressable
                           key={sample.id}
+                          pressedScale={0.98}
                           onPress={() => handleOpenSample(idx)}
                           style={({ pressed }) => [
                             styles.samplePreviewItem,
@@ -1041,7 +1053,7 @@ export default function CameraLensScreen() {
                             size={16}
                             color={colors.textMuted}
                           />
-                        </Pressable>
+                        </TactilePressable>
                       ))}
                     </View>
                   </View>
@@ -1058,14 +1070,12 @@ export default function CameraLensScreen() {
                   borderColor: colors.border,
                 },
               ]}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.92}
                 onPress={() => void handlePickPhoto()}
                 accessibilityRole="button"
-                accessibilityLabel="Choose photo from library"
-                style={({ pressed }) => [
-                  styles.dockSideBtn,
-                  { opacity: pressed ? 0.72 : 1 },
-                ]}>
+                accessibilityLabel={ui.camera.choosePhoto}
+                style={styles.dockSideBtn}>
                 <View
                   style={[
                     styles.dockSideIconCircle,
@@ -1074,12 +1084,13 @@ export default function CameraLensScreen() {
                   <Ionicons name="images-outline" size={20} color={colors.text} />
                 </View>
                 <Text style={[styles.dockSideLabel, { color: colors.textSecondary }]}>
-                  Photo
+                  {ui.camera.dockPhoto}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
               <View style={styles.shutterCenterWrap}>
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.92}
                   onPress={() => void handleCapturePhoto()}
                   disabled={
                     (shouldMountCamera && !cameraReady) ||
@@ -1087,8 +1098,8 @@ export default function CameraLensScreen() {
                     (!shouldMountCamera && (!cameraAvailable || Boolean(cameraMountError)))
                   }
                   accessibilityRole="button"
-                  accessibilityLabel="Capture photo to select words"
-                  style={({ pressed }) => [
+                  accessibilityLabel={ui.camera.captureHint}
+                  style={[
                     styles.shutterOuterRing,
                     {
                       borderColor: shouldMountCamera ? activeAccent : colors.borderStrong,
@@ -1096,10 +1107,7 @@ export default function CameraLensScreen() {
                         (shouldMountCamera && !cameraReady) ||
                         (!shouldMountCamera && (!cameraAvailable || Boolean(cameraMountError)))
                           ? 0.45
-                          : pressed
-                            ? 0.88
-                            : 1,
-                      transform: [{ scale: pressed ? 0.95 : 1 }],
+                          : 1,
                     },
                   ]}>
                   <View
@@ -1117,24 +1125,22 @@ export default function CameraLensScreen() {
                       color={shouldMountCamera ? primaryTextOnAccent : colors.textSecondary}
                     />
                   </View>
-                </Pressable>
+                </TactilePressable>
                 <Text style={[styles.shutterHint, { color: colors.textSecondary }]}>
                   {shouldMountCamera
                     ? cameraReady
-                      ? 'Capture to pick words'
-                      : 'Starting camera...'
-                    : 'Capture'}
+                      ? ui.camera.captureHint
+                      : ui.camera.startingCamera
+                    : ui.camera.captureLabel}
                 </Text>
               </View>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.92}
                 onPress={() => handleOpenSample(0)}
                 accessibilityRole="button"
-                accessibilityLabel="Try sample sign"
-                style={({ pressed }) => [
-                  styles.dockSideBtn,
-                  { opacity: pressed ? 0.72 : 1 },
-                ]}>
+                accessibilityLabel={ui.camera.trySampleSign}
+                style={styles.dockSideBtn}>
                 <View
                   style={[
                     styles.dockSideIconCircle,
@@ -1145,9 +1151,9 @@ export default function CameraLensScreen() {
                   <Ionicons name="sparkles-outline" size={20} color={activeAccent} />
                 </View>
                 <Text style={[styles.dockSideLabel, { color: activeAccent }]}>
-                  Samples
+                  {ui.camera.dockSamples}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           </ScrollView>
         ) : (
@@ -1159,10 +1165,11 @@ export default function CameraLensScreen() {
             showsVerticalScrollIndicator={false}>
             {/* Top Action Bar */}
             <View style={styles.actionBar}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.96}
                 onPress={handleReturnToCamera}
                 accessibilityRole="button"
-                accessibilityLabel="Return to live camera"
+                accessibilityLabel={ui.camera.cameraBtn}
                 style={[
                   styles.barPill,
                   {
@@ -1174,13 +1181,14 @@ export default function CameraLensScreen() {
                 <Text style={[styles.barPillText, { color: colors.text }]}>
                   {ui.camera.cameraBtn}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
               <View style={styles.actionBarRight}>
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.96}
                   onPress={() => void handlePickPhoto()}
                   accessibilityRole="button"
-                  accessibilityLabel="Pick another photo"
+                  accessibilityLabel={ui.camera.pickPhoto}
                   style={[
                     styles.barPill,
                     {
@@ -1192,13 +1200,14 @@ export default function CameraLensScreen() {
                   <Text style={[styles.barPillText, { color: colors.text }]}>
                     {ui.camera.pickPhoto}
                   </Text>
-                </Pressable>
+                </TactilePressable>
 
                 {viewMode === 'sample' ? (
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={handleNextSample}
                     accessibilityRole="button"
-                    accessibilityLabel="Next sample sign"
+                    accessibilityLabel={ui.camera.nextSample}
                     style={[
                       styles.barPill,
                       {
@@ -1208,11 +1217,12 @@ export default function CameraLensScreen() {
                     ]}>
                     <Ionicons name="swap-horizontal-outline" size={15} color={activeAccent} />
                     <Text style={[styles.barPillText, { color: activeAccent }]}>
-                      Next sample
+                      {ui.camera.nextSample}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 ) : (
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => {
                       if (capturedPhoto && hasApiKey && !isAnalyzingCapture) {
                         void analyzeCapturedImage(capturedPhoto, activeLanguage);
@@ -1220,7 +1230,7 @@ export default function CameraLensScreen() {
                     }}
                     disabled={!capturedPhoto || !hasApiKey || isAnalyzingCapture}
                     accessibilityRole="button"
-                    accessibilityLabel="Re-scan captured photo"
+                    accessibilityLabel={ui.camera.rescan}
                     style={[
                       styles.barPill,
                       {
@@ -1233,7 +1243,7 @@ export default function CameraLensScreen() {
                     <Text style={[styles.barPillText, { color: activeAccent }]}>
                       {ui.camera.rescan}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 )}
               </View>
             </View>
@@ -1285,7 +1295,7 @@ export default function CameraLensScreen() {
                   <View style={styles.frozenBadge}>
                     <ActivityIndicator size="small" color="#FAF6F0" />
                     <Text style={styles.frozenBadgeText}>
-                      Reading {penpal.languageLabel} words...
+                      {fmt(ui.camera.readingWords, { language: activeLanguageName })}
                     </Text>
                   </View>
                 </View>
@@ -1305,12 +1315,12 @@ export default function CameraLensScreen() {
                   ]}>
                   <Ionicons name="hand-left-outline" size={13} color={activeAccent} />
                   <Text style={[styles.tapHintText, { color: colors.textSecondary }]}>
-                    Tap any word on the image
+                    {ui.camera.tapWordOnImage}
                   </Text>
                 </View>
                 {viewMode === 'sample' ? (
                   <Text style={[styles.sampleTagText, { color: colors.textMuted }]}>
-                    Offline sample
+                    {ui.camera.offlineSample}
                   </Text>
                 ) : null}
               </View>
@@ -1327,14 +1337,14 @@ export default function CameraLensScreen() {
                   },
                 ]}>
                 <Text style={[styles.apiPromptTitle, { color: colors.text }]}>
-                  Connect Gemini to read this photo
+                  {ui.camera.connectGeminiTitle}
                 </Text>
                 <Text style={[styles.apiPromptText, { color: colors.textSecondary }]}>
-                  Add your Gemini API key in Settings so Lens can detect and translate every word
-                  on your photo — or preview a sample sign offline.
+                  {ui.camera.connectGeminiBody}
                 </Text>
                 <View style={styles.apiPromptBtns}>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => router.push('/settings')}
                     style={[styles.primaryMiniBtn, { backgroundColor: activeAccent }]}>
                     <Text
@@ -1342,10 +1352,11 @@ export default function CameraLensScreen() {
                         styles.primaryMiniBtnText,
                         { color: primaryTextOnAccent },
                       ]}>
-                      Add API Key
+                      {ui.camera.addApiKey}
                     </Text>
-                  </Pressable>
-                  <Pressable
+                  </TactilePressable>
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => handleOpenSample(0)}
                     style={[
                       styles.secondaryMiniBtn,
@@ -1355,9 +1366,9 @@ export default function CameraLensScreen() {
                       },
                     ]}>
                     <Text style={[styles.secondaryMiniBtnText, { color: colors.text }]}>
-                      Try Sample Sign
+                      {ui.camera.trySampleSign}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               </View>
             ) : null}
@@ -1375,10 +1386,10 @@ export default function CameraLensScreen() {
                 <ActivityIndicator size="small" color={activeAccent} />
                 <View style={styles.analyzingCopy}>
                   <Text style={[styles.analyzingTitle, { color: colors.text }]}>
-                    {penpal.name} is looking closely at your photo...
+                    {fmt(ui.camera.analyzingTitle, { name: penpal.name })}
                   </Text>
                   <Text style={[styles.analyzingSub, { color: colors.textSecondary }]}>
-                    Finding each word so you can tap, listen, and save favorites.
+                    {ui.camera.analyzingSub}
                   </Text>
                 </View>
               </View>

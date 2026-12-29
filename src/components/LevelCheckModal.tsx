@@ -11,9 +11,7 @@ import React, { type ComponentRef, useEffect, useMemo, useRef, useState } from '
 import {
   ActivityIndicator,
   Animated,
-  Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,9 +20,9 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { AnimatedSheet } from '@/components/Motion';
+import { AnimatedModal, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
-import { LEVEL_DESCRIPTIONS, PROFICIENCY_LEVELS } from '@/constants/penpals';
+import { PROFICIENCY_LEVELS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
@@ -70,28 +68,13 @@ function formatTimer(millis: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-function getTierFriendlyTitle(tier: ProficiencyLevel): string {
-  switch (tier) {
-    case 'first_words':
-      return 'First words';
-    case 'seedling':
-      return 'Warm hello';
-    case 'growing':
-      return 'Everyday chat';
-    case 'conversational':
-      return 'Free story';
-    case 'local':
-      return 'Local banter';
-  }
-}
-
 export function LevelCheckModal({
   visible,
   language,
   onClose,
 }: LevelCheckModalProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const { settings, markLevelChecked } = usePenpal();
 
   const pack = useMemo(() => getLanguagePack(language), [language]);
@@ -353,9 +336,7 @@ export function LevelCheckModal({
         return;
       }
       if (!permission.granted) {
-        setErrorBanner(
-          'Microphone access is off. Enable mic permission or tap "Type quietly" below.',
-        );
+        setErrorBanner(ui.levelCheck.micPermissionError);
         return;
       }
 
@@ -379,9 +360,7 @@ export function LevelCheckModal({
       setIsRecordingLocal(false);
       await resetAudioModeAfterRecording();
       setErrorBanner(
-        err instanceof Error
-          ? err.message
-          : 'Could not start recording. You can also type quietly below.',
+        err instanceof Error ? err.message : ui.levelCheck.startRecordingError,
       );
     }
   };
@@ -415,14 +394,12 @@ export function LevelCheckModal({
 
       const uri = recorder.uri;
       if (!uri) {
-        setErrorBanner(
-          'Recording finished without an audio clip. Give it another relaxed try.',
-        );
+        setErrorBanner(ui.echo.emptyRecordingError);
         return;
       }
 
       if (measuredDuration < 350) {
-        setErrorBanner('That clip was super brief — tap Speak and try a few words.');
+        setErrorBanner(ui.levelCheck.shortRecordingError);
         return;
       }
 
@@ -453,7 +430,7 @@ export function LevelCheckModal({
     } catch (err) {
       await resetAudioModeAfterRecording();
       setErrorBanner(
-        err instanceof Error ? err.message : 'Could not finish recording.',
+        err instanceof Error ? err.message : ui.dock.finishRecordingError,
       );
     }
   };
@@ -609,656 +586,666 @@ export function LevelCheckModal({
   const isLastStep = safeStepIndex >= prompts.length - 1;
 
   return (
-    <Modal
+    <AnimatedModal
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={() => void handleClose()}>
-      <View style={styles.backdrop}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => void handleClose()}
-          accessibilityLabel="Close voice level check-in"
-        />
-
-        <AnimatedSheet
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-              shadowColor: colors.shadow,
-            },
-          ]}>
-          {/* Header */}
-          <View style={[styles.header, { borderBottomColor: colors.border }]}>
-            <View style={styles.headerIdentity}>
-              <PenpalAvatar language={language} size={44} expression={headerExpression} />
-              <View style={styles.headerCopy}>
-                <Text style={[styles.kicker, { color: accent }]}>
-                  1-Min Voice Check-In
-                </Text>
-                <Text style={[styles.title, { color: colors.text }]}>
-                  Find your pace with {profile.name}
-                </Text>
-              </View>
-            </View>
-
-            <Pressable
-              onPress={() => void handleClose()}
-              style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
-              accessibilityRole="button"
-              accessibilityLabel="Close level check-in">
-              <Ionicons name="close" size={18} color={colors.textSecondary} />
-            </Pressable>
+      onRequestClose={() => void handleClose()}
+      variant="sheet"
+      backdropStyle={styles.backdrop}
+      contentStyle={[
+        styles.sheet,
+        {
+          backgroundColor: colors.backgroundPaper,
+          borderColor: colors.border,
+          shadowColor: colors.shadow,
+        },
+      ]}
+      backdropAccessibilityLabel={ui.common.close}>
+      {/* Header */}
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <View style={styles.headerIdentity}>
+          <PenpalAvatar language={language} size={44} expression={headerExpression} />
+          <View style={styles.headerCopy}>
+            <Text style={[styles.kicker, { color: accent }]}>
+              {ui.levelCheck.kicker}
+            </Text>
+            <Text style={[styles.title, { color: colors.text }]}>
+              {fmt(ui.levelCheck.title, { name: profile.name })}
+            </Text>
           </View>
+        </View>
 
-          {/* Body */}
-          <ScrollView
-            ref={bodyScrollRef}
-            style={styles.bodyScroll}
-            contentContainerStyle={styles.bodyContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}>
-            {isAssessing ? (
-              <View style={styles.assessingBox}>
-                <ActivityIndicator size="large" color={accent} />
-                <Text style={[styles.assessingTitle, { color: colors.text }]}>
-                  {profile.name} is listening to your check-in...
-                </Text>
-                <Text style={[styles.assessingCopy, { color: colors.textSecondary }]}>
-                  Finding the most comfortable conversation rhythm — zero grades, just a
-                  cozy match.
-                </Text>
-              </View>
-            ) : assessment ? (
-              /* Warm Level Recommendation Card */
-              <View style={styles.resultWrap}>
+        <TactilePressable
+          pressedScale={0.94}
+          onPress={() => void handleClose()}
+          style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
+          accessibilityRole="button"
+          accessibilityLabel={ui.common.close}>
+          <Ionicons name="close" size={18} color={colors.textSecondary} />
+        </TactilePressable>
+      </View>
+
+      {/* Body */}
+      <ScrollView
+        ref={bodyScrollRef}
+        style={styles.bodyScroll}
+        contentContainerStyle={styles.bodyContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        {isAssessing ? (
+          <View style={styles.assessingBox}>
+            <ActivityIndicator size="large" color={accent} />
+            <Text style={[styles.assessingTitle, { color: colors.text }]}>
+              {fmt(ui.levelCheck.assessingTitle, { name: profile.name })}
+            </Text>
+            <Text style={[styles.assessingCopy, { color: colors.textSecondary }]}>
+              {ui.levelCheck.assessingCopy}
+            </Text>
+          </View>
+        ) : assessment ? (
+          /* Warm Level Recommendation Card */
+          <View style={styles.resultWrap}>
+            <View
+              style={[
+                styles.recommendationCard,
+                {
+                  backgroundColor: softAccentBg,
+                  borderColor: `${accent}50`,
+                },
+              ]}>
+              <View style={styles.recommendationTopRow}>
+                <PenpalAvatar language={language} size={44} expression="surprised" />
                 <View
                   style={[
-                    styles.recommendationCard,
-                    {
-                      backgroundColor: softAccentBg,
-                      borderColor: `${accent}50`,
-                    },
+                    styles.recommendedBadge,
+                    { backgroundColor: colors.backgroundPaper },
                   ]}>
-                  <View style={styles.recommendationTopRow}>
-                    <PenpalAvatar language={language} size={44} expression="surprised" />
-                    <View
-                      style={[
-                        styles.recommendedBadge,
-                        { backgroundColor: colors.backgroundPaper },
-                      ]}>
-                      <Ionicons name="sparkles" size={13} color={accent} />
-                      <Text style={[styles.recommendedBadgeText, { color: accent }]}>
-                        Recommended pace · {ui.levels[assessment.recommendedLevel]}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Text style={[styles.recommendationHeading, { color: colors.text }]}>
-                    {LEVEL_DESCRIPTIONS[assessment.recommendedLevel].label}
+                  <Ionicons name="sparkles" size={13} color={accent} />
+                  <Text style={[styles.recommendedBadgeText, { color: accent }]}>
+                    {fmt(ui.levelCheck.recommendedPace, {
+                      level: ui.levels[assessment.recommendedLevel],
+                    })}
                   </Text>
+                </View>
+              </View>
 
-                  <Text style={[styles.recommendationSummary, { color: colors.text }]}>
-                    {assessment.summary}
-                  </Text>
+              <Text style={[styles.recommendationHeading, { color: colors.text }]}>
+                {ui.levelFullLabels[assessment.recommendedLevel]}
+              </Text>
 
-                  {/* Strengths Chips */}
-                  {assessment.strengths.length > 0 ? (
-                    <View style={styles.strengthsWrap}>
-                      {assessment.strengths.map((strength, idx) => (
-                        <View
-                          key={`${strength}-${idx}`}
-                          style={[
-                            styles.strengthChip,
-                            {
-                              backgroundColor: colors.backgroundPaper,
-                              borderColor: `${colors.sage}45`,
-                            },
-                          ]}>
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={14}
-                            color={colors.sage}
-                            style={styles.strengthChipIcon}
-                          />
-                          <Text
-                            style={[styles.strengthChipText, { color: colors.text }]}>
-                            {strength}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
+              <Text style={[styles.recommendationSummary, { color: colors.text }]}>
+                {assessment.summary}
+              </Text>
 
-                  {/* Optional Next Focus */}
-                  {assessment.nextFocus ? (
+              {/* Strengths Chips */}
+              {assessment.strengths.length > 0 ? (
+                <View style={styles.strengthsWrap}>
+                  {assessment.strengths.map((strength, idx) => (
                     <View
+                      key={`${strength}-${idx}`}
                       style={[
-                        styles.nextFocusBox,
+                        styles.strengthChip,
                         {
                           backgroundColor: colors.backgroundPaper,
-                          borderColor: colors.border,
-                        },
-                      ]}>
-                      <Ionicons name="compass-outline" size={15} color={accent} />
-                      <Text
-                        style={[styles.nextFocusText, { color: colors.textSecondary }]}>
-                        {assessment.nextFocus}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {usedOfflineFallback ? (
-                    <Text style={[styles.offlineNote, { color: colors.textMuted }]}>
-                      {hasApiKey
-                        ? 'Estimated locally while Gemini was busy — adjust your pace anytime.'
-                        : 'Estimated locally · add a Gemini key in Settings for voice-tuned listening.'}
-                    </Text>
-                  ) : null}
-                </View>
-
-                {/* Primary CTA */}
-                <Pressable
-                  onPress={() => handleApplyLevel(assessment.recommendedLevel)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use ${LEVEL_DESCRIPTIONS[assessment.recommendedLevel].shortLabel} and start talking`}
-                  style={({ pressed }) => [
-                    styles.primaryResultBtn,
-                    {
-                      backgroundColor: accent,
-                      opacity: pressed ? 0.88 : 1,
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.primaryResultBtnText,
-                      { color: primaryTextOnAccent },
-                    ]}>
-                    Use {ui.levels[assessment.recommendedLevel]} & start talking
-                  </Text>
-                  <Ionicons name="arrow-forward" size={16} color={primaryTextOnAccent} />
-                </Pressable>
-
-                {/* Subtle Other Level Pills */}
-                <View style={styles.altLevelsSection}>
-                  <Text style={[styles.altLevelsLabel, { color: colors.textMuted }]}>
-                    Or pick any pace you prefer
-                  </Text>
-                  <View style={styles.altLevelsRow}>
-                    {PROFICIENCY_LEVELS.map((lvl) => {
-                      const info = LEVEL_DESCRIPTIONS[lvl];
-                      const isRec = lvl === assessment.recommendedLevel;
-                      return (
-                        <Pressable
-                          key={lvl}
-                          onPress={() => handleApplyLevel(lvl)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Set comfort level to ${info.shortLabel}`}
-                          style={({ pressed }) => [
-                            styles.altLevelPill,
-                            {
-                              backgroundColor: isRec
-                                ? softAccentBg
-                                : colors.backgroundElement,
-                              borderColor: isRec ? accent : colors.border,
-                              opacity: pressed ? 0.82 : 1,
-                            },
-                          ]}>
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.altLevelPillText,
-                              { color: isRec ? accent : colors.text },
-                            ]}>
-                            {ui.levels[lvl]}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-
-                  <Pressable
-                    onPress={handleRestartCheck}
-                    style={styles.retryLink}
-                    accessibilityRole="button">
-                    <Ionicons name="refresh-outline" size={13} color={colors.textMuted} />
-                    <Text style={[styles.retryLinkText, { color: colors.textMuted }]}>
-                      Try check-in again
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : currentPrompt ? (
-              /* Active Prompt Step */
-              <View style={styles.stepWrap}>
-                {/* 3–5 step gentle progress indicator */}
-                <View style={styles.progressRow}>
-                  <View style={styles.progressDots}>
-                    {prompts.map((p, idx) => {
-                      const entry = entries[p.id];
-                      const answered = Boolean(
-                        entry?.audioUri || entry?.spokenText?.trim(),
-                      );
-                      const skipped = Boolean(entry?.skipped && !answered);
-                      const isCurrent = idx === safeStepIndex;
-                      return (
-                        <View
-                          key={p.id}
-                          style={[
-                            styles.progressDot,
-                            {
-                              backgroundColor: isCurrent
-                                ? accent
-                                : answered
-                                  ? colors.sage
-                                  : skipped
-                                    ? colors.amber
-                                    : colors.borderStrong,
-                              width: isCurrent
-                                ? prompts.length >= 5
-                                  ? 18
-                                  : 22
-                                : 8,
-                            },
-                          ]}
-                        />
-                      );
-                    })}
-                  </View>
-
-                  <View style={styles.stepCounterGroup}>
-                    <Text
-                      style={[styles.stepCounter, { color: colors.textMuted }]}
-                      numberOfLines={1}>
-                      Step {safeStepIndex + 1} of {prompts.length}
-                    </Text>
-                    <View style={[styles.tierPill, { backgroundColor: softAccentBg }]}>
-                      <Text
-                        style={[styles.tierPillText, { color: accent }]}
-                        numberOfLines={1}>
-                        {ui.levels[currentPrompt.tier] ||
-                          getTierFriendlyTitle(currentPrompt.tier)}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {errorBanner ? (
-                  <View
-                    style={[
-                      styles.errorBanner,
-                      {
-                        backgroundColor: colors.dangerSoft,
-                        borderColor: `${colors.danger}45`,
-                      },
-                    ]}>
-                    <Ionicons
-                      name="alert-circle-outline"
-                      size={16}
-                      color={colors.danger}
-                    />
-                    <Text style={[styles.errorBannerText, { color: colors.danger }]}>
-                      {errorBanner}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {/* Prompt Paper Card */}
-                <View
-                  style={[
-                    styles.promptCard,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                    },
-                  ]}>
-                  <FuriganaText
-                    segments={currentPrompt.segments}
-                    language={language}
-                    showFurigana={settings.showFurigana}
-                    fontSize={19}
-                    accentColor={accent}
-                  />
-
-                  {/* Listen 1.0x + 0.75x + Peek meaning */}
-                  <View style={styles.promptAudioRow}>
-                    <Pressable
-                      onPress={() => void handlePlayPrompt(false)}
-                      disabled={isRecording}
-                      accessibilityRole="button"
-                      accessibilityLabel="Listen to prompt"
-                      style={[
-                        styles.audioPill,
-                        {
-                          backgroundColor:
-                            playingKind === 'prompt' ? accent : softAccentBg,
-                        },
-                      ]}>
-                      <Ionicons
-                        name={playingKind === 'prompt' ? 'stop' : 'volume-high-outline'}
-                        size={15}
-                        color={
-                          playingKind === 'prompt' ? primaryTextOnAccent : accent
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.audioPillText,
-                          {
-                            color:
-                              playingKind === 'prompt' ? primaryTextOnAccent : accent,
-                          },
-                        ]}>
-                        {playingKind === 'prompt' ? ui.common.stop : ui.common.listen}
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => void handlePlayPrompt(true)}
-                      disabled={isRecording}
-                      accessibilityRole="button"
-                      accessibilityLabel="Listen slowly at 0.75x speed"
-                      style={[
-                        styles.audioPill,
-                        {
-                          backgroundColor:
-                            playingKind === 'slow'
-                              ? accent
-                              : colors.backgroundElement,
-                        },
-                      ]}>
-                      <Ionicons
-                        name={playingKind === 'slow' ? 'stop' : 'speedometer-outline'}
-                        size={14}
-                        color={
-                          playingKind === 'slow'
-                            ? primaryTextOnAccent
-                            : colors.textSecondary
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.audioPillText,
-                          {
-                            color:
-                              playingKind === 'slow'
-                                ? primaryTextOnAccent
-                                : colors.textSecondary,
-                          },
-                        ]}>
-                        0.75×
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => setMeaningVisible((v) => !v)}
-                      accessibilityRole="button"
-                      style={[
-                        styles.peekPill,
-                        { borderColor: colors.border },
-                      ]}>
-                      <Text style={[styles.peekPillText, { color: colors.textSecondary }]}>
-                        {meaningVisible ? ui.turnCard.hideMeaning : ui.turnCard.peekMeaning}
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  {meaningVisible ? (
-                    <Text
-                      style={[styles.promptMeaning, { color: colors.textSecondary }]}>
-                      {currentPrompt.meaning}
-                    </Text>
-                  ) : null}
-
-                  {/* Gentle Cue */}
-                  <View
-                    style={[
-                      styles.cueBox,
-                      {
-                        backgroundColor: colors.backgroundPaper,
-                        borderColor: colors.border,
-                      },
-                    ]}>
-                    <Ionicons
-                      name="chatbubble-ellipses-outline"
-                      size={14}
-                      color={accent}
-                    />
-                    <Text style={[styles.cueText, { color: colors.textSecondary }]}>
-                      {currentPrompt.cue}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Speak Aloud Control */}
-                <View style={styles.responseBox}>
-                  <View style={styles.micRow}>
-                    {isRecording ? (
-                      <Pressable
-                        onPress={() => void stopRecording(true)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Cancel recording"
-                        style={[
-                          styles.cancelRecBtn,
-                          { backgroundColor: colors.backgroundElement },
-                        ]}>
-                        <Ionicons name="close" size={18} color={colors.textSecondary} />
-                      </Pressable>
-                    ) : null}
-
-                    <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                      <Pressable
-                        onPress={handleToggleMic}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          isRecording ? 'Stop recording' : 'Speak aloud'
-                        }
-                        style={({ pressed }) => [
-                          styles.micButton,
-                          {
-                            backgroundColor: isRecording ? colors.danger : accent,
-                            opacity: pressed ? 0.88 : 1,
-                          },
-                        ]}>
-                        <Ionicons
-                          name={isRecording ? 'stop' : 'mic'}
-                          size={20}
-                          color={isRecording ? '#FFFFFF' : primaryTextOnAccent}
-                        />
-                        <Text
-                          style={[
-                            styles.micButtonText,
-                            { color: isRecording ? '#FFFFFF' : primaryTextOnAccent },
-                          ]}>
-                          {isRecording
-                            ? `Stop · ${formatTimer(elapsedMs)}`
-                            : currentEntry?.audioUri
-                              ? 'Re-record aloud'
-                              : 'Speak aloud'}
-                        </Text>
-                      </Pressable>
-                    </Animated.View>
-                  </View>
-
-                  {/* Saved Voice Clip Preview */}
-                  {currentEntry?.audioUri && !isRecording ? (
-                    <View
-                      style={[
-                        styles.savedClipRow,
-                        {
-                          backgroundColor: colors.sageSoft,
-                          borderColor: `${colors.sage}40`,
+                          borderColor: `${colors.sage}45`,
                         },
                       ]}>
                       <Ionicons
                         name="checkmark-circle"
-                        size={16}
-                        color={colors.sage}
-                      />
-                      <Text style={[styles.savedClipText, { color: colors.text }]}>
-                        Voice clip ready
-                        {currentEntry.durationMs
-                          ? ` (${formatTimer(currentEntry.durationMs)})`
-                          : ''}
-                      </Text>
-                      <Pressable
-                        onPress={() => void handlePlayUserClip()}
-                        accessibilityRole="button"
-                        accessibilityLabel="Play back your recording"
-                        style={[
-                          styles.clipPlayBtn,
-                          { backgroundColor: colors.backgroundPaper },
-                        ]}>
-                        <Ionicons
-                          name={playingKind === 'user' ? 'stop' : 'play'}
-                          size={13}
-                          color={colors.sage}
-                        />
-                        <Text style={[styles.clipPlayText, { color: colors.sage }]}>
-                          {playingKind === 'user' ? ui.common.stop : ui.common.hear}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
-
-                  {/* Secondary options: Type quietly + Too tricky / Skip */}
-                  <View style={styles.secondaryOptionsRow}>
-                    <Pressable
-                      onPress={() => setShowTextInput((v) => !v)}
-                      disabled={isRecording}
-                      accessibilityRole="button"
-                      style={[
-                        styles.quietBtn,
-                        {
-                          backgroundColor: showTextInput
-                            ? softAccentBg
-                            : colors.backgroundElement,
-                          borderColor: showTextInput ? `${accent}45` : colors.border,
-                        },
-                      ]}>
-                      <Ionicons
-                        name="keypad-outline"
                         size={14}
-                        color={showTextInput ? accent : colors.textSecondary}
+                        color={colors.sage}
+                        style={styles.strengthChipIcon}
                       />
                       <Text
-                        style={[
-                          styles.quietBtnText,
-                          { color: showTextInput ? accent : colors.textSecondary },
-                        ]}>
-                        Type quietly
+                        style={[styles.strengthChipText, { color: colors.text }]}>
+                        {strength}
                       </Text>
-                    </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
 
-                    <Pressable
-                      onPress={handleSkipStep}
-                      disabled={isRecording}
+              {/* Optional Next Focus */}
+              {assessment.nextFocus ? (
+                <View
+                  style={[
+                    styles.nextFocusBox,
+                    {
+                      backgroundColor: colors.backgroundPaper,
+                      borderColor: colors.border,
+                    },
+                  ]}>
+                  <Ionicons name="compass-outline" size={15} color={accent} />
+                  <Text
+                    style={[styles.nextFocusText, { color: colors.textSecondary }]}>
+                    {assessment.nextFocus}
+                  </Text>
+                </View>
+              ) : null}
+
+              {usedOfflineFallback ? (
+                <Text style={[styles.offlineNote, { color: colors.textMuted }]}>
+                  {hasApiKey
+                    ? ui.levelCheck.offlineBusyNote
+                    : ui.levelCheck.offlineNoKeyNote}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Primary CTA */}
+            <TactilePressable
+              onPress={() => handleApplyLevel(assessment.recommendedLevel)}
+              accessibilityRole="button"
+              accessibilityLabel={fmt(ui.levelCheck.useLevelCta, {
+                level: ui.levels[assessment.recommendedLevel],
+              })}
+              style={[
+                styles.primaryResultBtn,
+                {
+                  backgroundColor: accent,
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.primaryResultBtnText,
+                  { color: primaryTextOnAccent },
+                ]}>
+                {fmt(ui.levelCheck.useLevelCta, {
+                  level: ui.levels[assessment.recommendedLevel],
+                })}
+              </Text>
+              <Ionicons name="arrow-forward" size={16} color={primaryTextOnAccent} />
+            </TactilePressable>
+
+            {/* Subtle Other Level Pills */}
+            <View style={styles.altLevelsSection}>
+              <Text style={[styles.altLevelsLabel, { color: colors.textMuted }]}>
+                {ui.levelCheck.orPickAnyPace}
+              </Text>
+              <View style={styles.altLevelsRow}>
+                {PROFICIENCY_LEVELS.map((lvl) => {
+                  const isRec = lvl === assessment.recommendedLevel;
+                  return (
+                    <TactilePressable
+                      key={lvl}
+                      onPress={() => handleApplyLevel(lvl)}
                       accessibilityRole="button"
+                      accessibilityLabel={ui.levelFullLabels[lvl]}
                       style={[
-                        styles.skipBtn,
+                        styles.altLevelPill,
                         {
-                          backgroundColor: colors.backgroundElement,
-                          borderColor: colors.border,
+                          backgroundColor: isRec
+                            ? softAccentBg
+                            : colors.backgroundElement,
+                          borderColor: isRec ? accent : colors.border,
                         },
                       ]}>
-                      <Text style={[styles.skipBtnText, { color: colors.textSecondary }]}>
-                        Too tricky / Skip
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.altLevelPillText,
+                          { color: isRec ? accent : colors.text },
+                        ]}>
+                        {ui.levels[lvl]}
                       </Text>
-                    </Pressable>
-                  </View>
+                    </TactilePressable>
+                  );
+                })}
+              </View>
 
-                  {showTextInput ? (
-                    <TextInput
-                      value={currentEntry?.spokenText ?? ''}
-                      onChangeText={handleChangeTypedText}
-                      placeholder={`Reply in ${profile.languageLabel} or mix in your native language...`}
-                      placeholderTextColor={colors.textMuted}
-                      multiline
+              <TactilePressable
+                onPress={handleRestartCheck}
+                style={styles.retryLink}
+                accessibilityRole="button">
+                <Ionicons name="refresh-outline" size={13} color={colors.textMuted} />
+                <Text style={[styles.retryLinkText, { color: colors.textMuted }]}>
+                  {ui.levelCheck.tryAgain}
+                </Text>
+              </TactilePressable>
+            </View>
+          </View>
+        ) : currentPrompt ? (
+          /* Active Prompt Step */
+          <View style={styles.stepWrap}>
+            {/* 3–5 step gentle progress indicator */}
+            <View style={styles.progressRow}>
+              <View style={styles.progressDots}>
+                {prompts.map((p, idx) => {
+                  const entry = entries[p.id];
+                  const answered = Boolean(
+                    entry?.audioUri || entry?.spokenText?.trim(),
+                  );
+                  const skipped = Boolean(entry?.skipped && !answered);
+                  const isCurrent = idx === safeStepIndex;
+                  return (
+                    <View
+                      key={p.id}
                       style={[
-                        styles.quietInput,
+                        styles.progressDot,
                         {
-                          backgroundColor: colors.background,
-                          borderColor: colors.border,
-                          color: colors.text,
+                          backgroundColor: isCurrent
+                            ? accent
+                            : answered
+                              ? colors.sage
+                              : skipped
+                                ? colors.amber
+                                : colors.borderStrong,
+                          width: isCurrent
+                            ? prompts.length >= 5
+                              ? 18
+                              : 22
+                            : 8,
                         },
                       ]}
                     />
-                  ) : null}
-                </View>
+                  );
+                })}
+              </View>
 
-                {/* Step Navigation Footer */}
-                <View style={[styles.stepFooter, { borderTopColor: colors.border }]}>
-                  <View style={styles.stepFooterNavRow}>
-                    {safeStepIndex > 0 ? (
-                      <Pressable
-                        onPress={() => setStepIndex(Math.max(0, safeStepIndex - 1))}
-                        disabled={isRecording}
-                        accessibilityRole="button"
-                        accessibilityLabel="Previous prompt"
-                        style={[
-                          styles.navGhostBtn,
-                          { backgroundColor: colors.backgroundElement },
-                        ]}>
-                        <Ionicons
-                          name="chevron-back"
-                          size={15}
-                          color={colors.textSecondary}
-                        />
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.navGhostText, { color: colors.textSecondary }]}>
-                          {ui.common.previous}
-                        </Text>
-                      </Pressable>
-                    ) : (
-                      <View />
-                    )}
-
-                    {hasCurrentAnswer ? (
-                      <Pressable
-                        onPress={handleAdvanceStep}
-                        disabled={isRecording}
-                        accessibilityRole="button"
-                        accessibilityLabel={isLastStep ? 'See my match' : 'Next prompt'}
-                        style={[styles.nextStepBtn, { backgroundColor: accent }]}>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.nextStepBtnText,
-                            { color: primaryTextOnAccent },
-                          ]}>
-                          {isLastStep ? 'See my match' : ui.common.next}
-                        </Text>
-                        <Ionicons
-                          name="arrow-forward"
-                          size={15}
-                          color={primaryTextOnAccent}
-                        />
-                      </Pressable>
-                    ) : null}
-                  </View>
-
-                  {!isLastStep && (answeredStepCount > 0 || safeStepIndex > 0) ? (
-                    <Pressable
-                      onPress={handleFinishEarly}
-                      disabled={isRecording}
-                      accessibilityRole="button"
-                      style={styles.finishEarlyLink}>
-                      <Text
-                        style={[styles.finishEarlyLinkText, { color: colors.textMuted }]}>
-                        Finish early & see my match
-                      </Text>
-                    </Pressable>
-                  ) : null}
+              <View style={styles.stepCounterGroup}>
+                <Text
+                  style={[styles.stepCounter, { color: colors.textMuted }]}
+                  numberOfLines={1}>
+                  {fmt(ui.levelCheck.stepCounter, {
+                    step: safeStepIndex + 1,
+                    total: prompts.length,
+                  })}
+                </Text>
+                <View style={[styles.tierPill, { backgroundColor: softAccentBg }]}>
+                  <Text
+                    style={[styles.tierPillText, { color: accent }]}
+                    numberOfLines={1}>
+                    {ui.levels[currentPrompt.tier]}
+                  </Text>
                 </View>
               </View>
+            </View>
+
+            {errorBanner ? (
+              <View
+                style={[
+                  styles.errorBanner,
+                  {
+                    backgroundColor: colors.dangerSoft,
+                    borderColor: `${colors.danger}45`,
+                  },
+                ]}>
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={16}
+                  color={colors.danger}
+                />
+                <Text style={[styles.errorBannerText, { color: colors.danger }]}>
+                  {errorBanner}
+                </Text>
+              </View>
             ) : null}
-          </ScrollView>
-        </AnimatedSheet>
-      </View>
-    </Modal>
+
+            {/* Prompt Paper Card */}
+            <View
+              style={[
+                styles.promptCard,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <FuriganaText
+                segments={currentPrompt.segments}
+                language={language}
+                showFurigana={settings.showFurigana}
+                fontSize={19}
+                accentColor={accent}
+              />
+
+              {/* Listen 1.0x + 0.75x + Peek meaning */}
+              <View style={styles.promptAudioRow}>
+                <TactilePressable
+                  onPress={() => void handlePlayPrompt(false)}
+                  disabled={isRecording}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    playingKind === 'prompt' ? ui.common.stop : ui.common.listen
+                  }
+                  style={[
+                    styles.audioPill,
+                    {
+                      backgroundColor:
+                        playingKind === 'prompt' ? accent : softAccentBg,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={playingKind === 'prompt' ? 'stop' : 'volume-high-outline'}
+                    size={15}
+                    color={
+                      playingKind === 'prompt' ? primaryTextOnAccent : accent
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.audioPillText,
+                      {
+                        color:
+                          playingKind === 'prompt' ? primaryTextOnAccent : accent,
+                      },
+                    ]}>
+                    {playingKind === 'prompt' ? ui.common.stop : ui.common.listen}
+                  </Text>
+                </TactilePressable>
+
+                <TactilePressable
+                  onPress={() => void handlePlayPrompt(true)}
+                  disabled={isRecording}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    playingKind === 'slow'
+                      ? ui.common.stop
+                      : ui.practice.listenSlow075
+                  }
+                  style={[
+                    styles.audioPill,
+                    {
+                      backgroundColor:
+                        playingKind === 'slow'
+                          ? accent
+                          : colors.backgroundElement,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={playingKind === 'slow' ? 'stop' : 'speedometer-outline'}
+                    size={14}
+                    color={
+                      playingKind === 'slow'
+                        ? primaryTextOnAccent
+                        : colors.textSecondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.audioPillText,
+                      {
+                        color:
+                          playingKind === 'slow'
+                            ? primaryTextOnAccent
+                            : colors.textSecondary,
+                      },
+                    ]}>
+                    0.75×
+                  </Text>
+                </TactilePressable>
+
+                <TactilePressable
+                  onPress={() => setMeaningVisible((v) => !v)}
+                  accessibilityRole="button"
+                  style={[
+                    styles.peekPill,
+                    { borderColor: colors.border },
+                  ]}>
+                  <Text style={[styles.peekPillText, { color: colors.textSecondary }]}>
+                    {meaningVisible ? ui.turnCard.hideMeaning : ui.turnCard.peekMeaning}
+                  </Text>
+                </TactilePressable>
+              </View>
+
+              {meaningVisible ? (
+                <Text
+                  style={[styles.promptMeaning, { color: colors.textSecondary }]}>
+                  {currentPrompt.meaning}
+                </Text>
+              ) : null}
+
+              {/* Gentle Cue */}
+              <View
+                style={[
+                  styles.cueBox,
+                  {
+                    backgroundColor: colors.backgroundPaper,
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={14}
+                  color={accent}
+                />
+                <Text style={[styles.cueText, { color: colors.textSecondary }]}>
+                  {currentPrompt.cue}
+                </Text>
+              </View>
+            </View>
+
+            {/* Speak Aloud Control */}
+            <View style={styles.responseBox}>
+              <View style={styles.micRow}>
+                {isRecording ? (
+                  <TactilePressable
+                    pressedScale={0.94}
+                    onPress={() => void stopRecording(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.dock.a11yCancelRecording}
+                    style={[
+                      styles.cancelRecBtn,
+                      { backgroundColor: colors.backgroundElement },
+                    ]}>
+                    <Ionicons name="close" size={18} color={colors.textSecondary} />
+                  </TactilePressable>
+                ) : null}
+
+                <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                  <TactilePressable
+                    onPress={handleToggleMic}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isRecording ? ui.common.stop : ui.levelCheck.speakAloud
+                    }
+                    style={[
+                      styles.micButton,
+                      {
+                        backgroundColor: isRecording ? colors.danger : accent,
+                      },
+                    ]}>
+                    <Ionicons
+                      name={isRecording ? 'stop' : 'mic'}
+                      size={20}
+                      color={isRecording ? '#FFFFFF' : primaryTextOnAccent}
+                    />
+                    <Text
+                      style={[
+                        styles.micButtonText,
+                        { color: isRecording ? '#FFFFFF' : primaryTextOnAccent },
+                      ]}>
+                      {isRecording
+                        ? fmt(ui.levelCheck.stopTimer, {
+                            time: formatTimer(elapsedMs),
+                          })
+                        : currentEntry?.audioUri
+                          ? ui.levelCheck.rerecordAloud
+                          : ui.levelCheck.speakAloud}
+                    </Text>
+                  </TactilePressable>
+                </Animated.View>
+              </View>
+
+              {/* Saved Voice Clip Preview */}
+              {currentEntry?.audioUri && !isRecording ? (
+                <View
+                  style={[
+                    styles.savedClipRow,
+                    {
+                      backgroundColor: colors.sageSoft,
+                      borderColor: `${colors.sage}40`,
+                    },
+                  ]}>
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={16}
+                    color={colors.sage}
+                  />
+                  <Text style={[styles.savedClipText, { color: colors.text }]}>
+                    {ui.levelCheck.voiceClipReady}
+                    {currentEntry.durationMs
+                      ? ` (${formatTimer(currentEntry.durationMs)})`
+                      : ''}
+                  </Text>
+                  <TactilePressable
+                    onPress={() => void handlePlayUserClip()}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      playingKind === 'user' ? ui.common.stop : ui.common.hear
+                    }
+                    style={[
+                      styles.clipPlayBtn,
+                      { backgroundColor: colors.backgroundPaper },
+                    ]}>
+                    <Ionicons
+                      name={playingKind === 'user' ? 'stop' : 'play'}
+                      size={13}
+                      color={colors.sage}
+                    />
+                    <Text style={[styles.clipPlayText, { color: colors.sage }]}>
+                      {playingKind === 'user' ? ui.common.stop : ui.common.hear}
+                    </Text>
+                  </TactilePressable>
+                </View>
+              ) : null}
+
+              {/* Secondary options: Type quietly + Too tricky / Skip */}
+              <View style={styles.secondaryOptionsRow}>
+                <TactilePressable
+                  onPress={() => setShowTextInput((v) => !v)}
+                  disabled={isRecording}
+                  accessibilityRole="button"
+                  style={[
+                    styles.quietBtn,
+                    {
+                      backgroundColor: showTextInput
+                        ? softAccentBg
+                        : colors.backgroundElement,
+                      borderColor: showTextInput ? `${accent}45` : colors.border,
+                    },
+                  ]}>
+                  <Ionicons
+                    name="keypad-outline"
+                    size={14}
+                    color={showTextInput ? accent : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.quietBtnText,
+                      { color: showTextInput ? accent : colors.textSecondary },
+                    ]}>
+                    {ui.levelCheck.typeQuietly}
+                  </Text>
+                </TactilePressable>
+
+                <TactilePressable
+                  onPress={handleSkipStep}
+                  disabled={isRecording}
+                  accessibilityRole="button"
+                  style={[
+                    styles.skipBtn,
+                    {
+                      backgroundColor: colors.backgroundElement,
+                      borderColor: colors.border,
+                    },
+                  ]}>
+                  <Text style={[styles.skipBtnText, { color: colors.textSecondary }]}>
+                    {ui.levelCheck.tooTrickySkip}
+                  </Text>
+                </TactilePressable>
+              </View>
+
+              {showTextInput ? (
+                <TextInput
+                  value={currentEntry?.spokenText ?? ''}
+                  onChangeText={handleChangeTypedText}
+                  placeholder={fmt(ui.levelCheck.typePlaceholder, {
+                    language: ui.languageNames[language],
+                  })}
+                  placeholderTextColor={colors.textMuted}
+                  multiline
+                  style={[
+                    styles.quietInput,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                />
+              ) : null}
+            </View>
+
+            {/* Step Navigation Footer */}
+            <View style={[styles.stepFooter, { borderTopColor: colors.border }]}>
+              <View style={styles.stepFooterNavRow}>
+                {safeStepIndex > 0 ? (
+                  <TactilePressable
+                    onPress={() => setStepIndex(Math.max(0, safeStepIndex - 1))}
+                    disabled={isRecording}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.common.previous}
+                    style={[
+                      styles.navGhostBtn,
+                      { backgroundColor: colors.backgroundElement },
+                    ]}>
+                    <Ionicons
+                      name="chevron-back"
+                      size={15}
+                      color={colors.textSecondary}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.navGhostText, { color: colors.textSecondary }]}>
+                      {ui.common.previous}
+                    </Text>
+                  </TactilePressable>
+                ) : (
+                  <View />
+                )}
+
+                {hasCurrentAnswer ? (
+                  <TactilePressable
+                    onPress={handleAdvanceStep}
+                    disabled={isRecording}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isLastStep ? ui.levelCheck.seeMyMatch : ui.common.next
+                    }
+                    style={[styles.nextStepBtn, { backgroundColor: accent }]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.nextStepBtnText,
+                        { color: primaryTextOnAccent },
+                      ]}>
+                      {isLastStep ? ui.levelCheck.seeMyMatch : ui.common.next}
+                    </Text>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={15}
+                      color={primaryTextOnAccent}
+                    />
+                  </TactilePressable>
+                ) : null}
+              </View>
+
+              {!isLastStep && (answeredStepCount > 0 || safeStepIndex > 0) ? (
+                <TactilePressable
+                  onPress={handleFinishEarly}
+                  disabled={isRecording}
+                  accessibilityRole="button"
+                  style={styles.finishEarlyLink}>
+                  <Text
+                    style={[styles.finishEarlyLinkText, { color: colors.textMuted }]}>
+                    {ui.levelCheck.finishEarly}
+                  </Text>
+                </TactilePressable>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+      </ScrollView>
+    </AnimatedModal>
   );
 }
 

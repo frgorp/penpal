@@ -1,15 +1,42 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BANNER_ENTERING, BANNER_EXITING, LAYOUT_TRANSITION } from '@/components/Motion';
+import {
+  BANNER_ENTERING,
+  BANNER_EXITING,
+  LAYOUT_TRANSITION,
+  TactilePressable,
+} from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
+import type { UiTranslations } from '@/i18n/translations';
 import { stopAllAudioPlayback, useSpeechStatus } from '@/services/speech';
+
+function localizeSpeechError(raw: string | undefined, ui: UiTranslations): string {
+  const cleaned = raw?.trim();
+  if (!cleaned) {
+    return ui.speechBanner.voiceUnavailable;
+  }
+  switch (cleaned) {
+    case 'Add your Gemini API key in Settings to hear voices.':
+      return ui.speechBanner.apiKeyNeededForVoice;
+    case 'Gemini API key issue — playing with device voice.':
+      return ui.speechBanner.apiKeyFallbackDevice;
+    case 'Gemini voice is temporarily busy — playing with device voice.':
+      return ui.speechBanner.busyFallbackDevice;
+    case 'Could not generate Gemini voice right now. Tap Listen to try again.':
+      return ui.speechBanner.voiceErrorFallback;
+    case 'Could not reach Gemini voice right now. Tap Listen again.':
+      return ui.speechBanner.voiceUnavailable;
+    default:
+      return cleaned;
+  }
+}
 
 /**
  * Lightweight global floating pill that glides in from the top to show Gemini TTS progress
@@ -31,7 +58,7 @@ export function SpeechStatusBanner() {
   const accent = language ? getPenpalAccent(language, isDark) : colors.sage;
   const isError = status.phase === 'error';
   const label = isError
-    ? status.errorMessage || 'Could not reach Gemini voice right now. Tap Listen again.'
+    ? localizeSpeechError(status.errorMessage, ui)
     : status.phase === 'designing_voice'
       ? fmt(ui.speechBanner.designingVoice, { name: profile?.name ?? 'Penpal' })
       : fmt(ui.speechBanner.generatingVoice, { name: profile?.name ?? 'Penpal' });
@@ -68,14 +95,15 @@ export function SpeechStatusBanner() {
             numberOfLines={2}>
             {label}
           </Text>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.94}
             onPress={() => void stopAllAudioPlayback()}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={isError ? 'Dismiss speech error' : 'Cancel speech generation'}
+            accessibilityLabel={isError ? ui.common.close : ui.common.cancel}
             style={[styles.cancelBtn, { backgroundColor: colors.backgroundElement }]}>
             <Ionicons name="close" size={14} color={colors.textSecondary} />
-          </Pressable>
+          </TactilePressable>
         </Animated.View>
       ) : null}
     </View>

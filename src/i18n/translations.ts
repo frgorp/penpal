@@ -1,4 +1,9 @@
-import type { NativeLanguageCode, ProficiencyLevel } from '@/types/penpal';
+import type {
+  LanguageCode,
+  LanguageFamily,
+  NativeLanguageCode,
+  ProficiencyLevel,
+} from '@/types/penpal';
 
 export type UiLocale = 'en' | 'zh-TW' | 'zh-CN' | 'yue' | 'ja' | 'fr' | 'ko' | 'es' | 'de';
 
@@ -11,6 +16,9 @@ export interface UiTranslations {
     settings: string;
   };
   levels: Record<ProficiencyLevel, string>;
+  levelFullLabels: Record<ProficiencyLevel, string>;
+  languageNames: Record<LanguageCode, string>;
+  languageFamilies: Record<LanguageFamily, string>;
   common: {
     listen: string;
     slow: string;
@@ -22,6 +30,7 @@ export interface UiTranslations {
     done: string;
     cancel: string;
     close: string;
+    back: string;
     all: string;
     retry: string;
     send: string;
@@ -35,9 +44,11 @@ export interface UiTranslations {
     syncing: string;
     syncError: string;
     translating: string;
+    a11yToggleRuby: string;
   };
   talk: {
     newLetter: string;
+    newChatTitle: string;
     echoFirst: string;
     accent: string;
     accentGuideTitle: string;
@@ -46,19 +57,51 @@ export interface UiTranslations {
     step1EchoLine: string;
     skipToReply: string;
     step2EchoNailed: string;
+    step2ReplyToPenpal: string;
     apiKeyNeededTitle: string;
     apiKeyNeededBody: string;
     openSettings: string;
     loadSample: string;
     levelCheckStarter: string;
+    alreadyKnowLevelCheck: string;
     listeningStatus: string;
     writingBackStatus: string;
     generatingVoiceStatus: string;
+    designingVoiceStatus: string;
+    drillListeningStatus: string;
+    savingPracticeClip: string;
+    drillSavedNoKey: string;
+    drillRecordedFallback: string;
+    drillAnalysisFallbackReason: string;
+    drillAnalysisError: string;
+    echoListeningStatus: string;
+    savingEchoClip: string;
+    echoSavedNoKey: string;
+    echoRecordedFallback: string;
+    alsoWatch: string;
+    echoAnalysisFallbackReason: string;
+    echoAnalysisError: string;
+    apiKeyErrorVoice: string;
+    apiKeyErrorText: string;
+    geminiGenericError: string;
+    continueChatError: string;
+    lensPromptNudge: string;
     holdOrTapToSpeak: string;
     tapToStop: string;
     typeMessagePlaceholder: string;
     sparks: string;
     askPenpal: string;
+    micHintDrill: string;
+    micHintRetryReply: string;
+    micHintRetryEcho: string;
+    micHintEchoStep1: string;
+    micHintEchoStep2: string;
+    a11yLevelPill: string;
+    a11yNewLetter: string;
+    a11yEchoOn: string;
+    a11yEchoOff: string;
+    a11yToggleAccentGuide: string;
+    a11yViewTakeaways: string;
   };
   feedback: {
     echoBadge: string;
@@ -76,12 +119,21 @@ export interface UiTranslations {
     accentHint: string;
     retryEcho: string;
     retryReply: string;
+    retryFullEcho: string;
+    retryFullReply: string;
     backToFullReply: string;
     continueToReply: string;
+    continueOriginalAnyway: string;
+    sendOriginalAnyway: string;
     sendToPenpal: string;
     sayJustWord: string;
     sayJustPhrase: string;
     latestAttemptHeard: string;
+    pronunciationFocus: string;
+    naturalPhrasing: string;
+    loop2x: string;
+    drillPromptWord: string;
+    drillPromptPhrase: string;
   };
   turnCard: {
     peekMeaning: string;
@@ -95,7 +147,39 @@ export interface UiTranslations {
     everyday: string;
     tapWords: string;
     keepPhrase: string;
+    a11ySpeakingVibe: string;
     expressionKinds: Record<'idiom' | 'concept' | 'dialect' | 'slang' | 'accent', string>;
+  };
+  sparks: {
+    askInLanguage: string;
+    subtitle: string;
+    askAboutWord: string;
+    clarifyLabels: Record<'meaning' | 'repeat' | 'slower', string>;
+    clarifyMeaningWord: string;
+    clarifyMeaningGeneric: string;
+    clarifyRepeatMeaning: string;
+    clarifySlowerMeaning: string;
+    showReplyIdeas: string;
+    hideReplyIdeas: string;
+    replyInspiration: string;
+    starterIdeas: string;
+    refresh: string;
+    level2Subtitle: string;
+    loadingSparks: string;
+  };
+  dock: {
+    micPermissionError: string;
+    startRecordingError: string;
+    emptyRecordingError: string;
+    shortRecordingError: string;
+    finishRecordingError: string;
+    a11ySwitchToMic: string;
+    a11yCancelRecording: string;
+    a11yTypeInstead: string;
+    a11yStopAndSend: string;
+    a11yTalkTo: string;
+    a11yHideHints: string;
+    a11yShowHints: string;
   };
   dropdown: {
     yourPenpals: string;
@@ -119,6 +203,148 @@ export interface UiTranslations {
     accentAndFlow: string;
     speakAndCheck: string;
     focusingOn: string;
+    counterOf: string;
+    listen1x: string;
+    listenSlow075: string;
+  };
+  echo: {
+    penpalsEar: string;
+    offlinePreview: string;
+    samplePhraseEchoed: string;
+    whatYouSaid: string;
+    mouthFeelSpotlight: string;
+    hearWord: string;
+    feelIt: string;
+    fromPhrasebook: string;
+    everydayExpression: string;
+    cardEyebrow: string;
+    listeningTimer: string;
+    tapAnotherEcho: string;
+    tapToEchoBeside: string;
+    compareSideBySide: string;
+    stopYours: string;
+    replayYours: string;
+    replayYoursTimed: string;
+    penpalsVoice: string;
+    offlineHint: string;
+    previewCoaching: string;
+    howDoesPhraseFeel: string;
+    micPermissionError: string;
+    emptyRecordingError: string;
+    shortRecordingError: string;
+    geminiFeedbackError: string;
+  };
+  flashcards: {
+    tabVocab: string;
+    tabConjugation: string;
+    cardProgress: string;
+    dirTargetFirst: string;
+    dirMeaningFirst: string;
+    mouthFeelDrill: string;
+    sourcePhrasebook: string;
+    sourceCurated: string;
+    eyebrowInLanguage: string;
+    eyebrowTapWord: string;
+    inRealSpeech: string;
+    savedInPhrasebook: string;
+    saveToPhrasebook: string;
+    howWouldYouSay: string;
+    tapToFlipBack: string;
+    sayAndFlip: string;
+    tapToFlip: string;
+    mouthFeelCue: string;
+    speakerCue: string;
+    hearPattern: string;
+    tapAboveFlipBack: string;
+    tapAboveSeePattern: string;
+    howDoesSoundFeel: string;
+    howDidThatFeel: string;
+    tapToFlipOrMark: string;
+    againSoon: string;
+    gettingIt: string;
+    gotIt: string;
+    penpalListening: string;
+    speakAndCheckAgain: string;
+    demo: string;
+    speakHintRecording: string;
+    speakHintIdle: string;
+    heardLabel: string;
+    toastShuffled: string;
+    toastRequeued: string;
+    toastKeepLooping: string;
+    toastMarkedNatural: string;
+    toastMarkedWarming: string;
+    toastMarkedNew: string;
+    toastFeelsNatural: string;
+    toastGettingRhythm: string;
+    toastKeptNatural: string;
+    toastKeptWarming: string;
+    offlineAccentFeedback: string;
+    contrastFocus: string;
+    offlineAccentHeard: string;
+    offlineConjFeedback: string;
+    micPermissionError: string;
+    shortRecordingError: string;
+    geminiVoiceCheckError: string;
+  };
+  moments: {
+    everydayMomentBadge: string;
+    pocketPhrasesCount: string;
+    tapToHear: string;
+    introTitle: string;
+    introCopy: string;
+    pocketPhrasesHeading: string;
+    stepIntoMoment: string;
+  };
+  recall: {
+    badge: string;
+    promptHeading: string;
+    hiddenPrompt: string;
+    openingHint: string;
+    oneNaturalWay: string;
+    hint: string;
+    hearHintAgain: string;
+    revealAndHear: string;
+    penpalListening: string;
+    tapToSpeak: string;
+    stillNew: string;
+    micPermissionError: string;
+    shortRecordingError: string;
+  };
+  listen: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    naturalSpeed: string;
+    gentlePace: string;
+    veiledTitle: string;
+    veiledCopy: string;
+    revealWords: string;
+  };
+  levelCheck: {
+    kicker: string;
+    title: string;
+    assessingTitle: string;
+    assessingCopy: string;
+    recommendedPace: string;
+    offlineBusyNote: string;
+    offlineNoKeyNote: string;
+    useLevelCta: string;
+    orPickAnyPace: string;
+    tryAgain: string;
+    stepCounter: string;
+    stopTimer: string;
+    rerecordAloud: string;
+    speakAloud: string;
+    voiceClipReady: string;
+    typeQuietly: string;
+    tooTrickySkip: string;
+    typePlaceholder: string;
+    seeMyMatch: string;
+    finishEarly: string;
+    micPermissionError: string;
+    startRecordingError: string;
+    shortRecordingError: string;
   };
   journal: {
     title: string;
@@ -167,11 +393,56 @@ export interface UiTranslations {
     cameraBtn: string;
     pickPhoto: string;
     rescan: string;
+    liveScanning: string;
+    liveScan: string;
+    liveAddKey: string;
+    liveOff: string;
+    liveNoKeyTitle: string;
+    liveNoKeyBody: string;
+    freezeAndPick: string;
+    lookingForSigns: string;
+    livePointHint: string;
+    fallbackTitleUnavailable: string;
+    fallbackTitlePermission: string;
+    fallbackCopyMountError: string;
+    fallbackCopyNoCamera: string;
+    fallbackCopyPermission: string;
+    enableCamera: string;
+    choosePhoto: string;
+    trySampleHeading: string;
+    dockPhoto: string;
+    dockSamples: string;
+    captureHint: string;
+    startingCamera: string;
+    captureLabel: string;
+    nextSample: string;
+    readingWords: string;
+    tapWordOnImage: string;
+    offlineSample: string;
+    connectGeminiTitle: string;
+    connectGeminiBody: string;
+    addApiKey: string;
+    trySampleSign: string;
+    analyzingTitle: string;
+    analyzingSub: string;
+    readPhotoError: string;
+    captureDataError: string;
+    captureError: string;
+    openPhotoError: string;
+    readImageDataError: string;
+    libraryError: string;
+    permissionOffError: string;
+    previewUnavailable: string;
   };
   lens: {
     wordsDetected: string;
     tapWordHint: string;
     askPenpal: string;
+    noWordsTitle: string;
+    noWordsBody: string;
+    fullSignTranslation: string;
+    lineSingular: string;
+    linePlural: string;
   };
   takeaways: {
     title: string;
@@ -185,6 +456,7 @@ export interface UiTranslations {
     allSaved: string;
     saveAll: string;
     practiceAloud: string;
+    bridgedFromNote: string;
   };
   settings: {
     title: string;
@@ -193,14 +465,17 @@ export interface UiTranslations {
     myLanguageDesc: string;
     penpalsTitle: string;
     dialectsSwapTitle: string;
+    dialectsSwapDesc: string;
     levelTitle: string;
     levelDesc: string;
     levelDescriptions: Record<ProficiencyLevel, string>;
     checkLevelBtn: string;
+    voiceCheckInDate: string;
     voiceAudioTitle: string;
     learningAidsTitle: string;
     autoPlayReply: string;
     autoPlayReplyDesc: string;
+    autoPlayPausedQuota: string;
     quotaSaverTitle: string;
     quotaSaverSubtitle: string;
     echoBeforeReply: string;
@@ -208,6 +483,7 @@ export interface UiTranslations {
     geminiVoicesTitle: string;
     geminiVoicesDesc: string;
     alwaysOn: string;
+    onDemand: string;
     showRuby: string;
     showRubyDesc: string;
     showMeaningByDefault: string;
@@ -220,24 +496,43 @@ export interface UiTranslations {
     chatModelLabel: string;
     ttsModelLabel: string;
     loadSamplesBtn: string;
+    samplesLoadedNotice: string;
     testConnection: string;
+    testConnected: string;
+    testFailed: string;
     cloudSyncTitle: string;
     cloudSyncSignedInDesc: string;
     cloudSyncSignedOutDesc: string;
+    googleAccountFallback: string;
+    lastSyncedAt: string;
+    firebaseNotConfigured: string;
     signInGoogle: string;
     signOut: string;
     syncNow: string;
     geminiApiTitle: string;
+    geminiKeyLocalHint: string;
+    a11yHideKey: string;
+    a11yShowKey: string;
     saveKey: string;
     aboutTitle: string;
+    aboutBody: string;
     backAlleyBonus: string;
     bonusCardBody: string;
     unlocked: string;
     hidden: string;
+    footerStamp: string;
+    easterEggWhisper1: string;
+    easterEggWhisper2: string;
+    easterEggWhisper3: string;
   };
   speechBanner: {
     designingVoice: string;
     generatingVoice: string;
+    voiceUnavailable: string;
+    apiKeyNeededForVoice: string;
+    apiKeyFallbackDevice: string;
+    busyFallbackDevice: string;
+    voiceErrorFallback: string;
   };
 }
 
@@ -256,6 +551,40 @@ const EN: UiTranslations = {
     conversational: 'Conversational',
     local: 'Local',
   },
+  levelFullLabels: {
+    first_words: '1 · First Words (Brand new)',
+    seedling: '2 · Seedling (Simple everyday)',
+    growing: '3 · Growing (Casual daily)',
+    conversational: '4 · Conversational (Storyteller)',
+    local: '5 · Local (Close friend)',
+  },
+  languageNames: {
+    ja: 'Japanese',
+    fr: 'French',
+    'zh-TW': 'Traditional Chinese',
+    'zh-HEN': 'Henan Dialect',
+    yue: 'Cantonese',
+    ko: 'Korean',
+    es: 'Spanish',
+    de: 'German',
+    'en-US': 'English (US)',
+    'en-GB': 'English (UK)',
+    'en-CAJ': 'Cajun English',
+    'en-TX': 'Texan English',
+    'zh-CL': 'Imperial Chinese',
+    'zh-LM': 'Street Chinese',
+    'en-STR': 'Southside English',
+    'en-MOB': 'Italian Mobster',
+  },
+  languageFamilies: {
+    japanese: 'Japanese',
+    french: 'French',
+    chinese: 'Chinese',
+    korean: 'Korean',
+    spanish: 'Spanish',
+    german: 'German',
+    english: 'English Accents',
+  },
   common: {
     listen: 'Listen',
     slow: 'Slow',
@@ -267,6 +596,7 @@ const EN: UiTranslations = {
     done: 'Done',
     cancel: 'Cancel',
     close: 'Close',
+    back: 'Back',
     all: 'All',
     retry: 'Try again',
     send: 'Send',
@@ -280,9 +610,11 @@ const EN: UiTranslations = {
     syncing: 'Syncing...',
     syncError: 'Sync error',
     translating: 'Translating...',
+    a11yToggleRuby: 'Toggle {label}',
   },
   talk: {
     newLetter: 'New',
+    newChatTitle: 'New chat with {name}',
     echoFirst: 'Echo 1st',
     accent: 'Accent',
     accentGuideTitle: '{city} · {language} accent cues',
@@ -292,20 +624,58 @@ const EN: UiTranslations = {
     step1EchoLine: 'Step 1 of 2 · Echo {name}’s line above',
     skipToReply: 'Skip to reply',
     step2EchoNailed: 'Step 2 of 2 · Echo done! Now reply in your own words',
+    step2ReplyToPenpal: 'Step 2 of 2 · Now reply to {name} in your own words',
     apiKeyNeededTitle: 'Add your Gemini API key to talk live',
     apiKeyNeededBody:
       'Paste a free Gemini key in Settings, or load offline sample letters to explore first.',
     openSettings: 'Open Settings',
     loadSample: 'Load samples',
     levelCheckStarter: 'New here? Take a 1-min voice check-in with {name}',
+    alreadyKnowLevelCheck: 'Already know some {language}? Quick 1-min level check →',
     listeningStatus: '{name} is listening & writing down what you said...',
     writingBackStatus: '{name} is writing back...',
     generatingVoiceStatus: 'Generating {language} voice with Gemini...',
+    designingVoiceStatus: 'Designing {language} accent voice with Gemini...',
+    drillListeningStatus: '{name} is listening to “{text}”...',
+    savingPracticeClip: 'Saving your practice clip...',
+    drillSavedNoKey:
+      'Recording saved — tap Compare A → B above to hear your take next to the target, or add a Gemini key in Settings for live accent coaching.',
+    drillRecordedFallback:
+      'Clip recorded — tap Compare A → B above to hear your take next to the target, or hold the mic to try again.',
+    drillAnalysisFallbackReason: 'Gemini could not review the audio right now',
+    drillAnalysisError:
+      'Couldn’t analyze that clip ({reason}). Your recording is saved — tap Compare A → B above or hold the mic to try again.',
+    echoListeningStatus: '{name} is listening to your echo...',
+    savingEchoClip: 'Saving your echo recording...',
+    echoSavedNoKey:
+      'Echo saved — tap Compare A → B above to hear your recording next to the target, or add a Gemini key in Settings for live accent coaching.',
+    echoRecordedFallback:
+      'Echo recorded — tap Compare A → B above to hear your take next to the target, or try again.',
+    alsoWatch: 'Also watch {label}',
+    echoAnalysisFallbackReason: 'Gemini could not review your echo right now',
+    echoAnalysisError:
+      'Couldn’t analyze your echo ({reason}). Your recording is saved — replay it above, retry your echo, or continue to reply.',
+    apiKeyErrorVoice: 'Add your Gemini API key in Settings so your penpal can listen and reply.',
+    apiKeyErrorText: 'Add your Gemini API key in Settings so your penpal can reply.',
+    geminiGenericError: 'Something went wrong talking to Gemini.',
+    continueChatError: 'Something went wrong continuing the chat.',
+    lensPromptNudge: 'Talk about it into the mic, or send right away:',
     holdOrTapToSpeak: 'Hold or tap to speak',
     tapToStop: 'Tap to stop',
     typeMessagePlaceholder: 'Type a message...',
     sparks: 'Sparks',
     askPenpal: 'Ask {name}',
+    micHintDrill: 'Hold or tap to practice “{text}”',
+    micHintRetryReply: 'Hold or tap to retry your reply, or tap Send above',
+    micHintRetryEcho: 'Hold or tap to retry your echo, or tap Continue above',
+    micHintEchoStep1: 'Step 1 · Hold or tap to echo {name}’s line aloud',
+    micHintEchoStep2: 'Step 2 · Hold or tap to reply to {name}',
+    a11yLevelPill: 'Comfort level {level}. Open 1-minute level check-in.',
+    a11yNewLetter: 'Start a new letter',
+    a11yEchoOn: 'Echo before reply is on. Tap to turn off.',
+    a11yEchoOff: 'Echo before reply is off. Tap to turn on.',
+    a11yToggleAccentGuide: 'Toggle {language} native accent hints',
+    a11yViewTakeaways: 'View {count} letter takeaways',
   },
   feedback: {
     echoBadge: 'Step 1 of 2 · Echo feedback',
@@ -323,12 +693,23 @@ const EN: UiTranslations = {
     accentHint: 'Accent hint',
     retryEcho: 'Retry echo',
     retryReply: 'Retry reply',
+    retryFullEcho: 'Retry full echo',
+    retryFullReply: 'Retry full reply',
     backToFullReply: 'Back to full reply',
     continueToReply: 'Continue to reply',
+    continueOriginalAnyway: 'Continue with original anyway',
+    sendOriginalAnyway: 'Send original anyway',
     sendToPenpal: 'Send to {name}',
     sayJustWord: 'Say just this word',
     sayJustPhrase: 'Say just this phrase',
     latestAttemptHeard: 'Latest attempt heard',
+    pronunciationFocus: 'Pronunciation focus',
+    naturalPhrasing: 'Natural phrasing',
+    loop2x: 'Loop 2×',
+    drillPromptWord:
+      'Tap Target above to hear it, then hold or tap the mic to practice just this word.',
+    drillPromptPhrase:
+      'Tap Target above to hear it, then hold or tap the mic to practice just this phrase.',
   },
   turnCard: {
     peekMeaning: 'Peek meaning',
@@ -342,6 +723,7 @@ const EN: UiTranslations = {
     everyday: 'Everyday',
     tapWords: 'Tap any word',
     keepPhrase: 'Keep a phrase',
+    a11ySpeakingVibe: 'Speaking vibe: {vibe}',
     expressionKinds: {
       idiom: 'Idiom & Lore',
       concept: 'Cultural Concept',
@@ -349,6 +731,43 @@ const EN: UiTranslations = {
       slang: 'Street Slang',
       accent: 'Accent & Phrasing',
     },
+  },
+  sparks: {
+    askInLanguage: 'Ask in {language}',
+    subtitle: 'Try asking {name} aloud first — say it in your own voice!',
+    askAboutWord: 'Ask about a word:',
+    clarifyLabels: {
+      meaning: 'Ask what it means',
+      repeat: 'Hear it again',
+      slower: 'Ask to slow down',
+    },
+    clarifyMeaningWord: 'What does “{word}” mean?',
+    clarifyMeaningGeneric: 'What does that word mean?',
+    clarifyRepeatMeaning: 'Could you say that again?',
+    clarifySlowerMeaning: 'Could you speak more slowly?',
+    showReplyIdeas: 'Still stuck? Show reply ideas',
+    hideReplyIdeas: 'Hide reply ideas',
+    replyInspiration: 'Reply inspiration',
+    starterIdeas: 'Starter ideas',
+    refresh: 'Refresh',
+    level2Subtitle: 'Use these just for inspiration — say your own reply aloud!',
+    loadingSparks: 'Gathering natural ways to reply to {name}...',
+  },
+  dock: {
+    micPermissionError:
+      'Microphone access is needed so your penpal can hear you. Enable microphone permission in your device or browser settings.',
+    startRecordingError: 'Could not start microphone recording.',
+    emptyRecordingError: 'Recording finished without an audio file. Please try speaking again.',
+    shortRecordingError:
+      'That recording was very short — try holding or tapping to speak a full phrase.',
+    finishRecordingError: 'Could not finish audio recording.',
+    a11ySwitchToMic: 'Switch back to microphone',
+    a11yCancelRecording: 'Cancel recording',
+    a11yTypeInstead: 'Type instead of speaking',
+    a11yStopAndSend: 'Stop recording and send',
+    a11yTalkTo: 'Talk to {name}',
+    a11yHideHints: 'Hide hint responses',
+    a11yShowHints: 'Show hint responses if stuck',
   },
   dropdown: {
     yourPenpals: 'Your Penpals',
@@ -372,6 +791,160 @@ const EN: UiTranslations = {
     accentAndFlow: 'Accent & Flow',
     speakAndCheck: 'Speak & Check',
     focusingOn: 'Focusing on',
+    counterOf: '{current} of {total}',
+    listen1x: '1.0× Listen',
+    listenSlow075: '0.75× Slow',
+  },
+  echo: {
+    penpalsEar: '{name}’s ear',
+    offlinePreview: 'Offline preview',
+    samplePhraseEchoed: 'Sample phrase echoed',
+    whatYouSaid: 'What you said',
+    mouthFeelSpotlight: 'Mouth-feel sound spotlight',
+    hearWord: 'Hear {word}',
+    feelIt: 'Feel it',
+    fromPhrasebook: 'From your phrasebook',
+    everydayExpression: 'Everyday expression',
+    cardEyebrow: 'LISTEN & SPEAK ALONG · TAP ANY WORD',
+    listeningTimer: 'Listening · {time} · Tap to finish',
+    tapAnotherEcho: 'Tap to try another echo',
+    tapToEchoBeside: 'Tap to echo aloud & hear yourself beside {name}',
+    compareSideBySide: 'COMPARE SIDE BY SIDE',
+    stopYours: 'Stop yours',
+    replayYours: 'Replay yours',
+    replayYoursTimed: 'Replay yours ({time})',
+    penpalsVoice: '{name}’s voice',
+    offlineHint:
+      'No Gemini key connected yet — you can still record & replay your voice above, or preview physical mouth-feel coaching below.',
+    previewCoaching: 'Preview mouth-feel coaching',
+    howDoesPhraseFeel: 'How does this phrase feel in your mouth?',
+    micPermissionError:
+      'Microphone access is needed to record your echo. Enable microphone permission in your device or browser settings.',
+    emptyRecordingError: 'Recording finished without an audio clip. Give it another relaxed try.',
+    shortRecordingError: 'That recording was very brief — tap the mic and speak the phrase aloud.',
+    geminiFeedbackError: 'Could not get voice feedback from Gemini.',
+  },
+  flashcards: {
+    tabVocab: 'Vocab',
+    tabConjugation: 'Conjugation',
+    cardProgress: 'Card {current} of {total} · {natural} natural',
+    dirTargetFirst: 'Target → Meaning',
+    dirMeaningFirst: 'Meaning → Target',
+    mouthFeelDrill: 'Mouth-feel drill',
+    sourcePhrasebook: 'Your phrasebook',
+    sourceCurated: 'With {name}',
+    eyebrowInLanguage: 'IN {language} · TAP ANY WORD',
+    eyebrowTapWord: 'TAP ANY WORD TO HEAR IT',
+    inRealSpeech: 'IN REAL SPEECH',
+    savedInPhrasebook: 'Saved in Phrasebook',
+    saveToPhrasebook: 'Save to Phrasebook',
+    howWouldYouSay: 'HOW WOULD YOU SAY THIS?',
+    tapToFlipBack: 'Tap card to flip back',
+    sayAndFlip: 'Say it aloud, then tap card to flip',
+    tapToFlip: 'Tap card to flip',
+    mouthFeelCue: 'MOUTH-FEEL CUE',
+    speakerCue: 'SPEAKER CUE',
+    hearPattern: 'HEAR THE PATTERN · TAP ANY FORM',
+    tapAboveFlipBack: 'Tap above to flip back to prompt',
+    tapAboveSeePattern: 'Tap above to flip & see full pattern',
+    howDoesSoundFeel: 'How does this sound feel in your mouth?',
+    howDidThatFeel: 'How did that feel?',
+    tapToFlipOrMark: 'Tap the card to flip, or mark anytime',
+    againSoon: 'Again soon',
+    gettingIt: 'Getting it',
+    gotIt: 'Got it',
+    penpalListening: '{name} is listening...',
+    speakAndCheckAgain: 'Speak & Check again',
+    demo: 'Demo',
+    speakHintRecording: 'Release (if held) or tap Stop when done',
+    speakHintIdle: 'Hold or tap to say it aloud & compare A → B',
+    heardLabel: 'HEARD',
+    toastShuffled: 'Deck shuffled gently',
+    toastRequeued: 'Tucked back in 2 cards ahead',
+    toastKeepLooping: 'Keep looping this one anytime',
+    toastMarkedNatural: 'Marked as feeling natural',
+    toastMarkedWarming: 'Marked as warming up',
+    toastMarkedNew: 'Marked as new',
+    toastFeelsNatural: 'Feels natural!',
+    toastGettingRhythm: 'Getting the rhythm!',
+    toastKeptNatural: 'Progress kept as Natural — loop anytime',
+    toastKeptWarming: 'Progress kept as Warming up — loop anytime',
+    offlineAccentFeedback:
+      'Nice try out loud! Compare your voice side by side with {name} above — add a Gemini key in Settings for live accent listening.',
+    contrastFocus: 'Contrast focus: {pair}',
+    offlineAccentHeard:
+      'Offline preview · play Compare A → B to feel how {name} shapes this sound.',
+    offlineConjFeedback:
+      'Nice spoken reflex! Compare your clip against {name} saying “{sentence}” (feeling “{answer}” land smoothly) — add a Gemini key in Settings for live listening.',
+    micPermissionError:
+      'Microphone access is needed for Speak & Check. Enable mic permission in device or browser settings.',
+    shortRecordingError:
+      'That clip was very brief — hold or tap Speak & Check and say the full phrase.',
+    geminiVoiceCheckError:
+      'Could not reach Gemini for live voice feedback. You can still replay Yours vs Listen above.',
+  },
+  moments: {
+    everydayMomentBadge: 'Everyday Moment',
+    pocketPhrasesCount: 'Pocket phrases ({count})',
+    tapToHear: '· tap to hear',
+    introTitle: 'Everyday moments in {city}',
+    introCopy: 'Tap any pocket phrase to hear it first, then step right into the scene with {name}.',
+    pocketPhrasesHeading: 'POCKET PHRASES · TAP TO HEAR',
+    stepIntoMoment: 'Step into this moment',
+  },
+  recall: {
+    badge: 'Say it your way',
+    promptHeading: 'HOW WOULD YOU SAY THIS TO {name}?',
+    hiddenPrompt:
+      'Speak it aloud in your own words first — there’s more than one natural way to say it!',
+    openingHint: 'OPENING HINT',
+    oneNaturalWay: 'ONE NATURAL WAY · TAP WORDS',
+    hint: 'Hint',
+    hearHintAgain: 'Hear hint again',
+    revealAndHear: 'Reveal & hear',
+    penpalListening: '{name} is listening to how you said it...',
+    tapToSpeak: 'Tap to say it aloud in your own voice',
+    stillNew: 'Still new',
+    micPermissionError:
+      'Microphone access is needed so you can speak your answer aloud. Enable microphone permission in your device or browser settings.',
+    shortRecordingError: 'That recording was very brief — tap the mic and try saying it aloud.',
+  },
+  listen: {
+    badge: 'Ear first · listen before reading',
+    title: 'Catch what {name} is saying',
+    subtitle: 'Let the rhythm land first — try slow speed anytime.',
+    naturalSpeed: '1.0× natural',
+    gentlePace: 'Gentle pace',
+    veiledTitle: 'Words gently hidden',
+    veiledCopy: 'Listen once or twice — reveal the words when you’re ready',
+    revealWords: 'Reveal words',
+  },
+  levelCheck: {
+    kicker: '1-Min Voice Check-In',
+    title: 'Find your pace with {name}',
+    assessingTitle: '{name} is listening to your check-in...',
+    assessingCopy:
+      'Finding the most comfortable conversation rhythm — zero grades, just a cozy match.',
+    recommendedPace: 'Recommended pace · {level}',
+    offlineBusyNote: 'Estimated locally while Gemini was busy — adjust your pace anytime.',
+    offlineNoKeyNote: 'Estimated locally · add a Gemini key in Settings for voice-tuned listening.',
+    useLevelCta: 'Use {level} & start talking',
+    orPickAnyPace: 'Or pick any pace you prefer',
+    tryAgain: 'Try check-in again',
+    stepCounter: 'Step {step} of {total}',
+    stopTimer: 'Stop · {time}',
+    rerecordAloud: 'Re-record aloud',
+    speakAloud: 'Speak aloud',
+    voiceClipReady: 'Voice clip ready',
+    typeQuietly: 'Type quietly',
+    tooTrickySkip: 'Too tricky / Skip',
+    typePlaceholder: 'Reply in {language} or mix in your native language...',
+    seeMyMatch: 'See my match',
+    finishEarly: 'Finish early & see my match',
+    micPermissionError:
+      'Microphone access is off. Enable mic permission or tap “Type quietly” below.',
+    startRecordingError: 'Could not start recording. You can also type quietly below.',
+    shortRecordingError: 'That clip was super brief — tap Speak and try a few words.',
   },
   journal: {
     title: 'Journal',
@@ -423,11 +996,63 @@ const EN: UiTranslations = {
     cameraBtn: 'Camera',
     pickPhoto: 'Pick photo',
     rescan: 'Re-scan',
+    liveScanning: 'Scanning...',
+    liveScan: 'Live Scan',
+    liveAddKey: 'Live · Add key',
+    liveOff: 'Live Off',
+    liveNoKeyTitle: 'Add a Gemini key for instant translations',
+    liveNoKeyBody: 'Or tap Samples below to try interactive signs offline.',
+    freezeAndPick: 'Freeze & pick words',
+    lookingForSigns: 'Looking for {language} signs & menus...',
+    livePointHint: 'Point at a sign, menu, or book — tap Capture to pick any word.',
+    fallbackTitleUnavailable: 'Explore signs & photos with Lens',
+    fallbackTitlePermission: 'Point, translate & tap any word',
+    fallbackCopyMountError:
+      'Live camera preview isn’t available on this device. Choose any photo from your library or try an interactive sample sign below.',
+    fallbackCopyNoCamera:
+      'No onboard camera was detected in this browser. Pick a photo to translate or tap a sample sign to explore offline.',
+    fallbackCopyPermission:
+      'Allow camera access to translate {language} menus, street signs, and book pages live — or try an interactive sample sign right away.',
+    enableCamera: 'Enable Camera',
+    choosePhoto: 'Choose a Photo',
+    trySampleHeading: 'Try a sample {language} sign (offline)',
+    dockPhoto: 'Photo',
+    dockSamples: 'Samples',
+    captureHint: 'Capture to pick words',
+    startingCamera: 'Starting camera...',
+    captureLabel: 'Capture',
+    nextSample: 'Next sample',
+    readingWords: 'Reading {language} words...',
+    tapWordOnImage: 'Tap any word on the image',
+    offlineSample: 'Offline sample',
+    connectGeminiTitle: 'Connect Gemini to read this photo',
+    connectGeminiBody:
+      'Add your Gemini API key in Settings so Lens can detect and translate every word on your photo — or preview a sample sign offline.',
+    addApiKey: 'Add API Key',
+    trySampleSign: 'Try Sample Sign',
+    analyzingTitle: '{name} is looking closely at your photo...',
+    analyzingSub: 'Finding each word so you can tap, listen, and save favorites.',
+    readPhotoError: 'Could not read text from this photo right now.',
+    captureDataError: 'Could not capture photo data from the camera. Please try again.',
+    captureError: 'Could not capture a photo right now.',
+    openPhotoError: 'Could not open that photo. Try choosing another image.',
+    readImageDataError:
+      'Could not read image data from that photo. Please try a JPEG or PNG image.',
+    libraryError: 'Could not open your photo library.',
+    permissionOffError:
+      'Camera access is off. You can enable it anytime in Settings, pick a photo, or explore sample signs below.',
+    previewUnavailable: 'Camera preview is unavailable on this device.',
   },
   lens: {
     wordsDetected: '{count} spotted',
     tapWordHint: 'Tap any word to hear, inspect, or save',
     askPenpal: 'Ask {name} about this',
+    noWordsTitle: 'No individual words spotted yet',
+    noWordsBody:
+      'Try moving a little closer to a clear sign or menu, or pick one of the sample signs to explore tappable words offline.',
+    fullSignTranslation: 'Full sign translation',
+    lineSingular: 'line',
+    linePlural: 'lines',
   },
   takeaways: {
     title: 'Letter Takeaways',
@@ -441,6 +1066,7 @@ const EN: UiTranslations = {
     allSaved: 'All saved',
     saveAll: 'Save all to phrasebook',
     practiceAloud: 'Practice aloud',
+    bridgedFromNote: 'Bridged from “{word}”',
   },
   settings: {
     title: 'Settings',
@@ -449,6 +1075,8 @@ const EN: UiTranslations = {
     myLanguageDesc: 'Controls the app interface language and all penpal explanations & tips.',
     penpalsTitle: 'Active Penpals',
     dialectsSwapTitle: 'Languages & Dialects (Swap in/out)',
+    dialectsSwapDesc:
+      'Tap a penpal to focus their level above, or toggle dialects in/out of your dropdown without losing saved letters or phrases.',
     levelTitle: 'Conversation Level',
     levelDesc: 'Each penpal adapts sentence length, vocabulary, and speaking pace organically.',
     levelDescriptions: {
@@ -464,10 +1092,12 @@ const EN: UiTranslations = {
         'Unfiltered native flow: playful banter, regional slang, cultural shortcuts, and full local speed.',
     },
     checkLevelBtn: '1-min voice check-in',
+    voiceCheckInDate: 'Voice check-in · {date}',
     voiceAudioTitle: 'Voice & Audio',
     learningAidsTitle: 'Learning Aids',
     autoPlayReply: 'Auto-play penpal voice',
     autoPlayReplyDesc: 'Hear your penpal speak as soon as they answer',
+    autoPlayPausedQuota: 'Paused while Save API quota is on — tap Listen anytime to hear replies.',
     quotaSaverTitle: 'Save API quota',
     quotaSaverSubtitle:
       'Pause auto-play speech and use instant local glosses + device voice for word taps; keep Gemini voices for Listen & Echo.',
@@ -477,6 +1107,7 @@ const EN: UiTranslations = {
     geminiVoicesDesc:
       'Always on — every reply, phrase, and word tap uses Gemini 3.8 regional voices with local caching',
     alwaysOn: 'Always on',
+    onDemand: 'On-demand',
     showRuby: 'Show readings (Furigana / Pinyin / Jyutping)',
     showRubyDesc: 'Show hiragana above Japanese kanji, Pinyin above Chinese, and Jyutping above Cantonese',
     showMeaningByDefault: 'Show meanings by default',
@@ -489,27 +1120,49 @@ const EN: UiTranslations = {
     chatModelLabel: 'Multimodal conversation & transcription model',
     ttsModelLabel: 'Gemini TTS voice model',
     loadSamplesBtn: 'Load sample chats for all {count} penpals',
+    samplesLoadedNotice: 'Sample chats & phrases added to Talk and Journal!',
     testConnection: 'Test Connection',
+    testConnected: 'Connected ({model}): {reply}',
+    testFailed: 'Connection test failed.',
     cloudSyncTitle: 'Cloud Sync',
     cloudSyncSignedInDesc:
       'Your letters, phrasebook, and comfort levels sync automatically to Firebase. Your Gemini API key stays private on this device.',
     cloudSyncSignedOutDesc:
       'Sign in with Google to keep your penpal letters, saved phrases, and comfort levels retained across devices. Your Gemini API key always stays local.',
+    googleAccountFallback: 'Google Account',
+    lastSyncedAt: 'Last synced {time}',
+    firebaseNotConfigured:
+      'Firebase isn’t configured yet. Add EXPO_PUBLIC_FIREBASE_* keys in .env (see .env.example) to turn on Google login and Firestore sync.',
     signInGoogle: 'Sign in with Google',
     signOut: 'Sign out',
     syncNow: 'Sync now',
     geminiApiTitle: 'Gemini API',
+    geminiKeyLocalHint:
+      'Your key stays stored locally on this device (or set EXPO_PUBLIC_GEMINI_API_KEY in .env).',
+    a11yHideKey: 'Hide API key',
+    a11yShowKey: 'Show API key',
     saveKey: 'Save key',
     aboutTitle: 'About Penpal',
+    aboutBody:
+      'Penpal’s codebase, user interface, and offline sample conversations & signs are AI-generated under human direction. Live voice conversation, gentle recasts, pronunciation coaching, level check-ins, and Camera Lens translations are powered by the Google Gemini API at runtime using your own API key.',
     backAlleyBonus: 'Back-Alley Bonus',
     bonusCardBody:
       'Street Chinese (流氓中文), Southside English (LA), & Italian Mobster (Little Italy) — switch off anytime to hide all three.',
     unlocked: 'Unlocked',
     hidden: 'Hidden',
+    footerStamp: 'Penpal · Crafted for organic conversation · v1.0',
+    easterEggWhisper1: 'Someone’s knocking at the back alley...',
+    easterEggWhisper2: '2 more taps...',
+    easterEggWhisper3: '1 more tap...',
   },
   speechBanner: {
     designingVoice: 'Designing {name}’s voice with Gemini...',
     generatingVoice: 'Generating {name}’s voice with Gemini...',
+    voiceUnavailable: 'Could not reach Gemini voice right now. Tap Listen again.',
+    apiKeyNeededForVoice: 'Add your Gemini API key in Settings to hear voices.',
+    apiKeyFallbackDevice: 'Gemini API key issue — playing with device voice.',
+    busyFallbackDevice: 'Gemini voice is temporarily busy — playing with device voice.',
+    voiceErrorFallback: 'Could not generate Gemini voice right now. Tap Listen to try again.',
   },
 };
 
@@ -528,6 +1181,40 @@ const ZH_TW: UiTranslations = {
     conversational: '流暢',
     local: '在地',
   },
+  levelFullLabels: {
+    first_words: '1 · 初語（剛起步）',
+    seedling: '2 · 萌芽（簡單日常）',
+    growing: '3 · 成長（輕鬆閒聊）',
+    conversational: '4 · 流暢（自在分享）',
+    local: '5 · 在地（好友步調）',
+  },
+  languageNames: {
+    ja: '日語',
+    fr: '法語',
+    'zh-TW': '繁體中文',
+    'zh-HEN': '河南話',
+    yue: '粵語',
+    ko: '韓語',
+    es: '西班牙語',
+    de: '德語',
+    'en-US': '美式英語',
+    'en-GB': '英式英語',
+    'en-CAJ': '卡津英語',
+    'en-TX': '德州英語',
+    'zh-CL': '古風文言',
+    'zh-LM': '流氓中文',
+    'en-STR': '南岸英語',
+    'en-MOB': '小義大利英語',
+  },
+  languageFamilies: {
+    japanese: '日語',
+    french: '法語',
+    chinese: '中文與方言',
+    korean: '韓語',
+    spanish: '西班牙語',
+    german: '德語',
+    english: '英語口音',
+  },
   common: {
     listen: '聆聽',
     slow: '慢速',
@@ -539,6 +1226,7 @@ const ZH_TW: UiTranslations = {
     done: '完成',
     cancel: '取消',
     close: '關閉',
+    back: '返回',
     all: '全部',
     retry: '再試一次',
     send: '送出',
@@ -552,9 +1240,11 @@ const ZH_TW: UiTranslations = {
     syncing: '同步中…',
     syncError: '同步失敗',
     translating: '翻譯中…',
+    a11yToggleRuby: '切換{label}',
   },
   talk: {
     newLetter: '新信件',
+    newChatTitle: '和 {name} 的新對話',
     echoFirst: '先跟讀',
     accent: '口音',
     accentGuideTitle: '{city} · {language} 口音提示',
@@ -564,19 +1254,57 @@ const ZH_TW: UiTranslations = {
     step1EchoLine: '步驟 1/2 · 跟讀上方 {name} 的句子',
     skipToReply: '跳過直接回覆',
     step2EchoNailed: '步驟 2/2 · 跟讀完成！現在用自己的話回覆吧',
+    step2ReplyToPenpal: '步驟 2/2 · 現在試著用自己的話回覆 {name}',
     apiKeyNeededTitle: '請加入 Gemini API 金鑰以開始語音對話',
     apiKeyNeededBody: '在「設定」貼上免費的 Gemini 金鑰，或先載入離線範例信件體驗。',
     openSettings: '前往設定',
     loadSample: '載入範例',
     levelCheckStarter: '剛開始嗎？和 {name} 做個 1 分鐘語音程度小測',
+    alreadyKnowLevelCheck: '已經會一點{language}了嗎？1 分鐘快速測程度 →',
     listeningStatus: '{name} 正在聆聽並寫下你說的話…',
     writingBackStatus: '{name} 正在回信…',
     generatingVoiceStatus: '正在使用 Gemini 生成 {language} 語音…',
+    designingVoiceStatus: '正在使用 Gemini 打造 {language} 口音語音…',
+    drillListeningStatus: '{name} 正在聆聽你唸「{text}」…',
+    savingPracticeClip: '正在儲存你的練習錄音…',
+    drillSavedNoKey:
+      '錄音已儲存——點擊上方「對照 A → B」聽聽你的發音與示範對照，或在設定中加入 Gemini 金鑰啟用即時口音指導。',
+    drillRecordedFallback:
+      '錄音已完成——點擊上方「對照 A → B」與示範對照，或按住麥克風再試一次。',
+    drillAnalysisFallbackReason: 'Gemini 目前暫時無法分析這段音訊',
+    drillAnalysisError:
+      '暫時無法分析這段錄音（{reason}）。你的錄音已保存——可點擊上方「對照 A → B」或按住麥克風重試。',
+    echoListeningStatus: '{name} 正在聆聽你的跟讀…',
+    savingEchoClip: '正在儲存你的跟讀錄音…',
+    echoSavedNoKey:
+      '跟讀已儲存——點擊上方「對照 A → B」聽聽你的錄音與示範對照，或在設定中加入 Gemini 金鑰啟用即時口音指導。',
+    echoRecordedFallback:
+      '跟讀已錄製——點擊上方「對照 A → B」與示範對照，或再試一次。',
+    alsoWatch: '另外留意 {label}',
+    echoAnalysisFallbackReason: 'Gemini 目前暫時無法分析你的跟讀',
+    echoAnalysisError:
+      '暫時無法分析這段跟讀（{reason}）。你的錄音已保存——可以在上方重聽、重試跟讀，或直接繼續回覆。',
+    apiKeyErrorVoice: '請在「設定」加入 Gemini API 金鑰，筆友就能聽見你並回覆。',
+    apiKeyErrorText: '請在「設定」加入 Gemini API 金鑰，筆友就能回覆你。',
+    geminiGenericError: '連線到 Gemini 時發生狀況，請稍後再試。',
+    continueChatError: '繼續這段對話時發生狀況，請稍後再試。',
+    lensPromptNudge: '可以直接開口聊聊，或一鍵送出：',
     holdOrTapToSpeak: '長按或點擊說話',
     tapToStop: '點擊停止',
     typeMessagePlaceholder: '輸入訊息…',
     sparks: '靈感',
     askPenpal: '問問 {name}',
+    micHintDrill: '長按或點擊練習唸「{text}」',
+    micHintRetryReply: '長按或點擊重錄回覆，或點擊上方送出',
+    micHintRetryEcho: '長按或點擊重試跟讀，或點擊上方繼續',
+    micHintEchoStep1: '步驟 1 · 長按或點擊大聲跟讀 {name} 的句子',
+    micHintEchoStep2: '步驟 2 · 長按或點擊回覆 {name}',
+    a11yLevelPill: '目前程度為{level}，開啟 1 分鐘語音程度小測',
+    a11yNewLetter: '開始一封新信件',
+    a11yEchoOn: '回覆前先跟讀已開啟，點擊關閉',
+    a11yEchoOff: '回覆前先跟讀已關閉，點擊開啟',
+    a11yToggleAccentGuide: '切換{language}母語口音提示',
+    a11yViewTakeaways: '查看 {count} 條信件筆記',
   },
   feedback: {
     echoBadge: '步驟 1/2 · 跟讀回饋',
@@ -594,12 +1322,21 @@ const ZH_TW: UiTranslations = {
     accentHint: '口音提示',
     retryEcho: '重試跟讀',
     retryReply: '重新錄製',
+    retryFullEcho: '重試整句跟讀',
+    retryFullReply: '重錄完整回覆',
     backToFullReply: '返回完整回覆',
     continueToReply: '繼續回覆',
+    continueOriginalAnyway: '仍用原錄音繼續',
+    sendOriginalAnyway: '仍送出原回覆',
     sendToPenpal: '送給 {name}',
     sayJustWord: '只要唸這個詞',
     sayJustPhrase: '只要唸這句話',
     latestAttemptHeard: '剛剛聽到的發音',
+    pronunciationFocus: '發音重點',
+    naturalPhrasing: '道地說法',
+    loop2x: '重複 2 次',
+    drillPromptWord: '先點上方「示範發音」聽一次，再長按或點擊麥克風單獨練習這個詞。',
+    drillPromptPhrase: '先點上方「示範發音」聽一次，再長按或點擊麥克風單獨練習這句話。',
   },
   turnCard: {
     peekMeaning: '偷看意思',
@@ -613,6 +1350,7 @@ const ZH_TW: UiTranslations = {
     everyday: '日常說法',
     tapWords: '點單詞試聽',
     keepPhrase: '收藏短語',
+    a11ySpeakingVibe: '語感表現：{vibe}',
     expressionKinds: {
       idiom: '慣用語與典故',
       concept: '文化概念',
@@ -620,6 +1358,42 @@ const ZH_TW: UiTranslations = {
       slang: '街頭俚語',
       accent: '口音與語調',
     },
+  },
+  sparks: {
+    askInLanguage: '用{language}發問',
+    subtitle: '先試著大聲問問 {name}——用自己的聲音說出來！',
+    askAboutWord: '問問某個詞：',
+    clarifyLabels: {
+      meaning: '問是什麼意思',
+      repeat: '請再說一次',
+      slower: '請說慢一點',
+    },
+    clarifyMeaningWord: '「{word}」是什麼意思？',
+    clarifyMeaningGeneric: '那個詞是什麼意思？',
+    clarifyRepeatMeaning: '可以再說一次嗎？',
+    clarifySlowerMeaning: '可以說慢一點嗎？',
+    showReplyIdeas: '還是卡住了？看看回覆靈感',
+    hideReplyIdeas: '收起回覆靈感',
+    replyInspiration: '回覆靈感',
+    starterIdeas: '入門靈感',
+    refresh: '換一批',
+    level2Subtitle: '當作靈感參考就好——用自己的聲音開口回覆吧！',
+    loadingSparks: '正在幫你整理回覆 {name} 的自然說法…',
+  },
+  dock: {
+    micPermissionError:
+      '需要麥克風權限才能讓筆友聽到你的聲音，請在裝置或瀏覽器設定中開啟。',
+    startRecordingError: '無法啟動麥克風錄音。',
+    emptyRecordingError: '錄音完成但沒有音訊檔案，請再試著說一次。',
+    shortRecordingError: '這段錄音太短了——試著長按或點擊說完一整句。',
+    finishRecordingError: '無法完成音訊錄製。',
+    a11ySwitchToMic: '切回麥克風',
+    a11yCancelRecording: '取消錄音',
+    a11yTypeInstead: '改用打字輸入',
+    a11yStopAndSend: '停止錄音並送出',
+    a11yTalkTo: '和 {name} 說話',
+    a11yHideHints: '隱藏回覆提示',
+    a11yShowHints: '卡住時顯示回覆提示',
   },
   dropdown: {
     yourPenpals: '你的筆友',
@@ -643,6 +1417,155 @@ const ZH_TW: UiTranslations = {
     accentAndFlow: '口音與語流',
     speakAndCheck: '開口檢查',
     focusingOn: '本次重點',
+    counterOf: '第 {current} / {total} 句',
+    listen1x: '1.0× 聆聽',
+    listenSlow075: '0.75× 慢速',
+  },
+  echo: {
+    penpalsEar: '{name} 的耳朵',
+    offlinePreview: '離線預覽',
+    samplePhraseEchoed: '範例跟讀句子',
+    whatYouSaid: '你剛說的話',
+    mouthFeelSpotlight: '口型與發音焦點',
+    hearWord: '聽 {word}',
+    feelIt: '感受口型',
+    fromPhrasebook: '來自你的短語本',
+    everydayExpression: '日常實用表達',
+    cardEyebrow: '先聽再跟著唸 · 點擊任一單詞',
+    listeningTimer: '聆聽中 · {time} · 點擊結束',
+    tapAnotherEcho: '點擊再跟讀一次',
+    tapToEchoBeside: '點擊大聲跟讀，並與 {name} 的聲音對照',
+    compareSideBySide: '左右對照聆聽',
+    stopYours: '停止播放',
+    replayYours: '重聽你的錄音',
+    replayYoursTimed: '重聽你的錄音（{time}）',
+    penpalsVoice: '{name} 的原音',
+    offlineHint:
+      '尚未連接 Gemini 金鑰——你依然可以錄音並重聽自己的聲音，或點下方預覽口型發音指導。',
+    previewCoaching: '預覽口型發音指導',
+    howDoesPhraseFeel: '這句話唸起來順口嗎？',
+    micPermissionError:
+      '需要麥克風權限才能錄製跟讀，請在裝置或瀏覽器設定中開啟。',
+    emptyRecordingError: '錄音完成但沒有留下音訊，放輕鬆再試一次吧。',
+    shortRecordingError: '這段錄音太短了——點一下麥克風把句子大聲唸出來。',
+    geminiFeedbackError: '暫時無法取得 Gemini 語音回饋。',
+  },
+  flashcards: {
+    tabVocab: '詞彙',
+    tabConjugation: '動詞變化',
+    cardProgress: '第 {current} / {total} 張 · {natural} 張已自然',
+    dirTargetFirst: '外語 → 意思',
+    dirMeaningFirst: '意思 → 外語',
+    mouthFeelDrill: '口型練習',
+    sourcePhrasebook: '你的短語本',
+    sourceCurated: '與 {name} 一起練',
+    eyebrowInLanguage: '{language}表達 · 點擊任一單詞',
+    eyebrowTapWord: '點擊任一單詞試聽',
+    inRealSpeech: '真實口語例句',
+    savedInPhrasebook: '已存入短語本',
+    saveToPhrasebook: '存入短語本',
+    howWouldYouSay: '這句你會怎麼說？',
+    tapToFlipBack: '點擊字卡翻回正面',
+    sayAndFlip: '先開口唸出來，再點擊翻卡',
+    tapToFlip: '點擊翻卡',
+    mouthFeelCue: '口型要領',
+    speakerCue: '主詞提示',
+    hearPattern: '聽聽變化規律 · 點擊任一形式',
+    tapAboveFlipBack: '點擊上方翻回題目',
+    tapAboveSeePattern: '點擊上方翻卡看完整變化',
+    howDoesSoundFeel: '這個發音在你口中感覺如何？',
+    howDidThatFeel: '剛剛那句感覺如何？',
+    tapToFlipOrMark: '點擊字卡翻面，或隨時標記熟悉度',
+    againSoon: '待會再練',
+    gettingIt: '快記住了',
+    gotIt: '記住了',
+    penpalListening: '{name} 正在聆聽…',
+    speakAndCheckAgain: '再開口檢查一次',
+    demo: '預覽',
+    speakHintRecording: '長按放開或點擊停止即完成',
+    speakHintIdle: '長按或點擊大聲唸出，並對照 A → B',
+    heardLabel: '聽到的內容',
+    toastShuffled: '已輕輕洗牌',
+    toastRequeued: '已排在 2 張後再出現',
+    toastKeepLooping: '隨時都可以反覆練習這張',
+    toastMarkedNatural: '已標記為很自然',
+    toastMarkedWarming: '已標記為熟悉中',
+    toastMarkedNew: '已標記為全新',
+    toastFeelsNatural: '已經很自然了！',
+    toastGettingRhythm: '抓到節奏了！',
+    toastKeptNatural: '已保留「很自然」進度——隨時可再練',
+    toastKeptWarming: '已保留「熟悉中」進度——隨時可再練',
+    offlineAccentFeedback:
+      '開口唸得很棒！點上方和 {name} 對照聽聽看——在設定中加入 Gemini 金鑰即可啟用即時口音指導。',
+    contrastFocus: '對比焦點：{pair}',
+    offlineAccentHeard: '離線預覽 · 播放「對照 A → B」感受 {name} 怎麼拿捏這個音。',
+    offlineConjFeedback:
+      '口說反應很不錯！對照聽聽 {name} 怎麼自然說出「{sentence}」（感受「{answer}」的銜接）——加入 Gemini 金鑰即可啟用即時聆聽。',
+    micPermissionError:
+      '「開口檢查」需要麥克風權限，請在裝置或瀏覽器設定中開啟。',
+    shortRecordingError: '這段錄音太短了——長按或點擊「開口檢查」唸完整句。',
+    geminiVoiceCheckError:
+      '暫時無法連線 Gemini 取得即時回饋，你仍可在上方重聽「你的錄音」與「聆聽」。',
+  },
+  moments: {
+    everydayMomentBadge: '日常情境',
+    pocketPhrasesCount: '口袋短語（{count}）',
+    tapToHear: '· 點擊試聽',
+    introTitle: '{city} 的日常情境',
+    introCopy: '先點口袋短語聽發音，再直接走進場景和 {name} 對話。',
+    pocketPhrasesHeading: '口袋短語 · 點擊試聽',
+    stepIntoMoment: '走進這個情境',
+  },
+  recall: {
+    badge: '用自己的話說',
+    promptHeading: '你會怎麼跟 {name} 說這句？',
+    hiddenPrompt: '先用自己的話大聲試試看——自然的說法不只一種！',
+    openingHint: '開頭提示',
+    oneNaturalWay: '一種自然說法 · 點擊單詞試聽',
+    hint: '提示',
+    hearHintAgain: '再聽一次提示',
+    revealAndHear: '揭曉並試聽',
+    penpalListening: '{name} 正在聽你剛剛怎麼說…',
+    tapToSpeak: '點擊用自己的聲音說出來',
+    stillNew: '剛接觸',
+    micPermissionError:
+      '需要麥克風權限才能開口說出你的回答，請在裝置或瀏覽器設定中開啟。',
+    shortRecordingError: '這段錄音太短了——點一下麥克風試著大聲說出來。',
+  },
+  listen: {
+    badge: '先聽再看 · 培養語感',
+    title: '聽聽 {name} 在說什麼',
+    subtitle: '先讓語調與節奏進到耳朵裡——隨時可切慢速。',
+    naturalSpeed: '1.0× 自然語速',
+    gentlePace: '放慢節奏',
+    veiledTitle: '文字先輕輕藏起來',
+    veiledCopy: '先聽個一兩遍——準備好了再揭曉文字',
+    revealWords: '揭曉文字',
+  },
+  levelCheck: {
+    kicker: '1 分鐘語音小測',
+    title: '和 {name} 找出最舒服的步調',
+    assessingTitle: '{name} 正在聆聽你的小測…',
+    assessingCopy: '為你挑選最自在的對話節奏——沒有分數壓力，只有剛剛好的陪伴。',
+    recommendedPace: '推薦步調 · {level}',
+    offlineBusyNote: 'Gemini 暫時忙碌，已在本機估算——隨時可自行調整程度。',
+    offlineNoKeyNote: '已在本機估算 · 在設定加入 Gemini 金鑰即可啟用精準語音評估。',
+    useLevelCta: '套用「{level}」並開始對話',
+    orPickAnyPace: '或直接選擇你喜歡的步調',
+    tryAgain: '再測一次',
+    stepCounter: '第 {step} / {total} 步',
+    stopTimer: '停止 · {time}',
+    rerecordAloud: '重新錄音',
+    speakAloud: '開口說話',
+    voiceClipReady: '語音片段已就緒',
+    typeQuietly: '安靜打字',
+    tooTrickySkip: '太難了 / 跳過',
+    typePlaceholder: '用{language}回覆，也可以夾雜母語…',
+    seeMyMatch: '看看推薦步調',
+    finishEarly: '提前結束並查看結果',
+    micPermissionError: '麥克風權限未開啟。請開啟權限，或點下方「安靜打字」。',
+    startRecordingError: '無法開始錄音，你也可以點下方「安靜打字」。',
+    shortRecordingError: '這段錄音太短了——點一下「開口說話」多說幾個字吧。',
   },
   journal: {
     title: '筆記本',
@@ -691,11 +1614,61 @@ const ZH_TW: UiTranslations = {
     cameraBtn: '相機',
     pickPhoto: '選取照片',
     rescan: '重新掃描',
+    liveScanning: '掃描中…',
+    liveScan: '即時掃描',
+    liveAddKey: '即時 · 請加金鑰',
+    liveOff: '即時已關',
+    liveNoKeyTitle: '加入 Gemini 金鑰即可即時翻譯',
+    liveNoKeyBody: '或點擊下方「範例」離線體驗互動招牌。',
+    freezeAndPick: '定格並點選單詞',
+    lookingForSigns: '正在尋找{language}招牌與菜單…',
+    livePointHint: '對準招牌、菜單或書頁——點擊拍照即可點選任一單詞。',
+    fallbackTitleUnavailable: '用鏡頭探索招牌與照片',
+    fallbackTitlePermission: '對準翻譯，點擊任一單詞',
+    fallbackCopyMountError:
+      '此裝置目前無法顯示即時相機預覽。可以從相簿選取照片，或試試下方的離線互動範例招牌。',
+    fallbackCopyNoCamera:
+      '此瀏覽器未偵測到內建相機。請選取照片進行翻譯，或點擊範例招牌離線體驗。',
+    fallbackCopyPermission:
+      '允許相機權限即可即時翻譯{language}菜單、街頭招牌與書頁——或立刻試玩離線互動招牌。',
+    enableCamera: '開啟相機',
+    choosePhoto: '選取照片',
+    trySampleHeading: '試玩{language}範例招牌（離線）',
+    dockPhoto: '相簿',
+    dockSamples: '範例',
+    captureHint: '拍照點選單詞',
+    startingCamera: '正在啟動相機…',
+    captureLabel: '拍照',
+    nextSample: '下一個範例',
+    readingWords: '正在辨識{language}單詞…',
+    tapWordOnImage: '點擊圖片上的任一單詞',
+    offlineSample: '離線範例',
+    connectGeminiTitle: '連接 Gemini 來辨識這張照片',
+    connectGeminiBody:
+      '在「設定」中加入 Gemini API 金鑰，鏡頭就能辨識並翻譯照片中的每個詞——或先離線試玩範例招牌。',
+    addApiKey: '加入 API 金鑰',
+    trySampleSign: '試玩範例招牌',
+    analyzingTitle: '{name} 正在仔細看你的照片…',
+    analyzingSub: '正在標出每個單詞，方便你點擊、聆聽與收藏。',
+    readPhotoError: '目前無法辨識這張照片中的文字。',
+    captureDataError: '無法從相機取得照片資料，請再試一次。',
+    captureError: '目前無法拍照。',
+    openPhotoError: '無法開啟這張照片，請試著選擇其他圖片。',
+    readImageDataError: '無法讀取這張照片的影像資料，請試用 JPEG 或 PNG 圖片。',
+    libraryError: '無法開啟你的相簿。',
+    permissionOffError:
+      '相機權限已關閉。你隨時可以在設定中開啟、從相簿選取照片，或探索下方範例招牌。',
+    previewUnavailable: '此裝置無法使用相機預覽。',
   },
   lens: {
     wordsDetected: '找到 {count} 個詞',
     tapWordHint: '點擊任一單詞即可試聽、查看或收藏',
     askPenpal: '問問 {name} 這個詞',
+    noWordsTitle: '尚未偵測到單獨詞彙',
+    noWordsBody: '試著靠近一點對準清楚的招牌或菜單，或選一個範例招牌離線體驗單詞點擊。',
+    fullSignTranslation: '完整招牌翻譯',
+    lineSingular: '行',
+    linePlural: '行',
   },
   takeaways: {
     title: '信件筆記',
@@ -709,6 +1682,7 @@ const ZH_TW: UiTranslations = {
     allSaved: '已全部收藏',
     saveAll: '全部存進短語本',
     practiceAloud: '大聲練習',
+    bridgedFromNote: '由「{word}」帶出',
   },
   settings: {
     title: '設定',
@@ -717,6 +1691,8 @@ const ZH_TW: UiTranslations = {
     myLanguageDesc: '同時切換 App 介面文字，以及所有筆友的翻譯與教學提示語言。',
     penpalsTitle: '啟用中的筆友',
     dialectsSwapTitle: '語言與方言（自由開關）',
+    dialectsSwapDesc:
+      '點擊任一筆友即可調整上方程度，或自由開關選單中的方言——已存信件與短語絕不遺失。',
     levelTitle: '對話程度',
     levelDesc: '每位筆友會自然調整句子長度、詞彙難度與語速。',
     levelDescriptions: {
@@ -727,10 +1703,12 @@ const ZH_TW: UiTranslations = {
       local: '原汁原味在地交流：幽默打趣、道地俚語、文化梗與完整本地語速。',
     },
     checkLevelBtn: '1 分鐘語音程度小測',
+    voiceCheckInDate: '語音小測 · {date}',
     voiceAudioTitle: '語音與音訊',
     learningAidsTitle: '學習輔助',
     autoPlayReply: '自動播放筆友語音',
     autoPlayReplyDesc: '筆友回覆後立刻自動朗讀語音',
+    autoPlayPausedQuota: '節省 API 配額開啟時已暫停——隨時點「聆聽」即可播放回覆。',
     quotaSaverTitle: '節省 API 配額',
     quotaSaverSubtitle:
       '暫停自動播放語音，點擊單詞改用即時離線釋義與裝置語音；Gemini 語音保留給聆聽與跟讀。',
@@ -739,6 +1717,7 @@ const ZH_TW: UiTranslations = {
     geminiVoicesTitle: 'Gemini 方言語音',
     geminiVoicesDesc: '一律開啟——所有回覆、短語與單字點擊都使用 Gemini 3.8 區域語音並本機快取',
     alwaysOn: '一律開啟',
+    onDemand: '按需啟用',
     showRuby: '顯示標音（假名 / 拼音 / 粵拼）',
     showRubyDesc: '在日文漢字顯示假名、中文顯示拼音、粵語顯示粵拼',
     showMeaningByDefault: '預設顯示意思',
@@ -751,25 +1730,47 @@ const ZH_TW: UiTranslations = {
     chatModelLabel: '多模態對話與轉錄模型',
     ttsModelLabel: 'Gemini 語音合成模型',
     loadSamplesBtn: '載入全部 {count} 位筆友的範例對話',
+    samplesLoadedNotice: '範例對話與短語已加入「對話」與「筆記」！',
     testConnection: '測試連線',
+    testConnected: '連線成功（{model}）：{reply}',
+    testFailed: '連線測試失敗。',
     cloudSyncTitle: '雲端同步',
     cloudSyncSignedInDesc: '你的信件、短語本與程度會自動同步至 Firebase；Gemini API 金鑰只保留在本機。',
     cloudSyncSignedOutDesc: '使用 Google 登入即可跨裝置保留信件、短語與程度；Gemini API 金鑰永遠只存在本機。',
+    googleAccountFallback: 'Google 帳號',
+    lastSyncedAt: '上次同步 {time}',
+    firebaseNotConfigured:
+      '尚未設定 Firebase。請在 .env 加入 EXPO_PUBLIC_FIREBASE_* 金鑰（參考 .env.example）以啟用 Google 登入與 Firestore 同步。',
     signInGoogle: '使用 Google 登入',
     signOut: '登出',
     syncNow: '立即同步',
     geminiApiTitle: 'Gemini API',
+    geminiKeyLocalHint:
+      '你的金鑰僅儲存在此裝置本機（或在 .env 設定 EXPO_PUBLIC_GEMINI_API_KEY）。',
+    a11yHideKey: '隱藏 API 金鑰',
+    a11yShowKey: '顯示 API 金鑰',
     saveKey: '儲存金鑰',
     aboutTitle: '關於 Penpal',
+    aboutBody:
+      'Penpal 的程式碼、介面設計，以及離線範例對話與招牌皆在人類引導下由 AI 生成。即時語音對話、溫和改寫、發音指導、程度小測與實景鏡頭翻譯，均於執行時透過你自己的 API 金鑰呼叫 Google Gemini API 驅動。',
     backAlleyBonus: '巷弄隱藏彩蛋',
     bonusCardBody:
       '街頭中文（流氓中文）、南岸英語（洛杉磯）與小義大利英語——隨時關閉即可一鍵隱藏三位。',
     unlocked: '已解鎖',
     hidden: '隱藏中',
+    footerStamp: 'Penpal · 為自然對話而生 · v1.0',
+    easterEggWhisper1: '巷弄深處好像有人在敲門…',
+    easterEggWhisper2: '再點 2 下…',
+    easterEggWhisper3: '再點 1 下…',
   },
   speechBanner: {
     designingVoice: '正在用 Gemini 設計 {name} 的聲音…',
     generatingVoice: '正在用 Gemini 生成 {name} 的語音…',
+    voiceUnavailable: '暫時無法連線 Gemini 語音，請再點一次「聆聽」。',
+    apiKeyNeededForVoice: '請在「設定」加入 Gemini API 金鑰以聆聽語音。',
+    apiKeyFallbackDevice: 'Gemini API 金鑰有狀況——暫時改用裝置語音播放。',
+    busyFallbackDevice: 'Gemini 語音暫時忙碌——暫時改用裝置語音播放。',
+    voiceErrorFallback: '暫時無法生成 Gemini 語音，請點「聆聽」再試一次。',
   },
 };
 
@@ -788,6 +1789,40 @@ const ZH_CN: UiTranslations = {
     conversational: '流畅',
     local: '地道',
   },
+  levelFullLabels: {
+    first_words: '1 · 初语（刚起步）',
+    seedling: '2 · 萌芽（简单日常）',
+    growing: '3 · 成长（轻松闲聊）',
+    conversational: '4 · 流畅（自在分享）',
+    local: '5 · 地道（好友节奏）',
+  },
+  languageNames: {
+    ja: '日语',
+    fr: '法语',
+    'zh-TW': '繁体中文',
+    'zh-HEN': '河南话',
+    yue: '粤语',
+    ko: '韩语',
+    es: '西班牙语',
+    de: '德语',
+    'en-US': '美式英语',
+    'en-GB': '英式英语',
+    'en-CAJ': '卡津英语',
+    'en-TX': '德州英语',
+    'zh-CL': '古风文言',
+    'zh-LM': '流氓中文',
+    'en-STR': '南岸英语',
+    'en-MOB': '小意大利英语',
+  },
+  languageFamilies: {
+    japanese: '日语',
+    french: '法语',
+    chinese: '中文与方言',
+    korean: '韩语',
+    spanish: '西班牙语',
+    german: '德语',
+    english: '英语口音',
+  },
   common: {
     listen: '聆听',
     slow: '慢速',
@@ -799,6 +1834,7 @@ const ZH_CN: UiTranslations = {
     done: '完成',
     cancel: '取消',
     close: '关闭',
+    back: '返回',
     all: '全部',
     retry: '再试一次',
     send: '发送',
@@ -812,9 +1848,11 @@ const ZH_CN: UiTranslations = {
     syncing: '同步中…',
     syncError: '同步失败',
     translating: '翻译中…',
+    a11yToggleRuby: '切换{label}',
   },
   talk: {
     newLetter: '新信件',
+    newChatTitle: '和 {name} 的新对话',
     echoFirst: '先跟读',
     accent: '口音',
     accentGuideTitle: '{city} · {language} 口音提示',
@@ -824,19 +1862,57 @@ const ZH_CN: UiTranslations = {
     step1EchoLine: '步骤 1/2 · 跟读上方 {name} 的句子',
     skipToReply: '跳过直接回复',
     step2EchoNailed: '步骤 2/2 · 跟读完成！现在用自己的话回复吧',
+    step2ReplyToPenpal: '步骤 2/2 · 现在试着用自己的话回复 {name}',
     apiKeyNeededTitle: '请添加 Gemini API 密钥以开始语音对话',
     apiKeyNeededBody: '在“设置”粘贴免费的 Gemini 密钥，或先加载离线示例信件体验。',
     openSettings: '前往设置',
     loadSample: '加载示例',
     levelCheckStarter: '刚开始吗？和 {name} 做个 1 分钟语音水平小测',
+    alreadyKnowLevelCheck: '已经会一点{language}了吗？1 分钟快速测水平 →',
     listeningStatus: '{name} 正在聆听并记下你说的话…',
     writingBackStatus: '{name} 正在回信…',
     generatingVoiceStatus: '正在使用 Gemini 生成 {language} 语音…',
+    designingVoiceStatus: '正在使用 Gemini 打造 {language} 口音语音…',
+    drillListeningStatus: '{name} 正在聆听你读“{text}”…',
+    savingPracticeClip: '正在保存你的练习录音…',
+    drillSavedNoKey:
+      '录音已保存——点击上方“对照 A → B”听听你的发音与示范对照，或在设置中添加 Gemini 密钥开启实时口音指导。',
+    drillRecordedFallback:
+      '录音已完成——点击上方“对照 A → B”与示范对照，或按住麦克风再试一次。',
+    drillAnalysisFallbackReason: 'Gemini 目前暂时无法分析这段音频',
+    drillAnalysisError:
+      '暂时无法分析这段录音（{reason}）。你的录音已保存——可点击上方“对照 A → B”或按住麦克风重试。',
+    echoListeningStatus: '{name} 正在聆听你的跟读…',
+    savingEchoClip: '正在保存你的跟读录音…',
+    echoSavedNoKey:
+      '跟读已保存——点击上方“对照 A → B”听听你的录音与示范对照，或在设置中添加 Gemini 密钥开启实时口音指导。',
+    echoRecordedFallback:
+      '跟读已录制——点击上方“对照 A → B”与示范对照，或再试一次。',
+    alsoWatch: '另外留意 {label}',
+    echoAnalysisFallbackReason: 'Gemini 目前暂时无法分析你的跟读',
+    echoAnalysisError:
+      '暂时无法分析这段跟读（{reason}）。你的录音已保存——可以在上方重听、重试跟读，或直接继续回复。',
+    apiKeyErrorVoice: '请在“设置”添加 Gemini API 密钥，笔友就能听见你并回复。',
+    apiKeyErrorText: '请在“设置”添加 Gemini API 密钥，笔友就能回复你。',
+    geminiGenericError: '连接 Gemini 时出了点状况，请稍后再试。',
+    continueChatError: '继续这段对话时出了点状况，请稍后再试。',
+    lensPromptNudge: '可以直接开口聊聊，或一键发送：',
     holdOrTapToSpeak: '长按或点击说话',
     tapToStop: '点击停止',
     typeMessagePlaceholder: '输入消息…',
     sparks: '灵感',
     askPenpal: '问问 {name}',
+    micHintDrill: '长按或点击练习读“{text}”',
+    micHintRetryReply: '长按或点击重录回复，或点击上方发送',
+    micHintRetryEcho: '长按或点击重试跟读，或点击上方继续',
+    micHintEchoStep1: '步骤 1 · 长按或点击大声跟读 {name} 的句子',
+    micHintEchoStep2: '步骤 2 · 长按或点击回复 {name}',
+    a11yLevelPill: '当前水平为{level}，打开 1 分钟语音水平小测',
+    a11yNewLetter: '开始一封新信件',
+    a11yEchoOn: '回复前先跟读已开启，点击关闭',
+    a11yEchoOff: '回复前先跟读已关闭，点击开启',
+    a11yToggleAccentGuide: '切换{language}母语口音提示',
+    a11yViewTakeaways: '查看 {count} 条信件笔记',
   },
   feedback: {
     echoBadge: '步骤 1/2 · 跟读反馈',
@@ -854,12 +1930,21 @@ const ZH_CN: UiTranslations = {
     accentHint: '口音提示',
     retryEcho: '重试跟读',
     retryReply: '重新录制',
+    retryFullEcho: '重试整句跟读',
+    retryFullReply: '重录完整回复',
     backToFullReply: '返回完整回复',
     continueToReply: '继续回复',
+    continueOriginalAnyway: '仍用原录音继续',
+    sendOriginalAnyway: '仍发送原回复',
     sendToPenpal: '发给 {name}',
     sayJustWord: '只要念这个词',
     sayJustPhrase: '只要念这句话',
     latestAttemptHeard: '刚刚听到的发音',
+    pronunciationFocus: '发音重点',
+    naturalPhrasing: '地道说法',
+    loop2x: '重复 2 次',
+    drillPromptWord: '先点上方“示范发音”听一次，再长按或点击麦克风单独练习这个词。',
+    drillPromptPhrase: '先点上方“示范发音”听一次，再长按或点击麦克风单独练习这句话。',
   },
   turnCard: {
     peekMeaning: '偷看意思',
@@ -873,6 +1958,7 @@ const ZH_CN: UiTranslations = {
     everyday: '日常说法',
     tapWords: '点单词试听',
     keepPhrase: '收藏短语',
+    a11ySpeakingVibe: '语感表现：{vibe}',
     expressionKinds: {
       idiom: '惯用语与典故',
       concept: '文化概念',
@@ -880,6 +1966,42 @@ const ZH_CN: UiTranslations = {
       slang: '街头俚语',
       accent: '口音与语调',
     },
+  },
+  sparks: {
+    askInLanguage: '用{language}提问',
+    subtitle: '先试着大声问问 {name}——用自己的声音说出来！',
+    askAboutWord: '问问某个词：',
+    clarifyLabels: {
+      meaning: '问是什么意思',
+      repeat: '请再说一遍',
+      slower: '请说慢一点',
+    },
+    clarifyMeaningWord: '“{word}”是什么意思？',
+    clarifyMeaningGeneric: '那个词是什么意思？',
+    clarifyRepeatMeaning: '可以再说一遍吗？',
+    clarifySlowerMeaning: '可以说慢一点吗？',
+    showReplyIdeas: '还是卡壳了？看看回复灵感',
+    hideReplyIdeas: '收起回复灵感',
+    replyInspiration: '回复灵感',
+    starterIdeas: '入门灵感',
+    refresh: '换一批',
+    level2Subtitle: '当作灵感参考就好——用自己的声音开口回复吧！',
+    loadingSparks: '正在帮你整理回复 {name} 的自然说法…',
+  },
+  dock: {
+    micPermissionError:
+      '需要麦克风权限才能让笔友听到你的声音，请在设备或浏览器设置中开启。',
+    startRecordingError: '无法启动麦克风录音。',
+    emptyRecordingError: '录音完成但没有音频文件，请再试着说一次。',
+    shortRecordingError: '这段录音太短了——试着长按或点击说完一整句。',
+    finishRecordingError: '无法完成音频录制。',
+    a11ySwitchToMic: '切回麦克风',
+    a11yCancelRecording: '取消录音',
+    a11yTypeInstead: '改用打字输入',
+    a11yStopAndSend: '停止录音并发送',
+    a11yTalkTo: '和 {name} 说话',
+    a11yHideHints: '隐藏回复提示',
+    a11yShowHints: '卡壳时显示回复提示',
   },
   dropdown: {
     yourPenpals: '你的笔友',
@@ -903,6 +2025,155 @@ const ZH_CN: UiTranslations = {
     accentAndFlow: '口音与语流',
     speakAndCheck: '开口检查',
     focusingOn: '本次重点',
+    counterOf: '第 {current} / {total} 句',
+    listen1x: '1.0× 聆听',
+    listenSlow075: '0.75× 慢速',
+  },
+  echo: {
+    penpalsEar: '{name} 的耳朵',
+    offlinePreview: '离线预览',
+    samplePhraseEchoed: '示例跟读句子',
+    whatYouSaid: '你刚说的话',
+    mouthFeelSpotlight: '口型与发音焦点',
+    hearWord: '听 {word}',
+    feelIt: '感受口型',
+    fromPhrasebook: '来自你的短语本',
+    everydayExpression: '日常实用表达',
+    cardEyebrow: '先听再跟着读 · 点击任一单词',
+    listeningTimer: '聆听中 · {time} · 点击结束',
+    tapAnotherEcho: '点击再跟读一次',
+    tapToEchoBeside: '点击大声跟读，并与 {name} 的声音对照',
+    compareSideBySide: '左右对照聆听',
+    stopYours: '停止播放',
+    replayYours: '重听你的录音',
+    replayYoursTimed: '重听你的录音（{time}）',
+    penpalsVoice: '{name} 的原音',
+    offlineHint:
+      '尚未连接 Gemini 密钥——你依然可以录音并重听自己的声音，或点下方预览口型发音指导。',
+    previewCoaching: '预览口型发音指导',
+    howDoesPhraseFeel: '这句话念起来顺口吗？',
+    micPermissionError:
+      '需要麦克风权限才能录制跟读，请在设备或浏览器设置中开启。',
+    emptyRecordingError: '录音完成但没有留下音频，放轻松再试一次吧。',
+    shortRecordingError: '这段录音太短了——点一下麦克风把句子大声念出来。',
+    geminiFeedbackError: '暂时无法获取 Gemini 语音反馈。',
+  },
+  flashcards: {
+    tabVocab: '词汇',
+    tabConjugation: '动词变化',
+    cardProgress: '第 {current} / {total} 张 · {natural} 张已自然',
+    dirTargetFirst: '外语 → 意思',
+    dirMeaningFirst: '意思 → 外语',
+    mouthFeelDrill: '口型练习',
+    sourcePhrasebook: '你的短语本',
+    sourceCurated: '与 {name} 一起练',
+    eyebrowInLanguage: '{language}表达 · 点击任一单词',
+    eyebrowTapWord: '点击任一单词试听',
+    inRealSpeech: '真实口语例句',
+    savedInPhrasebook: '已存入短语本',
+    saveToPhrasebook: '存入短语本',
+    howWouldYouSay: '这句你会怎么说？',
+    tapToFlipBack: '点击卡片翻回正面',
+    sayAndFlip: '先开口念出来，再点击翻卡',
+    tapToFlip: '点击翻卡',
+    mouthFeelCue: '口型要领',
+    speakerCue: '主语提示',
+    hearPattern: '听听变化规律 · 点击任一形式',
+    tapAboveFlipBack: '点击上方翻回题目',
+    tapAboveSeePattern: '点击上方翻卡看完整变化',
+    howDoesSoundFeel: '这个发音在你口中感觉如何？',
+    howDidThatFeel: '刚刚那句感觉如何？',
+    tapToFlipOrMark: '点击卡片翻面，或随时标记熟悉度',
+    againSoon: '稍后再练',
+    gettingIt: '快记住了',
+    gotIt: '记住了',
+    penpalListening: '{name} 正在聆听…',
+    speakAndCheckAgain: '再开口检查一次',
+    demo: '预览',
+    speakHintRecording: '长按松开或点击停止即完成',
+    speakHintIdle: '长按或点击大声念出，并对照 A → B',
+    heardLabel: '听到的内容',
+    toastShuffled: '已轻轻洗牌',
+    toastRequeued: '已排在 2 张后再出现',
+    toastKeepLooping: '随时都可以反复练习这张',
+    toastMarkedNatural: '已标记为很自然',
+    toastMarkedWarming: '已标记为熟悉中',
+    toastMarkedNew: '已标记为全新',
+    toastFeelsNatural: '已经很自然了！',
+    toastGettingRhythm: '找到节奏了！',
+    toastKeptNatural: '已保留“很自然”进度——随时可再练',
+    toastKeptWarming: '已保留“熟悉中”进度——随时可再练',
+    offlineAccentFeedback:
+      '开口念得很棒！点上方和 {name} 对照听听看——在设置中添加 Gemini 密钥即可开启实时口音指导。',
+    contrastFocus: '对比焦点：{pair}',
+    offlineAccentHeard: '离线预览 · 播放“对照 A → B”感受 {name} 怎么拿捏这个音。',
+    offlineConjFeedback:
+      '口语反应很不错！对照听听 {name} 怎么自然说出“{sentence}”（感受“{answer}”的衔接）——添加 Gemini 密钥即可开启实时聆听。',
+    micPermissionError:
+      '“开口检查”需要麦克风权限，请在设备或浏览器设置中开启。',
+    shortRecordingError: '这段录音太短了——长按或点击“开口检查”念完整句。',
+    geminiVoiceCheckError:
+      '暂时无法连接 Gemini 获取实时反馈，你仍可在上方重听“你的录音”与“聆听”。',
+  },
+  moments: {
+    everydayMomentBadge: '日常情境',
+    pocketPhrasesCount: '口袋短语（{count}）',
+    tapToHear: '· 点击试听',
+    introTitle: '{city} 的日常情境',
+    introCopy: '先点口袋短语听发音，再直接走进场景和 {name} 对话。',
+    pocketPhrasesHeading: '口袋短语 · 点击试听',
+    stepIntoMoment: '走进这个情境',
+  },
+  recall: {
+    badge: '用自己的话说',
+    promptHeading: '你会怎么跟 {name} 说这句？',
+    hiddenPrompt: '先用自己的话大声试试看——自然的说法不止一种！',
+    openingHint: '开头提示',
+    oneNaturalWay: '一种自然说法 · 点击单词试听',
+    hint: '提示',
+    hearHintAgain: '再听一次提示',
+    revealAndHear: '揭晓并试听',
+    penpalListening: '{name} 正在听你刚刚怎么说…',
+    tapToSpeak: '点击用自己的声音说出来',
+    stillNew: '刚接触',
+    micPermissionError:
+      '需要麦克风权限才能开口说出你的回答，请在设备或浏览器设置中开启。',
+    shortRecordingError: '这段录音太短了——点一下麦克风试着大声说出来。',
+  },
+  listen: {
+    badge: '先听再看 · 培养语感',
+    title: '听听 {name} 在说什么',
+    subtitle: '先让语调与节奏进到耳朵里——随时可切慢速。',
+    naturalSpeed: '1.0× 自然语速',
+    gentlePace: '放慢节奏',
+    veiledTitle: '文字先轻轻藏起来',
+    veiledCopy: '先听个一两遍——准备好了再揭晓文字',
+    revealWords: '揭晓文字',
+  },
+  levelCheck: {
+    kicker: '1 分钟语音小测',
+    title: '和 {name} 找出最舒服的节奏',
+    assessingTitle: '{name} 正在聆听你的小测…',
+    assessingCopy: '为你挑选最自在的对话节奏——没有分数压力，只有刚刚好的陪伴。',
+    recommendedPace: '推荐节奏 · {level}',
+    offlineBusyNote: 'Gemini 暂时忙碌，已在本地估算——随时可自行调整水平。',
+    offlineNoKeyNote: '已在本地估算 · 在设置添加 Gemini 密钥即可开启精准语音评估。',
+    useLevelCta: '使用“{level}”并开始对话',
+    orPickAnyPace: '或直接选择你喜欢的节奏',
+    tryAgain: '再测一次',
+    stepCounter: '第 {step} / {total} 步',
+    stopTimer: '停止 · {time}',
+    rerecordAloud: '重新录音',
+    speakAloud: '开口说话',
+    voiceClipReady: '语音片段已就绪',
+    typeQuietly: '安静打字',
+    tooTrickySkip: '太难了 / 跳过',
+    typePlaceholder: '用{language}回复，也可以夹杂母语…',
+    seeMyMatch: '查看推荐节奏',
+    finishEarly: '提前结束并查看结果',
+    micPermissionError: '麦克风权限未开启。请开启权限，或点下方“安静打字”。',
+    startRecordingError: '无法开始录音，你也可以点下方“安静打字”。',
+    shortRecordingError: '这段录音太短了——点一下“开口说话”多说几个字吧。',
   },
   journal: {
     title: '笔记本',
@@ -951,11 +2222,61 @@ const ZH_CN: UiTranslations = {
     cameraBtn: '相机',
     pickPhoto: '选择照片',
     rescan: '重新扫描',
+    liveScanning: '扫描中…',
+    liveScan: '实时扫描',
+    liveAddKey: '实时 · 请加密钥',
+    liveOff: '实时已关',
+    liveNoKeyTitle: '添加 Gemini 密钥即可实时翻译',
+    liveNoKeyBody: '或点击下方“示例”离线体验互动招牌。',
+    freezeAndPick: '定格并点选单词',
+    lookingForSigns: '正在寻找{language}招牌与菜单…',
+    livePointHint: '对准招牌、菜单或书页——点击拍照即可点选任一单词。',
+    fallbackTitleUnavailable: '用镜头探索招牌与照片',
+    fallbackTitlePermission: '对准翻译，点击任一单词',
+    fallbackCopyMountError:
+      '此设备目前无法显示实时相机预览。可以从相册选择照片，或试试下方的离线互动示例招牌。',
+    fallbackCopyNoCamera:
+      '此浏览器未检测到内置相机。请选择照片进行翻译，或点击示例招牌离线体验。',
+    fallbackCopyPermission:
+      '允许相机权限即可实时翻译{language}菜单、街头招牌与书页——或立刻试玩离线互动招牌。',
+    enableCamera: '开启相机',
+    choosePhoto: '选择照片',
+    trySampleHeading: '试玩{language}示例招牌（离线）',
+    dockPhoto: '相册',
+    dockSamples: '示例',
+    captureHint: '拍照点选单词',
+    startingCamera: '正在启动相机…',
+    captureLabel: '拍照',
+    nextSample: '下一个示例',
+    readingWords: '正在识别{language}单词…',
+    tapWordOnImage: '点击图片上的任一单词',
+    offlineSample: '离线示例',
+    connectGeminiTitle: '连接 Gemini 来识别这张照片',
+    connectGeminiBody:
+      '在“设置”中添加 Gemini API 密钥，镜头就能识别并翻译照片中的每个词——或先离线试玩示例招牌。',
+    addApiKey: '添加 API 密钥',
+    trySampleSign: '试玩示例招牌',
+    analyzingTitle: '{name} 正在仔细看你的照片…',
+    analyzingSub: '正在标出每个单词，方便你点击、聆听与收藏。',
+    readPhotoError: '目前无法识别这张照片中的文字。',
+    captureDataError: '无法从相机获取照片数据，请再试一次。',
+    captureError: '目前无法拍照。',
+    openPhotoError: '无法打开这张照片，请试着选择其他图片。',
+    readImageDataError: '无法读取这张照片的图像数据，请试用 JPEG 或 PNG 图片。',
+    libraryError: '无法打开你的相册。',
+    permissionOffError:
+      '相机权限已关闭。你随时可以在设置中开启、从相册选择照片，或探索下方示例招牌。',
+    previewUnavailable: '此设备无法使用相机预览。',
   },
   lens: {
     wordsDetected: '找到 {count} 个词',
     tapWordHint: '点击任一单词即可试听、查看或收藏',
     askPenpal: '问问 {name} 这个词',
+    noWordsTitle: '尚未检测到单独词汇',
+    noWordsBody: '试着靠近一点对准清晰的招牌或菜单，或选一个示例招牌离线体验单词点击。',
+    fullSignTranslation: '完整招牌翻译',
+    lineSingular: '行',
+    linePlural: '行',
   },
   takeaways: {
     title: '信件笔记',
@@ -969,6 +2290,7 @@ const ZH_CN: UiTranslations = {
     allSaved: '已全部收藏',
     saveAll: '全部存入短语本',
     practiceAloud: '大声练习',
+    bridgedFromNote: '由“{word}”带出',
   },
   settings: {
     title: '设置',
@@ -977,6 +2299,8 @@ const ZH_CN: UiTranslations = {
     myLanguageDesc: '同时切换 App 界面文字，以及所有笔友的翻译与教学提示语言。',
     penpalsTitle: '启用中的笔友',
     dialectsSwapTitle: '语言与方言（自由开关）',
+    dialectsSwapDesc:
+      '点击任一笔友即可调整上方水平，或自由开关菜单中的方言——已存信件与短语绝不丢失。',
     levelTitle: '对话水平',
     levelDesc: '每位笔友会自然调整句子长度、词汇难度与语速。',
     levelDescriptions: {
@@ -987,10 +2311,12 @@ const ZH_CN: UiTranslations = {
       local: '原汁原味本地交流：幽默调侃、地道俚语、文化梗与完整本地语速。',
     },
     checkLevelBtn: '1 分钟语音水平小测',
+    voiceCheckInDate: '语音小测 · {date}',
     voiceAudioTitle: '语音与音频',
     learningAidsTitle: '学习辅助',
     autoPlayReply: '自动播放笔友语音',
     autoPlayReplyDesc: '笔友回复后立刻自动朗读语音',
+    autoPlayPausedQuota: '节省 API 配额开启时已暂停——随时点“聆听”即可播放回复。',
     quotaSaverTitle: '节省 API 配额',
     quotaSaverSubtitle:
       '暂停自动播放语音，点击单词改用即时本地释义与设备语音；Gemini 语音保留给聆听与跟读。',
@@ -999,6 +2325,7 @@ const ZH_CN: UiTranslations = {
     geminiVoicesTitle: 'Gemini 方言语音',
     geminiVoicesDesc: '始终开启——所有回复、短语与单词点击均使用 Gemini 3.8 区域语音并本地缓存',
     alwaysOn: '始终开启',
+    onDemand: '按需启用',
     showRuby: '显示注音（假名 / 拼音 / 粤拼）',
     showRubyDesc: '在日文汉字显示假名、中文显示拼音、粤语显示粤拼',
     showMeaningByDefault: '默认显示意思',
@@ -1011,25 +2338,47 @@ const ZH_CN: UiTranslations = {
     chatModelLabel: '多模态对话与转录模型',
     ttsModelLabel: 'Gemini 语音合成模型',
     loadSamplesBtn: '加载全部 {count} 位笔友的示例对话',
+    samplesLoadedNotice: '示例对话与短语已加入“对话”与“笔记”！',
     testConnection: '测试连接',
+    testConnected: '连接成功（{model}）：{reply}',
+    testFailed: '连接测试失败。',
     cloudSyncTitle: '云端同步',
     cloudSyncSignedInDesc: '你的信件、短语本与水平会自动同步至 Firebase；Gemini API 密钥仅保存在本地。',
     cloudSyncSignedOutDesc: '使用 Google 登录即可跨设备保留信件、短语与水平；Gemini API 密钥永远只存在本地。',
+    googleAccountFallback: 'Google 账号',
+    lastSyncedAt: '上次同步 {time}',
+    firebaseNotConfigured:
+      '尚未配置 Firebase。请在 .env 添加 EXPO_PUBLIC_FIREBASE_* 密钥（参考 .env.example）以开启 Google 登录与 Firestore 同步。',
     signInGoogle: '使用 Google 登录',
     signOut: '退出登录',
     syncNow: '立即同步',
     geminiApiTitle: 'Gemini API',
+    geminiKeyLocalHint:
+      '你的密钥仅保存在此设备本地（或在 .env 设置 EXPO_PUBLIC_GEMINI_API_KEY）。',
+    a11yHideKey: '隐藏 API 密钥',
+    a11yShowKey: '显示 API 密钥',
     saveKey: '保存密钥',
     aboutTitle: '关于 Penpal',
+    aboutBody:
+      'Penpal 的代码、界面设计，以及离线示例对话与招牌均在人类引导下由 AI 生成。实时语音对话、温和改写、发音指导、水平小测与实景镜头翻译，均在运行时通过你自己的 API 密钥调用 Google Gemini API 驱动。',
     backAlleyBonus: '胡同隐藏彩蛋',
     bonusCardBody:
       '街头中文（流氓中文）、南岸英语（洛杉矶）与小意大利英语——随时关闭即可一键隐藏三位。',
     unlocked: '已解锁',
     hidden: '隐藏中',
+    footerStamp: 'Penpal · 为自然对话而生 · v1.0',
+    easterEggWhisper1: '胡同深处好像有人在敲门…',
+    easterEggWhisper2: '再点 2 下…',
+    easterEggWhisper3: '再点 1 下…',
   },
   speechBanner: {
     designingVoice: '正在用 Gemini 设计 {name} 的声音…',
     generatingVoice: '正在用 Gemini 生成 {name} 的语音…',
+    voiceUnavailable: '暂时无法连接 Gemini 语音，请再点一次“聆听”。',
+    apiKeyNeededForVoice: '请在“设置”添加 Gemini API 密钥以聆听语音。',
+    apiKeyFallbackDevice: 'Gemini API 密钥有状况——暂时改用设备语音播放。',
+    busyFallbackDevice: 'Gemini 语音暂时忙碌——暂时改用设备语音播放。',
+    voiceErrorFallback: '暂时无法生成 Gemini 语音，请点“聆听”再试一次。',
   },
 };
 
@@ -1048,6 +2397,40 @@ const YUE: UiTranslations = {
     conversational: '傾得流利',
     local: '地道街坊',
   },
+  levelFullLabels: {
+    first_words: '1 · 初入門（啱啱開始）',
+    seedling: '2 · 剛起步（簡單日常）',
+    growing: '3 · 進階中（輕鬆傾偈）',
+    conversational: '4 · 傾得流利（自在分享）',
+    local: '5 · 地道街坊（老友節奏）',
+  },
+  languageNames: {
+    ja: '日文',
+    fr: '法文',
+    'zh-TW': '台灣繁體中文',
+    'zh-HEN': '河南話',
+    yue: '廣東話',
+    ko: '韓文',
+    es: '西班牙文',
+    de: '德文',
+    'en-US': '美式英文',
+    'en-GB': '英式英文',
+    'en-CAJ': '卡津英文',
+    'en-TX': '德州英文',
+    'zh-CL': '古風文言',
+    'zh-LM': '流氓中文',
+    'en-STR': '南岸英文',
+    'en-MOB': '小意大利英文',
+  },
+  languageFamilies: {
+    japanese: '日文',
+    french: '法文',
+    chinese: '中文與方言',
+    korean: '韓文',
+    spanish: '西班牙文',
+    german: '德文',
+    english: '英文口音',
+  },
   common: {
     listen: '聽下',
     slow: '慢啲',
@@ -1059,6 +2442,7 @@ const YUE: UiTranslations = {
     done: '搞掂',
     cancel: '取消',
     close: '關閉',
+    back: '返回',
     all: '全部',
     retry: '再試多次',
     send: '寄出',
@@ -1072,9 +2456,11 @@ const YUE: UiTranslations = {
     syncing: '同步緊…',
     syncError: '同步出錯',
     translating: '翻譯緊…',
+    a11yToggleRuby: '切換{label}',
   },
   talk: {
     newLetter: '開新信',
+    newChatTitle: '同 {name} 開新傾偈',
     echoFirst: '先跟讀',
     accent: '口音',
     accentGuideTitle: '{city} · {language} 口音貼士',
@@ -1084,19 +2470,57 @@ const YUE: UiTranslations = {
     step1EchoLine: '第 1 步（共 2 步）· 跟住讀上面 {name} 嗰句',
     skipToReply: '跳過直接覆',
     step2EchoNailed: '第 2 步（共 2 步）· 跟讀掂晒！而家用自己嘅話覆啦',
+    step2ReplyToPenpal: '第 2 步（共 2 步）· 而家用自己嘅話覆返 {name} 啦',
     apiKeyNeededTitle: '入咗 Gemini API 密匙先可以即時傾偈',
     apiKeyNeededBody: '去「設定」貼上免費嘅 Gemini API 密匙，或者載入離線範例信件試玩先。',
     openSettings: '開設定',
     loadSample: '載入範例',
     levelCheckStarter: '啱啱開始？同 {name} 做個 1 分鐘語音程度測試',
+    alreadyKnowLevelCheck: '識少少{language}？做個 1 分鐘快速測試 →',
     listeningStatus: '{name} 聽緊你講乜，幫你記低緊…',
     writingBackStatus: '{name} 覆緊你信…',
     generatingVoiceStatus: '用緊 Gemini 整 {language} 語音…',
+    designingVoiceStatus: '用緊 Gemini 設計 {language} 口音語音…',
+    drillListeningStatus: '{name} 聽緊你讀「{text}」…',
+    savingPracticeClip: '幫你記低緊呢段練習錄音…',
+    drillSavedNoKey:
+      '錄音已經留低——撳上面「對照 A → B」聽下你嘅發音同示範對比，或者去設定加 Gemini 密匙開即時口音指導。',
+    drillRecordedFallback:
+      '錄好咗——撳上面「對照 A → B」對照聽下，或者長撳支咪再試多次。',
+    drillAnalysisFallbackReason: 'Gemini 暫時分析唔到呢段音訊',
+    drillAnalysisError:
+      '暫時分析唔到呢段錄音（{reason}）。你嘅錄音已經留低——可以撳上面「對照 A → B」或者長撳支咪重試。',
+    echoListeningStatus: '{name} 聽緊你跟讀…',
+    savingEchoClip: '幫你記低緊呢段跟讀錄音…',
+    echoSavedNoKey:
+      '跟讀已經留低——撳上面「對照 A → B」對照聽下，或者去設定加 Gemini 密匙開即時口音指導。',
+    echoRecordedFallback:
+      '跟讀錄好咗——撳上面「對照 A → B」對照聽下，或者再試多次。',
+    alsoWatch: '仲可以留意 {label}',
+    echoAnalysisFallbackReason: 'Gemini 暫時分析唔到你嘅跟讀',
+    echoAnalysisError:
+      '暫時分析唔到呢段跟讀（{reason}）。你嘅錄音已經留低——可以喺上面重聽、再試跟讀，或者直接繼續覆。',
+    apiKeyErrorVoice: '去「設定」加咗 Gemini API 密匙，筆友就聽到你講嘢同覆到你。',
+    apiKeyErrorText: '去「設定」加咗 Gemini API 密匙，筆友就覆到你。',
+    geminiGenericError: '連去 Gemini 嗰陣出咗少少問題，陣間再試下。',
+    continueChatError: '繼續傾落去嗰陣出咗少少問題，陣間再試下。',
+    lensPromptNudge: '可以直接開咪講，或者即刻寄出去問：',
     holdOrTapToSpeak: '長撳或者撳一下講嘢',
     tapToStop: '撳一下停',
     typeMessagePlaceholder: '打字留言…',
     sparks: '靈感',
     askPenpal: '問下 {name}',
+    micHintDrill: '長撳或者撳一下練讀「{text}」',
+    micHintRetryReply: '長撳或者撳一下重錄回覆，或者撳上面寄出',
+    micHintRetryEcho: '長撳或者撳一下再試跟讀，或者撳上面繼續',
+    micHintEchoStep1: '第 1 步 · 長撳或者撳一下大聲跟讀 {name} 嗰句',
+    micHintEchoStep2: '第 2 步 · 長撳或者撳一下覆返 {name}',
+    a11yLevelPill: '而家程度係{level}，開 1 分鐘語音程度測試',
+    a11yNewLetter: '開一封新信',
+    a11yEchoOn: '覆之前先跟讀已經開著，撳一下熄咗佢',
+    a11yEchoOff: '覆之前先跟讀而家熄咗，撳一下開返佢',
+    a11yToggleAccentGuide: '切換{language}地道口音貼士',
+    a11yViewTakeaways: '睇下 {count} 條信件重點',
   },
   feedback: {
     echoBadge: '第 1 步（共 2 步）· 跟讀回饋',
@@ -1114,12 +2538,21 @@ const YUE: UiTranslations = {
     accentHint: '口音貼士',
     retryEcho: '再試跟讀',
     retryReply: '重新錄過',
+    retryFullEcho: '再試成句跟讀',
+    retryFullReply: '重錄成句回覆',
     backToFullReply: '返去成句回覆',
     continueToReply: '繼續去覆',
+    continueOriginalAnyway: '照用原錄音繼續',
+    sendOriginalAnyway: '照寄原本嗰句',
     sendToPenpal: '寄俾 {name}',
     sayJustWord: '淨係讀呢個詞',
     sayJustPhrase: '淨係讀呢句',
     latestAttemptHeard: '啱啱聽到你讀',
+    pronunciationFocus: '發音重點',
+    naturalPhrasing: '地道講法',
+    loop2x: '播 2 次',
+    drillPromptWord: '先撳上面「示範發音」聽一次，再長撳或者撳支咪單獨練呢個詞。',
+    drillPromptPhrase: '先撳上面「示範發音」聽一次，再長撳或者撳支咪單獨練呢句。',
   },
   turnCard: {
     peekMeaning: '睇下意思',
@@ -1133,6 +2566,7 @@ const YUE: UiTranslations = {
     everyday: '平時講法',
     tapWords: '撳詞聽發音',
     keepPhrase: '記低金句',
+    a11ySpeakingVibe: '語氣感覺：{vibe}',
     expressionKinds: {
       idiom: '俗語與典故',
       concept: '文化概念',
@@ -1140,6 +2574,42 @@ const YUE: UiTranslations = {
       slang: '街頭潮語',
       accent: '口音與語氣',
     },
+  },
+  sparks: {
+    askInLanguage: '用{language}問',
+    subtitle: '先試下大聲問 {name}——用自己把聲講出嚟！',
+    askAboutWord: '問下某個詞：',
+    clarifyLabels: {
+      meaning: '問乜嘢意思',
+      repeat: '唔該講多次',
+      slower: '唔該講慢啲',
+    },
+    clarifyMeaningWord: '「{word}」係乜嘢意思？',
+    clarifyMeaningGeneric: '嗰個詞係乜嘢意思？',
+    clarifyRepeatMeaning: '可唔可以講多一次？',
+    clarifySlowerMeaning: '可唔可以講慢少少？',
+    showReplyIdeas: '仲未諗到？睇下點覆好',
+    hideReplyIdeas: '收埋覆信靈感',
+    replyInspiration: '覆信靈感',
+    starterIdeas: '入門靈感',
+    refresh: '換一批',
+    level2Subtitle: '當參考靈感就好——用自己把聲講出嚟啦！',
+    loadingSparks: '幫你諗緊點樣自然覆 {name}…',
+  },
+  dock: {
+    micPermissionError:
+      '要開咗咪高峰權限，筆友先聽到你把聲。請去手機或者瀏覽器設定開返。',
+    startRecordingError: '開唔到咪高峰錄音。',
+    emptyRecordingError: '錄完音但冇留低音訊檔案，麻煩再試多次。',
+    shortRecordingError: '呢段錄音太短啦——試下長撳或者撳一下講完一整句。',
+    finishRecordingError: '完成唔到呢段錄音。',
+    a11ySwitchToMic: '轉返用咪高峰',
+    a11yCancelRecording: '取消錄音',
+    a11yTypeInstead: '轉做打字輸入',
+    a11yStopAndSend: '停錄並寄出',
+    a11yTalkTo: '同 {name} 傾偈',
+    a11yHideHints: '收埋回覆提示',
+    a11yShowHints: '諗唔到嗰陣睇提示',
   },
   dropdown: {
     yourPenpals: '你嘅筆友',
@@ -1163,6 +2633,152 @@ const YUE: UiTranslations = {
     accentAndFlow: '口音與語流',
     speakAndCheck: '開口試讀',
     focusingOn: '今次重點',
+    counterOf: '第 {current} / {total} 句',
+    listen1x: '1.0× 聽下',
+    listenSlow075: '0.75× 慢啲',
+  },
+  echo: {
+    penpalsEar: '{name} 幫你聽',
+    offlinePreview: '離線預覽',
+    samplePhraseEchoed: '範例跟讀句子',
+    whatYouSaid: '你啱啱講嘅',
+    mouthFeelSpotlight: '口型發音焦點',
+    hearWord: '聽 {word}',
+    feelIt: '感受口型',
+    fromPhrasebook: '嚟自你嘅語句簿',
+    everydayExpression: '日常實用講法',
+    cardEyebrow: '聽完跟住讀 · 撳任何一詞聽發音',
+    listeningTimer: '聽緊 · {time} · 撳一下完成',
+    tapAnotherEcho: '撳一下再試跟讀',
+    tapToEchoBeside: '撳一下大聲跟讀，再同 {name} 把聲對照',
+    compareSideBySide: '左右對照聽',
+    stopYours: '停播自己嗰段',
+    replayYours: '重聽你嘅錄音',
+    replayYoursTimed: '重聽你嘅錄音（{time}）',
+    penpalsVoice: '{name} 把聲',
+    offlineHint:
+      '未連 Gemini 密匙——你一樣可以錄音同重聽自己把聲，或者撳下面預覽口型指導。',
+    previewCoaching: '預覽口型指導',
+    howDoesPhraseFeel: '呢句讀起上嚟順唔順口？',
+    micPermissionError: '要開咗咪高峰權限先錄到跟讀，請去手機或者瀏覽器設定開返。',
+    emptyRecordingError: '錄完音但冇音訊留低，放鬆啲再試一次啦。',
+    shortRecordingError: '呢段錄音太短啦——撳支咪大聲讀出成句。',
+    geminiFeedbackError: '暫時攞唔到 Gemini 語音回饋。',
+  },
+  flashcards: {
+    tabVocab: '生字',
+    tabConjugation: '動詞變化',
+    cardProgress: '第 {current} / {total} 張 · {natural} 張好自然',
+    dirTargetFirst: '外語 → 意思',
+    dirMeaningFirst: '意思 → 外語',
+    mouthFeelDrill: '口型練習',
+    sourcePhrasebook: '你嘅語句簿',
+    sourceCurated: '同 {name} 一齊練',
+    eyebrowInLanguage: '{language}講法 · 撳任何一詞',
+    eyebrowTapWord: '撳任何一詞聽發音',
+    inRealSpeech: '真實口語例句',
+    savedInPhrasebook: '已存入語句簿',
+    saveToPhrasebook: '存入語句簿',
+    howWouldYouSay: '呢句你會點講？',
+    tapToFlipBack: '撳張卡反返正面',
+    sayAndFlip: '開口讀一次，再撳張卡反面',
+    tapToFlip: '撳張卡反面',
+    mouthFeelCue: '口型要領',
+    speakerCue: '主語提示',
+    hearPattern: '聽下變化規律 · 撳任何一式',
+    tapAboveFlipBack: '撳上面反返題目',
+    tapAboveSeePattern: '撳上面反面睇晒變化',
+    howDoesSoundFeel: '呢個音讀落覺得點？',
+    howDidThatFeel: '啱啱嗰句覺得點？',
+    tapToFlipOrMark: '撳張卡反面，或者隨時記低熟唔熟',
+    againSoon: '陣間再練',
+    gettingIt: '差唔多',
+    gotIt: '記住咗',
+    penpalListening: '{name} 聽緊…',
+    speakAndCheckAgain: '再開口試讀',
+    demo: '預覽',
+    speakHintRecording: '長撳放手或者撳「停」就搞掂',
+    speakHintIdle: '長撳或者撳一下大聲讀，再對照 A → B',
+    heardLabel: '聽到嘅內容',
+    toastShuffled: '已經隨機洗牌',
+    toastRequeued: '放咗喺 2 張之後再出',
+    toastKeepLooping: '隨時都可以再練多幾次',
+    toastMarkedNatural: '記低咗：好自然',
+    toastMarkedWarming: '記低咗：練緊',
+    toastMarkedNew: '記低咗：全新',
+    toastFeelsNatural: '講得好自然！',
+    toastGettingRhythm: '開始捉到節奏！',
+    toastKeptNatural: '留返「好自然」進度——隨時可以再練',
+    toastKeptWarming: '留返「練緊」進度——隨時可以再練',
+    offlineAccentFeedback:
+      '開口讀得唔錯！撳上面同 {name} 把聲對照聽下——去設定加 Gemini 密匙就可以即時聽口音。',
+    contrastFocus: '對比重點：{pair}',
+    offlineAccentHeard: '離線預覽 · 播「對照 A → B」感受 {name} 點樣發呢個音。',
+    offlineConjFeedback:
+      '口語反應幾好！對照聽下 {name} 點自然講「{sentence}」（感受「{answer}」點駁落去）——加 Gemini 密匙就可以即時聽。',
+    micPermissionError: '「開口試讀」要開咪高峰權限，請去手機或者瀏覽器設定開返。',
+    shortRecordingError: '呢段錄音太短啦——長撳或者撳「開口試讀」讀晒成句。',
+    geminiVoiceCheckError:
+      '暫時連唔到 Gemini 做即時評語，你仲可以喺上面重聽「你嘅錄音」同「聽下」。',
+  },
+  moments: {
+    everydayMomentBadge: '日常場景',
+    pocketPhrasesCount: '袋中語句（{count}）',
+    tapToHear: '· 撳嚟聽下',
+    introTitle: '{city} 嘅日常場景',
+    introCopy: '先撳袋中語句聽發音，再直接入去場景同 {name} 傾偈。',
+    pocketPhrasesHeading: '袋中語句 · 撳嚟聽下',
+    stepIntoMoment: '入去呢個場景',
+  },
+  recall: {
+    badge: '用自己嘅話講',
+    promptHeading: '你會點樣同 {name} 講呢句？',
+    hiddenPrompt: '先用自己嘅話大聲試一次——自然嘅講法唔止一種！',
+    openingHint: '開頭貼士',
+    oneNaturalWay: '一種自然講法 · 撳詞聽發音',
+    hint: '貼士',
+    hearHintAgain: '再聽一次貼士',
+    revealAndHear: '揭曉兼試聽',
+    penpalListening: '{name} 聽緊你啱啱點講…',
+    tapToSpeak: '撳一下用自己把聲講出嚟',
+    stillNew: '仲係好新',
+    micPermissionError: '要開咗咪高峰權限先可以講出答案，請去手機或者瀏覽器設定開返。',
+    shortRecordingError: '呢段錄音太短啦——撳支咪試下大聲講出嚟。',
+  },
+  listen: {
+    badge: '先聽後睇 · 練熟耳仔',
+    title: '聽下 {name} 講緊乜',
+    subtitle: '先俾語氣同節奏入耳——隨時可以轉慢速。',
+    naturalSpeed: '1.0× 正常語速',
+    gentlePace: '慢啲聽清楚',
+    veiledTitle: '文字先輕輕遮住',
+    veiledCopy: '先聽一兩次——準備好先揭開文字',
+    revealWords: '揭開文字',
+  },
+  levelCheck: {
+    kicker: '1 分鐘語音測試',
+    title: '同 {name} 搵出最啱你嘅節奏',
+    assessingTitle: '{name} 聽緊你嘅測試錄音…',
+    assessingCopy: '幫你配返最舒服嘅傾偈步調——唔計分、冇壓力，啱聽就得。',
+    recommendedPace: '建議節奏 · {level}',
+    offlineBusyNote: 'Gemini 暫時忙緊，喺本機幫你估咗先——隨時可以自己微調。',
+    offlineNoKeyNote: '喺本機估算 · 去設定加 Gemini 密匙就可以用語音精準評估。',
+    useLevelCta: '用「{level}」即刻開傾',
+    orPickAnyPace: '或者直接揀你鍾意嘅程度',
+    tryAgain: '再測多次',
+    stepCounter: '第 {step} / {total} 步',
+    stopTimer: '停 · {time}',
+    rerecordAloud: '再錄過',
+    speakAloud: '開口講',
+    voiceClipReady: '錄音已經準備好',
+    typeQuietly: '靜靜打字',
+    tooTrickySkip: '太難 / 跳過',
+    typePlaceholder: '用{language}覆，或者溝啲母語都得…',
+    seeMyMatch: '睇下啱邊個程度',
+    finishEarly: '提早完成睇結果',
+    micPermissionError: '咪高峰權限未開。可以開返權限，或者撳下面「靜靜打字」。',
+    startRecordingError: '開唔到錄音，你亦可以撳下面「靜靜打字」。',
+    shortRecordingError: '呢段錄音太短啦——撳「開口講」講多幾個字試下。',
   },
   journal: {
     title: '日記',
@@ -1211,11 +2827,61 @@ const YUE: UiTranslations = {
     cameraBtn: '相機',
     pickPhoto: '揀相',
     rescan: '重新掃描',
+    liveScanning: '掃描緊…',
+    liveScan: '即時掃描',
+    liveAddKey: '即時 · 要加密匙',
+    liveOff: '即時已熄',
+    liveNoKeyTitle: '加咗 Gemini 密匙就可以即時翻譯',
+    liveNoKeyBody: '或者撳下面「範例」離線試玩互動招牌。',
+    freezeAndPick: '定格揀詞睇',
+    lookingForSigns: '搵緊{language}招牌同餐牌…',
+    livePointHint: '對準招牌、餐牌或者書頁——撳影相就可以點選任何一詞。',
+    fallbackTitleUnavailable: '用鏡頭睇招牌同相片',
+    fallbackTitlePermission: '對準即譯，撳任何一個詞',
+    fallbackCopyMountError:
+      '呢部機暫時開唔到即時相機預覽。你可以喺相簿揀相，或者試玩下面離線互動招牌。',
+    fallbackCopyNoCamera:
+      '呢個瀏覽器偵測唔到內置相機。揀張相嚟翻譯，或者撳範例招牌離線試玩。',
+    fallbackCopyPermission:
+      '開咗相機權限就可以即時翻譯{language}餐牌、街頭招牌同書頁——或者即刻試玩離線範例招牌。',
+    enableCamera: '開相機',
+    choosePhoto: '揀一張相',
+    trySampleHeading: '試玩{language}範例招牌（離線）',
+    dockPhoto: '相簿',
+    dockSamples: '範例',
+    captureHint: '影相揀詞睇',
+    startingCamera: '開緊相機…',
+    captureLabel: '影相',
+    nextSample: '下一個範例',
+    readingWords: '認緊{language}詞語…',
+    tapWordOnImage: '撳相上面任何一個詞',
+    offlineSample: '離線範例',
+    connectGeminiTitle: '連咗 Gemini 先睇到呢張相',
+    connectGeminiBody:
+      '去「設定」加返 Gemini API 密匙，鏡頭就可以認同翻譯相入面每個詞——或者離線試玩範例招牌。',
+    addApiKey: '加 API 密匙',
+    trySampleSign: '試玩範例招牌',
+    analyzingTitle: '{name} 仔細睇緊你張相…',
+    analyzingSub: '幫你搵出每個詞，等你隨時撳嚟聽同收藏。',
+    readPhotoError: '暫時睇唔到呢張相入面嘅文字。',
+    captureDataError: '喺相機攞唔到相片資料，麻煩再試一次。',
+    captureError: '暫時影唔到相。',
+    openPhotoError: '開唔到嗰張相，試下揀另一張相。',
+    readImageDataError: '讀唔到嗰張相嘅圖像資料，試下用 JPEG 或者 PNG 圖片。',
+    libraryError: '開唔到你個相簿。',
+    permissionOffError:
+      '相機權限熄咗。你隨時可以去設定開返、喺相簿揀相，或者試玩下面範例招牌。',
+    previewUnavailable: '呢部機用唔到相機預覽。',
   },
   lens: {
     wordsDetected: '搵到 {count} 個詞',
     tapWordHint: '撳任何一個詞就可以聽發音、睇解說或者收藏',
     askPenpal: '問下 {name} 呢個詞',
+    noWordsTitle: '暫時未認到個別詞語',
+    noWordsBody: '試下埋近少少對準清晰嘅招牌或者餐牌，或者揀個範例招牌離線試玩撳詞。',
+    fullSignTranslation: '成塊招牌翻譯',
+    lineSingular: '行',
+    linePlural: '行',
   },
   takeaways: {
     title: '信件重點',
@@ -1229,6 +2895,7 @@ const YUE: UiTranslations = {
     allSaved: '全部收齊',
     saveAll: '全部存入語句簿',
     practiceAloud: '開口練習',
+    bridgedFromNote: '由「{word}」帶出',
   },
   settings: {
     title: '設定',
@@ -1237,6 +2904,8 @@ const YUE: UiTranslations = {
     myLanguageDesc: '同時切換 App 介面文字，以及全部筆友嘅翻譯同學習貼士語言。',
     penpalsTitle: '開著嘅筆友',
     dialectsSwapTitle: '語言與方言（隨時開關）',
+    dialectsSwapDesc:
+      '撳任何一位筆友就可以調校上面程度，或者隨意開關選單入面嘅方言——你嘅信件同語句唔會唔見。',
     levelTitle: '傾偈程度',
     levelDesc: '每位筆友會自然就住你調整句子長短、詞彙深淺同語速。',
     levelDescriptions: {
@@ -1247,10 +2916,12 @@ const YUE: UiTranslations = {
       local: '原汁原味地道交流：講笑打趣、街頭潮語、文化梗同地道正常語速。',
     },
     checkLevelBtn: '1 分鐘語音程度測試',
+    voiceCheckInDate: '語音測試 · {date}',
     voiceAudioTitle: '語音與音訊',
     learningAidsTitle: '學習輔助',
     autoPlayReply: '自動播筆友語音',
     autoPlayReplyDesc: '筆友一覆你即刻自動讀出嚟',
+    autoPlayPausedQuota: '開咗慳 API 配額嗰陣會暫停——隨時撳「聽下」都可以播回覆。',
     quotaSaverTitle: '慳返 API 配額',
     quotaSaverSubtitle:
       '暫停自動播語音，撳詞改用即時離線解說同手機語音；Gemini 語音留返俾聽下同跟讀。',
@@ -1259,6 +2930,7 @@ const YUE: UiTranslations = {
     geminiVoicesTitle: 'Gemini 方言語音',
     geminiVoicesDesc: '長開——所有回覆、語句同撳詞都用 Gemini 3.8 地區語音並儲喺本機快取',
     alwaysOn: '長開',
+    onDemand: '按需要開',
     showRuby: '顯示標音（假名 / 拼音 / 粵拼）',
     showRubyDesc: '喺日文漢字上面顯示假名、中文顯示拼音、粵語顯示粵拼',
     showMeaningByDefault: '預設顯示意思',
@@ -1271,25 +2943,47 @@ const YUE: UiTranslations = {
     chatModelLabel: '多模態傾偈與語音轉字模型',
     ttsModelLabel: 'Gemini 語音合成模型',
     loadSamplesBtn: '載入全部 {count} 位筆友嘅範例對話',
+    samplesLoadedNotice: '範例對話同語句已經加入「傾偈」同「日記」！',
     testConnection: '測試連線',
+    testConnected: '連線成功（{model}）：{reply}',
+    testFailed: '連線測試失敗。',
     cloudSyncTitle: '雲端同步',
     cloudSyncSignedInDesc: '你嘅信件、語句簿同程度會自動同步去 Firebase；Gemini API 密匙淨係留喺呢部機。',
     cloudSyncSignedOutDesc: '用 Google 登入就可以跨裝置保留信件、語句同程度；Gemini API 密匙永遠只放本機。',
+    googleAccountFallback: 'Google 帳戶',
+    lastSyncedAt: '上次同步 {time}',
+    firebaseNotConfigured:
+      '仲未設定 Firebase。請喺 .env 加入 EXPO_PUBLIC_FIREBASE_* 密匙（參考 .env.example）開返 Google 登入同 Firestore 同步。',
     signInGoogle: '用 Google 登入',
     signOut: '登出',
     syncNow: '即刻同步',
     geminiApiTitle: 'Gemini API 密匙',
+    geminiKeyLocalHint:
+      '你嘅密匙淨係放喺呢部機本機（或者喺 .env 設定 EXPO_PUBLIC_GEMINI_API_KEY）。',
+    a11yHideKey: '收埋 API 密匙',
+    a11yShowKey: '顯示 API 密匙',
     saveKey: '儲存密匙',
     aboutTitle: '關於 Penpal',
+    aboutBody:
+      'Penpal 嘅程式碼、介面設計，以及離線範例對話同招牌都係喺人類指導下由 AI 生成。即時語音傾偈、地道改寫、發音指導、程度測試同實景鏡頭翻譯，都係用你自己嘅 API 密匙即時呼叫 Google Gemini API 運作。',
     backAlleyBonus: '後巷彩蛋',
     bonusCardBody:
       '街頭中文（流氓中文）、南岸英語（洛杉磯）同小意大利英語——隨時熄咗就可以收埋晒三位。',
     unlocked: '已解鎖',
     hidden: '收埋咗',
+    footerStamp: 'Penpal · 為自然傾偈而設 · v1.0',
+    easterEggWhisper1: '後巷好似有人敲緊門…',
+    easterEggWhisper2: '再撳多 2 下…',
+    easterEggWhisper3: '再撳多 1 下…',
   },
   speechBanner: {
     designingVoice: '用緊 Gemini 設計 {name} 嘅把聲…',
     generatingVoice: '用緊 Gemini 整緊 {name} 嘅語音…',
+    voiceUnavailable: '暫時連唔到 Gemini 語音，再撳多次「聽下」試試。',
+    apiKeyNeededForVoice: '去「設定」加返 Gemini API 密匙先聽到語音。',
+    apiKeyFallbackDevice: 'Gemini API 密匙有問題——暫時用手機語音播住先。',
+    busyFallbackDevice: 'Gemini 語音暫時忙緊——暫時用手機語音播住先。',
+    voiceErrorFallback: '暫時整唔到 Gemini 語音，撳「聽下」再試一次。',
   },
 };
 
@@ -1308,6 +3002,40 @@ const JA: UiTranslations = {
     conversational: '会話',
     local: 'ローカル',
   },
+  levelFullLabels: {
+    first_words: '1・はじめの一歩（入門）',
+    seedling: '2・めばえ（かんたん日常）',
+    growing: '3・のびのび（気軽な会話）',
+    conversational: '4・会話（自由に話す）',
+    local: '5・ローカル（地元の友達感覚）',
+  },
+  languageNames: {
+    ja: '日本語',
+    fr: 'フランス語',
+    'zh-TW': '繁体字中国語',
+    'zh-HEN': '河南方言',
+    yue: '広東語',
+    ko: '韓国語',
+    es: 'スペイン語',
+    de: 'ドイツ語',
+    'en-US': 'アメリカ英語',
+    'en-GB': 'イギリス英語',
+    'en-CAJ': 'ケイジャン英語',
+    'en-TX': 'テキサス英語',
+    'zh-CL': '古典漢文',
+    'zh-LM': '路地裏中国語',
+    'en-STR': 'サウスサイド英語',
+    'en-MOB': 'リトルイタリー英語',
+  },
+  languageFamilies: {
+    japanese: '日本語',
+    french: 'フランス語',
+    chinese: '中国語・方言',
+    korean: '韓国語',
+    spanish: 'スペイン語',
+    german: 'ドイツ語',
+    english: '英語アクセント',
+  },
   common: {
     listen: '聴く',
     slow: 'ゆっくり',
@@ -1319,6 +3047,7 @@ const JA: UiTranslations = {
     done: '完了',
     cancel: 'キャンセル',
     close: '閉じる',
+    back: '戻る',
     all: 'すべて',
     retry: 'もう一度',
     send: '送信',
@@ -1332,9 +3061,11 @@ const JA: UiTranslations = {
     syncing: '同期中…',
     syncError: '同期エラー',
     translating: '翻訳中…',
+    a11yToggleRuby: '{label}の表示を切り替え',
   },
   talk: {
     newLetter: '新規',
+    newChatTitle: '{name} との新しい手紙',
     echoFirst: 'まず復唱',
     accent: 'アクセント',
     accentGuideTitle: '{city}・{language} のアクセント指針',
@@ -1344,19 +3075,57 @@ const JA: UiTranslations = {
     step1EchoLine: 'ステップ 1/2・上の {name} のセリフを復唱しよう',
     skipToReply: '返信へスキップ',
     step2EchoNailed: 'ステップ 2/2・復唱OK！次は自分の言葉で返そう',
+    step2ReplyToPenpal: 'ステップ 2/2・自分の言葉で {name} に返事をしよう',
     apiKeyNeededTitle: 'ライブ会話には Gemini API キーが必要です',
     apiKeyNeededBody: '「設定」でキーを追加するか、オフラインのサンプル手紙で体験できます。',
     openSettings: '設定を開く',
     loadSample: 'サンプル読込',
     levelCheckStarter: 'はじめて？{name} と1分間の声レベルチェック',
+    alreadyKnowLevelCheck: '{language}を少し話せますか？1分でレベルチェック →',
     listeningStatus: '{name} があなたの声を聴き取っています…',
     writingBackStatus: '{name} が返事を書いています…',
     generatingVoiceStatus: 'Gemini で {language} の音声を生成中…',
+    designingVoiceStatus: 'Gemini で {language} のアクセント音声を準備中…',
+    drillListeningStatus: '{name} が「{text}」を聴いています…',
+    savingPracticeClip: '練習クリップを保存中…',
+    drillSavedNoKey:
+      '録音を保存しました。上の「聴き比べ A → B」でお手本と比べるか、設定で Gemini キーを追加するとライブ指導が受けられます。',
+    drillRecordedFallback:
+      '録音しました。上の「聴き比べ A → B」でお手本と比べるか、マイク長押しでもう一度試せます。',
+    drillAnalysisFallbackReason: '現在 Gemini が音声を解析できませんでした',
+    drillAnalysisError:
+      '録音を解析できませんでした（{reason}）。録音は保存済みなので、上の「聴き比べ A → B」や再録音をお試しください。',
+    echoListeningStatus: '{name} があなたの復唱を聴いています…',
+    savingEchoClip: '復唱の録音を保存中…',
+    echoSavedNoKey:
+      '復唱を保存しました。上の「聴き比べ A → B」でお手本と比べるか、設定で Gemini キーを追加するとライブ指導が受けられます。',
+    echoRecordedFallback:
+      '復唱を録音しました。上の「聴き比べ A → B」でお手本と比べるか、もう一度試せます。',
+    alsoWatch: 'こちらも意識：{label}',
+    echoAnalysisFallbackReason: '現在 Gemini が復唱を解析できませんでした',
+    echoAnalysisError:
+      '復唱を解析できませんでした（{reason}）。録音は保存済みなので、再生・やり直し・返信へ進むことができます。',
+    apiKeyErrorVoice: '設定で Gemini API キーを追加すると、ペンパルが声を聴いて返事できます。',
+    apiKeyErrorText: '設定で Gemini API キーを追加すると、ペンパルが返事できます。',
+    geminiGenericError: 'Gemini との通信で問題が起きました。',
+    continueChatError: '会話を続ける際に問題が起きました。',
+    lensPromptNudge: 'マイクで話題にするか、そのまま送ってみよう：',
     holdOrTapToSpeak: '長押しまたはタップで話す',
     tapToStop: 'タップで停止',
     typeMessagePlaceholder: 'メッセージを入力…',
     sparks: 'ヒント',
     askPenpal: '{name} に聞く',
+    micHintDrill: '長押しまたはタップで「{text}」を練習',
+    micHintRetryReply: '長押しまたはタップで録音し直すか、上の送信をタップ',
+    micHintRetryEcho: '長押しまたはタップで復唱し直すか、上の進むをタップ',
+    micHintEchoStep1: 'ステップ1・長押しまたはタップで {name} の文を声に出して復唱',
+    micHintEchoStep2: 'ステップ2・長押しまたはタップで {name} に返事する',
+    a11yLevelPill: '現在のレベルは{level}。1分間レベルチェックを開く',
+    a11yNewLetter: '新しい手紙を始める',
+    a11yEchoOn: '返信前の復唱はオンです。タップでオフにします。',
+    a11yEchoOff: '返信前の復唱はオフです。タップでオンにします。',
+    a11yToggleAccentGuide: '{language}のアクセント指針を切り替え',
+    a11yViewTakeaways: '手紙のまとめ（{count}件）を見る',
   },
   feedback: {
     echoBadge: 'ステップ 1/2・復唱フィードバック',
@@ -1374,12 +3143,21 @@ const JA: UiTranslations = {
     accentHint: 'アクセントのヒント',
     retryEcho: '復唱をやり直す',
     retryReply: '録音し直す',
+    retryFullEcho: '全文を復唱し直す',
+    retryFullReply: '返事を録り直す',
     backToFullReply: '全体に戻る',
     continueToReply: '返信へ進む',
+    continueOriginalAnyway: '元の録音のまま進む',
+    sendOriginalAnyway: '元の返事をそのまま送る',
     sendToPenpal: '{name} に送る',
     sayJustWord: 'この単語だけ言ってみよう',
     sayJustPhrase: 'このフレーズだけ言ってみよう',
     latestAttemptHeard: '直前の聴き取り結果',
+    pronunciationFocus: '発音フォーカス',
+    naturalPhrasing: '自然な表現',
+    loop2x: '2回リピート',
+    drillPromptWord: '上の「お手本」を聴いてから、マイクでその単語だけ練習しよう。',
+    drillPromptPhrase: '上の「お手本」を聴いてから、マイクでそのフレーズだけ練習しよう。',
   },
   turnCard: {
     peekMeaning: '意味を見る',
@@ -1393,6 +3171,7 @@ const JA: UiTranslations = {
     everyday: '日常表現',
     tapWords: '単語をタップ',
     keepPhrase: 'フレーズを保存',
+    a11ySpeakingVibe: '話し方の雰囲気：{vibe}',
     expressionKinds: {
       idiom: '慣用句・ことわざ',
       concept: '文化キーワード',
@@ -1400,6 +3179,42 @@ const JA: UiTranslations = {
       slang: 'くだけた表現',
       accent: 'アクセント・言い回し',
     },
+  },
+  sparks: {
+    askInLanguage: '{language}で聞いてみる',
+    subtitle: 'まずは {name} に声で聞いてみよう。自分の声で話してみて！',
+    askAboutWord: '単語について聞く：',
+    clarifyLabels: {
+      meaning: '意味を聞く',
+      repeat: 'もう一度聴く',
+      slower: 'ゆっくり頼む',
+    },
+    clarifyMeaningWord: '「{word}」はどういう意味ですか？',
+    clarifyMeaningGeneric: 'その単語はどういう意味ですか？',
+    clarifyRepeatMeaning: 'もう一度言ってもらえますか？',
+    clarifySlowerMeaning: 'もう少しゆっくり話してもらえますか？',
+    showReplyIdeas: '迷ったら返信アイデアを見る',
+    hideReplyIdeas: '返信アイデアを閉じる',
+    replyInspiration: '返信のヒント',
+    starterIdeas: '定番アイデア',
+    refresh: '入れ替え',
+    level2Subtitle: '参考にしつつ、自分の言葉で声に出してみよう！',
+    loadingSparks: '{name} への自然な返事を考えています…',
+  },
+  dock: {
+    micPermissionError:
+      'ペンパルに声を届けるにはマイク権限が必要です。端末やブラウザの設定から許可してください。',
+    startRecordingError: 'マイクの録音を開始できませんでした。',
+    emptyRecordingError: '音声ファイルが作成されませんでした。もう一度話してみてください。',
+    shortRecordingError: '録音が短すぎました。長押しまたはタップでフレーズを話してみよう。',
+    finishRecordingError: '録音を完了できませんでした。',
+    a11ySwitchToMic: 'マイクに戻る',
+    a11yCancelRecording: '録音をキャンセル',
+    a11yTypeInstead: 'テキストで入力する',
+    a11yStopAndSend: '録音を止めて送信',
+    a11yTalkTo: '{name} に話す',
+    a11yHideHints: '返信ヒントを閉じる',
+    a11yShowHints: '迷ったときに返信ヒントを見る',
   },
   dropdown: {
     yourPenpals: 'ペンパル一覧',
@@ -1423,6 +3238,155 @@ const JA: UiTranslations = {
     accentAndFlow: '発音とリズム',
     speakAndCheck: '話してチェック',
     focusingOn: '重点ポイント',
+    counterOf: '{current} / {total}',
+    listen1x: '1.0× 聴く',
+    listenSlow075: '0.75× ゆっくり',
+  },
+  echo: {
+    penpalsEar: '{name} の耳',
+    offlinePreview: 'オフライン体験',
+    samplePhraseEchoed: 'サンプル復唱フレーズ',
+    whatYouSaid: 'あなたの発話',
+    mouthFeelSpotlight: '口の動き・発音スポットライト',
+    hearWord: '「{word}」を聴く',
+    feelIt: '口の感覚',
+    fromPhrasebook: 'フレーズ帳から',
+    everydayExpression: '日常フレーズ',
+    cardEyebrow: '聴いて一緒に発音・単語タップで再生',
+    listeningTimer: '録音中・{time}・タップで終了',
+    tapAnotherEcho: 'タップでもう一度復唱',
+    tapToEchoBeside: 'タップで声に出して {name} と聴き比べよう',
+    compareSideBySide: '並べて聴き比べ',
+    stopYours: '自分の再生を止める',
+    replayYours: '自分の声を再生',
+    replayYoursTimed: '自分の声を再生（{time}）',
+    penpalsVoice: '{name} の声',
+    offlineHint:
+      'Gemini キー未設定でも録音・聴き比べができます。下のボタンから口の動きコーチングも体験できます。',
+    previewCoaching: '発音コーチングを体験',
+    howDoesPhraseFeel: 'このフレーズ、口になじんできた？',
+    micPermissionError:
+      '復唱を録音するにはマイク権限が必要です。端末やブラウザの設定から許可してください。',
+    emptyRecordingError: '音声クリップが保存されませんでした。リラックスしてもう一度どうぞ。',
+    shortRecordingError: '録音がとても短かったです。マイクをタップして声に出してみよう。',
+    geminiFeedbackError: 'Gemini から音声フィードバックを取得できませんでした。',
+  },
+  flashcards: {
+    tabVocab: '単語',
+    tabConjugation: '活用',
+    cardProgress: 'カード {current} / {total}・{natural}件習得',
+    dirTargetFirst: '外国語 → 意味',
+    dirMeaningFirst: '意味 → 外国語',
+    mouthFeelDrill: '発音ドリル',
+    sourcePhrasebook: 'フレーズ帳',
+    sourceCurated: '{name} と練習',
+    eyebrowInLanguage: '{language}の表現・単語をタップ',
+    eyebrowTapWord: '単語をタップして再生',
+    inRealSpeech: '実際の会話では',
+    savedInPhrasebook: 'フレーズ帳に保存済み',
+    saveToPhrasebook: 'フレーズ帳に保存',
+    howWouldYouSay: 'これ、どう言う？',
+    tapToFlipBack: 'カードをタップして表に戻す',
+    sayAndFlip: '声に出してからタップして裏返す',
+    tapToFlip: 'カードをタップして裏返す',
+    mouthFeelCue: '口の動きのコツ',
+    speakerCue: '主語・シチュエーション',
+    hearPattern: '活用のリズムを聴く・タップで再生',
+    tapAboveFlipBack: '上をタップして問題に戻る',
+    tapAboveSeePattern: '上をタップして答えとパターンを見る',
+    howDoesSoundFeel: 'この音の出し方、しっくりきた？',
+    howDidThatFeel: '今のフレーズ、どうだった？',
+    tapToFlipOrMark: 'タップで裏返すか、いつでも手応えをマーク',
+    againSoon: 'もう一度',
+    gettingIt: 'もう少し',
+    gotIt: '覚えた',
+    penpalListening: '{name} が聴いています…',
+    speakAndCheckAgain: 'もう一度話してチェック',
+    demo: '体験',
+    speakHintRecording: '長押しを離すか停止をタップで完了',
+    speakHintIdle: '長押しまたはタップで発音して A → B 聴き比べ',
+    heardLabel: '聴き取り',
+    toastShuffled: 'カードをシャッフルしました',
+    toastRequeued: '2枚あとに再登場します',
+    toastKeepLooping: '何度でも繰り返し練習できます',
+    toastMarkedNatural: '「自然に言える」にマークしました',
+    toastMarkedWarming: '「練習中」にマークしました',
+    toastMarkedNew: '「新規」にマークしました',
+    toastFeelsNatural: '自然に言えるようになったね！',
+    toastGettingRhythm: 'リズムをつかんできたね！',
+    toastKeptNatural: '「自然」のまま保持しました。いつでも反復できます',
+    toastKeptWarming: '「練習中」のまま保持しました。いつでも反復できます',
+    offlineAccentFeedback:
+      '声に出せてナイス！上で {name} と聴き比べてみてね。設定で Gemini キーを入れるとライブ発音指導が使えます。',
+    contrastFocus: '聴き比べポイント：{pair}',
+    offlineAccentHeard: 'オフライン体験・聴き比べ A → B で {name} の音の作り方を体感しよう。',
+    offlineConjFeedback:
+      'いい反応！{name} の「{sentence}」（「{answer}」のつながり）と聴き比べてみてね。Gemini キーでライブ指導も使えます。',
+    micPermissionError:
+      '話してチェックにはマイク権限が必要です。端末やブラウザの設定で許可してください。',
+    shortRecordingError: '録音が短すぎました。長押しまたはタップでフレーズ全体を話してみよう。',
+    geminiVoiceCheckError:
+      '現在 Gemini に接続できませんでした。上の「あなた」と「聴く」で聴き比べできます。',
+  },
+  moments: {
+    everydayMomentBadge: '日常シーン',
+    pocketPhrasesCount: 'ポケットフレーズ（{count}）',
+    tapToHear: '・タップで再生',
+    introTitle: '{city} の日常シーン',
+    introCopy: 'まずポケットフレーズを聴いてから、{name} とそのまま会話に入ろう。',
+    pocketPhrasesHeading: 'ポケットフレーズ・タップで再生',
+    stepIntoMoment: 'このシーンに入ってみる',
+  },
+  recall: {
+    badge: '自分の言葉で',
+    promptHeading: '{name} にこれ、どう伝える？',
+    hiddenPrompt: 'まずは自分の言葉で声に出してみよう。自然な言い方はひとつじゃないよ！',
+    openingHint: '出だしのヒント',
+    oneNaturalWay: '自然な言い方の例・単語をタップ',
+    hint: 'ヒント',
+    hearHintAgain: 'ヒントをもう一回聴く',
+    revealAndHear: '答えを見て聴く',
+    penpalListening: '{name} があなたの言い方を聴いています…',
+    tapToSpeak: 'タップして自分の声で言ってみよう',
+    stillNew: 'まだこれから',
+    micPermissionError:
+      '声で答えるにはマイク権限が必要です。端末やブラウザの設定から許可してください。',
+    shortRecordingError: '録音がとても短かったです。マイクをタップして声に出してみよう。',
+  },
+  listen: {
+    badge: '耳から先に・文字なしで聴く',
+    title: '{name} の言葉をキャッチしよう',
+    subtitle: 'まずは音の波に慣れてみよう。いつでもゆっくり再生できます。',
+    naturalSpeed: '1.0× ふつう',
+    gentlePace: 'ゆっくりめ',
+    veiledTitle: '文字をやさしく隠しています',
+    veiledCopy: '1〜2回聴いてみて、準備ができたら文字を開こう',
+    revealWords: '文字を見る',
+  },
+  levelCheck: {
+    kicker: '1分間ボイスチェック',
+    title: '{name} とちょうどいいペース探し',
+    assessingTitle: '{name} があなたの声を聴いています…',
+    assessingCopy: 'テストや採点ではなく、心地よく話せるペースを探しています。',
+    recommendedPace: 'おすすめペース・{level}',
+    offlineBusyNote: 'Gemini が混み合っていたため端末で推定しました。いつでも変更できます。',
+    offlineNoKeyNote: '端末で推定しました・設定で Gemini キーを入れると声に合わせた判定ができます。',
+    useLevelCta: '「{level}」で話し始める',
+    orPickAnyPace: '好きなペースを直接選んでもOK',
+    tryAgain: 'もう一度チェックする',
+    stepCounter: 'ステップ {step} / {total}',
+    stopTimer: '停止・{time}',
+    rerecordAloud: '声で録り直す',
+    speakAloud: '声に出して話す',
+    voiceClipReady: '音声クリップ準備OK',
+    typeQuietly: '静かにタイプ',
+    tooTrickySkip: 'むずかしい / スキップ',
+    typePlaceholder: '{language}で答えるか、母語を混ぜてもOK…',
+    seeMyMatch: 'おすすめを見る',
+    finishEarly: 'ここで終えて結果を見る',
+    micPermissionError: 'マイクがオフです。権限を許可するか下の「静かにタイプ」を使ってね。',
+    startRecordingError: '録音を始められませんでした。下の「静かにタイプ」も使えます。',
+    shortRecordingError: '録音がとても短かったです。「声に出して話す」で数語話してみてね。',
   },
   journal: {
     title: 'ノート',
@@ -1471,11 +3435,61 @@ const JA: UiTranslations = {
     cameraBtn: 'カメラ',
     pickPhoto: '写真を選ぶ',
     rescan: '再スキャン',
+    liveScanning: 'スキャン中…',
+    liveScan: 'ライブスキャン',
+    liveAddKey: 'ライブ・キー追加',
+    liveOff: 'ライブオフ',
+    liveNoKeyTitle: 'Gemini キー追加でリアルタイム翻訳',
+    liveNoKeyBody: '下の「サンプル」からオフライン看板も試せます。',
+    freezeAndPick: '一時停止して単語を選ぶ',
+    lookingForSigns: '{language}の看板やメニューを探しています…',
+    livePointHint: '看板・メニュー・本に向けて撮影すると、単語をタップできます。',
+    fallbackTitleUnavailable: 'レンズで看板や写真を探検しよう',
+    fallbackTitlePermission: 'かざして翻訳、単語をタップ',
+    fallbackCopyMountError:
+      'この端末ではカメラプレビューが使えません。写真を選ぶか、下のオフライン看板サンプルを試せます。',
+    fallbackCopyNoCamera:
+      'このブラウザではカメラが見つかりませんでした。写真を選んで翻訳するか、サンプル看板をお試しください。',
+    fallbackCopyPermission:
+      'カメラを許可すると{language}のメニューや看板をライブ翻訳できます。まずはサンプル看板も試せます。',
+    enableCamera: 'カメラを許可',
+    choosePhoto: '写真を選ぶ',
+    trySampleHeading: '{language}のサンプル看板を試す（オフライン）',
+    dockPhoto: '写真',
+    dockSamples: 'サンプル',
+    captureHint: '撮影して単語を選ぶ',
+    startingCamera: 'カメラ起動中…',
+    captureLabel: '撮影',
+    nextSample: '次のサンプル',
+    readingWords: '{language}の単語を読み取り中…',
+    tapWordOnImage: '画像上の単語をタップ',
+    offlineSample: 'オフラインサンプル',
+    connectGeminiTitle: 'Gemini に接続して写真を読み取る',
+    connectGeminiBody:
+      '設定で Gemini API キーを追加すると、写真の単語をすべて検出・翻訳できます。サンプル看板も試せます。',
+    addApiKey: 'API キーを追加',
+    trySampleSign: 'サンプル看板を試す',
+    analyzingTitle: '{name} が写真をじっくり見ています…',
+    analyzingSub: 'タップして聴いたり保存したりできるよう単語を見つけています。',
+    readPhotoError: 'この写真から文字を読み取れませんでした。',
+    captureDataError: 'カメラから画像を取得できませんでした。もう一度お試しください。',
+    captureError: '現在写真を撮影できませんでした。',
+    openPhotoError: 'その写真を開けませんでした。別の画像をお試しください。',
+    readImageDataError: '画像データを読み込めませんでした。JPEG または PNG をお試しください。',
+    libraryError: '写真ライブラリを開けませんでした。',
+    permissionOffError:
+      'カメラ権限がオフです。設定でオンにするか、写真を選ぶ・下のサンプル看板を試せます。',
+    previewUnavailable: 'この端末ではカメラプレビューを利用できません。',
   },
   lens: {
     wordsDetected: '{count}語を検出',
     tapWordHint: '単語をタップして再生・確認・保存',
     askPenpal: '{name} にこれを聞く',
+    noWordsTitle: 'まだ単語が見つかりませんでした',
+    noWordsBody: '看板やメニューにもう少し近づけるか、サンプル看板でタップ体験をお試しください。',
+    fullSignTranslation: '看板の全文訳',
+    lineSingular: '行',
+    linePlural: '行',
   },
   takeaways: {
     title: '手紙のまとめ',
@@ -1489,6 +3503,7 @@ const JA: UiTranslations = {
     allSaved: 'すべて保存済み',
     saveAll: 'すべてフレーズ帳へ保存',
     practiceAloud: '声に出して練習',
+    bridgedFromNote: '「{word}」からの言い換え',
   },
   settings: {
     title: '設定',
@@ -1497,6 +3512,8 @@ const JA: UiTranslations = {
     myLanguageDesc: 'アプリのUI言語と、ペンパルの翻訳・ヒントの言語を切り替えます。',
     penpalsTitle: '表示中のペンパル',
     dialectsSwapTitle: '言語と方言の切り替え',
+    dialectsSwapDesc:
+      'ペンパルをタップして上でレベル調整したり、一覧の表示を自由にオン／オフできます（手紙やフレーズは消えません）。',
     levelTitle: '会話レベル',
     levelDesc: '各ペンパルが文の長さ・語彙・話すスピードを自然に合わせます。',
     levelDescriptions: {
@@ -1507,10 +3524,12 @@ const JA: UiTranslations = {
       local: '地元のスラングやユーモア、ネイティブそのままのテンポで気軽に語り合います。',
     },
     checkLevelBtn: '1分間レベルチェック',
+    voiceCheckInDate: 'ボイスチェック・{date}',
     voiceAudioTitle: '音声とオーディオ',
     learningAidsTitle: '学習サポート',
     autoPlayReply: '返事の音声を自動再生',
     autoPlayReplyDesc: 'ペンパルが返事したらすぐに音声を再生します',
+    autoPlayPausedQuota: 'API クォータ節約中は一時停止中。「聴く」をタップすればいつでも再生できます。',
     quotaSaverTitle: 'API クォータを節約',
     quotaSaverSubtitle:
       '自動再生を止め、単語タップは即時のローカル訳と端末音声に切り替え。Gemini ボイスは聴く・復唱に使います。',
@@ -1519,6 +3538,7 @@ const JA: UiTranslations = {
     geminiVoicesTitle: 'Gemini 方言ボイス',
     geminiVoicesDesc: '常時オン — すべての返事・フレーズ・単語タップで Gemini 3.8 の地域ボイスを使用',
     alwaysOn: '常時オン',
+    onDemand: '必要時のみ',
     showRuby: '読み仮名を表示（ふりがな / ピンイン / 粤拼）',
     showRubyDesc: '漢字の上にふりがな・ピンイン・粤拼を表示します',
     showMeaningByDefault: '最初から意味を表示',
@@ -1531,25 +3551,47 @@ const JA: UiTranslations = {
     chatModelLabel: 'マルチモーダル会話・書き起こしモデル',
     ttsModelLabel: 'Gemini TTS 音声モデル',
     loadSamplesBtn: '全 {count} 人のサンプル会話を読み込む',
+    samplesLoadedNotice: 'サンプルの会話とフレーズをトーク・ノートに追加しました！',
     testConnection: '接続テスト',
+    testConnected: '接続OK（{model}）：{reply}',
+    testFailed: '接続テストに失敗しました。',
     cloudSyncTitle: 'クラウド同期',
     cloudSyncSignedInDesc: '手紙・フレーズ帳・レベルは Firebase に自動同期されます。Gemini API キーは端末内にのみ保存されます。',
     cloudSyncSignedOutDesc: 'Google でログインすると手紙・フレーズ・レベルを端末間で同期できます。Gemini API キーは常にローカル保存です。',
+    googleAccountFallback: 'Google アカウント',
+    lastSyncedAt: '最終同期 {time}',
+    firebaseNotConfigured:
+      'Firebase は未設定です。Google ログインと Firestore 同期を有効にするには .env に EXPO_PUBLIC_FIREBASE_* を設定してください（.env.example 参照）。',
     signInGoogle: 'Google でログイン',
     signOut: 'ログアウト',
     syncNow: '今すぐ同期',
     geminiApiTitle: 'Gemini API',
+    geminiKeyLocalHint:
+      'キーはこの端末内にのみ保存されます（.env の EXPO_PUBLIC_GEMINI_API_KEY でも設定可）。',
+    a11yHideKey: 'API キーを隠す',
+    a11yShowKey: 'API キーを表示',
     saveKey: 'キーを保存',
     aboutTitle: 'Penpal について',
+    aboutBody:
+      'Penpal のコード、UI、およびオフラインのサンプル会話・看板は人間のディレクションのもと AI により生成されています。ライブ音声会話、自然な言い換え、発音コーチング、レベルチェック、カメラレンズ翻訳は実行時にご自身の API キーで Google Gemini API を利用しています。',
     backAlleyBonus: '路地裏ボーナス',
     bonusCardBody:
       '路地裏の中国語（流氓中文）・サウスサイド英語（LA）・リトルイタリー英語の3人。いつでもオフにして隠せます。',
     unlocked: '解放済み',
     hidden: '非表示',
+    footerStamp: 'Penpal・自然な会話のために・v1.0',
+    easterEggWhisper1: '路地裏から誰かがノックしている…',
+    easterEggWhisper2: 'あと2回タップ…',
+    easterEggWhisper3: 'あと1回タップ…',
   },
   speechBanner: {
     designingVoice: 'Gemini で {name} の声をデザイン中…',
     generatingVoice: 'Gemini で {name} の音声を生成中…',
+    voiceUnavailable: 'Gemini 音声に接続できませんでした。もう一度「聴く」をタップしてください。',
+    apiKeyNeededForVoice: '音声を聴くには「設定」で Gemini API キーを追加してください。',
+    apiKeyFallbackDevice: 'Gemini API キーの問題により端末音声で再生しています。',
+    busyFallbackDevice: 'Gemini 音声が混み合っているため端末音声で再生しています。',
+    voiceErrorFallback: 'Gemini 音声を生成できませんでした。「聴く」でもう一度お試しください。',
   },
 };
 
@@ -1568,6 +3610,40 @@ const FR: UiTranslations = {
     conversational: 'Fluide',
     local: 'Local',
   },
+  levelFullLabels: {
+    first_words: '1 · Premiers mots (Tout début)',
+    seedling: '2 · Débutant (Quotidien simple)',
+    growing: '3 · En progrès (Détendu)',
+    conversational: '4 · Fluide (À l’aise)',
+    local: '5 · Local (Entre amis)',
+  },
+  languageNames: {
+    ja: 'Japonais',
+    fr: 'Français',
+    'zh-TW': 'Chinois traditionnel',
+    'zh-HEN': 'Dialecte du Henan',
+    yue: 'Cantonais',
+    ko: 'Coréen',
+    es: 'Espagnol',
+    de: 'Allemand',
+    'en-US': 'Anglais (US)',
+    'en-GB': 'Anglais (UK)',
+    'en-CAJ': 'Anglais cajun',
+    'en-TX': 'Anglais texan',
+    'zh-CL': 'Chinois impérial',
+    'zh-LM': 'Chinois de rue',
+    'en-STR': 'Anglais Southside',
+    'en-MOB': 'Little Italy (NY)',
+  },
+  languageFamilies: {
+    japanese: 'Japonais',
+    french: 'Français',
+    chinese: 'Chinois & dialectes',
+    korean: 'Coréen',
+    spanish: 'Espagnol',
+    german: 'Allemand',
+    english: 'Accents anglais',
+  },
   common: {
     listen: 'Écouter',
     slow: 'Lent',
@@ -1579,6 +3655,7 @@ const FR: UiTranslations = {
     done: 'Terminé',
     cancel: 'Annuler',
     close: 'Fermer',
+    back: 'Retour',
     all: 'Tout',
     retry: 'Réessayer',
     send: 'Envoyer',
@@ -1592,9 +3669,11 @@ const FR: UiTranslations = {
     syncing: 'Synchro…',
     syncError: 'Erreur synchro',
     translating: 'Traduction…',
+    a11yToggleRuby: 'Activer ou masquer {label}',
   },
   talk: {
     newLetter: 'Nouveau',
+    newChatTitle: 'Nouvelle lettre avec {name}',
     echoFirst: 'Écho d’abord',
     accent: 'Accent',
     accentGuideTitle: '{city} · Repères d’accent ({language})',
@@ -1604,20 +3683,58 @@ const FR: UiTranslations = {
     step1EchoLine: 'Étape 1/2 · Répète la phrase de {name} ci-dessus',
     skipToReply: 'Passer à la réponse',
     step2EchoNailed: 'Étape 2/2 · Écho réussi ! Réponds avec tes mots',
+    step2ReplyToPenpal: 'Étape 2/2 · Réponds maintenant à {name} avec tes mots',
     apiKeyNeededTitle: 'Ajoute ta clé API Gemini pour parler',
     apiKeyNeededBody:
       'Colle une clé Gemini dans Réglages ou charge des lettres d’exemple hors ligne.',
     openSettings: 'Réglages',
     loadSample: 'Exemples',
     levelCheckStarter: 'Nouveau ici ? Bilan vocal de 1 min avec {name}',
+    alreadyKnowLevelCheck: 'Tu connais déjà un peu de {language} ? Bilan rapide 1 min →',
     listeningStatus: '{name} t’écoute et note ce que tu dis…',
     writingBackStatus: '{name} te répond…',
     generatingVoiceStatus: 'Génération de la voix ({language}) avec Gemini…',
+    designingVoiceStatus: 'Création de l’accent ({language}) avec Gemini…',
+    drillListeningStatus: '{name} écoute « {text} »…',
+    savingPracticeClip: 'Enregistrement de ton essai…',
+    drillSavedNoKey:
+      'Enregistrement gardé — touche Comparer A → B ci-dessus pour t’écouter face au modèle, ou ajoute une clé Gemini dans Réglages.',
+    drillRecordedFallback:
+      'Essai enregistré — touche Comparer A → B ci-dessus ou maintiens le micro pour réessayer.',
+    drillAnalysisFallbackReason: 'Gemini n’a pas pu analyser l’audio pour le moment',
+    drillAnalysisError:
+      'Impossible d’analyser cet essai ({reason}). Ton audio est gardé — compare en A → B ou réessaie.',
+    echoListeningStatus: '{name} écoute ton écho…',
+    savingEchoClip: 'Enregistrement de ton écho…',
+    echoSavedNoKey:
+      'Écho gardé — touche Comparer A → B ci-dessus pour t’écouter face au modèle, ou ajoute une clé Gemini dans Réglages.',
+    echoRecordedFallback:
+      'Écho enregistré — touche Comparer A → B ci-dessus ou réessaie.',
+    alsoWatch: 'Pense aussi à {label}',
+    echoAnalysisFallbackReason: 'Gemini n’a pas pu analyser ton écho pour le moment',
+    echoAnalysisError:
+      'Impossible d’analyser ton écho ({reason}). Ton audio est gardé — réécoute-le, refais l’écho ou passe à ta réponse.',
+    apiKeyErrorVoice: 'Ajoute ta clé API Gemini dans Réglages pour que ton penpal puisse t’écouter.',
+    apiKeyErrorText: 'Ajoute ta clé API Gemini dans Réglages pour que ton penpal puisse te répondre.',
+    geminiGenericError: 'Un souci est survenu en contactant Gemini.',
+    continueChatError: 'Impossible de poursuivre la discussion pour le moment.',
+    lensPromptNudge: 'Parles-en au micro, ou envoie-le directement :',
     holdOrTapToSpeak: 'Maintiens ou touche pour parler',
     tapToStop: 'Touche pour arrêter',
     typeMessagePlaceholder: 'Écris un message…',
     sparks: 'Idées',
     askPenpal: 'Demander à {name}',
+    micHintDrill: 'Maintiens ou touche pour pratiquer « {text} »',
+    micHintRetryReply: 'Maintiens ou touche pour refaire ta réponse, ou envoie ci-dessus',
+    micHintRetryEcho: 'Maintiens ou touche pour refaire l’écho, ou continue ci-dessus',
+    micHintEchoStep1: 'Étape 1 · Maintiens ou touche pour répéter {name} à voix haute',
+    micHintEchoStep2: 'Étape 2 · Maintiens ou touche pour répondre à {name}',
+    a11yLevelPill: 'Niveau {level}. Ouvrir le bilan vocal de 1 minute.',
+    a11yNewLetter: 'Commencer une nouvelle lettre',
+    a11yEchoOn: 'Écho avant de répondre activé. Touche pour désactiver.',
+    a11yEchoOff: 'Écho avant de répondre désactivé. Touche pour activer.',
+    a11yToggleAccentGuide: 'Afficher ou masquer les repères d’accent ({language})',
+    a11yViewTakeaways: 'Voir les {count} points clés de la lettre',
   },
   feedback: {
     echoBadge: 'Étape 1/2 · Retour d’écho',
@@ -1635,12 +3752,23 @@ const FR: UiTranslations = {
     accentHint: 'Conseil d’accent',
     retryEcho: 'Refaire l’écho',
     retryReply: 'Réessayer',
+    retryFullEcho: 'Refaire tout l’écho',
+    retryFullReply: 'Refaire toute la réponse',
     backToFullReply: 'Retour à la réponse',
     continueToReply: 'Passer à la réponse',
+    continueOriginalAnyway: 'Continuer avec l’original',
+    sendOriginalAnyway: 'Envoyer l’original quand même',
     sendToPenpal: 'Envoyer à {name}',
     sayJustWord: 'Dis seulement ce mot',
     sayJustPhrase: 'Dis seulement cette phrase',
     latestAttemptHeard: 'Dernier essai entendu',
+    pronunciationFocus: 'Focus prononciation',
+    naturalPhrasing: 'Tournure naturelle',
+    loop2x: 'Boucle 2×',
+    drillPromptWord:
+      'Touche Modèle ci-dessus pour l’écouter, puis utilise le micro pour répéter juste ce mot.',
+    drillPromptPhrase:
+      'Touche Modèle ci-dessus pour l’écouter, puis utilise le micro pour répéter juste cette phrase.',
   },
   turnCard: {
     peekMeaning: 'Voir le sens',
@@ -1654,6 +3782,7 @@ const FR: UiTranslations = {
     everyday: 'Courant',
     tapWords: 'Touche un mot',
     keepPhrase: 'Garder une phrase',
+    a11ySpeakingVibe: 'Ton à l’oral : {vibe}',
     expressionKinds: {
       idiom: 'Expression & culture',
       concept: 'Notion culturelle',
@@ -1661,6 +3790,42 @@ const FR: UiTranslations = {
       slang: 'Argot de rue',
       accent: 'Accent & phrasé',
     },
+  },
+  sparks: {
+    askInLanguage: 'Demander ({language})',
+    subtitle: 'Essaie d’abord de demander à {name} à voix haute !',
+    askAboutWord: 'Demander pour un mot :',
+    clarifyLabels: {
+      meaning: 'Demander le sens',
+      repeat: 'Faire répéter',
+      slower: 'Plus lentement',
+    },
+    clarifyMeaningWord: 'Que veut dire « {word} » ?',
+    clarifyMeaningGeneric: 'Que veut dire ce mot ?',
+    clarifyRepeatMeaning: 'Tu peux répéter, s’il te plaît ?',
+    clarifySlowerMeaning: 'Tu peux parler plus lentement ?',
+    showReplyIdeas: 'Bloqué ? Voir des idées de réponse',
+    hideReplyIdeas: 'Masquer les idées',
+    replyInspiration: 'Idées de réponse',
+    starterIdeas: 'Idées de base',
+    refresh: 'Actualiser',
+    level2Subtitle: 'Inspire-toi librement — réponds avec ta propre voix !',
+    loadingSparks: 'Recherche de réponses naturelles pour {name}…',
+  },
+  dock: {
+    micPermissionError:
+      'L’accès au micro est nécessaire pour parler à ton penpal. Autorise-le dans les réglages de ton appareil ou navigateur.',
+    startRecordingError: 'Impossible de démarrer l’enregistrement.',
+    emptyRecordingError: 'Aucun fichier audio n’a été enregistré. Réessaie de parler.',
+    shortRecordingError: 'C’était très court — maintiens ou touche le micro pour dire une phrase.',
+    finishRecordingError: 'Impossible de terminer l’enregistrement.',
+    a11ySwitchToMic: 'Revenir au micro',
+    a11yCancelRecording: 'Annuler l’enregistrement',
+    a11yTypeInstead: 'Écrire au clavier',
+    a11yStopAndSend: 'Arrêter et envoyer',
+    a11yTalkTo: 'Parler à {name}',
+    a11yHideHints: 'Masquer les idées',
+    a11yShowHints: 'Afficher des idées si tu bloques',
   },
   dropdown: {
     yourPenpals: 'Tes penpals',
@@ -1684,6 +3849,158 @@ const FR: UiTranslations = {
     accentAndFlow: 'Accent et rythme',
     speakAndCheck: 'Parler et vérifier',
     focusingOn: 'Focus',
+    counterOf: '{current} sur {total}',
+    listen1x: '1.0× Écouter',
+    listenSlow075: '0.75× Lent',
+  },
+  echo: {
+    penpalsEar: 'L’oreille de {name}',
+    offlinePreview: 'Aperçu hors ligne',
+    samplePhraseEchoed: 'Phrase d’exemple répétée',
+    whatYouSaid: 'Ce que tu as dit',
+    mouthFeelSpotlight: 'Focus articulation et souffle',
+    hearWord: 'Écouter {word}',
+    feelIt: 'Sens-le',
+    fromPhrasebook: 'De ton carnet',
+    everydayExpression: 'Expression courante',
+    cardEyebrow: 'ÉCOUTE ET RÉPÈTE · TOUCHE UN MOT',
+    listeningTimer: 'Écoute · {time} · Touche pour finir',
+    tapAnotherEcho: 'Touche pour refaire un écho',
+    tapToEchoBeside: 'Touche pour répéter et te comparer à {name}',
+    compareSideBySide: 'COMPARER CÔTE À CÔTE',
+    stopYours: 'Arrêter ta voix',
+    replayYours: 'Réécouter ta voix',
+    replayYoursTimed: 'Ta voix ({time})',
+    penpalsVoice: 'Voix de {name}',
+    offlineHint:
+      'Aucune clé Gemini connectée — tu peux quand même t’enregistrer ci-dessus ou tester un aperçu de coaching.',
+    previewCoaching: 'Aperçu du coaching vocal',
+    howDoesPhraseFeel: 'Comment cette phrase passe-t-elle à l’oral ?',
+    micPermissionError:
+      'L’accès au micro est nécessaire pour enregistrer ton écho. Active-le dans les réglages.',
+    emptyRecordingError: 'Aucun clip audio enregistré. Refais un essai tranquillement.',
+    shortRecordingError: 'Enregistrement très court — touche le micro et dis la phrase à voix haute.',
+    geminiFeedbackError: 'Impossible d’obtenir le retour vocal de Gemini.',
+  },
+  flashcards: {
+    tabVocab: 'Vocab.',
+    tabConjugation: 'Conjugaison',
+    cardProgress: 'Carte {current} sur {total} · {natural} naturelle(s)',
+    dirTargetFirst: 'Cible → Sens',
+    dirMeaningFirst: 'Sens → Cible',
+    mouthFeelDrill: 'Exercice vocal',
+    sourcePhrasebook: 'Ton carnet',
+    sourceCurated: 'Avec {name}',
+    eyebrowInLanguage: 'EN {language} · TOUCHE UN MOT',
+    eyebrowTapWord: 'TOUCHE UN MOT POUR L’ÉCOUTER',
+    inRealSpeech: 'DANS LA VRAIE VIE',
+    savedInPhrasebook: 'Dans ton carnet',
+    saveToPhrasebook: 'Ajouter au carnet',
+    howWouldYouSay: 'COMMENT LE DIRAIS-TU ?',
+    tapToFlipBack: 'Touche la carte pour la retourner',
+    sayAndFlip: 'Dis-le à voix haute, puis retourne la carte',
+    tapToFlip: 'Touche la carte pour retourner',
+    mouthFeelCue: 'REPÈRE D’ARTICULATION',
+    speakerCue: 'SUJET',
+    hearPattern: 'ÉCOUTE LE MODÈLE · TOUCHE UNE FORME',
+    tapAboveFlipBack: 'Touche ci-dessus pour revenir à l’indice',
+    tapAboveSeePattern: 'Touche ci-dessus pour voir toute la forme',
+    howDoesSoundFeel: 'Comment ce son passe-t-il en bouche ?',
+    howDidThatFeel: 'Tu t’es senti comment ?',
+    tapToFlipOrMark: 'Retourne la carte ou marque ton aisance',
+    againSoon: 'À revoir',
+    gettingIt: 'Ça vient',
+    gotIt: 'Acquis',
+    penpalListening: '{name} t’écoute…',
+    speakAndCheckAgain: 'Parler à nouveau',
+    demo: 'Démo',
+    speakHintRecording: 'Relâche (si maintenu) ou touche Stop',
+    speakHintIdle: 'Maintiens ou touche pour dire et comparer A → B',
+    heardLabel: 'ENTENDU',
+    toastShuffled: 'Paquet mélangé',
+    toastRequeued: 'Reviendra dans 2 cartes',
+    toastKeepLooping: 'Tu peux la revoir autant que tu veux',
+    toastMarkedNatural: 'Marqué comme naturel',
+    toastMarkedWarming: 'Marqué en cours',
+    toastMarkedNew: 'Marqué comme nouveau',
+    toastFeelsNatural: 'Super naturel !',
+    toastGettingRhythm: 'Tu prends le rythme !',
+    toastKeptNatural: 'Gardé en Naturel — revois-la quand tu veux',
+    toastKeptWarming: 'Gardé en cours — revois-la quand tu veux',
+    offlineAccentFeedback:
+      'Bel essai à voix haute ! Compare ta voix à celle de {name} ci-dessus — ajoute une clé Gemini dans Réglages pour l’écoute en direct.',
+    contrastFocus: 'Contraste : {pair}',
+    offlineAccentHeard: 'Aperçu hors ligne · lance Comparer A → B pour sentir le son de {name}.',
+    offlineConjFeedback:
+      'Bon réflexe oral ! Compare avec {name} qui dit « {sentence} » (en sentant « {answer} » couler tout seul) — ajoute une clé Gemini pour l’écoute en direct.',
+    micPermissionError:
+      'Le micro est nécessaire pour Parler et vérifier. Active l’accès dans les réglages.',
+    shortRecordingError: 'Clip très court — maintiens ou touche Parler et dis toute la phrase.',
+    geminiVoiceCheckError:
+      'Impossible de joindre Gemini. Tu peux quand même comparer Ta voix et Écouter ci-dessus.',
+  },
+  moments: {
+    everydayMomentBadge: 'Scène du quotidien',
+    pocketPhrasesCount: 'Phrases utiles ({count})',
+    tapToHear: '· touche pour écouter',
+    introTitle: 'Scènes du quotidien à {city}',
+    introCopy: 'Écoute une phrase utile d’abord, puis entre dans la scène avec {name}.',
+    pocketPhrasesHeading: 'PHRASES UTILES · TOUCHE POUR ÉCOUTER',
+    stepIntoMoment: 'Entrer dans la scène',
+  },
+  recall: {
+    badge: 'Dis-le à ta façon',
+    promptHeading: 'COMMENT LE DIRAIS-TU À {name} ?',
+    hiddenPrompt:
+      'Dis-le d’abord à voix haute avec tes mots — il y a plusieurs façons naturelles de le dire !',
+    openingHint: 'INDICE DE DÉPART',
+    oneNaturalWay: 'UNE FAÇON NATURELLE · TOUCHE UN MOT',
+    hint: 'Indice',
+    hearHintAgain: 'Réécouter l’indice',
+    revealAndHear: 'Révéler et écouter',
+    penpalListening: '{name} écoute comment tu l’as dit…',
+    tapToSpeak: 'Touche pour le dire avec ta voix',
+    stillNew: 'Nouveau',
+    micPermissionError:
+      'L’accès au micro est nécessaire pour répondre à voix haute. Active-le dans les réglages.',
+    shortRecordingError: 'Enregistrement très court — touche le micro et essaie à voix haute.',
+  },
+  listen: {
+    badge: 'L’oreille d’abord · écoute sans lire',
+    title: 'Capte ce que dit {name}',
+    subtitle: 'Laisse d’abord venir le rythme — passe en mode lent quand tu veux.',
+    naturalSpeed: '1.0× normal',
+    gentlePace: 'Rythme doux',
+    veiledTitle: 'Texte doucement caché',
+    veiledCopy: 'Écoute une ou deux fois, puis révèle les mots quand tu es prêt',
+    revealWords: 'Révéler les mots',
+  },
+  levelCheck: {
+    kicker: 'Bilan vocal 1 min',
+    title: 'Trouve ton rythme avec {name}',
+    assessingTitle: '{name} écoute ton bilan…',
+    assessingCopy:
+      'On cherche le rythme de conversation le plus confortable — zéro note, juste un bon match.',
+    recommendedPace: 'Rythme conseillé · {level}',
+    offlineBusyNote: 'Estimé localement pendant que Gemini était occupé — ajustable à tout moment.',
+    offlineNoKeyNote: 'Estimé localement · ajoute une clé Gemini dans Réglages pour l’écoute vocale.',
+    useLevelCta: 'Choisir {level} et parler',
+    orPickAnyPace: 'Ou choisis le rythme que tu préfères',
+    tryAgain: 'Refaire le bilan',
+    stepCounter: 'Étape {step} sur {total}',
+    stopTimer: 'Stop · {time}',
+    rerecordAloud: 'Réenregistrer',
+    speakAloud: 'Parler à voix haute',
+    voiceClipReady: 'Clip vocal prêt',
+    typeQuietly: 'Écrire au calme',
+    tooTrickySkip: 'Trop dur / Passer',
+    typePlaceholder: 'Réponds ({language}) ou mélange avec ta langue…',
+    seeMyMatch: 'Voir mon niveau',
+    finishEarly: 'Terminer et voir mon niveau',
+    micPermissionError:
+      'Le micro est désactivé. Active-le ou touche « Écrire au calme » ci-dessous.',
+    startRecordingError: 'Impossible d’enregistrer. Tu peux aussi écrire au calme ci-dessous.',
+    shortRecordingError: 'Clip très court — touche Parler et dis quelques mots.',
   },
   journal: {
     title: 'Carnet',
@@ -1734,11 +4051,62 @@ const FR: UiTranslations = {
     cameraBtn: 'Caméra',
     pickPhoto: 'Photo',
     rescan: 'Rescanner',
+    liveScanning: 'Scan…',
+    liveScan: 'Scan direct',
+    liveAddKey: 'Direct · Clé requise',
+    liveOff: 'Direct coupé',
+    liveNoKeyTitle: 'Ajoute une clé Gemini pour traduire en direct',
+    liveNoKeyBody: 'Ou touche Exemples ci-dessous pour explorer hors ligne.',
+    freezeAndPick: 'Figer et choisir un mot',
+    lookingForSigns: 'Recherche de panneaux et menus ({language})…',
+    livePointHint: 'Vise un panneau, un menu ou un livre — capture pour toucher chaque mot.',
+    fallbackTitleUnavailable: 'Explore panneaux et photos avec Objectif',
+    fallbackTitlePermission: 'Vise, traduis et touche chaque mot',
+    fallbackCopyMountError:
+      'L’aperçu caméra n’est pas disponible sur cet appareil. Choisis une photo ou essaie un panneau d’exemple ci-dessous.',
+    fallbackCopyNoCamera:
+      'Aucune caméra détectée dans ce navigateur. Choisis une photo à traduire ou essaie un exemple hors ligne.',
+    fallbackCopyPermission:
+      'Autorise la caméra pour traduire menus, panneaux et livres ({language}) en direct — ou essaie un exemple tout de suite.',
+    enableCamera: 'Activer la caméra',
+    choosePhoto: 'Choisir une photo',
+    trySampleHeading: 'Essayer un panneau d’exemple ({language}, hors ligne)',
+    dockPhoto: 'Photo',
+    dockSamples: 'Exemples',
+    captureHint: 'Capturer pour choisir un mot',
+    startingCamera: 'Démarrage caméra…',
+    captureLabel: 'Capturer',
+    nextSample: 'Exemple suivant',
+    readingWords: 'Lecture des mots ({language})…',
+    tapWordOnImage: 'Touche n’importe quel mot sur l’image',
+    offlineSample: 'Exemple hors ligne',
+    connectGeminiTitle: 'Connecte Gemini pour lire cette photo',
+    connectGeminiBody:
+      'Ajoute ta clé API Gemini dans Réglages pour détecter et traduire chaque mot — ou essaie un exemple hors ligne.',
+    addApiKey: 'Ajouter clé API',
+    trySampleSign: 'Voir un exemple',
+    analyzingTitle: '{name} examine ta photo de près…',
+    analyzingSub: 'Repérage de chaque mot pour l’écouter et le garder.',
+    readPhotoError: 'Impossible de lire le texte de cette photo pour le moment.',
+    captureDataError: 'Impossible de capturer l’image de la caméra. Réessaie.',
+    captureError: 'Impossible de prendre une photo pour le moment.',
+    openPhotoError: 'Impossible d’ouvrir cette photo. Essaie une autre image.',
+    readImageDataError: 'Impossible de lire les données de cette image. Essaie un JPEG ou PNG.',
+    libraryError: 'Impossible d’ouvrir ta galerie photo.',
+    permissionOffError:
+      'L’accès caméra est coupé. Active-le dans les réglages, choisis une photo ou essaie les exemples ci-dessous.',
+    previewUnavailable: 'L’aperçu caméra n’est pas disponible sur cet appareil.',
   },
   lens: {
     wordsDetected: 'Mots : {count}',
     tapWordHint: 'Touche un mot pour l’écouter, l’explorer ou l’enregistrer',
     askPenpal: 'Demander à {name}',
+    noWordsTitle: 'Aucun mot détecté pour l’instant',
+    noWordsBody:
+      'Approche-toi un peu d’un panneau ou d’un menu bien net, ou essaie un exemple hors ligne.',
+    fullSignTranslation: 'Traduction complète',
+    lineSingular: 'ligne',
+    linePlural: 'lignes',
   },
   takeaways: {
     title: 'Points clés de la lettre',
@@ -1752,6 +4120,7 @@ const FR: UiTranslations = {
     allSaved: 'Tout enregistré',
     saveAll: 'Tout enregistrer',
     practiceAloud: 'Dire à voix haute',
+    bridgedFromNote: 'Traduit depuis « {word} »',
   },
   settings: {
     title: 'Réglages',
@@ -1760,6 +4129,8 @@ const FR: UiTranslations = {
     myLanguageDesc: 'Définit la langue de l’interface et de toutes les explications.',
     penpalsTitle: 'Penpals actifs',
     dialectsSwapTitle: 'Langues et dialectes (Activer / Masquer)',
+    dialectsSwapDesc:
+      'Touche un penpal pour régler son niveau ci-dessus, ou active/masque des dialectes sans perdre tes lettres ni tes phrases.',
     levelTitle: 'Niveau de conversation',
     levelDesc: 'Chaque penpal adapte naturellement longueur, vocabulaire et rythme.',
     levelDescriptions: {
@@ -1775,10 +4146,12 @@ const FR: UiTranslations = {
         'Parler natif sans filtre : humour, argot local, raccourcis culturels et vitesse réelle.',
     },
     checkLevelBtn: 'Bilan vocal de 1 min',
+    voiceCheckInDate: 'Bilan vocal · {date}',
     voiceAudioTitle: 'Voix et audio',
     learningAidsTitle: 'Aides à l’apprentissage',
     autoPlayReply: 'Lecture auto de la réponse',
     autoPlayReplyDesc: 'Écoute la voix de ton penpal dès qu’il répond',
+    autoPlayPausedQuota: 'En pause tant que l’économie de quota est active — touche Écouter à tout moment.',
     quotaSaverTitle: 'Économiser le quota API',
     quotaSaverSubtitle:
       'Met en pause la lecture auto et utilise les définitions locales + voix de l’appareil au toucher ; garde Gemini pour Écouter et Écho.',
@@ -1787,6 +4160,7 @@ const FR: UiTranslations = {
     geminiVoicesTitle: 'Voix dialectales Gemini',
     geminiVoicesDesc: 'Toujours activé — chaque réponse et mot utilise les voix régionales Gemini 3.8',
     alwaysOn: 'Toujours actif',
+    onDemand: 'À la demande',
     showRuby: 'Afficher les lectures (Furigana / Pinyin / Jyutping)',
     showRubyDesc: 'Affiche furigana, pinyin et jyutping au-dessus des caractères',
     showMeaningByDefault: 'Afficher le sens par défaut',
@@ -1799,25 +4173,47 @@ const FR: UiTranslations = {
     chatModelLabel: 'Modèle conversation et transcription',
     ttsModelLabel: 'Modèle vocal Gemini TTS',
     loadSamplesBtn: 'Charger les exemples des {count} penpals',
+    samplesLoadedNotice: 'Exemples de chats et phrases ajoutés dans Parler et Carnet !',
     testConnection: 'Tester la connexion',
+    testConnected: 'Connecté ({model}) : {reply}',
+    testFailed: 'Échec du test de connexion.',
     cloudSyncTitle: 'Synchronisation Cloud',
     cloudSyncSignedInDesc: 'Tes lettres, expressions et niveaux se synchronisent avec Firebase. Ta clé Gemini reste locale.',
     cloudSyncSignedOutDesc: 'Connecte-toi avec Google pour garder tes lettres et phrases sur tous tes appareils.',
+    googleAccountFallback: 'Compte Google',
+    lastSyncedAt: 'Dernière synchro {time}',
+    firebaseNotConfigured:
+      'Firebase n’est pas encore configuré. Ajoute les clés EXPO_PUBLIC_FIREBASE_* dans .env (voir .env.example) pour activer la connexion Google et Firestore.',
     signInGoogle: 'Connexion Google',
     signOut: 'Déconnexion',
     syncNow: 'Synchroniser',
     geminiApiTitle: 'API Gemini',
+    geminiKeyLocalHint:
+      'Ta clé reste enregistrée localement sur cet appareil (ou via EXPO_PUBLIC_GEMINI_API_KEY dans .env).',
+    a11yHideKey: 'Masquer la clé API',
+    a11yShowKey: 'Afficher la clé API',
     saveKey: 'Enregistrer',
     aboutTitle: 'À propos de Penpal',
+    aboutBody:
+      'Le code, l’interface ainsi que les exemples hors ligne de Penpal ont été générés par IA sous direction humaine. Les conversations vocales, reformulations, conseils d’accent, bilans de niveau et traductions Objectif utilisent l’API Google Gemini avec ta propre clé.',
     backAlleyBonus: 'Bonus Coulisses',
     bonusCardBody:
       'Chinois de rue (流氓中文), anglais Southside (LA) et Little Italy — désactive quand tu veux pour masquer les trois.',
     unlocked: 'Débloqué',
     hidden: 'Masqué',
+    footerStamp: 'Penpal · Pensé pour parler naturellement · v1.0',
+    easterEggWhisper1: 'Quelqu’un frappe dans la ruelle…',
+    easterEggWhisper2: 'Encore 2 touches…',
+    easterEggWhisper3: 'Encore 1 touche…',
   },
   speechBanner: {
     designingVoice: 'Création de la voix de {name} avec Gemini…',
     generatingVoice: 'Génération de la voix de {name} avec Gemini…',
+    voiceUnavailable: 'Impossible de joindre la voix Gemini. Touche Écouter à nouveau.',
+    apiKeyNeededForVoice: 'Ajoute ta clé API Gemini dans Réglages pour entendre les voix.',
+    apiKeyFallbackDevice: 'Souci de clé Gemini — lecture avec la voix de l’appareil.',
+    busyFallbackDevice: 'Voix Gemini momentanément occupée — lecture avec la voix de l’appareil.',
+    voiceErrorFallback: 'Impossible de générer la voix Gemini. Touche Écouter pour réessayer.',
   },
 };
 
@@ -1836,6 +4232,40 @@ const KO: UiTranslations = {
     conversational: '회화',
     local: '현지인',
   },
+  levelFullLabels: {
+    first_words: '1 · 첫걸음 (완전 입문)',
+    seedling: '2 · 새싹 (쉬운 일상)',
+    growing: '3 · 성장 (편한 대화)',
+    conversational: '4 · 회화 (자유로운 이야기)',
+    local: '5 · 현지인 (친구처럼)',
+  },
+  languageNames: {
+    ja: '일본어',
+    fr: '프랑스어',
+    'zh-TW': '번체 중국어',
+    'zh-HEN': '허난 사투리',
+    yue: '광둥어',
+    ko: '한국어',
+    es: '스페인어',
+    de: '독일어',
+    'en-US': '미국 영어',
+    'en-GB': '영국 영어',
+    'en-CAJ': '케이준 영어',
+    'en-TX': '텍사스 영어',
+    'zh-CL': '고전 한문',
+    'zh-LM': '거리 중국어',
+    'en-STR': '사우스사이드 영어',
+    'en-MOB': '리틀 이태리 영어',
+  },
+  languageFamilies: {
+    japanese: '일본어',
+    french: '프랑스어',
+    chinese: '중국어 · 방언',
+    korean: '한국어',
+    spanish: '스페인어',
+    german: '독일어',
+    english: '영어 억양',
+  },
   common: {
     listen: '듣기',
     slow: '천천히',
@@ -1847,6 +4277,7 @@ const KO: UiTranslations = {
     done: '완료',
     cancel: '취소',
     close: '닫기',
+    back: '뒤로',
     all: '전체',
     retry: '다시 시도',
     send: '보내기',
@@ -1860,9 +4291,11 @@ const KO: UiTranslations = {
     syncing: '동기화 중…',
     syncError: '동기화 오류',
     translating: '번역 중…',
+    a11yToggleRuby: '{label} 표시 전환',
   },
   talk: {
     newLetter: '새 편지',
+    newChatTitle: '{name} 님과의 새 대화',
     echoFirst: '먼저 따라하기',
     accent: '억양',
     accentGuideTitle: '{city} · {language} 억양 팁',
@@ -1872,19 +4305,57 @@ const KO: UiTranslations = {
     step1EchoLine: '1/2단계 · 위 {name}의 문장을 따라 말해 보세요',
     skipToReply: '건너뛰고 답하기',
     step2EchoNailed: '2/2단계 · 따라하기 완료! 이제 내 말로 답해 보세요',
+    step2ReplyToPenpal: '2/2단계 · 이제 {name}에게 내 말로 답해 보세요',
     apiKeyNeededTitle: '실시간 대화를 위해 Gemini API 키를 입력하세요',
     apiKeyNeededBody: '설정에서 무료 Gemini 키를 넣거나 오프라인 샘플 편지로 먼저 둘러보세요.',
     openSettings: '설정 열기',
     loadSample: '샘플 불러오기',
     levelCheckStarter: '처음이신가요? {name} 님과 1분 음성 레벨 체크',
+    alreadyKnowLevelCheck: '{language} 조금 아시나요? 1분 빠른 레벨 체크 →',
     listeningStatus: '{name} 님이 듣고 받아 적고 있어요…',
     writingBackStatus: '{name} 님이 답장을 쓰고 있어요…',
     generatingVoiceStatus: 'Gemini로 {language} 음성을 생성 중…',
+    designingVoiceStatus: 'Gemini로 {language} 억양 음성을 준비 중…',
+    drillListeningStatus: '{name} 님이 “{text}” 발음을 듣고 있어요…',
+    savingPracticeClip: '연습 녹음을 저장 중…',
+    drillSavedNoKey:
+      '녹음이 저장됐어요. 위 비교 A → B로 원어민과 비교해 듣거나, 설정에 Gemini 키를 넣어 실시간 코칭을 받아 보세요.',
+    drillRecordedFallback:
+      '녹음 완료! 위 비교 A → B로 들어 보거나 마이크를 눌러 다시 시도해 보세요.',
+    drillAnalysisFallbackReason: '지금은 Gemini가 오디오를 분석할 수 없어요',
+    drillAnalysisError:
+      '이 클립을 분석하지 못했어요 ({reason}). 녹음은 저장됐으니 위 비교 A → B를 듣거나 다시 녹음해 보세요.',
+    echoListeningStatus: '{name} 님이 따라 말하기를 듣고 있어요…',
+    savingEchoClip: '따라하기 녹음을 저장 중…',
+    echoSavedNoKey:
+      '따라하기가 저장됐어요. 위 비교 A → B로 들어 보거나, 설정에 Gemini 키를 넣어 실시간 억양 코칭을 받아 보세요.',
+    echoRecordedFallback:
+      '따라하기 녹음 완료! 위 비교 A → B로 들어 보거나 다시 시도해 보세요.',
+    alsoWatch: '이 포인트도 함께 체크: {label}',
+    echoAnalysisFallbackReason: '지금은 Gemini가 따라하기를 분석할 수 없어요',
+    echoAnalysisError:
+      '따라하기를 분석하지 못했어요 ({reason}). 녹음은 저장됐으니 위에서 다시 듣거나 재시도·답변으로 넘어갈 수 있어요.',
+    apiKeyErrorVoice: '설정에서 Gemini API 키를 넣으면 펜팔이 듣고 답장할 수 있어요.',
+    apiKeyErrorText: '설정에서 Gemini API 키를 넣으면 펜팔이 답장할 수 있어요.',
+    geminiGenericError: 'Gemini와 통신하는 중 문제가 생겼어요.',
+    continueChatError: '대화를 이어가는 중 문제가 생겼어요.',
+    lensPromptNudge: '마이크로 이야기하거나 바로 보내 보세요:',
     holdOrTapToSpeak: '길게 누르거나 탭하여 말하기',
     tapToStop: '탭하여 중지',
     typeMessagePlaceholder: '메시지 입력…',
     sparks: '아이디어',
     askPenpal: '{name}에게 묻기',
+    micHintDrill: '길게 누르거나 탭하여 “{text}” 연습',
+    micHintRetryReply: '길게 누르거나 탭하여 다시 녹음, 또는 위 보내기 탭',
+    micHintRetryEcho: '길게 누르거나 탭하여 다시 따라하기, 또는 위 계속 탭',
+    micHintEchoStep1: '1단계 · 길게 누르거나 탭하여 {name}의 문장 따라 말하기',
+    micHintEchoStep2: '2단계 · 길게 누르거나 탭하여 {name}에게 답하기',
+    a11yLevelPill: '현재 수준 {level}. 1분 음성 레벨 체크 열기.',
+    a11yNewLetter: '새 편지 시작하기',
+    a11yEchoOn: '먼저 따라하기 켜짐. 탭하여 끄기.',
+    a11yEchoOff: '먼저 따라하기 꺼짐. 탭하여 켜기.',
+    a11yToggleAccentGuide: '{language} 현지 억양 팁 전환',
+    a11yViewTakeaways: '편지 핵심 정리 {count}개 보기',
   },
   feedback: {
     echoBadge: '1/2단계 · 따라하기 피드백',
@@ -1902,12 +4373,21 @@ const KO: UiTranslations = {
     accentHint: '억양 힌트',
     retryEcho: '다시 따라하기',
     retryReply: '다시 녹음',
+    retryFullEcho: '전체 다시 따라하기',
+    retryFullReply: '전체 답변 다시 녹음',
     backToFullReply: '전체 답변으로',
     continueToReply: '답변하러 가기',
+    continueOriginalAnyway: '원래 녹음으로 계속',
+    sendOriginalAnyway: '원래 답변 그대로 보내기',
     sendToPenpal: '{name}에게 보내기',
     sayJustWord: '이 단어만 말해 보세요',
     sayJustPhrase: '이 구절만 말해 보세요',
     latestAttemptHeard: '방금 들린 발음',
+    pronunciationFocus: '발음 집중',
+    naturalPhrasing: '자연스러운 표현',
+    loop2x: '2회 반복',
+    drillPromptWord: '위 원어민 음성을 먼저 듣고, 마이크를 눌러 이 단어만 연습해 보세요.',
+    drillPromptPhrase: '위 원어민 음성을 먼저 듣고, 마이크를 눌러 이 구절만 연습해 보세요.',
   },
   turnCard: {
     peekMeaning: '뜻 보기',
@@ -1921,6 +4401,7 @@ const KO: UiTranslations = {
     everyday: '일상 표현',
     tapWords: '단어 탭하기',
     keepPhrase: '표현 저장하기',
+    a11ySpeakingVibe: '말하기 느낌: {vibe}',
     expressionKinds: {
       idiom: '관용구 · 유래',
       concept: '문화 키워드',
@@ -1928,6 +4409,42 @@ const KO: UiTranslations = {
       slang: '거리 슬랭',
       accent: '억양 · 말투',
     },
+  },
+  sparks: {
+    askInLanguage: '{language} 질문 표현',
+    subtitle: '먼저 {name}에게 소리 내어 물어보세요 — 내 목소리로 말해 봐요!',
+    askAboutWord: '궁금한 단어 고르기:',
+    clarifyLabels: {
+      meaning: '뜻 물어보기',
+      repeat: '다시 듣기',
+      slower: '천천히 부탁하기',
+    },
+    clarifyMeaningWord: '“{word}” 무슨 뜻이에요?',
+    clarifyMeaningGeneric: '그 단어는 무슨 뜻이에요?',
+    clarifyRepeatMeaning: '다시 한 번 말해 줄래요?',
+    clarifySlowerMeaning: '조금 더 천천히 말해 줄래요?',
+    showReplyIdeas: '막히셨나요? 답변 아이디어 보기',
+    hideReplyIdeas: '답변 아이디어 숨기기',
+    replyInspiration: '답변 아이디어',
+    starterIdeas: '기본 아이디어',
+    refresh: '새로고침',
+    level2Subtitle: '아이디어만 참고해서 내 목소리로 자유롭게 답해 보세요!',
+    loadingSparks: '{name}에게 자연스럽게 답할 표현을 찾는 중…',
+  },
+  dock: {
+    micPermissionError:
+      '펜팔이 목소리를 들으려면 마이크 권한이 필요해요. 기기 또는 브라우저 설정에서 허용해 주세요.',
+    startRecordingError: '마이크 녹음을 시작할 수 없었어요.',
+    emptyRecordingError: '녹음 파일이 생성되지 않았어요. 다시 한 번 말해 보세요.',
+    shortRecordingError: '녹음이 너무 짧았어요 — 길게 누르거나 탭해 한 문장을 말해 보세요.',
+    finishRecordingError: '오디오 녹음을 마무리할 수 없었어요.',
+    a11ySwitchToMic: '마이크로 전환',
+    a11yCancelRecording: '녹음 취소',
+    a11yTypeInstead: '직접 입력하기',
+    a11yStopAndSend: '녹음 중지하고 보내기',
+    a11yTalkTo: '{name}에게 말하기',
+    a11yHideHints: '답변 힌트 숨기기',
+    a11yShowHints: '막힐 때 답변 힌트 보기',
   },
   dropdown: {
     yourPenpals: '내 펜팔',
@@ -1951,6 +4468,155 @@ const KO: UiTranslations = {
     accentAndFlow: '억양과 흐름',
     speakAndCheck: '말하고 확인',
     focusingOn: '집중 포인트',
+    counterOf: '{current} / {total}',
+    listen1x: '1.0× 듣기',
+    listenSlow075: '0.75× 천천히',
+  },
+  echo: {
+    penpalsEar: '{name}의 귀',
+    offlinePreview: '오프라인 미리보기',
+    samplePhraseEchoed: '예시 따라하기 문장',
+    whatYouSaid: '내가 말한 내용',
+    mouthFeelSpotlight: '입 모양 · 발음 포인트',
+    hearWord: '{word} 듣기',
+    feelIt: '느껴 보기',
+    fromPhrasebook: '내 표현장에서',
+    everydayExpression: '일상 표현',
+    cardEyebrow: '듣고 따라 말하기 · 단어 탭',
+    listeningTimer: '듣는 중 · {time} · 탭하여 완료',
+    tapAnotherEcho: '탭하여 한 번 더 따라하기',
+    tapToEchoBeside: '탭하여 따라 말하고 {name}의 음성과 비교해 보세요',
+    compareSideBySide: '나란히 비교 듣기',
+    stopYours: '내 녹음 중지',
+    replayYours: '내 녹음 다시 듣기',
+    replayYoursTimed: '내 녹음 ({time})',
+    penpalsVoice: '{name}의 목소리',
+    offlineHint:
+      'Gemini 키가 없어도 위에서 내 음성을 녹음·비교할 수 있어요. 아래에서 입 모양 코칭도 미리 볼 수 있어요.',
+    previewCoaching: '입 모양 코칭 미리보기',
+    howDoesPhraseFeel: '이 문장이 입에 얼마나 자연스럽게 붙나요?',
+    micPermissionError:
+      '따라하기 녹음에 마이크 권한이 필요해요. 기기 또는 브라우저 설정에서 허용해 주세요.',
+    emptyRecordingError: '녹음 클립이 비어 있었어요. 편하게 다시 시도해 보세요.',
+    shortRecordingError: '녹음이 너무 짧았어요 — 마이크를 탭해 문장을 소리 내어 말해 보세요.',
+    geminiFeedbackError: 'Gemini에서 음성 피드백을 받아오지 못했어요.',
+  },
+  flashcards: {
+    tabVocab: '어휘',
+    tabConjugation: '활용',
+    cardProgress: '카드 {current} / {total} · {natural}개 자연스러움',
+    dirTargetFirst: '외국어 → 뜻',
+    dirMeaningFirst: '뜻 → 외국어',
+    mouthFeelDrill: '발음 연습',
+    sourcePhrasebook: '내 표현장',
+    sourceCurated: '{name} 님과 연습',
+    eyebrowInLanguage: '{language} 표현 · 단어 탭',
+    eyebrowTapWord: '단어를 탭해 발음 듣기',
+    inRealSpeech: '실제 회화 예문',
+    savedInPhrasebook: '표현장에 저장됨',
+    saveToPhrasebook: '표현장에 저장',
+    howWouldYouSay: '어떻게 말할까요?',
+    tapToFlipBack: '카드를 탭해 앞면으로',
+    sayAndFlip: '소리 내어 말한 뒤 탭해 뒤집기',
+    tapToFlip: '카드를 탭해 뒤집기',
+    mouthFeelCue: '입 모양 팁',
+    speakerCue: '주어 힌트',
+    hearPattern: '변화 패턴 듣기 · 형태 탭',
+    tapAboveFlipBack: '위 영역을 탭해 문제로 돌아가기',
+    tapAboveSeePattern: '위 영역을 탭해 전체 패턴 보기',
+    howDoesSoundFeel: '이 발음이 입안에서 어떤 느낌인가요?',
+    howDidThatFeel: '방금 표현 어땠나요?',
+    tapToFlipOrMark: '카드를 뒤집거나 언제든 익숙함 표시',
+    againSoon: '곧 다시',
+    gettingIt: '익히는 중',
+    gotIt: '익혔어요',
+    penpalListening: '{name} 님이 듣고 있어요…',
+    speakAndCheckAgain: '다시 말하고 확인',
+    demo: '체험',
+    speakHintRecording: '길게 눌렀다면 손을 떼거나 중지를 탭하세요',
+    speakHintIdle: '길게 누르거나 탭해 말하고 A → B 비교',
+    heardLabel: '들린 내용',
+    toastShuffled: '카드를 가볍게 섞었어요',
+    toastRequeued: '2장 뒤에 다시 나와요',
+    toastKeepLooping: '언제든 반복해서 연습해 보세요',
+    toastMarkedNatural: '자연스러움으로 표시했어요',
+    toastMarkedWarming: '익히는 중으로 표시했어요',
+    toastMarkedNew: '새 표현으로 표시했어요',
+    toastFeelsNatural: '아주 자연스러워요!',
+    toastGettingRhythm: '리듬이 잡히고 있어요!',
+    toastKeptNatural: '자연스러움 상태 유지 — 언제든 반복하세요',
+    toastKeptWarming: '익히는 중 상태 유지 — 언제든 반복하세요',
+    offlineAccentFeedback:
+      '소리 내어 잘했어요! 위에서 {name}의 목소리와 비교해 보세요. 설정에 Gemini 키를 넣으면 실시간 억양 코칭을 받을 수 있어요.',
+    contrastFocus: '대비 포인트: {pair}',
+    offlineAccentHeard: '오프라인 미리보기 · 비교 A → B로 {name}의 발음을 느껴 보세요.',
+    offlineConjFeedback:
+      '좋은 말하기 반응이에요! {name}의 “{sentence}”(“{answer}” 연결)와 비교해 보세요. 설정에 Gemini 키를 넣으면 실시간 코칭을 받을 수 있어요.',
+    micPermissionError:
+      '말하고 확인에 마이크 권한이 필요해요. 기기 또는 브라우저 설정에서 허용해 주세요.',
+    shortRecordingError: '녹음이 너무 짧았어요 — 말하고 확인을 눌러 전체 문장을 말해 보세요.',
+    geminiVoiceCheckError:
+      '지금은 Gemini에 연결할 수 없어요. 위에서 내 발음과 듣기를 비교해 볼 수 있어요.',
+  },
+  moments: {
+    everydayMomentBadge: '일상 상황극',
+    pocketPhrasesCount: '포켓 표현 ({count})',
+    tapToHear: '· 탭하여 듣기',
+    introTitle: '{city}의 일상 상황극',
+    introCopy: '포켓 표현을 먼저 들어 본 뒤 {name} 님과 바로 상황 속으로 들어가 보세요.',
+    pocketPhrasesHeading: '포켓 표현 · 탭하여 듣기',
+    stepIntoMoment: '이 상황으로 들어가기',
+  },
+  recall: {
+    badge: '내 방식대로 말하기',
+    promptHeading: '{name}에게 어떻게 말할까요?',
+    hiddenPrompt: '먼저 내 말로 소리 내어 말해 보세요 — 자연스러운 표현은 하나가 아니에요!',
+    openingHint: '첫마디 힌트',
+    oneNaturalWay: '자연스러운 예시 · 단어 탭',
+    hint: '힌트',
+    hearHintAgain: '힌트 다시 듣기',
+    revealAndHear: '정답 보고 듣기',
+    penpalListening: '{name} 님이 내 표현을 듣고 있어요…',
+    tapToSpeak: '탭하여 내 목소리로 말해 보세요',
+    stillNew: '아직 생소함',
+    micPermissionError:
+      '소리 내어 답하려면 마이크 권한이 필요해요. 기기 또는 브라우저 설정에서 허용해 주세요.',
+    shortRecordingError: '녹음이 너무 짧았어요 — 마이크를 탭해 소리 내어 말해 보세요.',
+  },
+  listen: {
+    badge: '귀 먼저 · 읽기 전에 듣기',
+    title: '{name}의 말을 귀로 잡아 보세요',
+    subtitle: '먼저 리듬에 귀를 맡겨 보세요 — 언제든 느리게 들을 수 있어요.',
+    naturalSpeed: '1.0× 보통',
+    gentlePace: '천천히',
+    veiledTitle: '글자를 살짝 가렸어요',
+    veiledCopy: '한두 번 들어 본 뒤 준비되면 글자를 열어 보세요',
+    revealWords: '글자 보기',
+  },
+  levelCheck: {
+    kicker: '1분 음성 체크인',
+    title: '{name} 님과 편한 속도 찾기',
+    assessingTitle: '{name} 님이 체크인을 듣고 있어요…',
+    assessingCopy: '점수나 평가 없이, 가장 편안하게 대화할 수 있는 리듬을 찾고 있어요.',
+    recommendedPace: '추천 속도 · {level}',
+    offlineBusyNote: 'Gemini가 잠시 바빠 기기에서 추정했어요 — 언제든 직접 바꿀 수 있어요.',
+    offlineNoKeyNote: '기기에서 추정했어요 · 설정에 Gemini 키를 넣으면 음성에 맞춰 진단해요.',
+    useLevelCta: '{level} 단계로 대화 시작',
+    orPickAnyPace: '또는 원하는 단계를 직접 골라 보세요',
+    tryAgain: '체크인 다시 하기',
+    stepCounter: '{step} / {total}단계',
+    stopTimer: '중지 · {time}',
+    rerecordAloud: '다시 녹음하기',
+    speakAloud: '소리 내어 말하기',
+    voiceClipReady: '음성 클립 준비됨',
+    typeQuietly: '조용히 입력',
+    tooTrickySkip: '어려워요 / 건너뛰기',
+    typePlaceholder: '{language} 표현이나 편한 언어를 섞어 답해 보세요…',
+    seeMyMatch: '추천 단계 보기',
+    finishEarly: '여기서 마치고 결과 보기',
+    micPermissionError: '마이크가 꺼져 있어요. 권한을 켜거나 아래 “조용히 입력”을 탭하세요.',
+    startRecordingError: '녹음을 시작할 수 없었어요. 아래 “조용히 입력”도 쓸 수 있어요.',
+    shortRecordingError: '클립이 너무 짧았어요 — 말하기를 탭해 몇 단어만 말해 보세요.',
   },
   journal: {
     title: '노트',
@@ -1999,11 +4665,61 @@ const KO: UiTranslations = {
     cameraBtn: '카메라',
     pickPhoto: '사진 선택',
     rescan: '다시 스캔',
+    liveScanning: '스캔 중…',
+    liveScan: '실시간 스캔',
+    liveAddKey: '라이브 · 키 추가',
+    liveOff: '라이브 꺼짐',
+    liveNoKeyTitle: 'Gemini 키를 추가하면 실시간 번역돼요',
+    liveNoKeyBody: '또는 아래 샘플을 눌러 오프라인 간판을 체험해 보세요.',
+    freezeAndPick: '화면 고정 후 단어 선택',
+    lookingForSigns: '{language} 간판과 메뉴를 찾는 중…',
+    livePointHint: '간판, 메뉴, 책에 비춘 뒤 촬영을 누르면 단어를 탭할 수 있어요.',
+    fallbackTitleUnavailable: '렌즈로 간판과 사진을 둘러보세요',
+    fallbackTitlePermission: '비추고 번역하고, 단어를 탭하세요',
+    fallbackCopyMountError:
+      '이 기기에서는 실시간 카메라 미리보기를 쓸 수 없어요. 앨범에서 사진을 고르거나 아래 샘플 간판을 체험해 보세요.',
+    fallbackCopyNoCamera:
+      '이 브라우저에서 카메라를 찾지 못했어요. 사진을 골라 번역하거나 오프라인 샘플 간판을 눌러 보세요.',
+    fallbackCopyPermission:
+      '카메라를 허용하면 {language} 메뉴, 거리 간판, 책 페이지를 실시간 번역할 수 있어요. 지금 바로 샘플 간판도 체험해 보세요.',
+    enableCamera: '카메라 허용',
+    choosePhoto: '사진 고르기',
+    trySampleHeading: '{language} 샘플 간판 체험 (오프라인)',
+    dockPhoto: '사진',
+    dockSamples: '샘플',
+    captureHint: '촬영 후 단어 선택',
+    startingCamera: '카메라 시작 중…',
+    captureLabel: '촬영',
+    nextSample: '다음 샘플',
+    readingWords: '{language} 단어 읽는 중…',
+    tapWordOnImage: '이미지 위 단어를 탭하세요',
+    offlineSample: '오프라인 샘플',
+    connectGeminiTitle: 'Gemini를 연결해 이 사진 읽기',
+    connectGeminiBody:
+      '설정에서 Gemini API 키를 넣으면 사진 속 단어를 모두 찾아 번역해 줘요. 오프라인 샘플 간판도 체험할 수 있어요.',
+    addApiKey: 'API 키 추가',
+    trySampleSign: '샘플 간판 보기',
+    analyzingTitle: '{name} 님이 사진을 자세히 보고 있어요…',
+    analyzingSub: '탭해서 듣고 저장할 수 있도록 단어를 찾는 중이에요.',
+    readPhotoError: '지금은 이 사진의 글자를 읽지 못했어요.',
+    captureDataError: '카메라에서 사진 데이터를 가져오지 못했어요. 다시 시도해 주세요.',
+    captureError: '지금은 사진을 찍을 수 없어요.',
+    openPhotoError: '그 사진을 열지 못했어요. 다른 이미지를 선택해 보세요.',
+    readImageDataError: '사진 데이터를 읽지 못했어요. JPEG 또는 PNG 이미지를 사용해 보세요.',
+    libraryError: '사진 보관함을 열지 못했어요.',
+    permissionOffError:
+      '카메라 권한이 꺼져 있어요. 설정에서 켜거나 사진을 고르고, 아래 샘플 간판을 둘러볼 수 있어요.',
+    previewUnavailable: '이 기기에서는 카메라 미리보기를 사용할 수 없어요.',
   },
   lens: {
     wordsDetected: '{count}개 단어',
     tapWordHint: '단어를 탭해 발음 듣기, 뜻 보기, 저장하기',
     askPenpal: '{name}에게 물어보기',
+    noWordsTitle: '아직 감지된 단어가 없어요',
+    noWordsBody: '선명한 간판이나 메뉴에 조금 더 가까이 대거나 샘플 간판을 오프라인으로 체험해 보세요.',
+    fullSignTranslation: '간판 전체 번역',
+    lineSingular: '줄',
+    linePlural: '줄',
   },
   takeaways: {
     title: '편지 핵심 정리',
@@ -2017,6 +4733,7 @@ const KO: UiTranslations = {
     allSaved: '모두 저장됨',
     saveAll: '표현장에 모두 저장',
     practiceAloud: '소리 내어 연습',
+    bridgedFromNote: '“{word}”에서 이어짐',
   },
   settings: {
     title: '설정',
@@ -2025,6 +4742,8 @@ const KO: UiTranslations = {
     myLanguageDesc: '앱 인터페이스 언어와 모든 펜팔 설명·팁 언어를 변경합니다.',
     penpalsTitle: '활성 펜팔',
     dialectsSwapTitle: '언어 및 방언 전환',
+    dialectsSwapDesc:
+      '펜팔을 탭해 위에서 수준을 맞추거나, 드롭다운에 보일 방언을 켜고 끄세요. 저장된 편지와 표현은 그대로 유지됩니다.',
     levelTitle: '대화 수준',
     levelDesc: '각 펜팔이 문장 길이, 어휘, 말하기 속도를 자연스럽게 맞춰 줍니다.',
     levelDescriptions: {
@@ -2035,10 +4754,12 @@ const KO: UiTranslations = {
       local: '거침없는 원어민 호흡: 재치 있는 농담, 현지 슬랭, 문화적 표현과 실제 현지 속도.',
     },
     checkLevelBtn: '1분 음성 레벨 체크',
+    voiceCheckInDate: '음성 체크인 · {date}',
     voiceAudioTitle: '음성 및 오디오',
     learningAidsTitle: '학습 도우미',
     autoPlayReply: '펜팔 음성 자동 재생',
     autoPlayReplyDesc: '펜팔이 답장하면 바로 음성을 들려줍니다',
+    autoPlayPausedQuota: 'API 할당량 절약이 켜져 잠시 멈춤 — 언제든 듣기를 탭해 들을 수 있어요.',
     quotaSaverTitle: 'API 할당량 절약',
     quotaSaverSubtitle:
       '자동 음성 재생을 끄고 단어 탭 시 로컬 뜻과 기기 음성을 사용해요. 듣기·따라하기에는 Gemini 음성을 유지합니다.',
@@ -2047,6 +4768,7 @@ const KO: UiTranslations = {
     geminiVoicesTitle: 'Gemini 방언 음성',
     geminiVoicesDesc: '항상 켜짐 — 모든 답장, 문구, 단어 탭에 Gemini 3.8 지역 음성을 사용합니다',
     alwaysOn: '항상 켜짐',
+    onDemand: '필요 시 재생',
     showRuby: '읽기 표시 (후리가나 / 병음 / 월병)',
     showRubyDesc: '한자 위에 후리가나·병음·월병을 표시합니다',
     showMeaningByDefault: '뜻 기본 표시',
@@ -2059,25 +4781,47 @@ const KO: UiTranslations = {
     chatModelLabel: '멀티모달 대화 및 전사 모델',
     ttsModelLabel: 'Gemini TTS 음성 모델',
     loadSamplesBtn: '전체 {count}명 펜팔 샘플 대화 불러오기',
+    samplesLoadedNotice: '샘플 대화와 표현을 대화·노트에 추가했어요!',
     testConnection: '연결 테스트',
+    testConnected: '연결됨 ({model}): {reply}',
+    testFailed: '연결 테스트에 실패했어요.',
     cloudSyncTitle: '클라우드 동기화',
     cloudSyncSignedInDesc: '편지, 표현장, 수준이 Firebase에 자동 동기화됩니다. Gemini API 키는 기기에만 보관됩니다.',
     cloudSyncSignedOutDesc: 'Google로 로그인하면 여러 기기에서 편지, 표현, 수준을 유지할 수 있습니다.',
+    googleAccountFallback: 'Google 계정',
+    lastSyncedAt: '마지막 동기화 {time}',
+    firebaseNotConfigured:
+      'Firebase가 아직 설정되지 않았어요. Google 로그인과 Firestore 동기화를 켜려면 .env에 EXPO_PUBLIC_FIREBASE_* 키를 추가하세요 (.env.example 참고).',
     signInGoogle: 'Google로 로그인',
     signOut: '로그아웃',
     syncNow: '지금 동기화',
     geminiApiTitle: 'Gemini API',
+    geminiKeyLocalHint:
+      'API 키는 이 기기에만 로컬 저장됩니다 (또는 .env에 EXPO_PUBLIC_GEMINI_API_KEY 설정).',
+    a11yHideKey: 'API 키 숨기기',
+    a11yShowKey: 'API 키 보기',
     saveKey: '키 저장',
     aboutTitle: 'Penpal 정보',
+    aboutBody:
+      'Penpal의 코드베이스, UI, 오프라인 샘플 대화 및 간판은 사람의 디렉션 아래 AI로 생성되었습니다. 실시간 음성 대화, 자연스러운 다듬기, 발음 코칭, 레벨 체크인, 카메라 렌즈 번역은 실행 시 사용자 본인의 API 키로 Google Gemini API를 통해 동작합니다.',
     backAlleyBonus: '골목길 보너스',
     bonusCardBody:
       '거리 중국어(流氓中文), 사우스사이드 영어(LA), 리틀 이태리 영어 — 언제든 꺼서 세 명을 모두 숨길 수 있어요.',
     unlocked: '해제됨',
     hidden: '숨김',
+    footerStamp: 'Penpal · 자연스러운 대화를 위해 · v1.0',
+    easterEggWhisper1: '골목 뒤에서 누군가 똑똑 두드려요…',
+    easterEggWhisper2: '2번 더 탭…',
+    easterEggWhisper3: '1번 더 탭…',
   },
   speechBanner: {
     designingVoice: 'Gemini로 {name}의 목소리를 디자인하는 중…',
     generatingVoice: 'Gemini로 {name}의 음성을 생성하는 중…',
+    voiceUnavailable: '지금은 Gemini 음성에 연결할 수 없어요. 듣기를 다시 탭해 주세요.',
+    apiKeyNeededForVoice: '음성을 들으려면 설정에서 Gemini API 키를 추가해 주세요.',
+    apiKeyFallbackDevice: 'Gemini API 키 문제로 기기 음성으로 재생해요.',
+    busyFallbackDevice: 'Gemini 음성이 잠시 바빠 기기 음성으로 재생해요.',
+    voiceErrorFallback: '지금은 Gemini 음성을 생성할 수 없어요. 듣기를 다시 탭해 보세요.',
   },
 };
 
@@ -2096,6 +4840,40 @@ const ES: UiTranslations = {
     conversational: 'Fluido',
     local: 'Local',
   },
+  levelFullLabels: {
+    first_words: '1 · Primeras palabras (Desde cero)',
+    seedling: '2 · Inicial (Día a día sencillo)',
+    growing: '3 · Creciendo (Charla relajada)',
+    conversational: '4 · Fluido (Con soltura)',
+    local: '5 · Local (Como un amigo)',
+  },
+  languageNames: {
+    ja: 'Japonés',
+    fr: 'Francés',
+    'zh-TW': 'Chino tradicional',
+    'zh-HEN': 'Dialecto de Henan',
+    yue: 'Cantonés',
+    ko: 'Coreano',
+    es: 'Español',
+    de: 'Alemán',
+    'en-US': 'Inglés (EE. UU.)',
+    'en-GB': 'Inglés (Reino Unido)',
+    'en-CAJ': 'Inglés cajún',
+    'en-TX': 'Inglés tejano',
+    'zh-CL': 'Chino clásico',
+    'zh-LM': 'Chino callejero',
+    'en-STR': 'Inglés Southside',
+    'en-MOB': 'Little Italy (NY)',
+  },
+  languageFamilies: {
+    japanese: 'Japonés',
+    french: 'Francés',
+    chinese: 'Chino y dialectos',
+    korean: 'Coreano',
+    spanish: 'Español',
+    german: 'Alemán',
+    english: 'Acentos de inglés',
+  },
   common: {
     listen: 'Escuchar',
     slow: 'Lento',
@@ -2107,6 +4885,7 @@ const ES: UiTranslations = {
     done: 'Listo',
     cancel: 'Cancelar',
     close: 'Cerrar',
+    back: 'Volver',
     all: 'Todo',
     retry: 'Reintentar',
     send: 'Enviar',
@@ -2120,9 +4899,11 @@ const ES: UiTranslations = {
     syncing: 'Sincronizando…',
     syncError: 'Error de sincro',
     translating: 'Traduciendo…',
+    a11yToggleRuby: 'Activar u ocultar {label}',
   },
   talk: {
     newLetter: 'Nueva',
+    newChatTitle: 'Nueva charla con {name}',
     echoFirst: 'Eco primero',
     accent: 'Acento',
     accentGuideTitle: '{city} · Claves de acento ({language})',
@@ -2132,20 +4913,58 @@ const ES: UiTranslations = {
     step1EchoLine: 'Paso 1 de 2 · Repite la frase de {name} arriba',
     skipToReply: 'Saltar y responder',
     step2EchoNailed: 'Paso 2 de 2 · ¡Eco listo! Ahora responde con tus palabras',
+    step2ReplyToPenpal: 'Paso 2 de 2 · Ahora responde a {name} con tus palabras',
     apiKeyNeededTitle: 'Añade tu clave de API Gemini para hablar',
     apiKeyNeededBody:
       'Pega una clave gratuita de Gemini en Ajustes o carga cartas de muestra sin conexión.',
     openSettings: 'Abrir Ajustes',
     loadSample: 'Cargar muestras',
     levelCheckStarter: '¿Primera vez? Prueba vocal de 1 min con {name}',
+    alreadyKnowLevelCheck: '¿Ya sabes algo de {language}? Prueba rápida de 1 min →',
     listeningStatus: '{name} escucha y anota lo que dices…',
     writingBackStatus: '{name} está escribiendo…',
     generatingVoiceStatus: 'Generando voz ({language}) con Gemini…',
+    designingVoiceStatus: 'Diseñando voz con acento ({language}) en Gemini…',
+    drillListeningStatus: '{name} está escuchando «{text}»…',
+    savingPracticeClip: 'Guardando tu clip de práctica…',
+    drillSavedNoKey:
+      'Audio guardado — toca Comparar A → B arriba para oírte junto al modelo, o añade una clave Gemini en Ajustes.',
+    drillRecordedFallback:
+      'Clip grabado — toca Comparar A → B arriba o mantén el micrófono para intentarlo otra vez.',
+    drillAnalysisFallbackReason: 'Gemini no pudo analizar el audio en este momento',
+    drillAnalysisError:
+      'No se pudo analizar ese clip ({reason}). Tu audio se guardó — compara en A → B o vuelve a intentarlo.',
+    echoListeningStatus: '{name} está escuchando tu eco…',
+    savingEchoClip: 'Guardando tu grabación de eco…',
+    echoSavedNoKey:
+      'Eco guardado — toca Comparar A → B arriba para oírte junto al modelo, o añade una clave Gemini en Ajustes.',
+    echoRecordedFallback:
+      'Eco grabado — toca Comparar A → B arriba o inténtalo de nuevo.',
+    alsoWatch: 'Fíjate también en {label}',
+    echoAnalysisFallbackReason: 'Gemini no pudo analizar tu eco en este momento',
+    echoAnalysisError:
+      'No se pudo analizar tu eco ({reason}). Tu audio se guardó — reprodúcelo arriba, repite el eco o pasa a responder.',
+    apiKeyErrorVoice: 'Añade tu clave de API Gemini en Ajustes para que tu amigo pueda escucharte.',
+    apiKeyErrorText: 'Añade tu clave de API Gemini en Ajustes para que tu amigo pueda responderte.',
+    geminiGenericError: 'Hubo un problema al hablar con Gemini.',
+    continueChatError: 'Hubo un problema al continuar la charla.',
+    lensPromptNudge: 'Habla de ello al micrófono o envíalo directo:',
     holdOrTapToSpeak: 'Mantén o toca para hablar',
     tapToStop: 'Toca para detener',
     typeMessagePlaceholder: 'Escribe un mensaje…',
     sparks: 'Ideas',
     askPenpal: 'Preguntar a {name}',
+    micHintDrill: 'Mantén o toca para practicar «{text}»',
+    micHintRetryReply: 'Mantén o toca para reintentar tu respuesta, o toca Enviar arriba',
+    micHintRetryEcho: 'Mantén o toca para repetir tu eco, o toca Continuar arriba',
+    micHintEchoStep1: 'Paso 1 · Mantén o toca para repetir la frase de {name} en voz alta',
+    micHintEchoStep2: 'Paso 2 · Mantén o toca para responder a {name}',
+    a11yLevelPill: 'Nivel {level}. Abrir prueba vocal de 1 minuto.',
+    a11yNewLetter: 'Empezar una nueva carta',
+    a11yEchoOn: 'Eco primero activado. Toca para desactivar.',
+    a11yEchoOff: 'Eco primero desactivado. Toca para activar.',
+    a11yToggleAccentGuide: 'Mostrar u ocultar pistas de acento ({language})',
+    a11yViewTakeaways: 'Ver {count} expresiones clave de la carta',
   },
   feedback: {
     echoBadge: 'Paso 1 de 2 · Revisión del eco',
@@ -2163,12 +4982,23 @@ const ES: UiTranslations = {
     accentHint: 'Pista de acento',
     retryEcho: 'Repetir eco',
     retryReply: 'Reintentar',
+    retryFullEcho: 'Repetir todo el eco',
+    retryFullReply: 'Reintentar toda la respuesta',
     backToFullReply: 'Volver a la respuesta',
     continueToReply: 'Pasar a responder',
+    continueOriginalAnyway: 'Seguir con la original',
+    sendOriginalAnyway: 'Enviar la original de todos modos',
     sendToPenpal: 'Enviar a {name}',
     sayJustWord: 'Di solo esta palabra',
     sayJustPhrase: 'Di solo esta frase',
     latestAttemptHeard: 'Último intento escuchado',
+    pronunciationFocus: 'Foco de pronunciación',
+    naturalPhrasing: 'Fraseo natural',
+    loop2x: 'Repetir 2×',
+    drillPromptWord:
+      'Toca Modelo arriba para oírla y luego usa el micrófono para practicar solo esta palabra.',
+    drillPromptPhrase:
+      'Toca Modelo arriba para oírla y luego usa el micrófono para practicar solo esta frase.',
   },
   turnCard: {
     peekMeaning: 'Ver significado',
@@ -2182,6 +5012,7 @@ const ES: UiTranslations = {
     everyday: 'Cotidiano',
     tapWords: 'Toca una palabra',
     keepPhrase: 'Guardar frase',
+    a11ySpeakingVibe: 'Estilo al hablar: {vibe}',
     expressionKinds: {
       idiom: 'Modismo e historia',
       concept: 'Concepto cultural',
@@ -2189,6 +5020,42 @@ const ES: UiTranslations = {
       slang: 'Jerga callejera',
       accent: 'Acento y fraseo',
     },
+  },
+  sparks: {
+    askInLanguage: 'Preguntar en {language}',
+    subtitle: 'Intenta preguntarle primero a {name} en voz alta, ¡con tu propia voz!',
+    askAboutWord: 'Pregunta por una palabra:',
+    clarifyLabels: {
+      meaning: 'Preguntar qué significa',
+      repeat: 'Pedir que repita',
+      slower: 'Pedir más despacio',
+    },
+    clarifyMeaningWord: '¿Qué significa «{word}»?',
+    clarifyMeaningGeneric: '¿Qué significa esa palabra?',
+    clarifyRepeatMeaning: '¿Puedes repetir eso, por favor?',
+    clarifySlowerMeaning: '¿Puedes hablar un poco más despacio?',
+    showReplyIdeas: '¿Atascado? Ver ideas para responder',
+    hideReplyIdeas: 'Ocultar ideas',
+    replyInspiration: 'Ideas de respuesta',
+    starterIdeas: 'Ideas iniciales',
+    refresh: 'Actualizar',
+    level2Subtitle: 'Úsalas solo de inspiración — ¡di tu propia respuesta en voz alta!',
+    loadingSparks: 'Buscando formas naturales de responder a {name}…',
+  },
+  dock: {
+    micPermissionError:
+      'Hace falta permiso de micrófono para que tu amigo te escuche. Actívalo en los ajustes de tu dispositivo o navegador.',
+    startRecordingError: 'No se pudo iniciar la grabación de micrófono.',
+    emptyRecordingError: 'La grabación terminó sin audio. Intenta hablar de nuevo.',
+    shortRecordingError: 'Fue muy breve — mantén o toca el micrófono para decir una frase completa.',
+    finishRecordingError: 'No se pudo finalizar la grabación.',
+    a11ySwitchToMic: 'Volver al micrófono',
+    a11yCancelRecording: 'Cancelar grabación',
+    a11yTypeInstead: 'Escribir en lugar de hablar',
+    a11yStopAndSend: 'Detener y enviar',
+    a11yTalkTo: 'Hablar con {name}',
+    a11yHideHints: 'Ocultar pistas',
+    a11yShowHints: 'Mostrar pistas si te trabas',
   },
   dropdown: {
     yourPenpals: 'Tus amigos',
@@ -2212,6 +5079,158 @@ const ES: UiTranslations = {
     accentAndFlow: 'Acento y ritmo',
     speakAndCheck: 'Hablar y revisar',
     focusingOn: 'Enfoque',
+    counterOf: '{current} de {total}',
+    listen1x: '1.0× Escuchar',
+    listenSlow075: '0.75× Lento',
+  },
+  echo: {
+    penpalsEar: 'El oído de {name}',
+    offlinePreview: 'Vista sin conexión',
+    samplePhraseEchoed: 'Frase de ejemplo repetida',
+    whatYouSaid: 'Lo que dijiste',
+    mouthFeelSpotlight: 'Foco de boca y pronunciación',
+    hearWord: 'Oír {word}',
+    feelIt: 'Siéntelo',
+    fromPhrasebook: 'De tu cuaderno',
+    everydayExpression: 'Expresión cotidiana',
+    cardEyebrow: 'ESCUCHA Y REPITE · TOCA CUALQUIER PALABRA',
+    listeningTimer: 'Escuchando · {time} · Toca para terminar',
+    tapAnotherEcho: 'Toca para intentar otro eco',
+    tapToEchoBeside: 'Toca para repetir en voz alta y compararte con {name}',
+    compareSideBySide: 'COMPARAR LADO A LADO',
+    stopYours: 'Parar tu audio',
+    replayYours: 'Repetir tu audio',
+    replayYoursTimed: 'Tu audio ({time})',
+    penpalsVoice: 'Voz de {name}',
+    offlineHint:
+      'Sin clave Gemini conectada — aún puedes grabarte arriba o ver una muestra de coaching vocal abajo.',
+    previewCoaching: 'Ver muestra de coaching',
+    howDoesPhraseFeel: '¿Qué tan natural te sale esta frase?',
+    micPermissionError:
+      'Hace falta permiso de micrófono para grabar tu eco. Actívalo en los ajustes.',
+    emptyRecordingError: 'La grabación terminó sin audio. Inténtalo de nuevo sin prisa.',
+    shortRecordingError: 'Fue muy breve — toca el micrófono y di la frase en voz alta.',
+    geminiFeedbackError: 'No se pudo obtener respuesta vocal de Gemini.',
+  },
+  flashcards: {
+    tabVocab: 'Vocab.',
+    tabConjugation: 'Conjugación',
+    cardProgress: 'Tarjeta {current} de {total} · {natural} natural',
+    dirTargetFirst: 'Idioma → Significado',
+    dirMeaningFirst: 'Significado → Idioma',
+    mouthFeelDrill: 'Práctica vocal',
+    sourcePhrasebook: 'Tu cuaderno',
+    sourceCurated: 'Con {name}',
+    eyebrowInLanguage: 'EN {language} · TOCA UNA PALABRA',
+    eyebrowTapWord: 'TOCA UNA PALABRA PARA OÍRLA',
+    inRealSpeech: 'EN CHARLA REAL',
+    savedInPhrasebook: 'Guardada en Frases',
+    saveToPhrasebook: 'Guardar en Frases',
+    howWouldYouSay: '¿CÓMO LO DIRÍAS?',
+    tapToFlipBack: 'Toca para volver al frente',
+    sayAndFlip: 'Dilo en voz alta y toca para voltear',
+    tapToFlip: 'Toca para voltear',
+    mouthFeelCue: 'CLAVE DE BOCA',
+    speakerCue: 'SUJETO',
+    hearPattern: 'ESCUCHA EL PATRÓN · TOCA CUALQUIER FORMA',
+    tapAboveFlipBack: 'Toca arriba para volver al reto',
+    tapAboveSeePattern: 'Toca arriba para ver el patrón completo',
+    howDoesSoundFeel: '¿Cómo se siente este sonido al decirlo?',
+    howDidThatFeel: '¿Qué tal salió?',
+    tapToFlipOrMark: 'Voltea la tarjeta o marca tu soltura cuando quieras',
+    againSoon: 'Repetir',
+    gettingIt: 'Casi listo',
+    gotIt: '¡Listo!',
+    penpalListening: '{name} está escuchando…',
+    speakAndCheckAgain: 'Hablar otra vez',
+    demo: 'Demo',
+    speakHintRecording: 'Suelta (si mantienes) o toca Parar al terminar',
+    speakHintIdle: 'Mantén o toca para decirlo y comparar A → B',
+    heardLabel: 'ESCUCHADO',
+    toastShuffled: 'Mazo mezclado',
+    toastRequeued: 'Volverá en 2 tarjetas',
+    toastKeepLooping: 'Puedes repasarla cuando quieras',
+    toastMarkedNatural: 'Marcada como natural',
+    toastMarkedWarming: 'Marcada en progreso',
+    toastMarkedNew: 'Marcada como nueva',
+    toastFeelsNatural: '¡Ya suena natural!',
+    toastGettingRhythm: '¡Vas cogiendo el ritmo!',
+    toastKeptNatural: 'Se mantiene como Natural — repásala cuando quieras',
+    toastKeptWarming: 'Se mantiene En progreso — repásala cuando quieras',
+    offlineAccentFeedback:
+      '¡Buen intento en voz alta! Compara tu voz con la de {name} arriba — añade una clave Gemini en Ajustes para escucha en vivo.',
+    contrastFocus: 'Contraste: {pair}',
+    offlineAccentHeard: 'Vista sin conexión · usa Comparar A → B para sentir cómo lo pronuncia {name}.',
+    offlineConjFeedback:
+      '¡Buen reflejo oral! Compárate con {name} diciendo «{sentence}» (sintiendo «{answer}» fluir) — añade una clave Gemini para escucha en vivo.',
+    micPermissionError:
+      'Hace falta permiso de micrófono para Hablar y revisar. Actívalo en los ajustes.',
+    shortRecordingError: 'Clip muy breve — mantén o toca Hablar y revisa toda la frase.',
+    geminiVoiceCheckError:
+      'No se pudo contactar a Gemini. Aún puedes comparar Tu voz y Escuchar arriba.',
+  },
+  moments: {
+    everydayMomentBadge: 'Escena cotidiana',
+    pocketPhrasesCount: 'Frases de bolsillo ({count})',
+    tapToHear: '· toca para oír',
+    introTitle: 'Escenas cotidianas en {city}',
+    introCopy: 'Toca cualquier frase de bolsillo para oírla primero y luego entra en escena con {name}.',
+    pocketPhrasesHeading: 'FRASES DE BOLSILLO · TOCA PARA OÍR',
+    stepIntoMoment: 'Entrar en esta escena',
+  },
+  recall: {
+    badge: 'Dilo a tu manera',
+    promptHeading: '¿CÓMO LE DIRÍAS ESTO A {name}?',
+    hiddenPrompt:
+      'Dilo primero en voz alta con tus palabras — ¡hay más de una forma natural de decirlo!',
+    openingHint: 'PISTA INICIAL',
+    oneNaturalWay: 'UNA FORMA NATURAL · TOCA PALABRAS',
+    hint: 'Pista',
+    hearHintAgain: 'Oír pista otra vez',
+    revealAndHear: 'Revelar y oír',
+    penpalListening: '{name} está escuchando cómo lo dijiste…',
+    tapToSpeak: 'Toca para decirlo con tu propia voz',
+    stillNew: 'Aún nueva',
+    micPermissionError:
+      'Hace falta permiso de micrófono para responder en voz alta. Actívalo en los ajustes.',
+    shortRecordingError: 'Fue muy breve — toca el micrófono e inténtalo en voz alta.',
+  },
+  listen: {
+    badge: 'Primero el oído · escucha antes de leer',
+    title: 'Capta lo que dice {name}',
+    subtitle: 'Deja que el ritmo entre primero — prueba el modo lento cuando quieras.',
+    naturalSpeed: '1.0× natural',
+    gentlePace: 'Ritmo suave',
+    veiledTitle: 'Palabras ocultas por ahora',
+    veiledCopy: 'Escucha una o dos veces — revela el texto cuando estés listo',
+    revealWords: 'Revelar palabras',
+  },
+  levelCheck: {
+    kicker: 'Prueba vocal de 1 min',
+    title: 'Encuentra tu ritmo con {name}',
+    assessingTitle: '{name} está escuchando tu prueba…',
+    assessingCopy:
+      'Buscando el ritmo de conversación más cómodo — sin notas, solo un buen ajuste.',
+    recommendedPace: 'Ritmo sugerido · {level}',
+    offlineBusyNote: 'Estimado en tu dispositivo mientras Gemini estaba ocupado — ajústalo cuando quieras.',
+    offlineNoKeyNote: 'Estimado localmente · añade una clave Gemini en Ajustes para escucha vocal.',
+    useLevelCta: 'Usar {level} y empezar',
+    orPickAnyPace: 'O elige el ritmo que prefieras',
+    tryAgain: 'Repetir prueba',
+    stepCounter: 'Paso {step} de {total}',
+    stopTimer: 'Parar · {time}',
+    rerecordAloud: 'Volver a grabar',
+    speakAloud: 'Hablar en voz alta',
+    voiceClipReady: 'Clip de voz listo',
+    typeQuietly: 'Escribir en silencio',
+    tooTrickySkip: 'Muy difícil / Saltar',
+    typePlaceholder: 'Responde en {language} o mezcla con tu idioma…',
+    seeMyMatch: 'Ver mi nivel',
+    finishEarly: 'Terminar ahora y ver mi nivel',
+    micPermissionError:
+      'El micrófono está desactivado. Actívalo o toca «Escribir en silencio» abajo.',
+    startRecordingError: 'No se pudo grabar. También puedes escribir en silencio abajo.',
+    shortRecordingError: 'Ese clip fue muy breve — toca Hablar y di unas palabras.',
   },
   journal: {
     title: 'Diario',
@@ -2262,11 +5281,62 @@ const ES: UiTranslations = {
     cameraBtn: 'Cámara',
     pickPhoto: 'Elegir foto',
     rescan: 'Reescanear',
+    liveScanning: 'Escaneando…',
+    liveScan: 'Escaneo vivo',
+    liveAddKey: 'Vivo · Añade clave',
+    liveOff: 'Vivo apagado',
+    liveNoKeyTitle: 'Añade una clave Gemini para traducir al instante',
+    liveNoKeyBody: 'O toca Muestras abajo para explorar carteles sin conexión.',
+    freezeAndPick: 'Congelar y elegir palabras',
+    lookingForSigns: 'Buscando carteles y menús en {language}…',
+    livePointHint: 'Apunta a un cartel, menú o libro — captura para tocar cualquier palabra.',
+    fallbackTitleUnavailable: 'Explora carteles y fotos con Lente',
+    fallbackTitlePermission: 'Apunta, traduce y toca cualquier palabra',
+    fallbackCopyMountError:
+      'La vista previa de cámara no está disponible en este dispositivo. Elige una foto de tu galería o prueba un cartel de muestra abajo.',
+    fallbackCopyNoCamera:
+      'No se detectó cámara en este navegador. Elige una foto para traducir o toca un cartel de muestra sin conexión.',
+    fallbackCopyPermission:
+      'Permite acceso a la cámara para traducir menús, carteles y libros en {language} al instante — o prueba un cartel de muestra ahora.',
+    enableCamera: 'Activar cámara',
+    choosePhoto: 'Elegir una foto',
+    trySampleHeading: 'Prueba un cartel de {language} (sin conexión)',
+    dockPhoto: 'Foto',
+    dockSamples: 'Muestras',
+    captureHint: 'Captura para tocar palabras',
+    startingCamera: 'Iniciando cámara…',
+    captureLabel: 'Capturar',
+    nextSample: 'Otra muestra',
+    readingWords: 'Leyendo palabras en {language}…',
+    tapWordOnImage: 'Toca cualquier palabra en la imagen',
+    offlineSample: 'Muestra sin conexión',
+    connectGeminiTitle: 'Conecta Gemini para leer esta foto',
+    connectGeminiBody:
+      'Añade tu clave de API Gemini en Ajustes para detectar y traducir cada palabra — o prueba un cartel de muestra sin conexión.',
+    addApiKey: 'Añadir clave API',
+    trySampleSign: 'Probar muestra',
+    analyzingTitle: '{name} está observando tu foto con detalle…',
+    analyzingSub: 'Detectando cada palabra para tocar, oír y guardar favoritas.',
+    readPhotoError: 'No se pudo leer el texto de esta foto ahora mismo.',
+    captureDataError: 'No se pudo capturar la foto desde la cámara. Inténtalo de nuevo.',
+    captureError: 'No se pudo tomar la foto en este momento.',
+    openPhotoError: 'No se pudo abrir esa foto. Prueba con otra imagen.',
+    readImageDataError: 'No se pudieron leer los datos de la imagen. Prueba con JPEG o PNG.',
+    libraryError: 'No se pudo abrir tu galería de fotos.',
+    permissionOffError:
+      'El acceso a la cámara está desactivado. Actívalo en Ajustes, elige una foto o explora las muestras abajo.',
+    previewUnavailable: 'La vista previa de cámara no está disponible en este dispositivo.',
   },
   lens: {
     wordsDetected: 'Palabras: {count}',
     tapWordHint: 'Toca cualquier palabra para oírla, verla o guardarla',
     askPenpal: 'Preguntar a {name}',
+    noWordsTitle: 'Aún no se detectaron palabras sueltas',
+    noWordsBody:
+      'Acércate un poco más a un cartel o menú nítido, o elige una muestra para explorar sin conexión.',
+    fullSignTranslation: 'Traducción completa',
+    lineSingular: 'línea',
+    linePlural: 'líneas',
   },
   takeaways: {
     title: 'Resumen de la carta',
@@ -2280,6 +5350,7 @@ const ES: UiTranslations = {
     allSaved: 'Todo guardado',
     saveAll: 'Guardar todo en Frases',
     practiceAloud: 'Practicar en voz alta',
+    bridgedFromNote: 'Conectada desde «{word}»',
   },
   settings: {
     title: 'Ajustes',
@@ -2288,6 +5359,8 @@ const ES: UiTranslations = {
     myLanguageDesc: 'Cambia el idioma de la interfaz y de todas las explicaciones y pistas.',
     penpalsTitle: 'Amigos activos',
     dialectsSwapTitle: 'Idiomas y dialectos (Activar / Ocultar)',
+    dialectsSwapDesc:
+      'Toca un amigo para ajustar su nivel arriba, o activa/oculta dialectos en tu menú sin perder cartas ni frases.',
     levelTitle: 'Nivel de conversación',
     levelDesc: 'Cada amigo adapta de forma natural el vocabulario, la longitud y el ritmo.',
     levelDescriptions: {
@@ -2303,10 +5376,12 @@ const ES: UiTranslations = {
         'Flujo nativo sin filtro: bromas, jerga regional, guiños culturales y velocidad real.',
     },
     checkLevelBtn: 'Prueba vocal de 1 min',
+    voiceCheckInDate: 'Prueba vocal · {date}',
     voiceAudioTitle: 'Voz y audio',
     learningAidsTitle: 'Ayudas de aprendizaje',
     autoPlayReply: 'Reproducir respuesta automáticamente',
     autoPlayReplyDesc: 'Escucha a tu amigo en cuanto responda',
+    autoPlayPausedQuota: 'En pausa con Ahorrar cuota activo — toca Escuchar cuando quieras.',
     quotaSaverTitle: 'Ahorrar cuota de API',
     quotaSaverSubtitle:
       'Pausa la reproducción automática y usa glosas locales + voz del dispositivo al tocar palabras; reserva Gemini para Escuchar y Eco.',
@@ -2315,6 +5390,7 @@ const ES: UiTranslations = {
     geminiVoicesTitle: 'Voces dialectales Gemini',
     geminiVoicesDesc: 'Siempre activo — todas las respuestas y palabras usan voces regionales Gemini 3.8',
     alwaysOn: 'Siempre activo',
+    onDemand: 'Bajo demanda',
     showRuby: 'Mostrar lecturas (Furigana / Pinyin / Jyutping)',
     showRubyDesc: 'Muestra furigana, pinyin y jyutping sobre los caracteres',
     showMeaningByDefault: 'Mostrar significados por defecto',
@@ -2327,25 +5403,47 @@ const ES: UiTranslations = {
     chatModelLabel: 'Modelo de conversación y transcripción',
     ttsModelLabel: 'Modelo de voz Gemini TTS',
     loadSamplesBtn: 'Cargar muestras de los {count} amigos',
+    samplesLoadedNotice: '¡Cartas y frases de muestra añadidas a Hablar y Diario!',
     testConnection: 'Probar conexión',
+    testConnected: 'Conectado ({model}): {reply}',
+    testFailed: 'Error en la prueba de conexión.',
     cloudSyncTitle: 'Sincronización en la nube',
     cloudSyncSignedInDesc: 'Tus cartas, frases y niveles se sincronizan con Firebase. Tu clave Gemini queda local.',
     cloudSyncSignedOutDesc: 'Inicia sesión con Google para conservar tus cartas y frases en todos tus dispositivos.',
+    googleAccountFallback: 'Cuenta de Google',
+    lastSyncedAt: 'Última sincro {time}',
+    firebaseNotConfigured:
+      'Firebase aún no está configurado. Añade las claves EXPO_PUBLIC_FIREBASE_* en .env (ver .env.example) para activar Google y Firestore.',
     signInGoogle: 'Iniciar sesión con Google',
     signOut: 'Cerrar sesión',
     syncNow: 'Sincronizar ahora',
     geminiApiTitle: 'API de Gemini',
+    geminiKeyLocalHint:
+      'Tu clave se guarda solo en este dispositivo (o configura EXPO_PUBLIC_GEMINI_API_KEY en .env).',
+    a11yHideKey: 'Ocultar clave API',
+    a11yShowKey: 'Mostrar clave API',
     saveKey: 'Guardar clave',
     aboutTitle: 'Acerca de Penpal',
+    aboutBody:
+      'El código, la interfaz y los ejemplos sin conexión de Penpal fueron generados con IA bajo dirección humana. Las conversaciones de voz, reformulaciones, consejos de acento, pruebas de nivel y traducciones con Lente funcionan con la API de Google Gemini usando tu propia clave.',
     backAlleyBonus: 'Bonus Secreto',
     bonusCardBody:
       'Chino callejero (流氓中文), inglés Southside (LA) y Little Italy: desactívalo cuando quieras para ocultar los tres.',
     unlocked: 'Desbloqueado',
     hidden: 'Oculto',
+    footerStamp: 'Penpal · Creado para conversar con naturalidad · v1.0',
+    easterEggWhisper1: 'Alguien llama en el callejón…',
+    easterEggWhisper2: '2 toques más…',
+    easterEggWhisper3: '1 toque más…',
   },
   speechBanner: {
     designingVoice: 'Diseñando la voz de {name} con Gemini…',
     generatingVoice: 'Generando la voz de {name} con Gemini…',
+    voiceUnavailable: 'No se pudo conectar con la voz Gemini. Toca Escuchar otra vez.',
+    apiKeyNeededForVoice: 'Añade tu clave de API Gemini en Ajustes para oír voces.',
+    apiKeyFallbackDevice: 'Problema con la clave Gemini — usando la voz del dispositivo.',
+    busyFallbackDevice: 'La voz Gemini está ocupada — usando la voz del dispositivo.',
+    voiceErrorFallback: 'No se pudo generar la voz Gemini. Toca Escuchar para reintentar.',
   },
 };
 
@@ -2364,6 +5462,40 @@ const DE: UiTranslations = {
     conversational: 'Fließend',
     local: 'Lokal',
   },
+  levelFullLabels: {
+    first_words: '1 · Erste Wörter (Ganz neu)',
+    seedling: '2 · Einstieg (Einfacher Alltag)',
+    growing: '3 · Aufbau (Lockerer Alltag)',
+    conversational: '4 · Fließend (Freies Erzählen)',
+    local: '5 · Lokal (Wie unter Freunden)',
+  },
+  languageNames: {
+    ja: 'Japanisch',
+    fr: 'Französisch',
+    'zh-TW': 'Trad. Chinesisch',
+    'zh-HEN': 'Henan-Dialekt',
+    yue: 'Kantonesisch',
+    ko: 'Koreanisch',
+    es: 'Spanisch',
+    de: 'Deutsch',
+    'en-US': 'Englisch (US)',
+    'en-GB': 'Englisch (UK)',
+    'en-CAJ': 'Cajun-Englisch',
+    'en-TX': 'Texanisches Englisch',
+    'zh-CL': 'Klassisches Chinesisch',
+    'zh-LM': 'Straßen-Chinesisch',
+    'en-STR': 'Southside-Englisch',
+    'en-MOB': 'Little Italy (NY)',
+  },
+  languageFamilies: {
+    japanese: 'Japanisch',
+    french: 'Französisch',
+    chinese: 'Chinesisch & Dialekte',
+    korean: 'Koreanisch',
+    spanish: 'Spanisch',
+    german: 'Deutsch',
+    english: 'Englische Akzente',
+  },
   common: {
     listen: 'Anhören',
     slow: 'Langsam',
@@ -2375,6 +5507,7 @@ const DE: UiTranslations = {
     done: 'Fertig',
     cancel: 'Abbrechen',
     close: 'Schließen',
+    back: 'Zurück',
     all: 'Alle',
     retry: 'Nochmal',
     send: 'Senden',
@@ -2388,9 +5521,11 @@ const DE: UiTranslations = {
     syncing: 'Synchronisiere…',
     syncError: 'Sync-Fehler',
     translating: 'Übersetze…',
+    a11yToggleRuby: '{label} umschalten',
   },
   talk: {
     newLetter: 'Neu',
+    newChatTitle: 'Neuer Brief mit {name}',
     echoFirst: 'Erst Echo',
     accent: 'Akzent',
     accentGuideTitle: '{city} · Akzent-Tipps ({language})',
@@ -2400,20 +5535,58 @@ const DE: UiTranslations = {
     step1EchoLine: 'Schritt 1/2 · Sprich {name}s Satz oben nach',
     skipToReply: 'Direkt antworten',
     step2EchoNailed: 'Schritt 2/2 · Echo geschafft! Antworte jetzt in eigenen Worten',
+    step2ReplyToPenpal: 'Schritt 2/2 · Antworte {name} jetzt in eigenen Worten',
     apiKeyNeededTitle: 'Gemini-API-Schlüssel für Live-Gespräche hinzufügen',
     apiKeyNeededBody:
       'Füge in den Optionen einen kostenlosen Gemini-Schlüssel ein oder lade Offline-Beispiele.',
     openSettings: 'Optionen öffnen',
     loadSample: 'Beispiele laden',
     levelCheckStarter: 'Neu hier? 1-Minuten-Sprachcheck mit {name}',
+    alreadyKnowLevelCheck: 'Kannst du schon etwas {language}? Kurzer 1-Min-Check →',
     listeningStatus: '{name} hört zu und schreibt mit…',
     writingBackStatus: '{name} schreibt zurück…',
     generatingVoiceStatus: 'Erzeuge {language}-Stimme mit Gemini…',
+    designingVoiceStatus: 'Entwerfe {language}-Akzentstimme mit Gemini…',
+    drillListeningStatus: '{name} hört sich „{text}“ an…',
+    savingPracticeClip: 'Speichere deinen Übungsclip…',
+    drillSavedNoKey:
+      'Aufnahme gespeichert — tippe oben auf Vergleich A → B oder hinterlege in den Optionen einen Gemini-Schlüssel für Live-Coaching.',
+    drillRecordedFallback:
+      'Clip aufgenommen — tippe oben auf Vergleich A → B oder halte das Mikro für einen neuen Versuch.',
+    drillAnalysisFallbackReason: 'Gemini konnte das Audio gerade nicht auswerten',
+    drillAnalysisError:
+      'Clip konnte nicht ausgewertet werden ({reason}). Deine Aufnahme ist gespeichert — vergleiche oben A → B oder probier es nochmal.',
+    echoListeningStatus: '{name} hört sich dein Echo an…',
+    savingEchoClip: 'Speichere deine Echo-Aufnahme…',
+    echoSavedNoKey:
+      'Echo gespeichert — tippe oben auf Vergleich A → B oder füge in den Optionen einen Gemini-Schlüssel für Live-Coaching hinzu.',
+    echoRecordedFallback:
+      'Echo aufgenommen — tippe oben auf Vergleich A → B oder versuch es nochmal.',
+    alsoWatch: 'Achte auch auf {label}',
+    echoAnalysisFallbackReason: 'Gemini konnte dein Echo gerade nicht auswerten',
+    echoAnalysisError:
+      'Dein Echo konnte nicht ausgewertet werden ({reason}). Die Aufnahme ist gespeichert — hör sie oben an, wiederhole oder antworte weiter.',
+    apiKeyErrorVoice: 'Füge in den Optionen deinen Gemini-API-Schlüssel hinzu, damit dein Brieffreund dich hört.',
+    apiKeyErrorText: 'Füge in den Optionen deinen Gemini-API-Schlüssel hinzu, damit dein Brieffreund antworten kann.',
+    geminiGenericError: 'Bei der Verbindung zu Gemini ist etwas schiefgelaufen.',
+    continueChatError: 'Beim Fortsetzen des Gesprächs ist etwas schiefgelaufen.',
+    lensPromptNudge: 'Sprich einfach darüber ins Mikro oder sende direkt:',
     holdOrTapToSpeak: 'Halten oder tippen zum Sprechen',
     tapToStop: 'Zum Stoppen tippen',
     typeMessagePlaceholder: 'Nachricht schreiben…',
     sparks: 'Ideen',
     askPenpal: '{name} fragen',
+    micHintDrill: 'Halten oder tippen, um „{text}“ zu üben',
+    micHintRetryReply: 'Halten oder tippen zum Wiederholen, oder oben Senden tippen',
+    micHintRetryEcho: 'Halten oder tippen zum Wiederholen, oder oben Weiter tippen',
+    micHintEchoStep1: 'Schritt 1 · Halten oder tippen, um {name}s Satz nachzusprechen',
+    micHintEchoStep2: 'Schritt 2 · Halten oder tippen, um {name} zu antworten',
+    a11yLevelPill: 'Niveau {level}. 1-Minuten-Sprachcheck öffnen.',
+    a11yNewLetter: 'Neuen Brief beginnen',
+    a11yEchoOn: 'Erst Echo ist an. Tippen zum Ausschalten.',
+    a11yEchoOff: 'Erst Echo ist aus. Tippen zum Einschalten.',
+    a11yToggleAccentGuide: 'Akzent-Tipps für {language} umschalten',
+    a11yViewTakeaways: '{count} Brief-Highlights ansehen',
   },
   feedback: {
     echoBadge: 'Schritt 1/2 · Echo-Feedback',
@@ -2431,12 +5604,23 @@ const DE: UiTranslations = {
     accentHint: 'Akzent-Hinweis',
     retryEcho: 'Echo wiederholen',
     retryReply: 'Nochmal aufnehmen',
+    retryFullEcho: 'Ganzes Echo wiederholen',
+    retryFullReply: 'Ganze Antwort wiederholen',
     backToFullReply: 'Zurück zur Antwort',
     continueToReply: 'Weiter zur Antwort',
+    continueOriginalAnyway: 'Trotzdem mit Original weiter',
+    sendOriginalAnyway: 'Original trotzdem senden',
     sendToPenpal: 'An {name} senden',
     sayJustWord: 'Sprich nur dieses Wort',
     sayJustPhrase: 'Sprich nur diesen Satz',
     latestAttemptHeard: 'Zuletzt gehört',
+    pronunciationFocus: 'Aussprache-Fokus',
+    naturalPhrasing: 'Natürliche Formulierung',
+    loop2x: '2× Schleife',
+    drillPromptWord:
+      'Tippe oben auf Vorbild zum Anhören und übe dann per Mikro nur dieses Wort.',
+    drillPromptPhrase:
+      'Tippe oben auf Vorbild zum Anhören und übe dann per Mikro nur diesen Satz.',
   },
   turnCard: {
     peekMeaning: 'Bedeutung zeigen',
@@ -2450,6 +5634,7 @@ const DE: UiTranslations = {
     everyday: 'Alltäglich',
     tapWords: 'Wort antippen',
     keepPhrase: 'Phrase merken',
+    a11ySpeakingVibe: 'Sprachgefühl: {vibe}',
     expressionKinds: {
       idiom: 'Redewendung & Herkunft',
       concept: 'Kulturbegriff',
@@ -2457,6 +5642,42 @@ const DE: UiTranslations = {
       slang: 'Straßenslang',
       accent: 'Akzent & Satzmelodie',
     },
+  },
+  sparks: {
+    askInLanguage: 'Auf {language} fragen',
+    subtitle: 'Frag {name} erst mal laut — sag es mit deiner eigenen Stimme!',
+    askAboutWord: 'Nach einem Wort fragen:',
+    clarifyLabels: {
+      meaning: 'Nach Bedeutung fragen',
+      repeat: 'Nochmal hören',
+      slower: 'Langsamer bitten',
+    },
+    clarifyMeaningWord: 'Was bedeutet „{word}“?',
+    clarifyMeaningGeneric: 'Was bedeutet dieses Wort?',
+    clarifyRepeatMeaning: 'Kannst du das nochmal sagen?',
+    clarifySlowerMeaning: 'Kannst du etwas langsamer sprechen?',
+    showReplyIdeas: 'Noch unsicher? Antwortideen zeigen',
+    hideReplyIdeas: 'Antwortideen ausblenden',
+    replyInspiration: 'Antwortideen',
+    starterIdeas: 'Startideen',
+    refresh: 'Neu laden',
+    level2Subtitle: 'Nur als Inspiration — sprich deine eigene Antwort laut aus!',
+    loadingSparks: 'Suche natürliche Antworten für {name}…',
+  },
+  dock: {
+    micPermissionError:
+      'Für Sprachnachrichten braucht Penpal Mikrofonzugriff. Aktiviere ihn in deinen Geräte- oder Browsereinstellungen.',
+    startRecordingError: 'Mikrofonaufnahme konnte nicht gestartet werden.',
+    emptyRecordingError: 'Aufnahme ohne Audiodatei beendet. Bitte sprich noch einmal.',
+    shortRecordingError: 'Das war sehr kurz — halte oder tippe zum Sprechen eines ganzen Satzes.',
+    finishRecordingError: 'Aufnahme konnte nicht abgeschlossen werden.',
+    a11ySwitchToMic: 'Zurück zum Mikrofon',
+    a11yCancelRecording: 'Aufnahme abbrechen',
+    a11yTypeInstead: 'Stattdessen tippen',
+    a11yStopAndSend: 'Aufnahme stoppen und senden',
+    a11yTalkTo: 'Mit {name} sprechen',
+    a11yHideHints: 'Antwortideen ausblenden',
+    a11yShowHints: 'Antwortideen anzeigen',
   },
   dropdown: {
     yourPenpals: 'Deine Brieffreunde',
@@ -2480,6 +5701,158 @@ const DE: UiTranslations = {
     accentAndFlow: 'Akzent & Fluss',
     speakAndCheck: 'Sprechen & prüfen',
     focusingOn: 'Fokus',
+    counterOf: '{current} von {total}',
+    listen1x: '1.0× Anhören',
+    listenSlow075: '0.75× Langsam',
+  },
+  echo: {
+    penpalsEar: '{name}s Ohr',
+    offlinePreview: 'Offline-Vorschau',
+    samplePhraseEchoed: 'Beispielsatz nachgesprochen',
+    whatYouSaid: 'Was du gesagt hast',
+    mouthFeelSpotlight: 'Mundgefühl & Laut-Fokus',
+    hearWord: '{word} hören',
+    feelIt: 'Spür es',
+    fromPhrasebook: 'Aus deinem Phrasenbuch',
+    everydayExpression: 'Alltagsausdruck',
+    cardEyebrow: 'HÖREN & NACHSPRECHEN · WORT ANTIPPEN',
+    listeningTimer: 'Hört zu · {time} · Tippen zum Beenden',
+    tapAnotherEcho: 'Tippen für noch ein Echo',
+    tapToEchoBeside: 'Tippen zum Nachsprechen & Vergleichen mit {name}',
+    compareSideBySide: 'DIREKT VERGLEICHEN',
+    stopYours: 'Deine stoppen',
+    replayYours: 'Deine anhören',
+    replayYoursTimed: 'Deine ({time})',
+    penpalsVoice: '{name}s Stimme',
+    offlineHint:
+      'Kein Gemini-Schlüssel verbunden — du kannst oben trotzdem aufnehmen & abhören oder unten eine Coaching-Vorschau testen.',
+    previewCoaching: 'Mundgefühl-Coaching testen',
+    howDoesPhraseFeel: 'Wie fühlt sich dieser Satz beim Sprechen an?',
+    micPermissionError:
+      'Für dein Echo wird Mikrofonzugriff benötigt. Aktiviere ihn in den Einstellungen.',
+    emptyRecordingError: 'Aufnahme ohne Audioclip beendet. Probier es ganz entspannt nochmal.',
+    shortRecordingError: 'Die Aufnahme war sehr kurz — tippe aufs Mikro und sprich den Satz laut.',
+    geminiFeedbackError: 'Stimm-Feedback von Gemini konnte gerade nicht geladen werden.',
+  },
+  flashcards: {
+    tabVocab: 'Vokab.',
+    tabConjugation: 'Konjugation',
+    cardProgress: 'Karte {current} von {total} · {natural} natürlich',
+    dirTargetFirst: 'Ziel → Bedeutung',
+    dirMeaningFirst: 'Bedeutung → Ziel',
+    mouthFeelDrill: 'Aussprache-Übung',
+    sourcePhrasebook: 'Dein Phrasenbuch',
+    sourceCurated: 'Mit {name}',
+    eyebrowInLanguage: 'AUF {language} · WORT ANTIPPEN',
+    eyebrowTapWord: 'WORT ZUM ANHÖREN ANTIPPEN',
+    inRealSpeech: 'IM ECHTEN GESPRÄCH',
+    savedInPhrasebook: 'Im Phrasenbuch gemerkt',
+    saveToPhrasebook: 'Im Phrasenbuch merken',
+    howWouldYouSay: 'WIE WÜRDEST DU DAS SAGEN?',
+    tapToFlipBack: 'Tippen zum Zurückdrehen',
+    sayAndFlip: 'Sprich es laut aus, dann Karte umdrehen',
+    tapToFlip: 'Karte antippen zum Umdrehen',
+    mouthFeelCue: 'MUNDGEFÜHL-TIPP',
+    speakerCue: 'SUBJEKT',
+    hearPattern: 'MUSTER ANHÖREN · FORM ANTIPPEN',
+    tapAboveFlipBack: 'Oben tippen für die Aufgabe',
+    tapAboveSeePattern: 'Oben tippen für Lösung & Muster',
+    howDoesSoundFeel: 'Wie fühlt sich dieser Laut im Mund an?',
+    howDidThatFeel: 'Wie hat sich das angefühlt?',
+    tapToFlipOrMark: 'Karte umdrehen oder jederzeit markieren',
+    againSoon: 'Nochmal',
+    gettingIt: 'Fast drin',
+    gotIt: 'Sitzt!',
+    penpalListening: '{name} hört zu…',
+    speakAndCheckAgain: 'Nochmal sprechen',
+    demo: 'Demo',
+    speakHintRecording: 'Loslassen (wenn gehalten) oder Stopp tippen',
+    speakHintIdle: 'Halten oder tippen & direkt A → B vergleichen',
+    heardLabel: 'GEHÖRT',
+    toastShuffled: 'Stapel sanft gemischt',
+    toastRequeued: 'Kommt in 2 Karten wieder',
+    toastKeepLooping: 'Kannst du jederzeit wiederholen',
+    toastMarkedNatural: 'Als natürlich markiert',
+    toastMarkedWarming: 'Als am Üben markiert',
+    toastMarkedNew: 'Als neu markiert',
+    toastFeelsNatural: 'Klingt natürlich!',
+    toastGettingRhythm: 'Der Rhythmus kommt!',
+    toastKeptNatural: 'Bleibt auf Natürlich — jederzeit wiederholbar',
+    toastKeptWarming: 'Bleibt auf Am Üben — jederzeit wiederholbar',
+    offlineAccentFeedback:
+      'Stark laut gesprochen! Vergleiche dich oben direkt mit {name} — mit einem Gemini-Schlüssel in den Optionen gibt’s Live-Feedback.',
+    contrastFocus: 'Kontrast-Fokus: {pair}',
+    offlineAccentHeard: 'Offline-Vorschau · nutze Vergleich A → B für {name}s Lautbildung.',
+    offlineConjFeedback:
+      'Guter Sprechreflex! Vergleiche dich mit {name}s „{sentence}“ (spür, wie „{answer}“ fließt) — mit Gemini-Schlüssel auch live.',
+    micPermissionError:
+      'Für Sprechen & prüfen wird Mikrofonzugriff benötigt. Aktiviere ihn in den Einstellungen.',
+    shortRecordingError: 'Clip sehr kurz — halte oder tippe Sprechen & prüfen für den ganzen Satz.',
+    geminiVoiceCheckError:
+      'Gemini war gerade nicht erreichbar. Du kannst oben trotzdem Deine Stimme vs. Anhören vergleichen.',
+  },
+  moments: {
+    everydayMomentBadge: 'Alltagsszene',
+    pocketPhrasesCount: 'Kleine Helfer ({count})',
+    tapToHear: '· zum Hören tippen',
+    introTitle: 'Alltagsszenen in {city}',
+    introCopy: 'Hör dir zuerst eine Phrase an und tauche dann direkt mit {name} in die Szene ein.',
+    pocketPhrasesHeading: 'KLEINE HELFER · ZUM HÖREN TIPPEN',
+    stepIntoMoment: 'In diese Szene eintauchen',
+  },
+  recall: {
+    badge: 'Sag es auf deine Art',
+    promptHeading: 'WIE WÜRDEST DU DAS {name} SAGEN?',
+    hiddenPrompt:
+      'Sprich es zuerst in eigenen Worten laut aus — es gibt mehr als eine natürliche Formulierung!',
+    openingHint: 'ANFANGS-TIPP',
+    oneNaturalWay: 'EINE NATÜRLICHE ART · WÖRTER ANTIPPEN',
+    hint: 'Tipp',
+    hearHintAgain: 'Tipp nochmal hören',
+    revealAndHear: 'Zeigen & hören',
+    penpalListening: '{name} hört zu, wie du es gesagt hast…',
+    tapToSpeak: 'Tippen und mit eigener Stimme sagen',
+    stillNew: 'Noch neu',
+    micPermissionError:
+      'Für deine gesprochene Antwort braucht Penpal Mikrofonzugriff. Aktiviere ihn in den Einstellungen.',
+    shortRecordingError: 'Die Aufnahme war sehr kurz — tippe aufs Mikro und sprich laut.',
+  },
+  listen: {
+    badge: 'Erst hören · dann lesen',
+    title: 'Schnapp auf, was {name} sagt',
+    subtitle: 'Lass zuerst den Klang wirken — langsames Tempo geht jederzeit.',
+    naturalSpeed: '1.0× normal',
+    gentlePace: 'Ruhiges Tempo',
+    veiledTitle: 'Text sanft verdeckt',
+    veiledCopy: 'Hör ein- oder zweimal hin — zeig die Wörter, wenn du bereit bist',
+    revealWords: 'Wörter zeigen',
+  },
+  levelCheck: {
+    kicker: '1-Min-Sprachcheck',
+    title: 'Finde dein Tempo mit {name}',
+    assessingTitle: '{name} hört sich deinen Check an…',
+    assessingCopy:
+      'Wir suchen den angenehmsten Gesprächsrhythmus — ganz ohne Noten, einfach passend.',
+    recommendedPace: 'Empfohlenes Tempo · {level}',
+    offlineBusyNote: 'Lokal geschätzt, da Gemini beschäftigt war — jederzeit anpassbar.',
+    offlineNoKeyNote: 'Lokal geschätzt · füge in den Optionen einen Gemini-Schlüssel für Stimmauswertung hinzu.',
+    useLevelCta: '{level} wählen & loslegen',
+    orPickAnyPace: 'Oder wähle direkt dein Wunschtempo',
+    tryAgain: 'Check wiederholen',
+    stepCounter: 'Schritt {step} von {total}',
+    stopTimer: 'Stopp · {time}',
+    rerecordAloud: 'Nochmal aufnehmen',
+    speakAloud: 'Laut sprechen',
+    voiceClipReady: 'Sprachclip bereit',
+    typeQuietly: 'Leise tippen',
+    tooTrickySkip: 'Zu schwer / Weiter',
+    typePlaceholder: 'Antworte auf {language} oder misch deine Sprache mit rein…',
+    seeMyMatch: 'Mein Niveau sehen',
+    finishEarly: 'Früher beenden & Ergebnis sehen',
+    micPermissionError:
+      'Mikrofonzugriff ist aus. Erlaube ihn oder tippe unten auf „Leise tippen“.',
+    startRecordingError: 'Aufnahme konnte nicht starten. Du kannst unten auch leise tippen.',
+    shortRecordingError: 'Der Clip war sehr kurz — tippe auf Sprechen und sag ein paar Wörter.',
   },
   journal: {
     title: 'Journal',
@@ -2530,11 +5903,62 @@ const DE: UiTranslations = {
     cameraBtn: 'Kamera',
     pickPhoto: 'Foto wählen',
     rescan: 'Neu scannen',
+    liveScanning: 'Scanne…',
+    liveScan: 'Live-Scan',
+    liveAddKey: 'Live · Schlüssel fehlt',
+    liveOff: 'Live aus',
+    liveNoKeyTitle: 'Gemini-Schlüssel für Sofort-Übersetzung hinzufügen',
+    liveNoKeyBody: 'Oder tippe unten auf Beispiele, um Schilder offline zu erkunden.',
+    freezeAndPick: 'Einfrieren & Wörter wählen',
+    lookingForSigns: 'Suche {language}-Schilder & Menüs…',
+    livePointHint: 'Halte auf ein Schild, Menü oder Buch — tippe auf Aufnahme für einzelne Wörter.',
+    fallbackTitleUnavailable: 'Schilder & Fotos mit der Linse erkunden',
+    fallbackTitlePermission: 'Draufhalten, übersetzen & jedes Wort antippen',
+    fallbackCopyMountError:
+      'Die Live-Kameravorschau ist auf diesem Gerät nicht verfügbar. Wähle ein Foto aus der Galerie oder teste unten ein Beispielschild.',
+    fallbackCopyNoCamera:
+      'In diesem Browser wurde keine Kamera erkannt. Wähle ein Foto zum Übersetzen oder probier offline ein Beispielschild.',
+    fallbackCopyPermission:
+      'Erlaube Kamerazugriff, um Menüs, Straßenschilder und Buchseiten auf {language} live zu übersetzen — oder teste direkt ein Beispielschild.',
+    enableCamera: 'Kamera erlauben',
+    choosePhoto: 'Foto auswählen',
+    trySampleHeading: '{language}-Beispielschild testen (offline)',
+    dockPhoto: 'Foto',
+    dockSamples: 'Beispiele',
+    captureHint: 'Aufnehmen für Wortwahl',
+    startingCamera: 'Starte Kamera…',
+    captureLabel: 'Aufnahme',
+    nextSample: 'Nächstes Beispiel',
+    readingWords: 'Lese {language}-Wörter…',
+    tapWordOnImage: 'Tippe ein Wort im Bild an',
+    offlineSample: 'Offline-Beispiel',
+    connectGeminiTitle: 'Gemini verbinden, um dieses Foto zu lesen',
+    connectGeminiBody:
+      'Füge in den Optionen deinen Gemini-API-Schlüssel hinzu, damit die Linse jedes Wort erkennt — oder teste offline ein Beispielschild.',
+    addApiKey: 'API-Schlüssel hinzufügen',
+    trySampleSign: 'Beispielschild testen',
+    analyzingTitle: '{name} schaut sich dein Foto genau an…',
+    analyzingSub: 'Erkennt jedes Wort zum Antippen, Anhören und Merken.',
+    readPhotoError: 'Text aus diesem Foto konnte gerade nicht gelesen werden.',
+    captureDataError: 'Fotodaten konnten nicht von der Kamera geladen werden. Versuch es nochmal.',
+    captureError: 'Foto konnte gerade nicht aufgenommen werden.',
+    openPhotoError: 'Dieses Foto konnte nicht geöffnet werden. Probier ein anderes Bild.',
+    readImageDataError: 'Bilddaten konnten nicht gelesen werden. Probier ein JPEG oder PNG.',
+    libraryError: 'Fotomediathek konnte nicht geöffnet werden.',
+    permissionOffError:
+      'Kamerazugriff ist aus. Aktiviere ihn in den Optionen, wähle ein Foto oder probier unten ein Beispielschild.',
+    previewUnavailable: 'Kameravorschau ist auf diesem Gerät nicht verfügbar.',
   },
   lens: {
     wordsDetected: 'Erkannt: {count}',
     tapWordHint: 'Tippe ein Wort an zum Anhören, Nachschauen oder Merken',
     askPenpal: '{name} danach fragen',
+    noWordsTitle: 'Noch keine einzelnen Wörter erkannt',
+    noWordsBody:
+      'Geh etwas näher an ein klares Schild oder Menü heran oder probier offline ein Beispielschild.',
+    fullSignTranslation: 'Gesamte Übersetzung',
+    lineSingular: 'Zeile',
+    linePlural: 'Zeilen',
   },
   takeaways: {
     title: 'Brief-Highlights',
@@ -2548,6 +5972,7 @@ const DE: UiTranslations = {
     allSaved: 'Alle gemerkt',
     saveAll: 'Alle im Phrasenbuch merken',
     practiceAloud: 'Laut üben',
+    bridgedFromNote: 'Überbrückt von „{word}“',
   },
   settings: {
     title: 'Optionen',
@@ -2556,6 +5981,8 @@ const DE: UiTranslations = {
     myLanguageDesc: 'Legt die App-Oberfläche sowie alle Übersetzungen und Tipps fest.',
     penpalsTitle: 'Aktive Brieffreunde',
     dialectsSwapTitle: 'Sprachen & Dialekte (Ein-/Ausblenden)',
+    dialectsSwapDesc:
+      'Tippe einen Brieffreund an, um oben sein Niveau anzupassen, oder blende Dialekte frei ein/aus — Briefe und Phrasen bleiben sicher.',
     levelTitle: 'Gesprächsniveau',
     levelDesc: 'Jeder Brieffreund passt Satzlänge, Wortschatz und Tempo organisch an.',
     levelDescriptions: {
@@ -2571,10 +5998,12 @@ const DE: UiTranslations = {
         'Ungefilterter Originalton: lockerer Wortwitz, lokaler Slang, kulturelle Anspielungen und echtes Tempo.',
     },
     checkLevelBtn: '1-Minuten-Sprachcheck',
+    voiceCheckInDate: 'Sprachcheck · {date}',
     voiceAudioTitle: 'Stimme & Audio',
     learningAidsTitle: 'Lernhilfen',
     autoPlayReply: 'Antwort automatisch vorlesen',
     autoPlayReplyDesc: 'Höre die Antwort deines Brieffreunds sofort automatisch an',
+    autoPlayPausedQuota: 'Pausiert, solange Kontingent sparen aktiv ist — tippe jederzeit auf Anhören.',
     quotaSaverTitle: 'API-Kontingent sparen',
     quotaSaverSubtitle:
       'Pausiert automatisches Vorlesen und nutzt beim Wort-Tippen lokale Kurzinfos + Gerätestimme; Gemini-Stimmen bleiben für Anhören & Echo.',
@@ -2583,6 +6012,7 @@ const DE: UiTranslations = {
     geminiVoicesTitle: 'Gemini-Dialektstimmen',
     geminiVoicesDesc: 'Immer aktiv — jede Antwort und jedes Wort nutzt regionale Gemini-3.8-Stimmen',
     alwaysOn: 'Immer aktiv',
+    onDemand: 'Bei Bedarf',
     showRuby: 'Lesehilfen zeigen (Furigana / Pinyin / Jyutping)',
     showRubyDesc: 'Zeigt Furigana, Pinyin und Jyutping über Zeichen an',
     showMeaningByDefault: 'Bedeutung immer anzeigen',
@@ -2595,25 +6025,47 @@ const DE: UiTranslations = {
     chatModelLabel: 'Multimodales Gesprächs- & Transkriptionsmodell',
     ttsModelLabel: 'Gemini-TTS-Stimmmodell',
     loadSamplesBtn: 'Beispiel-Chats für alle {count} Brieffreunde laden',
+    samplesLoadedNotice: 'Beispiel-Chats & Phrasen zu Sprechen und Journal hinzugefügt!',
     testConnection: 'Verbindung testen',
+    testConnected: 'Verbunden ({model}): {reply}',
+    testFailed: 'Verbindungstest fehlgeschlagen.',
     cloudSyncTitle: 'Cloud-Synchronisierung',
     cloudSyncSignedInDesc: 'Deine Briefe, Phrasen und Niveaus werden mit Firebase synchronisiert. Dein Gemini-Schlüssel bleibt lokal.',
     cloudSyncSignedOutDesc: 'Melde dich mit Google an, um Briefe, Phrasen und Fortschritt geräteübergreifend zu behalten.',
+    googleAccountFallback: 'Google-Konto',
+    lastSyncedAt: 'Zuletzt synchronisiert {time}',
+    firebaseNotConfigured:
+      'Firebase ist noch nicht eingerichtet. Füge EXPO_PUBLIC_FIREBASE_*-Schlüssel in .env hinzu (siehe .env.example) für Google-Login und Firestore-Sync.',
     signInGoogle: 'Mit Google anmelden',
     signOut: 'Abmelden',
     syncNow: 'Jetzt synchronisieren',
     geminiApiTitle: 'Gemini API',
+    geminiKeyLocalHint:
+      'Dein Schlüssel bleibt lokal auf diesem Gerät (oder über EXPO_PUBLIC_GEMINI_API_KEY in .env).',
+    a11yHideKey: 'API-Schlüssel ausblenden',
+    a11yShowKey: 'API-Schlüssel anzeigen',
     saveKey: 'Schlüssel speichern',
     aboutTitle: 'Über Penpal',
+    aboutBody:
+      'Code, Oberfläche sowie Offline-Beispielgespräche und -schilder von Penpal wurden unter menschlicher Leitung per KI erstellt. Live-Sprachgespräche, sanfte Umformulierungen, Aussprache-Coaching, Sprachchecks und Kamera-Linse-Übersetzungen laufen zur Laufzeit über die Google Gemini API mit deinem eigenen Schlüssel.',
     backAlleyBonus: 'Hinterhof-Bonus',
     bonusCardBody:
       'Straßen-Chinesisch (流氓中文), Southside-Englisch (LA) & Little Italy — jederzeit abschaltbar, um alle drei zu verbergen.',
     unlocked: 'Freigeschaltet',
     hidden: 'Versteckt',
+    footerStamp: 'Penpal · Gemacht für natürliches Sprechen · v1.0',
+    easterEggWhisper1: 'Jemand klopft im Hinterhof…',
+    easterEggWhisper2: 'Noch 2 Mal tippen…',
+    easterEggWhisper3: 'Noch 1 Mal tippen…',
   },
   speechBanner: {
     designingVoice: 'Entwerfe {name}s Stimme mit Gemini…',
     generatingVoice: 'Erzeuge {name}s Stimme mit Gemini…',
+    voiceUnavailable: 'Gemini-Stimme gerade nicht erreichbar. Tippe nochmal auf Anhören.',
+    apiKeyNeededForVoice: 'Füge in den Optionen deinen Gemini-API-Schlüssel hinzu, um Stimmen zu hören.',
+    apiKeyFallbackDevice: 'Problem mit dem Gemini-Schlüssel — spiele über Gerätestimme ab.',
+    busyFallbackDevice: 'Gemini-Stimme gerade ausgelastet — spiele über Gerätestimme ab.',
+    voiceErrorFallback: 'Gemini-Stimme konnte nicht erzeugt werden. Tippe nochmal auf Anhören.',
   },
 };
 

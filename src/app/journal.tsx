@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { AnimatedExpand, AnimatedSection } from '@/components/Motion';
+import { AnimatedExpand, AnimatedSection, TactilePressable } from '@/components/Motion';
 import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -289,7 +288,8 @@ export default function JournalScreen() {
             </Text>
           </View>
 
-          <Pressable
+          <TactilePressable
+            pressedScale={0.96}
             onPress={() => {
               startNewConversation(activeNewTargetLanguage);
               router.navigate('/');
@@ -304,13 +304,14 @@ export default function JournalScreen() {
             <Text style={[styles.newLetterBtnText, { color: primaryTextOnAccent }]}>
               {ui.talk.newLetter}
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
 
         {/* Section Switcher: Letters vs Phrases */}
         <View style={styles.controlsWrap}>
           <View style={[styles.segmentedBar, { backgroundColor: colors.backgroundElement }]}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.96}
               onPress={() => setSection('letters')}
               style={[
                 styles.segmentBtn,
@@ -323,8 +324,9 @@ export default function JournalScreen() {
                 ]}>
                 {ui.journal.letters} ({filteredConversations.length})
               </Text>
-            </Pressable>
-            <Pressable
+            </TactilePressable>
+            <TactilePressable
+              pressedScale={0.96}
               onPress={() => setSection('phrases')}
               style={[
                 styles.segmentBtn,
@@ -337,7 +339,7 @@ export default function JournalScreen() {
                 ]}>
                 {ui.journal.phrasebook} ({filteredPhrases.length})
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
 
           {/* Search Bar */}
@@ -368,14 +370,15 @@ export default function JournalScreen() {
               style={[styles.searchInput, { color: colors.text }]}
             />
             {searchQuery.length > 0 ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.92}
                 onPress={() => setSearchQuery('')}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={ui.common.clearFilters}
                 style={styles.clearSearchBtn}>
                 <Ionicons name="close-circle" size={17} color={colors.textMuted} />
-              </Pressable>
+              </TactilePressable>
             ) : null}
           </View>
 
@@ -399,8 +402,9 @@ export default function JournalScreen() {
                     : PENPALS[item.key].accentSoft;
 
               return (
-                <Pressable
+                <TactilePressable
                   key={item.key}
+                  pressedScale={0.96}
                   onPress={() => setFilter(item.key)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
@@ -433,7 +437,7 @@ export default function JournalScreen() {
                     numberOfLines={1}>
                     {item.label}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               );
             })}
           </ScrollView>
@@ -473,8 +477,9 @@ export default function JournalScreen() {
                       : colors.text;
 
                 return (
-                  <Pressable
+                  <TactilePressable
                     key={key}
+                    pressedScale={0.96}
                     onPress={() => setFamiliarityFilter(key)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
@@ -506,7 +511,7 @@ export default function JournalScreen() {
                             ? ui.journal.familiarityWarming
                             : ui.journal.familiarityNatural}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
             </AnimatedExpand>
@@ -538,7 +543,8 @@ export default function JournalScreen() {
                 <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
                   {ui.journal.noMatchingLettersBody}
                 </Text>
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.96}
                   onPress={() => {
                     setSearchQuery('');
                     setFilter('all');
@@ -547,7 +553,7 @@ export default function JournalScreen() {
                   <Text style={[styles.sampleBtnText, { color: colors.text }]}>
                     {ui.common.clearFilters}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               </View>
             }
             renderItem={({ item }) => {
@@ -555,16 +561,20 @@ export default function JournalScreen() {
               const accent = getPenpalAccent(item.language, isDark);
               const lastMessage = item.messages[item.messages.length - 1];
               const userTurns = item.messages.filter((m) => m.role === 'user').length;
+              const displayTitle =
+                item.title === `New chat with ${penpal.name}`
+                  ? fmt(ui.talk.newChatTitle, { name: penpal.name })
+                  : item.title;
 
               return (
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.98}
                   onPress={() => handleOpenLetter(item)}
-                  style={({ pressed }) => [
+                  style={[
                     styles.card,
                     {
                       backgroundColor: colors.backgroundPaper,
                       borderColor: colors.border,
-                      opacity: pressed ? 0.92 : 1,
                     },
                   ]}>
                   <View style={styles.cardTopRow}>
@@ -599,15 +609,17 @@ export default function JournalScreen() {
                       </Text>
                     </View>
 
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.92}
                       onPress={() => deleteConversation(item.id)}
                       hitSlop={10}
-                      accessibilityLabel={`Delete ${item.title}`}>
+                      accessibilityRole="button"
+                      accessibilityLabel={`${ui.common.close}: ${displayTitle}`}>
                       <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
-                    </Pressable>
+                    </TactilePressable>
                   </View>
 
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>{item.title}</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>{displayTitle}</Text>
 
                   {lastMessage ? (
                     <Text
@@ -634,7 +646,7 @@ export default function JournalScreen() {
                       <Ionicons name="chevron-forward" size={14} color={accent} />
                     </View>
                   </View>
-                </Pressable>
+                </TactilePressable>
               );
             }}
           />
@@ -661,7 +673,8 @@ export default function JournalScreen() {
                   <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
                     {ui.journal.noMatchingPhrasesBody}
                   </Text>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => {
                       setSearchQuery('');
                       setFilter('all');
@@ -671,7 +684,7 @@ export default function JournalScreen() {
                     <Text style={[styles.sampleBtnText, { color: colors.text }]}>
                       {ui.common.clearFilters}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               ) : (
                 <View
@@ -689,13 +702,14 @@ export default function JournalScreen() {
                   <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
                     {fmt(ui.journal.noPhrasesBody, { names: penpalNamesList })}
                   </Text>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={loadSampleJournal}
                     style={[styles.sampleBtn, { backgroundColor: colors.backgroundElement }]}>
                     <Text style={[styles.sampleBtnText, { color: colors.text }]}>
                       {ui.journal.loadSamples}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               )
             }
@@ -745,7 +759,8 @@ export default function JournalScreen() {
                     </View>
 
                     <View style={styles.phraseActions}>
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.92}
                         onPress={() =>
                           speakWithDeviceVoice(item.text, item.language, { rate: 0.86 })
                         }
@@ -757,15 +772,18 @@ export default function JournalScreen() {
                               : penpal.accentSoft,
                           },
                         ]}
-                        accessibilityLabel={`Hear ${item.text}`}>
+                        accessibilityRole="button"
+                        accessibilityLabel={`${ui.common.hear}: ${item.text}`}>
                         <Ionicons name="volume-high-outline" size={16} color={accent} />
-                      </Pressable>
-                      <Pressable
+                      </TactilePressable>
+                      <TactilePressable
+                        pressedScale={0.92}
                         onPress={() => removeSavedPhrase(item.id)}
                         hitSlop={10}
-                        accessibilityLabel="Remove phrase">
+                        accessibilityRole="button"
+                        accessibilityLabel={`${ui.common.close}: ${item.text}`}>
                         <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
-                      </Pressable>
+                      </TactilePressable>
                     </View>
                   </View>
 
@@ -792,36 +810,36 @@ export default function JournalScreen() {
                       styles.phraseFooterRow,
                       { borderTopColor: colors.border },
                     ]}>
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.96}
                       onPress={() =>
                         updatePhraseFamiliarity(item.id, getNextFamiliarity(familiarity))
                       }
-                      style={({ pressed }) => [
+                      style={[
                         styles.familiarityPill,
                         {
                           backgroundColor: famDisplay.bg,
-                          opacity: pressed ? 0.8 : 1,
                         },
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel={`Familiarity: ${famDisplay.label}. Tap to cycle.`}>
+                      accessibilityLabel={famDisplay.label}>
                       <View
                         style={[styles.familiarityDot, { backgroundColor: famDisplay.dot }]}
                       />
                       <Text style={[styles.familiarityPillText, { color: famDisplay.fg }]}>
                         {famDisplay.label}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
 
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.96}
                       onPress={() => handlePracticePhrase(item)}
-                      style={({ pressed }) => [
+                      style={[
                         styles.practiceAloudBtn,
                         {
                           backgroundColor: isDark
                             ? penpal.accentSoftDark
                             : penpal.accentSoft,
-                          opacity: pressed ? 0.82 : 1,
                         },
                       ]}
                       accessibilityRole="button"
@@ -830,7 +848,7 @@ export default function JournalScreen() {
                       <Text style={[styles.practiceAloudText, { color: accent }]}>
                         {ui.journal.practiceAloud}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
                   </View>
                 </View>
               );

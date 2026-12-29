@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,7 +10,7 @@ import {
 import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { DRAWER_ENTERING } from '@/components/Motion';
+import { DRAWER_ENTERING, TactilePressable } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
@@ -383,9 +382,11 @@ export function VoiceFeedbackCard({
   const retryLabel =
     mode === 'echo' ? ui.feedback.retryEcho : ui.feedback.retryReply;
   const focusedPrimaryLabel =
-    mode === 'echo' ? 'Retry full echo' : 'Retry full reply';
+    mode === 'echo' ? ui.feedback.retryFullEcho : ui.feedback.retryFullReply;
   const focusedSecondaryCommitLabel =
-    mode === 'echo' ? 'Continue with original anyway' : 'Send original anyway';
+    mode === 'echo'
+      ? ui.feedback.continueOriginalAnyway
+      : ui.feedback.sendOriginalAnyway;
   const continueLabel =
     mode === 'echo'
       ? ui.feedback.continueToReply
@@ -455,7 +456,8 @@ export function VoiceFeedbackCard({
               borderColor: colors.border,
             },
           ]}>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.96}
             onPress={() => handleSwitchCompareFocus('pronunciation')}
             disabled={isCommitting}
             style={[
@@ -469,7 +471,7 @@ export function VoiceFeedbackCard({
             ]}
             accessibilityRole="button"
             accessibilityState={{ selected: compareFocus === 'pronunciation' }}
-            accessibilityLabel={`Pronunciation focus: ${pronunciationTarget}`}>
+            accessibilityLabel={`${ui.feedback.pronunciationFocus}: ${pronunciationTarget}`}>
             <Ionicons
               name="ear-outline"
               size={12}
@@ -484,11 +486,12 @@ export function VoiceFeedbackCard({
                 },
               ]}
               numberOfLines={1}>
-              Pronunciation focus
+              {ui.feedback.pronunciationFocus}
             </Text>
-          </Pressable>
+          </TactilePressable>
 
-          <Pressable
+          <TactilePressable
+            pressedScale={0.96}
             onPress={() => handleSwitchCompareFocus('phrasing')}
             disabled={isCommitting}
             style={[
@@ -502,7 +505,7 @@ export function VoiceFeedbackCard({
             ]}
             accessibilityRole="button"
             accessibilityState={{ selected: compareFocus === 'phrasing' }}
-            accessibilityLabel="Natural phrasing">
+            accessibilityLabel={ui.feedback.naturalPhrasing}>
             <Ionicons
               name="sparkles-outline"
               size={12}
@@ -516,9 +519,9 @@ export function VoiceFeedbackCard({
                 },
               ]}
               numberOfLines={1}>
-              Natural phrasing
+              {ui.feedback.naturalPhrasing}
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       ) : null}
 
@@ -533,7 +536,8 @@ export function VoiceFeedbackCard({
             },
           ]}>
           <View style={styles.compareRow}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.95}
               onPress={() => void handlePlayUser()}
               disabled={isCommitting}
               style={[
@@ -544,7 +548,7 @@ export function VoiceFeedbackCard({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Play your recording">
+              accessibilityLabel={ui.feedback.replayYours}>
               <Ionicons
                 name={playingKey === 'user' ? 'stop' : 'play'}
                 size={11}
@@ -558,9 +562,10 @@ export function VoiceFeedbackCard({
                 numberOfLines={1}>
                 {playingKey === 'user' ? ui.common.stop : ui.feedback.yours}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
+              pressedScale={0.95}
               onPress={() => void handleSpeak('target', compareTargetText, activeRate)}
               disabled={isCommitting}
               style={[
@@ -571,7 +576,7 @@ export function VoiceFeedbackCard({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Hear target: ${compareTargetText}`}>
+              accessibilityLabel={`${ui.feedback.target}: ${compareTargetText}`}>
               <Ionicons
                 name={playingKey === 'target' ? 'stop' : 'volume-high-outline'}
                 size={12}
@@ -585,9 +590,10 @@ export function VoiceFeedbackCard({
                 numberOfLines={1}>
                 {playingKey === 'target' ? ui.common.stop : ui.feedback.target}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
+              pressedScale={0.95}
               onPress={() => void handlePlayBackToBackCompare()}
               disabled={isCommitting}
               style={[
@@ -598,7 +604,7 @@ export function VoiceFeedbackCard({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Compare your recording followed by ${compareTargetText}`}>
+              accessibilityLabel={`${ui.feedback.compareAB}: ${compareTargetText}`}>
               <Ionicons
                 name={playingKey === 'ab' ? 'stop' : 'swap-horizontal-outline'}
                 size={12}
@@ -612,7 +618,7 @@ export function VoiceFeedbackCard({
                 numberOfLines={1}>
                 {playingKey === 'ab' ? ui.feedback.comparing : ui.feedback.compareAB}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
 
           <View style={[styles.compareUtilityRow, { borderTopColor: colors.border }]}>
@@ -623,7 +629,8 @@ export function VoiceFeedbackCard({
             </Text>
 
             <View style={styles.compareModifierGroup}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => setSlowPlayback((prev) => !prev)}
                 disabled={isCommitting}
                 style={[
@@ -635,11 +642,7 @@ export function VoiceFeedbackCard({
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: slowPlayback }}
-                accessibilityLabel={
-                  slowPlayback
-                    ? 'Slow 0.75x playback active. Tap for normal speed.'
-                    : 'Toggle slow 0.75x playback'
-                }>
+                accessibilityLabel={`${ui.common.slow} 0.75×`}>
                 <Text
                   style={[
                     styles.modifierPillText,
@@ -647,9 +650,10 @@ export function VoiceFeedbackCard({
                   ]}>
                   0.75×
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => void handlePlayLoop()}
                 disabled={isCommitting}
                 style={[
@@ -662,9 +666,7 @@ export function VoiceFeedbackCard({
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  playingKey === 'loop'
-                    ? 'Stop repeating target'
-                    : `Loop ${compareTargetText} twice`
+                  playingKey === 'loop' ? ui.common.stop : ui.feedback.loop2x
                 }>
                 <Ionicons
                   name={playingKey === 'loop' ? 'stop' : 'repeat-outline'}
@@ -676,9 +678,9 @@ export function VoiceFeedbackCard({
                     styles.modifierPillText,
                     { color: playingKey === 'loop' ? onAccentText : accent },
                   ]}>
-                  {playingKey === 'loop' ? ui.common.stop : 'Loop 2×'}
+                  {playingKey === 'loop' ? ui.common.stop : ui.feedback.loop2x}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           </View>
         </View>
@@ -692,7 +694,8 @@ export function VoiceFeedbackCard({
             },
           ]}>
           <View style={styles.compareRow}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.95}
               onPress={() => void handleSpeak('target', compareTargetText, activeRate)}
               disabled={isCommitting}
               style={[
@@ -704,7 +707,7 @@ export function VoiceFeedbackCard({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Hear target: ${compareTargetText}`}>
+              accessibilityLabel={`${ui.feedback.target}: ${compareTargetText}`}>
               <Ionicons
                 name={playingKey === 'target' ? 'stop' : 'volume-high-outline'}
                 size={12}
@@ -718,9 +721,10 @@ export function VoiceFeedbackCard({
                 numberOfLines={1}>
                 {playingKey === 'target' ? ui.common.stop : ui.feedback.target}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
+              pressedScale={0.94}
               onPress={() => setSlowPlayback((prev) => !prev)}
               disabled={isCommitting}
               style={[
@@ -732,11 +736,7 @@ export function VoiceFeedbackCard({
               ]}
               accessibilityRole="button"
               accessibilityState={{ selected: slowPlayback }}
-              accessibilityLabel={
-                slowPlayback
-                  ? 'Slow 0.75x playback active. Tap for normal speed.'
-                  : 'Toggle slow 0.75x playback'
-              }>
+              accessibilityLabel={`${ui.common.slow} 0.75×`}>
               <Text
                 style={[
                   styles.modifierPillText,
@@ -744,9 +744,10 @@ export function VoiceFeedbackCard({
                 ]}>
                 0.75×
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
+              pressedScale={0.94}
               onPress={() => void handlePlayLoop()}
               disabled={isCommitting}
               style={[
@@ -759,9 +760,7 @@ export function VoiceFeedbackCard({
               ]}
               accessibilityRole="button"
               accessibilityLabel={
-                playingKey === 'loop'
-                  ? 'Stop repeating target'
-                  : `Loop ${compareTargetText} twice`
+                playingKey === 'loop' ? ui.common.stop : ui.feedback.loop2x
               }>
               <Ionicons
                 name={playingKey === 'loop' ? 'stop' : 'repeat-outline'}
@@ -773,14 +772,15 @@ export function VoiceFeedbackCard({
                   styles.modifierPillText,
                   { color: playingKey === 'loop' ? onAccentText : accent },
                 ]}>
-                {playingKey === 'loop' ? ui.common.stop : 'Loop 2×'}
+                {playingKey === 'loop' ? ui.common.stop : ui.feedback.loop2x}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       ) : compareUserUri ? (
         <View style={styles.singleReplayRow}>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.95}
             onPress={() => void handlePlayUser()}
             disabled={isCommitting}
             style={[
@@ -791,7 +791,7 @@ export function VoiceFeedbackCard({
               },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Replay your recording">
+            accessibilityLabel={ui.feedback.replayYours}>
             <Ionicons
               name={playingKey === 'user' ? 'stop' : 'play'}
               size={11}
@@ -804,7 +804,7 @@ export function VoiceFeedbackCard({
               ]}>
               {playingKey === 'user' ? ui.common.stop : ui.feedback.replayYours}
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       ) : null}
 
@@ -880,8 +880,9 @@ export function VoiceFeedbackCard({
               </View>
             ) : (
               <Text style={[styles.drillPromptHint, { color: colors.textSecondary }]}>
-                Tap Target above to hear it, then hold or tap the mic to practice just this{' '}
-                {focusedDrill.kind === 'sound' ? 'word' : 'phrase'}.
+                {focusedDrill.kind === 'sound'
+                  ? ui.feedback.drillPromptWord
+                  : ui.feedback.drillPromptPhrase}
               </Text>
             )}
           </View>
@@ -926,7 +927,8 @@ export function VoiceFeedbackCard({
                     </Text>
                   </View>
                   <View style={styles.tipActionRow}>
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.95}
                       onPress={() => void handleSpeak('recast', effectiveRecast.text, activeRate)}
                       style={[
                         styles.tipListenPill,
@@ -936,7 +938,7 @@ export function VoiceFeedbackCard({
                         },
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel="Hear natural phrasing">
+                      accessibilityLabel={`${ui.common.hear} · ${ui.feedback.moreNatural}`}>
                       <Ionicons
                         name={playingKey === 'recast' ? 'stop' : 'volume-high-outline'}
                         size={12}
@@ -949,10 +951,11 @@ export function VoiceFeedbackCard({
                         ]}>
                         {playingKey === 'recast' ? ui.common.stop : ui.common.hear}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
 
                     {onStartFocusedDrill ? (
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.95}
                         onPress={() => {
                           void stopPlayback();
                           onStartFocusedDrill({
@@ -969,12 +972,12 @@ export function VoiceFeedbackCard({
                           { backgroundColor: colors.backgroundPaper },
                         ]}
                         accessibilityRole="button"
-                        accessibilityLabel="Practice just this phrase">
+                        accessibilityLabel={`${ui.common.practice} · ${ui.feedback.moreNatural}`}>
                         <Ionicons name="mic-outline" size={11} color={colors.sage} />
                         <Text style={[styles.tipListenText, { color: colors.sage }]}>
                           {ui.common.practice}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
                     ) : null}
                   </View>
                 </View>
@@ -1012,7 +1015,8 @@ export function VoiceFeedbackCard({
 
                   {grammarTip.naturalSnippet ? (
                     <View style={styles.tipActionRow}>
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.95}
                         onPress={() =>
                           void handleSpeak('grammar', grammarTip.naturalSnippet!, activeRate)
                         }
@@ -1024,7 +1028,7 @@ export function VoiceFeedbackCard({
                           },
                         ]}
                         accessibilityRole="button"
-                        accessibilityLabel={`Hear ${grammarTip.naturalSnippet}`}>
+                        accessibilityLabel={`${ui.common.hear} ${grammarTip.naturalSnippet}`}>
                         <Ionicons
                           name={playingKey === 'grammar' ? 'stop' : 'volume-high-outline'}
                           size={12}
@@ -1037,10 +1041,11 @@ export function VoiceFeedbackCard({
                           ]}>
                           {playingKey === 'grammar' ? ui.common.stop : ui.common.hear}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
 
                       {onStartFocusedDrill ? (
-                        <Pressable
+                        <TactilePressable
+                          pressedScale={0.95}
                           onPress={() => {
                             void stopPlayback();
                             onStartFocusedDrill({
@@ -1055,12 +1060,12 @@ export function VoiceFeedbackCard({
                             { backgroundColor: colors.backgroundPaper },
                           ]}
                           accessibilityRole="button"
-                          accessibilityLabel={`Practice saying ${grammarTip.naturalSnippet}`}>
+                          accessibilityLabel={`${ui.common.practice} ${grammarTip.naturalSnippet}`}>
                           <Ionicons name="mic-outline" size={11} color={colors.amber} />
                           <Text style={[styles.tipListenText, { color: colors.amber }]}>
                             {ui.common.practice}
                           </Text>
-                        </Pressable>
+                        </TactilePressable>
                       ) : null}
                     </View>
                   ) : null}
@@ -1124,7 +1129,8 @@ export function VoiceFeedbackCard({
 
                   {cueWord ? (
                     <View style={styles.tipActionRow}>
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.95}
                         onPress={() => void handleSpeak('cue', cueWord, activeRate)}
                         style={[
                           styles.tipListenPill,
@@ -1134,7 +1140,7 @@ export function VoiceFeedbackCard({
                           },
                         ]}
                         accessibilityRole="button"
-                        accessibilityLabel={`Hear ${cueWord}`}>
+                        accessibilityLabel={`${ui.common.hear} ${cueWord}`}>
                         <Ionicons
                           name={playingKey === 'cue' ? 'stop' : 'volume-high-outline'}
                           size={12}
@@ -1150,10 +1156,11 @@ export function VoiceFeedbackCard({
                           numberOfLines={1}>
                           {playingKey === 'cue' ? ui.common.stop : cueWord}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
 
                       {onStartFocusedDrill ? (
-                        <Pressable
+                        <TactilePressable
+                          pressedScale={0.95}
                           onPress={() => {
                             void stopPlayback();
                             onStartFocusedDrill({
@@ -1168,12 +1175,12 @@ export function VoiceFeedbackCard({
                             { backgroundColor: colors.backgroundPaper },
                           ]}
                           accessibilityRole="button"
-                          accessibilityLabel={`Practice saying ${cueWord}`}>
+                          accessibilityLabel={`${ui.common.practice} ${cueWord}`}>
                           <Ionicons name="mic-outline" size={11} color={cueAccent} />
                           <Text style={[styles.tipListenText, { color: cueAccent }]}>
                             {ui.common.practice}
                           </Text>
-                        </Pressable>
+                        </TactilePressable>
                       ) : null}
                     </View>
                   ) : null}
@@ -1195,7 +1202,8 @@ export function VoiceFeedbackCard({
         <View style={[styles.drillActionsWrap, { borderTopColor: colors.border }]}>
           <View style={styles.actionsRowCompact}>
             {onExitFocusedDrill ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => {
                   void stopPlayback();
                   onExitFocusedDrill();
@@ -1212,11 +1220,14 @@ export function VoiceFeedbackCard({
                 accessibilityRole="button"
                 accessibilityLabel={ui.feedback.backToFullReply}>
                 <Ionicons name="arrow-back-outline" size={14} color={colors.text} />
-                <Text style={[styles.retryBtnText, { color: colors.text }]}>Back</Text>
-              </Pressable>
+                <Text style={[styles.retryBtnText, { color: colors.text }]}>
+                  {ui.common.back}
+                </Text>
+              </TactilePressable>
             ) : null}
 
-            <Pressable
+            <TactilePressable
+              pressedScale={0.95}
               onPress={() => {
                 void stopPlayback();
                 onExitFocusedDrill?.();
@@ -1236,10 +1247,11 @@ export function VoiceFeedbackCard({
               <Text style={[styles.continueBtnText, { color: onAccentText }]} numberOfLines={1}>
                 {focusedPrimaryLabel}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
 
-          <Pressable
+          <TactilePressable
+            pressedScale={0.96}
             onPress={() => {
               void stopPlayback();
               handleCommit();
@@ -1261,11 +1273,12 @@ export function VoiceFeedbackCard({
                 <Ionicons name="arrow-forward" size={12} color={colors.textSecondary} />
               </>
             )}
-          </Pressable>
+          </TactilePressable>
         </View>
       ) : (
         <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.95}
             onPress={() => {
               void stopPlayback();
               onRetry();
@@ -1283,9 +1296,10 @@ export function VoiceFeedbackCard({
             accessibilityLabel={retryLabel}>
             <Ionicons name="refresh-outline" size={14} color={colors.text} />
             <Text style={[styles.retryBtnText, { color: colors.text }]}>{retryLabel}</Text>
-          </Pressable>
+          </TactilePressable>
 
-          <Pressable
+          <TactilePressable
+            pressedScale={0.95}
             onPress={() => {
               void stopPlayback();
               handleCommit();
@@ -1310,7 +1324,7 @@ export function VoiceFeedbackCard({
                 <Ionicons name="arrow-forward" size={14} color={onAccentText} />
               </>
             )}
-          </Pressable>
+          </TactilePressable>
         </View>
       )}
     </Animated.View>

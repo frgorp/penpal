@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -14,11 +13,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LevelCheckModal } from '@/components/LevelCheckModal';
+import { TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_TTS_MODEL,
-  LEVEL_DESCRIPTIONS,
   PENPALS,
   PROFICIENCY_LEVELS,
 } from '@/constants/penpals';
@@ -49,7 +48,7 @@ function formatShortCheckedDate(iso?: string): string | null {
 export default function SettingsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { locale, ui, fmt } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     firebaseConfigured,
     signingIn,
@@ -104,6 +103,7 @@ export default function SettingsScreen() {
 
   const showBonusCard = bonusCardRevealed || settings.unlockBonusLanguages;
   const activePenpal = PENPALS[settings.activeLanguage];
+  const activeLanguageName = ui.languageNames[settings.activeLanguage];
   const activeAccent = getPenpalAccent(settings.activeLanguage, isDark);
   const activeSoftBg = isDark ? activePenpal.accentSoftDark : activePenpal.accentSoft;
   const primaryTextOnAccent = isDark ? '#161412' : '#FFFFFF';
@@ -141,11 +141,11 @@ export default function SettingsScreen() {
 
   const footerWhisper =
     !showBonusCard && footerTaps === 2
-      ? "Someone's knocking at the back alley..."
+      ? ui.settings.easterEggWhisper1
       : !showBonusCard && footerTaps === 3
-        ? '2 more taps...'
+        ? ui.settings.easterEggWhisper2
         : !showBonusCard && footerTaps === 4
-          ? '1 more tap...'
+          ? ui.settings.easterEggWhisper3
           : null;
 
   const handleTestKey = async () => {
@@ -153,11 +153,14 @@ export default function SettingsScreen() {
     setTestResult(null);
     try {
       const reply = await testGeminiConnection(settings.geminiApiKey, settings.chatModel);
-      setTestResult({ ok: true, message: `Connected (${settings.chatModel}): ${reply}` });
+      setTestResult({
+        ok: true,
+        message: fmt(ui.settings.testConnected, { model: settings.chatModel, reply }),
+      });
     } catch (err) {
       setTestResult({
         ok: false,
-        message: err instanceof Error ? err.message : 'Connection test failed.',
+        message: err instanceof Error ? err.message : ui.settings.testFailed,
       });
     } finally {
       setTestingKey(false);
@@ -243,7 +246,7 @@ export default function SettingsScreen() {
                   </View>
                   <View style={styles.accountMeta}>
                     <Text style={[styles.accountName, { color: colors.text }]} numberOfLines={1}>
-                      {user.displayName || 'Google Account'}
+                      {user.displayName || ui.settings.googleAccountFallback}
                     </Text>
                     {user.email ? (
                       <Text
@@ -254,10 +257,11 @@ export default function SettingsScreen() {
                     ) : null}
                     {lastSyncedAt ? (
                       <Text style={[styles.accountSyncedAt, { color: colors.textMuted }]}>
-                        Last synced{' '}
-                        {new Date(lastSyncedAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
+                        {fmt(ui.settings.lastSyncedAt, {
+                          time: new Date(lastSyncedAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }),
                         })}
                       </Text>
                     ) : null}
@@ -269,7 +273,8 @@ export default function SettingsScreen() {
                 </Text>
 
                 <View style={styles.accountActions}>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => void syncNow()}
                     disabled={cloudSyncStatus === 'syncing'}
                     style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
@@ -280,8 +285,9 @@ export default function SettingsScreen() {
                         {ui.settings.syncNow}
                       </Text>
                     )}
-                  </Pressable>
-                  <Pressable
+                  </TactilePressable>
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => void signOut()}
                     style={[
                       styles.outlineBtn,
@@ -293,7 +299,7 @@ export default function SettingsScreen() {
                     <Text style={[styles.outlineBtnText, { color: colors.text }]}>
                       {ui.settings.signOut}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               </View>
             ) : (
@@ -303,7 +309,8 @@ export default function SettingsScreen() {
                 </Text>
 
                 {firebaseConfigured ? (
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => void signInWithGoogle()}
                     disabled={signingIn}
                     style={[
@@ -323,7 +330,7 @@ export default function SettingsScreen() {
                         </Text>
                       </>
                     )}
-                  </Pressable>
+                  </TactilePressable>
                 ) : (
                   <View
                     style={[
@@ -339,11 +346,7 @@ export default function SettingsScreen() {
                       color={colors.textSecondary}
                     />
                     <Text style={[styles.firebaseHintText, { color: colors.textSecondary }]}>
-                      Firebase isn’t configured yet. Add{' '}
-                      <Text style={styles.mono}>EXPO_PUBLIC_FIREBASE_*</Text> keys in{' '}
-                      <Text style={styles.mono}>.env</Text> (see{' '}
-                      <Text style={styles.mono}>.env.example</Text>) to turn on Google login and
-                      Firestore sync.
+                      {ui.settings.firebaseNotConfigured}
                     </Text>
                   </View>
                 )}
@@ -370,9 +373,7 @@ export default function SettingsScreen() {
               {ui.settings.geminiApiTitle}
             </Text>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-              Your key stays stored locally on this device (or set{' '}
-              <Text style={styles.mono}>EXPO_PUBLIC_GEMINI_API_KEY</Text> in{' '}
-              <Text style={styles.mono}>.env</Text>).
+              {ui.settings.geminiKeyLocalHint}
             </Text>
 
             <View style={styles.inputRow}>
@@ -395,20 +396,25 @@ export default function SettingsScreen() {
                   },
                 ]}
               />
-              <Pressable
+              <TactilePressable
+                pressedScale={0.92}
                 onPress={() => setRevealKey((v) => !v)}
                 style={[styles.eyeBtn, { backgroundColor: colors.backgroundElement }]}
-                accessibilityLabel={revealKey ? 'Hide API key' : 'Show API key'}>
+                accessibilityRole="button"
+                accessibilityLabel={
+                  revealKey ? ui.settings.a11yHideKey : ui.settings.a11yShowKey
+                }>
                 <Ionicons
                   name={revealKey ? 'eye-off-outline' : 'eye-outline'}
                   size={18}
                   color={colors.textSecondary}
                 />
-              </Pressable>
+              </TactilePressable>
             </View>
 
             <View style={styles.testRow}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.96}
                 onPress={handleTestKey}
                 disabled={testingKey || !settings.geminiApiKey.trim()}
                 style={[
@@ -436,7 +442,7 @@ export default function SettingsScreen() {
                     {ui.settings.testConnection}
                   </Text>
                 )}
-              </Pressable>
+              </TactilePressable>
 
               {testResult ? (
                 <Text
@@ -477,20 +483,20 @@ export default function SettingsScreen() {
               {NATIVE_LANGUAGES.map((option) => {
                 const selected = option.code === settings.nativeLanguage;
                 return (
-                  <Pressable
+                  <TactilePressable
                     key={option.code}
+                    pressedScale={0.96}
                     onPress={() => updateSettings({ nativeLanguage: option.code })}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    accessibilityLabel={`Set explanation language to ${option.label}`}
-                    style={({ pressed }) => [
+                    accessibilityLabel={`${ui.settings.myLanguageTitle}: ${option.nativeLabel}`}
+                    style={[
                       styles.nativeChip,
                       {
                         backgroundColor: selected
                           ? activeSoftBg
                           : colors.backgroundElement,
                         borderColor: selected ? activeAccent : 'transparent',
-                        opacity: pressed ? 0.85 : 1,
                       },
                     ]}>
                     <Text
@@ -509,7 +515,7 @@ export default function SettingsScreen() {
                         {option.label}
                       </Text>
                     ) : null}
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
             </View>
@@ -538,28 +544,29 @@ export default function SettingsScreen() {
                   <PenpalAvatar language={settings.activeLanguage} size={40} />
                   <View style={styles.activeLangCopy}>
                     <Text style={[styles.langHeading, { color: activeAccent }]}>
-                      {activePenpal.name} · {activePenpal.languageLabel} (
-                      {activePenpal.nativeLanguageLabel})
+                      {activeLanguageName === activePenpal.nativeLanguageLabel
+                        ? `${activePenpal.name} · ${activeLanguageName}`
+                        : `${activePenpal.name} · ${activeLanguageName} (${activePenpal.nativeLanguageLabel})`}
                     </Text>
                     {checkedDateLabel ? (
                       <Text style={[styles.checkedDateText, { color: colors.textMuted }]}>
-                        Voice check-in · {checkedDateLabel}
+                        {fmt(ui.settings.voiceCheckInDate, { date: checkedDateLabel })}
                       </Text>
                     ) : null}
                   </View>
                 </View>
               </View>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.96}
                 onPress={() => setLevelCheckOpen(true)}
                 accessibilityRole="button"
-                accessibilityLabel={`Take 1-minute voice level check with ${activePenpal.name}`}
-                style={({ pressed }) => [
+                accessibilityLabel={`${ui.settings.checkLevelBtn} · ${activePenpal.name}`}
+                style={[
                   styles.levelCheckBtn,
                   {
                     backgroundColor: activeSoftBg,
                     borderColor: `${activeAccent}50`,
-                    opacity: pressed ? 0.86 : 1,
                   },
                 ]}>
                 <Ionicons name="mic-outline" size={16} color={activeAccent} />
@@ -567,20 +574,17 @@ export default function SettingsScreen() {
                   {ui.settings.checkLevelBtn}
                 </Text>
                 <Ionicons name="chevron-forward" size={15} color={activeAccent} />
-              </Pressable>
+              </TactilePressable>
 
               <View style={styles.levelOptions}>
-                {PROFICIENCY_LEVELS.map((level, index) => {
-                  const info = LEVEL_DESCRIPTIONS[level];
+                {PROFICIENCY_LEVELS.map((level) => {
                   const selected = settings.levels[settings.activeLanguage] === level;
-                  const translatedName = ui.levels[level] || info.shortLabel;
-                  const levelTitle =
-                    locale === 'en' ? info.label : `${index + 1} · ${translatedName}`;
-                  const levelDescription =
-                    ui.settings.levelDescriptions[level] || info.description;
+                  const levelTitle = ui.levelFullLabels[level];
+                  const levelDescription = ui.settings.levelDescriptions[level];
                   return (
-                    <Pressable
+                    <TactilePressable
                       key={level}
+                      pressedScale={0.98}
                       onPress={() => setLanguageLevel(settings.activeLanguage, level)}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
@@ -613,7 +617,7 @@ export default function SettingsScreen() {
                       <Text style={[styles.levelOptionDesc, { color: colors.textSecondary }]}>
                         {levelDescription}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
                   );
                 })}
               </View>
@@ -627,8 +631,7 @@ export default function SettingsScreen() {
                 {ui.settings.dialectsSwapTitle}
               </Text>
               <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                Tap a penpal to focus their level above, or toggle dialects in/out of your
-                dropdown without losing saved letters or phrases.
+                {ui.settings.dialectsSwapDesc}
               </Text>
 
               <View style={styles.dialectList}>
@@ -641,7 +644,7 @@ export default function SettingsScreen() {
                   const isFocused = pack.code === settings.activeLanguage;
                   const isLastActive = isEnabled && visibleLanguages.length <= 1;
                   const progress = getDialectProgress(pack.code);
-                  const levelInfo = LEVEL_DESCRIPTIONS[progress.level];
+                  const localizedLangName = ui.languageNames[pack.code];
 
                   return (
                     <View
@@ -656,7 +659,8 @@ export default function SettingsScreen() {
                           opacity: isEnabled ? 1 : 0.72,
                         },
                       ]}>
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.98}
                         onPress={() => {
                           if (!isEnabled) {
                             toggleLanguageEnabled(pack.code, true);
@@ -664,7 +668,7 @@ export default function SettingsScreen() {
                           setActiveLanguage(pack.code);
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Focus ${pack.profile.name} (${pack.profile.languageLabel})`}
+                        accessibilityLabel={`${pack.profile.name} · ${localizedLangName}`}
                         style={styles.dialectRowMain}>
                         <PenpalAvatar language={pack.code} size={34} />
 
@@ -688,7 +692,7 @@ export default function SettingsScreen() {
                                   styles.dialectLevelPillText,
                                   { color: packAccent },
                                 ]}>
-                                {ui.levels[progress.level] ?? levelInfo.shortLabel}
+                                {ui.levels[progress.level]}
                               </Text>
                             </View>
                           </View>
@@ -699,6 +703,9 @@ export default function SettingsScreen() {
                               { color: colors.textSecondary },
                             ]}
                             numberOfLines={1}>
+                            {localizedLangName !== pack.profile.nativeLanguageLabel
+                              ? `${localizedLangName} · `
+                              : ''}
                             {progress.conversationCount}{' '}
                             {progress.conversationCount === 1
                               ? ui.journal.letterSingular
@@ -712,14 +719,14 @@ export default function SettingsScreen() {
                               : ''}
                           </Text>
                         </View>
-                      </Pressable>
+                      </TactilePressable>
 
                       <Switch
                         value={isEnabled}
                         disabled={isLastActive}
                         onValueChange={(val) => toggleLanguageEnabled(pack.code, val)}
                         trackColor={{ true: packAccent }}
-                        accessibilityLabel={`Toggle ${pack.profile.name} (${pack.profile.languageLabel})`}
+                        accessibilityLabel={`${pack.profile.name} · ${localizedLangName}`}
                       />
                     </View>
                   );
@@ -766,7 +773,7 @@ export default function SettingsScreen() {
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                   {settings.quotaSaverMode
-                    ? 'Paused while Save API quota is on — tap Listen anytime to hear replies.'
+                    ? ui.settings.autoPlayPausedQuota
                     : ui.settings.autoPlayReplyDesc}
                 </Text>
               </View>
@@ -833,7 +840,7 @@ export default function SettingsScreen() {
                 ]}>
                 <Ionicons name="sparkles" size={12} color={activeAccent} />
                 <Text style={[styles.syncBadgeText, { color: activeAccent }]}>
-                  {settings.quotaSaverMode ? 'On-demand' : ui.settings.alwaysOn}
+                  {settings.quotaSaverMode ? ui.settings.onDemand : ui.settings.alwaysOn}
                 </Text>
               </View>
             </View>
@@ -949,7 +956,8 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.previewRow}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.96}
                 onPress={() => {
                   loadSampleJournal();
                   setSampleLoadedNotice(true);
@@ -959,10 +967,10 @@ export default function SettingsScreen() {
                 <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
                   {fmt(ui.settings.loadSamplesBtn, { count: visibleLanguages.length })}
                 </Text>
-              </Pressable>
+              </TactilePressable>
               {sampleLoadedNotice ? (
                 <Text style={[styles.noticeText, { color: colors.sage }]}>
-                  Sample chats & phrases added to Talk and Journal!
+                  {ui.settings.samplesLoadedNotice}
                 </Text>
               ) : null}
             </View>
@@ -984,10 +992,7 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-              Penpal&apos;s codebase, user interface, and offline sample conversations &amp; signs
-              are AI-generated under human direction. Live voice conversation, gentle recasts,
-              pronunciation coaching, level check-ins, and Camera Lens translations are powered by
-              the Google Gemini API at runtime using your own API key.
+              {ui.settings.aboutBody}
             </Text>
           </View>
 
@@ -1053,7 +1058,7 @@ export default function SettingsScreen() {
                     value={settings.unlockBonusLanguages}
                     onValueChange={(val) => updateSettings({ unlockBonusLanguages: val })}
                     trackColor={{ true: feiAccent }}
-                    accessibilityLabel="Unlock hidden Back-Alley Bonus penpals"
+                    accessibilityLabel={ui.settings.backAlleyBonus}
                   />
                 </View>
 
@@ -1064,7 +1069,8 @@ export default function SettingsScreen() {
 
               {settings.unlockBonusLanguages ? (
                 <View style={styles.bonusActionRow}>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => {
                       if (!settings.enabledLanguages.includes('zh-LM')) {
                         updateSettings({
@@ -1075,12 +1081,11 @@ export default function SettingsScreen() {
                       router.navigate('/');
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Chat with Fei"
-                    style={({ pressed }) => [
+                    accessibilityLabel={`${fei.name} · ${ui.languageNames['zh-LM']}`}
+                    style={[
                       styles.bonusChatBtn,
                       {
                         backgroundColor: feiAccent,
-                        opacity: pressed ? 0.88 : 1,
                       },
                     ]}>
                     <Text
@@ -1088,11 +1093,12 @@ export default function SettingsScreen() {
                         styles.bonusChatBtnText,
                         { color: primaryTextOnAccent },
                       ]}>
-                      Fei (流氓中文) →
+                      {fei.name} ({ui.languageNames['zh-LM']}) →
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
 
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => {
                       if (!settings.enabledLanguages.includes('en-STR')) {
                         updateSettings({
@@ -1103,12 +1109,11 @@ export default function SettingsScreen() {
                       router.navigate('/');
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Chat with Trey"
-                    style={({ pressed }) => [
+                    accessibilityLabel={`${trey.name} · ${ui.languageNames['en-STR']}`}
+                    style={[
                       styles.bonusChatBtn,
                       {
                         backgroundColor: treyAccent,
-                        opacity: pressed ? 0.88 : 1,
                       },
                     ]}>
                     <Text
@@ -1116,11 +1121,12 @@ export default function SettingsScreen() {
                         styles.bonusChatBtnText,
                         { color: primaryTextOnAccent },
                       ]}>
-                      Trey (Southside) →
+                      {trey.name} ({ui.languageNames['en-STR']}) →
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
 
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.96}
                     onPress={() => {
                       if (!settings.enabledLanguages.includes('en-MOB')) {
                         updateSettings({
@@ -1131,12 +1137,11 @@ export default function SettingsScreen() {
                       router.navigate('/');
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Chat with Sal"
-                    style={({ pressed }) => [
+                    accessibilityLabel={`${sal.name} · ${ui.languageNames['en-MOB']}`}
+                    style={[
                       styles.bonusChatBtn,
                       {
                         backgroundColor: salAccent,
-                        opacity: pressed ? 0.88 : 1,
                       },
                     ]}>
                     <Text
@@ -1144,9 +1149,9 @@ export default function SettingsScreen() {
                         styles.bonusChatBtnText,
                         { color: primaryTextOnAccent },
                       ]}>
-                      Sal (Mobster) →
+                      {sal.name} ({ui.languageNames['en-MOB']}) →
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               ) : null}
             </View>
@@ -1155,22 +1160,24 @@ export default function SettingsScreen() {
           {/* Understated Stationery Footer Stamp + Discreet Secret Key */}
           <View style={styles.footerStampWrap}>
             <View style={styles.footerStampRow}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.98}
                 onPress={handleFooterStampPress}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel="Penpal version stamp">
+                accessibilityLabel={ui.settings.footerStamp}>
                 <Text style={[styles.footerStampText, { color: colors.textMuted }]}>
-                  Penpal · Crafted for organic conversation · v1.0
+                  {ui.settings.footerStamp}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.92}
                 onPress={handleKeyButtonPress}
                 hitSlop={10}
                 accessibilityRole="button"
-                accessibilityLabel="Secret bonus penpal key"
-                style={({ pressed }) => [
+                accessibilityLabel={ui.settings.backAlleyBonus}
+                style={[
                   styles.secretKeyBtn,
                   {
                     backgroundColor: showBonusCard
@@ -1178,7 +1185,7 @@ export default function SettingsScreen() {
                         ? fei.accentSoftDark
                         : fei.accentSoft
                       : 'transparent',
-                    opacity: pressed ? 0.65 : 0.72,
+                    opacity: 0.72,
                   },
                 ]}>
                 <Ionicons
@@ -1186,7 +1193,7 @@ export default function SettingsScreen() {
                   size={13}
                   color={showBonusCard ? feiAccent : colors.textMuted}
                 />
-              </Pressable>
+              </TactilePressable>
             </View>
 
             {footerWhisper ? (

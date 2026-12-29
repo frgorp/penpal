@@ -4,7 +4,6 @@ import React, { type ComponentRef, useEffect, useMemo, useRef, useState } from '
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,7 +16,12 @@ import { FuriganaText } from '@/components/FuriganaText';
 import { LetterTakeawaysModal } from '@/components/LetterTakeawaysModal';
 import { LevelCheckModal } from '@/components/LevelCheckModal';
 import { MomentBanner } from '@/components/MomentBanner';
-import { AnimatedSection, DRAWER_ENTERING } from '@/components/Motion';
+import {
+  AnimatedExpand,
+  AnimatedSection,
+  DRAWER_ENTERING,
+  TactilePressable,
+} from '@/components/Motion';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
 import { ReplySparksDrawer } from '@/components/ReplySparksDrawer';
@@ -30,7 +34,6 @@ import {
 import {
   getPenpalAccent,
   getRubyLabel,
-  LEVEL_DESCRIPTIONS,
   PENPALS,
   supportsRubyReadings,
 } from '@/constants/penpals';
@@ -173,6 +176,12 @@ export default function TalkScreen() {
   );
   const currentLevel = settings.levels[activeLanguage];
   const rubyLabel = getRubyLabel(activeLanguage);
+  const localizedLanguageName = ui.languageNames[activeLanguage];
+  const defaultStarterTitle = `New chat with ${penpal.name}`;
+  const displayConversationTitle =
+    activeConversation.title === defaultStarterTitle
+      ? fmt(ui.talk.newChatTitle, { name: penpal.name })
+      : activeConversation.title;
 
   const takeaways = useMemo(
     () => extractLetterTakeaways(activeConversation.messages),
@@ -351,8 +360,8 @@ export default function TalkScreen() {
 
     if (settings.geminiApiKey.trim()) {
       try {
-        const profile = PENPALS[language];
-        setStatusMessage(`Generating ${profile.languageLabel} voice with Gemini...`);
+        const langName = ui.languageNames[language];
+        setStatusMessage(fmt(ui.talk.generatingVoiceStatus, { language: langName }));
         const wavBytes = await synthesizePenpalSpeech({
           apiKey: settings.geminiApiKey,
           ttsModel: settings.ttsModel,
@@ -364,8 +373,8 @@ export default function TalkScreen() {
           onStageChange: (stage) => {
             setStatusMessage(
               stage === 'designing_voice'
-                ? `Designing ${profile.languageLabel} accent voice with Gemini...`
-                : `Generating ${profile.languageLabel} voice with Gemini...`,
+                ? fmt(ui.talk.designingVoiceStatus, { language: langName })
+                : fmt(ui.talk.generatingVoiceStatus, { language: langName }),
             );
           },
         });
@@ -376,7 +385,7 @@ export default function TalkScreen() {
           const message =
             err instanceof Error && err.message.trim()
               ? err.message
-              : 'Could not generate Gemini voice right now. Tap Listen to try again.';
+              : ui.speechBanner.voiceErrorFallback;
           reportSpeechError(language, message);
         }
       }
@@ -407,8 +416,8 @@ export default function TalkScreen() {
       setIsProcessing(true);
       setStatusMessage(
         hasApiKey
-          ? `${penpal.name} is listening to "${drillTarget.text}"...`
-          : 'Saving your practice clip...',
+          ? fmt(ui.talk.drillListeningStatus, { name: penpal.name, text: drillTarget.text })
+          : ui.talk.savingPracticeClip,
       );
 
       try {
@@ -416,8 +425,7 @@ export default function TalkScreen() {
           () => uri,
         );
 
-        let warmFeedback =
-          'Recording saved — tap Compare A → B above to hear your take next to the target, or add a Gemini key in Settings for live accent coaching.';
+        let warmFeedback = ui.talk.drillSavedNoKey;
         let mouthTip: string | undefined;
         let heardText: string | undefined;
         let heardSegments: TextSegment[] | undefined;
@@ -440,9 +448,7 @@ export default function TalkScreen() {
               heardText = coach.heardText;
               heardSegments = coach.heardSegments;
             }
-            warmFeedback =
-              coach.warmFeedback?.trim() ||
-              'Clip recorded — tap Compare A → B above to hear your take next to the target, or hold the mic to try again.';
+            warmFeedback = coach.warmFeedback?.trim() || ui.talk.drillRecordedFallback;
 
             const spotlights = coach.soundSpotlights ?? [];
             if (spotlights.length > 0) {
@@ -467,8 +473,8 @@ export default function TalkScreen() {
             const reason =
               err instanceof Error && err.message.trim()
                 ? err.message.trim()
-                : 'Gemini could not review the audio right now';
-            warmFeedback = `Couldn’t analyze that clip (${reason}). Your recording is saved — tap Compare A → B above or hold the mic to try again.`;
+                : ui.talk.drillAnalysisFallbackReason;
+            warmFeedback = fmt(ui.talk.drillAnalysisError, { reason });
           }
         }
 
@@ -496,8 +502,8 @@ export default function TalkScreen() {
       setIsProcessing(true);
       setStatusMessage(
         hasApiKey
-          ? `${penpal.name} is listening to your echo...`
-          : 'Saving your echo recording...',
+          ? fmt(ui.talk.echoListeningStatus, { name: penpal.name })
+          : ui.talk.savingEchoClip,
       );
 
       try {
@@ -505,8 +511,7 @@ export default function TalkScreen() {
           () => uri,
         );
 
-        let feedback =
-          'Echo saved — tap Compare A → B above to hear your recording next to the target, or add a Gemini key in Settings for live accent coaching.';
+        let feedback = ui.talk.echoSavedNoKey;
         let mouthTip: string | undefined;
         let spotlightWord: string | undefined;
         let pronunciationCue: SoundSpotlight | undefined;
@@ -533,9 +538,7 @@ export default function TalkScreen() {
               heardText = coach.heardText;
               heardSegments = coach.heardSegments;
             }
-            feedback =
-              coach.warmFeedback?.trim() ||
-              'Echo recorded — tap Compare A → B above to hear your take next to the target, or try again.';
+            feedback = coach.warmFeedback?.trim() || ui.talk.echoRecordedFallback;
             naturalVariant = coach.naturalVariant;
 
             const spotlights = coach.soundSpotlights ?? [];
@@ -547,7 +550,7 @@ export default function TalkScreen() {
                   ? `${spot.soundLabel} (${spot.targetWord})`
                   : spot.targetWord;
                 const heardPart = spot.whatWasHeard ? `${spot.whatWasHeard} ` : '';
-                return `Also watch ${label}: ${heardPart}${spot.mouthFeelCue}`;
+                return `${fmt(ui.talk.alsoWatch, { label })}: ${heardPart}${spot.mouthFeelCue}`;
               });
               const rhythmLine =
                 coach.rhythmTip && !primary.mouthFeelCue.includes(coach.rhythmTip)
@@ -571,8 +574,8 @@ export default function TalkScreen() {
             const reason =
               err instanceof Error && err.message.trim()
                 ? err.message.trim()
-                : 'Gemini could not review your echo right now';
-            feedback = `Couldn’t analyze your echo (${reason}). Your recording is saved — replay it above, retry your echo, or continue to reply.`;
+                : ui.talk.echoAnalysisFallbackReason;
+            feedback = fmt(ui.talk.echoAnalysisError, { reason });
           }
         }
 
@@ -598,7 +601,7 @@ export default function TalkScreen() {
     }
 
     if (!hasApiKey) {
-      setErrorBanner('Add your Gemini API key in Settings so your penpal can listen and reply.');
+      setErrorBanner(ui.talk.apiKeyErrorVoice);
       return;
     }
 
@@ -641,7 +644,7 @@ export default function TalkScreen() {
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Something went wrong talking to Gemini.';
+        err instanceof Error ? err.message : ui.talk.geminiGenericError;
       setErrorBanner(message);
     } finally {
       setIsProcessing(false);
@@ -652,13 +655,14 @@ export default function TalkScreen() {
   const handleCommitPendingVoiceReview = async () => {
     if (!pendingVoiceReview || isCommittingReview) return;
     const review = pendingVoiceReview;
-    const profile = PENPALS[review.language];
 
     setIsCommittingReview(true);
     setIsProcessing(true);
     setStatusMessage(
       !settings.quotaSaverMode && hasApiKey
-        ? fmt(ui.talk.generatingVoiceStatus, { language: profile.languageLabel })
+        ? fmt(ui.talk.generatingVoiceStatus, {
+            language: ui.languageNames[review.language],
+          })
         : null,
     );
 
@@ -727,7 +731,7 @@ export default function TalkScreen() {
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Something went wrong continuing the chat.';
+        err instanceof Error ? err.message : ui.talk.continueChatError;
       setErrorBanner(message);
     } finally {
       setIsCommittingReview(false);
@@ -749,7 +753,7 @@ export default function TalkScreen() {
       setEchoedMessageId(latestPenpalMessage.id);
     }
     if (!hasApiKey) {
-      setErrorBanner('Add your Gemini API key in Settings so your penpal can reply.');
+      setErrorBanner(ui.talk.apiKeyErrorText);
       return;
     }
 
@@ -819,7 +823,7 @@ export default function TalkScreen() {
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Something went wrong talking to Gemini.';
+        err instanceof Error ? err.message : ui.talk.geminiGenericError;
       setErrorBanner(message);
     } finally {
       setIsProcessing(false);
@@ -862,7 +866,8 @@ export default function TalkScreen() {
             </View>
 
             <View style={styles.headerActions}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => {
                   void stopAllAudioPlayback();
                   setLevelCheckOpen(true);
@@ -875,13 +880,16 @@ export default function TalkScreen() {
                   },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={`Comfort level ${LEVEL_DESCRIPTIONS[currentLevel].shortLabel}. Open 1-minute level check-in.`}>
+                accessibilityLabel={fmt(ui.talk.a11yLevelPill, {
+                  level: ui.levels[currentLevel],
+                })}>
                 <Text style={[styles.levelPillText, { color: colors.textSecondary }]}>
                   {ui.levels[currentLevel]}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.94}
                 onPress={() => {
                   void stopAllAudioPlayback();
                   setSparksOpen(false);
@@ -890,20 +898,21 @@ export default function TalkScreen() {
                 }}
                 style={[styles.iconPill, { backgroundColor: colors.backgroundElement }]}
                 accessibilityRole="button"
-                accessibilityLabel="Start a new letter">
+                accessibilityLabel={ui.talk.a11yNewLetter}>
                 <Ionicons name="add" size={18} color={colors.text} />
-              </Pressable>
+              </TactilePressable>
             </View>
           </View>
 
           {/* Two-row compact Sub-Header: Full-width Letter Title + Breathing Tool Pills */}
           <View style={styles.subHeader}>
             <Text style={[styles.letterTitle, { color: colors.text }]} numberOfLines={1}>
-              {activeConversation.title}
+              {displayConversationTitle}
             </Text>
 
             <View style={styles.subHeaderActions}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => {
                   void stopAllAudioPlayback();
                   updateSettings({ echoBeforeReply: !settings.echoBeforeReply });
@@ -920,9 +929,7 @@ export default function TalkScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: settings.echoBeforeReply }}
                 accessibilityLabel={
-                  settings.echoBeforeReply
-                    ? 'Echo before reply is on. Tap to turn off.'
-                    : 'Echo before reply is off. Tap to turn on.'
+                  settings.echoBeforeReply ? ui.talk.a11yEchoOn : ui.talk.a11yEchoOff
                 }>
                 <Ionicons
                   name="repeat-outline"
@@ -936,9 +943,10 @@ export default function TalkScreen() {
                   ]}>
                   {ui.talk.echoFirst}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => setAccentGuideOpen((prev) => !prev)}
                 style={[
                   styles.echoTogglePill,
@@ -951,7 +959,9 @@ export default function TalkScreen() {
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: accentGuideOpen }}
-                accessibilityLabel={`Toggle ${penpal.languageLabel} native accent hints`}>
+                accessibilityLabel={fmt(ui.talk.a11yToggleAccentGuide, {
+                  language: localizedLanguageName,
+                })}>
                 <Ionicons
                   name="ear-outline"
                   size={12}
@@ -964,10 +974,11 @@ export default function TalkScreen() {
                   ]}>
                   {ui.talk.accent}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
               {takeaways.totalCount >= 1 ? (
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.95}
                   onPress={() => {
                     void stopAllAudioPlayback();
                     setTakeawaysOpen(true);
@@ -980,16 +991,19 @@ export default function TalkScreen() {
                     },
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={`View ${takeaways.totalCount} letter takeaways`}>
+                  accessibilityLabel={fmt(ui.talk.a11yViewTakeaways, {
+                    count: takeaways.totalCount,
+                  })}>
                   <Ionicons name="bookmarks-outline" size={13} color={accent} />
                   <Text style={[styles.takeawaysCountText, { color: accent }]}>
                     {takeaways.totalCount}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               ) : null}
 
               {supportsRubyReadings(activeLanguage) ? (
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.95}
                   onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                   style={[
                     styles.rubyPill,
@@ -1000,7 +1014,9 @@ export default function TalkScreen() {
                     },
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Toggle ${rubyLabel ?? 'reading aid'}`}>
+                  accessibilityLabel={fmt(ui.common.a11yToggleRuby, {
+                    label: rubyLabel ?? getCompactRubyBadge(activeLanguage),
+                  })}>
                   <Text
                     style={[
                       styles.furiganaPillText,
@@ -1010,14 +1026,14 @@ export default function TalkScreen() {
                     ]}>
                     {getCompactRubyBadge(activeLanguage)}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               ) : null}
             </View>
           </View>
 
           {/* Native Accent Guide Card (toggleable via the Accent pill) */}
           {accentGuideOpen ? (
-            <View
+            <AnimatedExpand
               style={[
                 styles.accentGuideCard,
                 {
@@ -1031,17 +1047,18 @@ export default function TalkScreen() {
                   <Text style={[styles.accentGuideTitle, { color: accent }]} numberOfLines={1}>
                     {fmt(ui.talk.accentGuideTitle, {
                       city: penpal.city,
-                      language: penpal.languageLabel,
+                      language: localizedLanguageName,
                     })}
                   </Text>
                 </View>
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.94}
                   onPress={() => setAccentGuideOpen(false)}
                   hitSlop={8}
                   accessibilityRole="button"
-                  accessibilityLabel="Close accent guide">
+                  accessibilityLabel={ui.common.close}>
                   <Ionicons name="close" size={16} color={colors.textSecondary} />
-                </Pressable>
+                </TactilePressable>
               </View>
               <View
                 style={[
@@ -1061,7 +1078,7 @@ export default function TalkScreen() {
               <Text style={[styles.accentGuideFoot, { color: colors.textMuted }]}>
                 {fmt(ui.talk.accentGuideFoot, { name: penpal.name })}
               </Text>
-            </View>
+            </AnimatedExpand>
           ) : null}
 
           {/* Everyday Moment Postcard Banner (when started from Practice -> Everyday Moments) */}
@@ -1098,18 +1115,22 @@ export default function TalkScreen() {
                   ]}>
                   <Ionicons name="scan-outline" size={12} color={accent} />
                   <Text style={[styles.lensBadgeText, { color: accent }]}>
-                    {pendingTalkPrompt.contextLabel || 'Spotted with Lens'}
+                    {pendingTalkPrompt.contextLabel &&
+                    pendingTalkPrompt.contextLabel !== 'Spotted with Lens'
+                      ? pendingTalkPrompt.contextLabel
+                      : ui.journal.sourceCamera}
                   </Text>
                 </View>
 
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.94}
                   onPress={() => setPendingTalkPrompt(null)}
                   hitSlop={8}
                   style={[styles.lensDismissBtn, { backgroundColor: colors.backgroundElement }]}
                   accessibilityRole="button"
-                  accessibilityLabel="Dismiss Lens prompt">
+                  accessibilityLabel={ui.common.close}>
                   <Ionicons name="close" size={15} color={colors.textSecondary} />
-                </Pressable>
+                </TactilePressable>
               </View>
 
               <View style={styles.lensPromptWordWrap}>
@@ -1133,9 +1154,10 @@ export default function TalkScreen() {
 
               <View style={styles.lensPromptFooter}>
                 <Text style={[styles.lensNudgeText, { color: colors.textMuted }]}>
-                  Talk about it into the mic, or send right away:
+                  {ui.talk.lensPromptNudge}
                 </Text>
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.95}
                   onPress={() => {
                     void handleSendText(pendingTalkPrompt.promptText);
                   }}
@@ -1148,12 +1170,12 @@ export default function TalkScreen() {
                     },
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Ask ${penpal.name} about this`}>
+                  accessibilityLabel={fmt(ui.lens.askPenpal, { name: penpal.name })}>
                   <Ionicons name="chatbubble-ellipses-outline" size={13} color={onAccentText} />
                   <Text style={[styles.lensAskBtnText, { color: onAccentText }]}>
                     {fmt(ui.talk.askPenpal, { name: penpal.name })}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               </View>
             </View>
           ) : null}
@@ -1175,7 +1197,8 @@ export default function TalkScreen() {
                   numberOfLines={1}>
                   {ui.talk.apiKeyNeededTitle}
                 </Text>
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.95}
                   onPress={() => router.push('/settings')}
                   accessibilityRole="button"
                   accessibilityLabel={ui.talk.openSettings}
@@ -1183,15 +1206,16 @@ export default function TalkScreen() {
                   <Text style={[styles.compactMiniBtnText, { color: onAccentText }]}>
                     {ui.talk.openSettings}
                   </Text>
-                </Pressable>
-                <Pressable
+                </TactilePressable>
+                <TactilePressable
+                  pressedScale={0.94}
                   onPress={() => setSetupBannerState('dismissed')}
                   hitSlop={8}
                   accessibilityRole="button"
                   accessibilityLabel={ui.common.close}
                   style={styles.setupDismissBtn}>
                   <Ionicons name="close" size={15} color={colors.textSecondary} />
-                </Pressable>
+                </TactilePressable>
               </View>
             ) : (
               <View
@@ -1207,21 +1231,23 @@ export default function TalkScreen() {
                     {ui.talk.apiKeyNeededTitle}
                   </Text>
                   {hasLoadedSampleOrRealChats ? (
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.94}
                       onPress={() => setSetupBannerState('dismissed')}
                       hitSlop={8}
                       accessibilityRole="button"
                       accessibilityLabel={ui.common.close}
                       style={styles.setupDismissBtn}>
                       <Ionicons name="close" size={16} color={colors.textSecondary} />
-                    </Pressable>
+                    </TactilePressable>
                   ) : null}
                 </View>
                 <Text style={[styles.setupBannerText, { color: colors.textSecondary }]}>
                   {ui.talk.apiKeyNeededBody}
                 </Text>
                 <View style={styles.setupBannerButtons}>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.95}
                     onPress={() => router.push('/settings')}
                     accessibilityRole="button"
                     accessibilityLabel={ui.talk.openSettings}
@@ -1229,8 +1255,9 @@ export default function TalkScreen() {
                     <Text style={[styles.primaryMiniBtnText, { color: onAccentText }]}>
                       {ui.talk.openSettings}
                     </Text>
-                  </Pressable>
-                  <Pressable
+                  </TactilePressable>
+                  <TactilePressable
+                    pressedScale={0.95}
                     onPress={() => {
                       loadSampleJournal();
                       setSetupBannerState('collapsed');
@@ -1247,7 +1274,7 @@ export default function TalkScreen() {
                     <Text style={[styles.secondaryMiniBtnText, { color: colors.text }]}>
                       {ui.talk.loadSample}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               </View>
             )
@@ -1266,9 +1293,14 @@ export default function TalkScreen() {
               <Text style={[styles.errorBannerText, { color: colors.danger }]}>
                 {errorBanner}
               </Text>
-              <Pressable onPress={() => setErrorBanner(null)} hitSlop={8}>
+              <TactilePressable
+                pressedScale={0.94}
+                onPress={() => setErrorBanner(null)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={ui.common.close}>
                 <Ionicons name="close" size={18} color={colors.danger} />
-              </Pressable>
+              </TactilePressable>
             </View>
           ) : null}
 
@@ -1359,21 +1391,27 @@ export default function TalkScreen() {
                           borderColor: `${accent}40`,
                         },
                       ]}>
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.97}
                         onPress={() => {
                           void stopAllAudioPlayback();
                           setLevelCheckOpen(true);
                         }}
                         style={styles.levelCheckStarterBody}
                         accessibilityRole="button"
-                        accessibilityLabel={`Open 1-minute ${penpal.languageLabel} level check-in`}>
+                        accessibilityLabel={fmt(ui.talk.alreadyKnowLevelCheck, {
+                          language: localizedLanguageName,
+                        })}>
                         <Ionicons name="sparkles-outline" size={15} color={accent} />
                         <Text
                           style={[styles.levelCheckStarterText, { color: accent }]}>
-                          Already know some {penpal.languageLabel}? Quick 1-min level check →
+                          {fmt(ui.talk.alreadyKnowLevelCheck, {
+                            language: localizedLanguageName,
+                          })}
                         </Text>
-                      </Pressable>
-                      <Pressable
+                      </TactilePressable>
+                      <TactilePressable
+                        pressedScale={0.94}
                         onPress={() =>
                           setDismissedLevelCheck((prev) => ({
                             ...prev,
@@ -1383,9 +1421,9 @@ export default function TalkScreen() {
                         hitSlop={8}
                         style={styles.levelCheckDismissBtn}
                         accessibilityRole="button"
-                        accessibilityLabel="Dismiss level check-in suggestion">
+                        accessibilityLabel={ui.common.close}>
                         <Ionicons name="close" size={14} color={accent} />
-                      </Pressable>
+                      </TactilePressable>
                     </View>
                   ) : null}
 
@@ -1501,7 +1539,8 @@ export default function TalkScreen() {
                   </Text>
                 </View>
 
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.95}
                   onPress={() => {
                     void stopAllAudioPlayback();
                     setPlayingEchoAudio('none');
@@ -1512,11 +1551,11 @@ export default function TalkScreen() {
                   hitSlop={6}
                   style={[styles.echoSkipBtn, { backgroundColor: colors.backgroundElement }]}
                   accessibilityRole="button"
-                  accessibilityLabel="Skip echo step and go straight to reply">
+                  accessibilityLabel={ui.talk.skipToReply}>
                   <Text style={[styles.echoSkipText, { color: colors.textSecondary }]}>
                     {ui.talk.skipToReply}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               </View>
             </Animated.View>
           ) : echoStep2Ready ? (
@@ -1535,17 +1574,18 @@ export default function TalkScreen() {
                   <Text
                     style={[styles.echoStep2Title, { color: colors.sage }]}
                     numberOfLines={1}>
-                    Step 2 of 2 · Now reply to {penpal.name} in your own words
+                    {fmt(ui.talk.step2ReplyToPenpal, { name: penpal.name })}
                   </Text>
                 </View>
 
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.94}
                   onPress={() => setEchoStep2Ready(false)}
                   hitSlop={6}
                   accessibilityRole="button"
-                  accessibilityLabel="Dismiss step 2 indicator">
+                  accessibilityLabel={ui.common.close}>
                   <Ionicons name="close" size={15} color={colors.sage} />
-                </Pressable>
+                </TactilePressable>
               </View>
             </Animated.View>
           ) : null}
@@ -1557,15 +1597,15 @@ export default function TalkScreen() {
             statusMessage={statusMessage}
             customMicHint={
               focusedDrill
-                ? `Hold or tap to practice "${focusedDrill.text}"`
+                ? fmt(ui.talk.micHintDrill, { text: focusedDrill.text })
                 : pendingVoiceReview
-                  ? 'Hold or tap to retry your reply, or tap Send above'
+                  ? ui.talk.micHintRetryReply
                   : echoReview && needsEchoStep
-                    ? 'Hold or tap to retry your echo, or tap Continue above'
+                    ? ui.talk.micHintRetryEcho
                     : needsEchoStep
-                      ? `Step 1 · Hold or tap to echo ${penpal.name}'s line aloud`
+                      ? fmt(ui.talk.micHintEchoStep1, { name: penpal.name })
                       : echoStep2Ready
-                        ? `Step 2 · Hold or tap to reply to ${penpal.name}`
+                        ? fmt(ui.talk.micHintEchoStep2, { name: penpal.name })
                         : undefined
             }
             sparksOpen={sparksOpen}
@@ -1579,7 +1619,7 @@ export default function TalkScreen() {
 
         <LetterTakeawaysModal
           visible={takeawaysOpen}
-          letterTitle={activeConversation.title}
+          letterTitle={displayConversationTitle}
           language={activeLanguage}
           takeaways={takeaways}
           showFurigana={settings.showFurigana}

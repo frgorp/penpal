@@ -4,7 +4,6 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { AnimatedExpand, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -194,8 +194,9 @@ export function WordInspectorCard({
             {result.words.map((word) => {
               const active = selectedWord?.id === word.id;
               return (
-                <Pressable
+                <TactilePressable
                   key={word.id}
+                  pressedScale={0.96}
                   onPress={() => handleChipPress(word)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
@@ -213,7 +214,7 @@ export function WordInspectorCard({
                     ]}>
                     {word.text}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               );
             })}
           </ScrollView>
@@ -243,10 +244,11 @@ export function WordInspectorCard({
             </View>
 
             <View style={styles.audioControls}>
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => void handleSpeakWord(false)}
                 accessibilityRole="button"
-                accessibilityLabel={`Listen to ${selectedWord.text}`}
+                accessibilityLabel={`${ui.common.listen}: ${selectedWord.text}`}
                 style={[
                   styles.audioPill,
                   {
@@ -266,12 +268,13 @@ export function WordInspectorCard({
                   ]}>
                   {playingMode === 'normal' ? ui.common.stop : ui.common.listen}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => void handleSpeakWord(true)}
                 accessibilityRole="button"
-                accessibilityLabel={`Listen slowly to ${selectedWord.text}`}
+                accessibilityLabel={`${ui.common.slow}: ${selectedWord.text}`}
                 style={[
                   styles.audioPill,
                   {
@@ -286,7 +289,7 @@ export function WordInspectorCard({
                   ]}>
                   0.75×
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           </View>
 
@@ -318,18 +321,16 @@ export function WordInspectorCard({
           ) : null}
 
           <View style={styles.actionRow}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.96}
               onPress={handleToggleSave}
               accessibilityRole="button"
-              accessibilityLabel={
-                saved ? 'Remove word from phrasebook' : 'Save word to phrasebook'
-              }
-              style={({ pressed }) => [
+              accessibilityLabel={saved ? ui.common.saved : ui.common.save}
+              style={[
                 styles.actionBtn,
                 {
                   backgroundColor: saved ? softAccentBg : colors.backgroundElement,
                   borderColor: saved ? `${accent}66` : colors.border,
-                  opacity: pressed ? 0.85 : 1,
                 },
               ]}>
               <Ionicons
@@ -345,19 +346,19 @@ export function WordInspectorCard({
                 numberOfLines={1}>
                 {saved ? ui.common.saved : ui.common.save}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
+              pressedScale={0.96}
               onPress={handleAskPenpal}
               accessibilityRole="button"
-              accessibilityLabel={`Ask ${penpal.name} about ${selectedWord.text}`}
-              style={({ pressed }) => [
+              accessibilityLabel={fmt(ui.lens.askPenpal, { name: penpal.name })}
+              style={[
                 styles.actionBtn,
                 styles.askPenpalBtn,
                 {
                   backgroundColor: accent,
                   borderColor: accent,
-                  opacity: pressed ? 0.88 : 1,
                 },
               ]}>
               <Ionicons name="chatbubble-ellipses-outline" size={15} color={onAccentText} />
@@ -366,7 +367,7 @@ export function WordInspectorCard({
                 numberOfLines={1}>
                 {fmt(ui.lens.askPenpal, { name: penpal.name })}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       ) : (
@@ -379,11 +380,10 @@ export function WordInspectorCard({
             },
           ]}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            No individual words spotted yet
+            {ui.lens.noWordsTitle}
           </Text>
           <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
-            Try moving a little closer to a clear sign or menu, or pick one of the sample signs to
-            explore tappable words offline.
+            {ui.lens.noWordsBody}
           </Text>
         </View>
       )}
@@ -398,7 +398,8 @@ export function WordInspectorCard({
               borderColor: colors.border,
             },
           ]}>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.98}
             onPress={() => setFullExpanded((prev) => !prev)}
             accessibilityRole="button"
             accessibilityState={{ expanded: fullExpanded }}
@@ -406,13 +407,14 @@ export function WordInspectorCard({
             <View style={styles.fullHeaderLeft}>
               <Ionicons name="document-text-outline" size={16} color={accent} />
               <Text style={[styles.fullHeaderTitle, { color: colors.text }]}>
-                Full sign translation
+                {ui.lens.fullSignTranslation}
               </Text>
             </View>
             <View style={styles.fullHeaderRight}>
               {result.blocks.length > 0 ? (
                 <Text style={[styles.fullBlockCount, { color: colors.textMuted }]}>
-                  {result.blocks.length} {result.blocks.length === 1 ? 'line' : 'lines'}
+                  {result.blocks.length}{' '}
+                  {result.blocks.length === 1 ? ui.lens.lineSingular : ui.lens.linePlural}
                 </Text>
               ) : null}
               <Ionicons
@@ -421,10 +423,10 @@ export function WordInspectorCard({
                 color={colors.textSecondary}
               />
             </View>
-          </Pressable>
+          </TactilePressable>
 
           {fullExpanded ? (
-            <View style={[styles.fullBody, { borderTopColor: colors.border }]}>
+            <AnimatedExpand style={[styles.fullBody, { borderTopColor: colors.border }]}>
               {result.fullTranslation ? (
                 <Text style={[styles.fullTranslationText, { color: colors.textSecondary }]}>
                   {result.fullTranslation}
@@ -451,18 +453,20 @@ export function WordInspectorCard({
                         accentColor={accent}
                       />
                     </View>
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.92}
                       onPress={() =>
                         void speakWithDeviceVoice(block.originalText, language, { rate: 0.9 })
                       }
                       hitSlop={8}
-                      accessibilityLabel={`Hear ${block.originalText}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${ui.common.hear}: ${block.originalText}`}
                       style={[
                         styles.lineSpeakBtn,
                         { backgroundColor: colors.backgroundPaper },
                       ]}>
                       <Ionicons name="volume-medium-outline" size={15} color={accent} />
-                    </Pressable>
+                    </TactilePressable>
                   </View>
                   {block.translation ? (
                     <Text style={[styles.blockTranslation, { color: colors.textSecondary }]}>
@@ -471,7 +475,7 @@ export function WordInspectorCard({
                   ) : null}
                 </View>
               ))}
-            </View>
+            </AnimatedExpand>
           ) : null}
         </View>
       ) : null}

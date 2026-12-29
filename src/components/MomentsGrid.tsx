@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { TactilePressable } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { EVERYDAY_MOMENTS } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -16,7 +17,7 @@ import type { EverydayMoment } from '@/types/penpal';
 export function MomentsGrid() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { locale, ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const { settings, activeLanguage, startScenarioConversation } = usePenpal();
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
 
@@ -58,14 +59,10 @@ export function MomentsGrid() {
     <View style={styles.container}>
       <View style={styles.introBlock}>
         <Text style={[styles.introTitle, { color: colors.text }]}>
-          {locale === 'en'
-            ? `Everyday moments in ${penpal.city}`
-            : `${ui.practice.moments} · ${penpal.city}`}
+          {fmt(ui.moments.introTitle, { city: penpal.city })}
         </Text>
         <Text style={[styles.introCopy, { color: colors.textSecondary }]}>
-          {locale === 'en'
-            ? `Tap any pocket phrase to hear it first, then step right into the scene with ${penpal.name}.`
-            : `${ui.turnCard.keyPhrases} · ${ui.common.hear} → ${ui.tabs.talk} (${penpal.name})`}
+          {fmt(ui.moments.introCopy, { name: penpal.name })}
         </Text>
       </View>
 
@@ -105,9 +102,7 @@ export function MomentsGrid() {
           {/* Pocket Phrases */}
           <View style={[styles.phrasesSection, { borderTopColor: colors.border }]}>
             <Text style={[styles.phrasesHeading, { color: colors.textMuted }]}>
-              {locale === 'en'
-                ? 'POCKET PHRASES · TAP TO HEAR'
-                : `${ui.turnCard.keyPhrases} · ${ui.common.hear}`}
+              {ui.moments.pocketPhrasesHeading}
             </Text>
             <View style={styles.phrasesList}>
               {moment.pocketPhrases.map((phrase, idx) => {
@@ -140,17 +135,21 @@ export function MomentsGrid() {
                         {phrase.meaning}
                       </Text>
                     </View>
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.94}
                       onPress={() => handleHearPocketPhrase(phrase.text, phraseKey)}
                       accessibilityRole="button"
-                      accessibilityLabel={`Hear ${phrase.text}`}
-                      style={({ pressed }) => [
+                      accessibilityLabel={
+                        isSpeaking
+                          ? ui.common.stop
+                          : fmt(ui.echo.hearWord, { word: phrase.text })
+                      }
+                      style={[
                         styles.speakerBadge,
                         {
                           backgroundColor: isSpeaking
                             ? accent
                             : colors.backgroundPaper,
-                          opacity: pressed ? 0.85 : 1,
                         },
                       ]}>
                       <Ionicons
@@ -158,7 +157,7 @@ export function MomentsGrid() {
                         size={15}
                         color={isSpeaking ? onAccentText : accent}
                       />
-                    </Pressable>
+                    </TactilePressable>
                   </View>
                 );
               })}
@@ -166,25 +165,22 @@ export function MomentsGrid() {
           </View>
 
           {/* Step into this moment CTA */}
-          <Pressable
+          <TactilePressable
             onPress={() => handleStepIntoMoment(moment)}
             accessibilityRole="button"
-            accessibilityLabel={`Step into ${moment.title} with ${penpal.name}`}
-            style={({ pressed }) => [
+            accessibilityLabel={`${ui.moments.stepIntoMoment} · ${moment.title}`}
+            style={[
               styles.stepButton,
               {
                 backgroundColor: accent,
-                opacity: pressed ? 0.9 : 1,
               },
             ]}>
             <Ionicons name="chatbubbles-outline" size={16} color={onAccentText} />
             <Text style={[styles.stepButtonText, { color: onAccentText }]}>
-              {locale === 'en'
-                ? 'Step into this moment'
-                : `${ui.tabs.talk} · ${penpal.name}`}
+              {ui.moments.stepIntoMoment}
             </Text>
             <Ionicons name="arrow-forward" size={16} color={onAccentText} />
-          </Pressable>
+          </TactilePressable>
         </View>
       ))}
     </View>

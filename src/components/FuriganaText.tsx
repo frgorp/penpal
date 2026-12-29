@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { AnimatedExpand } from '@/components/Motion';
+import { AnimatedPopover, TactilePressable } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
@@ -299,11 +299,13 @@ export function FuriganaText({
           }
 
           return (
-            <Pressable
+            <TactilePressable
               key={`${index}-${segment.text}`}
+              pressedScale={0.94}
+              pressedOpacity={0.9}
               onPress={() => handlePressSegment(segment, index)}
               accessibilityRole="button"
-              accessibilityLabel={`Hear and translate ${segment.text}`}
+              accessibilityLabel={`${ui.common.hear} ${segment.text}`}
               style={({ pressed }) => [
                 styles.segmentColumn,
                 styles.tappableSegment,
@@ -315,13 +317,14 @@ export function FuriganaText({
                 },
               ]}>
               {renderSegmentBody(segment, isHighlighted)}
-            </Pressable>
+            </TactilePressable>
           );
         })}
       </View>
 
       {showTranslationOnTap && tappedWord ? (
-        <AnimatedExpand
+        <AnimatedPopover
+          key={`${tappedWord.index}-${tappedWord.word}`}
           style={[
             styles.translationChip,
             {
@@ -389,15 +392,17 @@ export function FuriganaText({
           </View>
 
           <View style={styles.translationActions}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.94}
               onPress={() => speakSegment(tappedWord.word, tappedWord.index)}
               hitSlop={6}
               style={[styles.chipIconBtn, { backgroundColor: colors.backgroundPaper }]}
               accessibilityRole="button"
-              accessibilityLabel={`Replay ${tappedWord.word}`}>
+              accessibilityLabel={`${ui.common.hear} ${tappedWord.word}`}>
               <Ionicons name="volume-high-outline" size={13} color={resolvedAccent} />
-            </Pressable>
-            <Pressable
+            </TactilePressable>
+            <TactilePressable
+              pressedScale={0.94}
               onPress={() => {
                 lookupSeqRef.current += 1;
                 setTappedWord(null);
@@ -405,11 +410,11 @@ export function FuriganaText({
               hitSlop={6}
               style={[styles.chipIconBtn, { backgroundColor: colors.backgroundPaper }]}
               accessibilityRole="button"
-              accessibilityLabel="Dismiss word translation">
+              accessibilityLabel={ui.common.close}>
               <Ionicons name="close" size={13} color={colors.textMuted} />
-            </Pressable>
+            </TactilePressable>
           </View>
-        </AnimatedExpand>
+        </AnimatedPopover>
       ) : null}
     </View>
   );

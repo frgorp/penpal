@@ -13,6 +13,8 @@ import {
   inferNativeLanguageFromLocales,
   NATIVE_LANGUAGES,
 } from '../src/languages/nativeLanguages.ts';
+import { ALL_LANGUAGE_PACKS, ALL_LANGUAGES } from '../src/languages/registry.ts';
+import type { LanguageFamily } from '../src/types/penpal.ts';
 
 function collectLeafStrings(obj: Record<string, unknown>, prefix = ''): Record<string, string> {
   const out: Record<string, string> = {};
@@ -27,12 +29,20 @@ function collectLeafStrings(obj: Record<string, unknown>, prefix = ''): Record<s
   return out;
 }
 
+function extractPlaceholders(value: string): string[] {
+  const matches = value.match(/\{[a-zA-Z0-9_]+\}/g) ?? [];
+  return Array.from(new Set(matches)).sort();
+}
+
 test('UI_TRANSLATIONS provides complete non-empty written-language tables for every NativeLanguageCode', () => {
   const enLeaves = collectLeafStrings(UI_TRANSLATIONS.en as unknown as Record<string, unknown>);
   const enKeys = Object.keys(enLeaves).sort();
-  assert.ok(enKeys.length >= 80, 'Expected rich set of UI translation keys');
+  assert.ok(
+    enKeys.length >= 520,
+    `Expected complete 9-locale UI catalog (>= 520 leaf keys), got ${enKeys.length}`,
+  );
 
-  // Every written locale has the exact same keys and non-empty strings
+  // Every written locale has the exact same keys, non-empty strings, and identical {placeholder} tokens
   for (const locale of Object.keys(UI_TRANSLATIONS) as UiLocale[]) {
     const leaves = collectLeafStrings(
       UI_TRANSLATIONS[locale] as unknown as Record<string, unknown>,
@@ -40,6 +50,47 @@ test('UI_TRANSLATIONS provides complete non-empty written-language tables for ev
     assert.deepEqual(Object.keys(leaves).sort(), enKeys, `Locale ${locale} keys mismatch`);
     for (const [key, val] of Object.entries(leaves)) {
       assert.ok(val.trim().length > 0, `${locale}.${key} must be non-empty`);
+      const enPlaceholders = extractPlaceholders(enLeaves[key]);
+      const localePlaceholders = extractPlaceholders(val);
+      assert.deepEqual(
+        localePlaceholders,
+        enPlaceholders,
+        `${locale}.${key} placeholders mismatch: expected ${JSON.stringify(enPlaceholders)}, got ${JSON.stringify(localePlaceholders)} in "${val}"`,
+      );
+    }
+  }
+
+  // Every locale covers all 16 LanguageCodes in languageNames and all 7 LanguageFamilies in languageFamilies
+  const allFamilies = Array.from(
+    new Set<LanguageFamily>(ALL_LANGUAGE_PACKS.map((pack) => pack.family)),
+  ).sort();
+  assert.equal(ALL_LANGUAGES.length, 16, 'Expected 16 registered languages');
+  assert.equal(allFamilies.length, 7, 'Expected 7 registered language families');
+
+  for (const locale of Object.keys(UI_TRANSLATIONS) as UiLocale[]) {
+    const t = UI_TRANSLATIONS[locale];
+    assert.deepEqual(
+      Object.keys(t.languageNames).sort(),
+      [...ALL_LANGUAGES].sort(),
+      `${locale}.languageNames must cover all 16 LanguageCodes`,
+    );
+    for (const code of ALL_LANGUAGES) {
+      assert.ok(
+        t.languageNames[code]?.trim().length > 0,
+        `${locale}.languageNames.${code} must be non-empty`,
+      );
+    }
+
+    assert.deepEqual(
+      Object.keys(t.languageFamilies).sort(),
+      allFamilies,
+      `${locale}.languageFamilies must cover all 7 LanguageFamilies`,
+    );
+    for (const family of allFamilies) {
+      assert.ok(
+        t.languageFamilies[family]?.trim().length > 0,
+        `${locale}.languageFamilies.${family} must be non-empty`,
+      );
     }
   }
 
@@ -101,13 +152,17 @@ test('Milestone 3 i18n invariants across all 9 locales (HK yue, ja, ko, fr, es, 
 
   const SIMPLIFIED_ONLY_CHARS =
     /[这为说来时们么个国点进过还对会里发关开见经动现后头实长体电学车书门问间谢请边儿俩啥咱语练习镜笔记设听让试选扫载测连键隐单词标释译录复读欢畅简总双给结网线义气风无粤机云写显仅离转声调额换图画条号码错误败满够备帮护证认识谈论讨评价资讯页项题类级组织统计数据库储编变寻滤筛顺随态应该须当历达运递择频视觉观览阅讲响韵缓准确难杂丰轻松紧张热闹温暖亲爱乐兴质验惯谚汇传统艺术创构制产务账钥锁私权许签断闭启暂继续获导传报议警联区奖励积]/;
-  const yueLeaves = collectLeafStrings(yue as unknown as Record<string, unknown>);
-  for (const [key, val] of Object.entries(yueLeaves)) {
-    assert.equal(
-      SIMPLIFIED_ONLY_CHARS.test(val),
-      false,
-      `yue.${key} must be 100% Traditional HK Cantonese, found Simplified char in "${val}"`,
+  for (const tradLocale of ['zh-TW', 'yue'] as const) {
+    const tradLeaves = collectLeafStrings(
+      UI_TRANSLATIONS[tradLocale] as unknown as Record<string, unknown>,
     );
+    for (const [key, val] of Object.entries(tradLeaves)) {
+      assert.equal(
+        SIMPLIFIED_ONLY_CHARS.test(val),
+        false,
+        `${tradLocale}.${key} must be 100% Traditional Chinese, found Simplified char in "${val}"`,
+      );
+    }
   }
 
   // 2. Japanese (`ja`): natural pitch/accent label (`アクセント`), never dialectal `なまり`
@@ -122,15 +177,15 @@ test('Milestone 3 i18n invariants across all 9 locales (HK yue, ja, ko, fr, es, 
     );
   }
 
-  // 3. Korean (`ko`): zero broken raw 받침 templates `{name}가`/`{name}와` & natural echoFirst label
+  // 3. Korean (`ko`): zero broken raw 받침 templates `{placeholder}[가이을를은는과와]` & natural echoFirst label
   const ko = UI_TRANSLATIONS.ko;
   assert.equal(ko.talk.echoFirst, '먼저 따라하기');
   const koLeaves = collectLeafStrings(ko as unknown as Record<string, unknown>);
   for (const [key, val] of Object.entries(koLeaves)) {
     assert.equal(
-      /\{names?\}[가와]/.test(val),
+      /\{[a-zA-Z0-9_]+\}[가이을를은는과와]/.test(val),
       false,
-      `ko.${key} must not contain broken batchim template "{name}가" or "{name}와" (found "${val}")`,
+      `ko.${key} must not contain broken batchim particle after placeholder (found "${val}")`,
     );
   }
 
@@ -223,4 +278,62 @@ test('inferNativeLanguageFromLocale maps Android, iOS, and BCP-47 system locales
   assert.equal(inferNativeLanguageFromLocales(['en_US', 'ja_JP']), 'en');
   assert.equal(inferNativeLanguageFromLocales(['ar_SA', 'it_IT']), 'en');
   assert.equal(inferNativeLanguageFromLocales([]), 'en');
+});
+
+test('Full 9-locale UI sweep covers all screens, modals, practice modes, sparks, lens, and speech notices', () => {
+  const enLeaves = collectLeafStrings(UI_TRANSLATIONS.en as unknown as Record<string, unknown>);
+  assert.ok(
+    Object.keys(enLeaves).length >= 523,
+    `Expected >= 523 leaf keys in UI_TRANSLATIONS.en, got ${Object.keys(enLeaves).length}`,
+  );
+
+  const nonEnglishLocales: UiLocale[] = ['zh-TW', 'zh-CN', 'yue', 'ja', 'fr', 'ko', 'es', 'de'];
+  const mustBeTranslatedKeys = [
+    'sparks.askInLanguage',
+    'sparks.showReplyIdeas',
+    'levelCheck.stepCounter',
+    'levelCheck.title',
+    'flashcards.tabVocab',
+    'practice.speakAndCheck',
+    'echo.cardEyebrow',
+    'recall.badge',
+    'listen.badge',
+    'moments.stepIntoMoment',
+    'lens.fullSignTranslation',
+    'camera.livePointHint',
+    'speechBanner.voiceUnavailable',
+    'settings.dialectsSwapDesc',
+    'feedback.pronunciationFocus',
+    'feedback.naturalPhrasing',
+  ] as const;
+
+  for (const locale of nonEnglishLocales) {
+    const leaves = collectLeafStrings(
+      UI_TRANSLATIONS[locale] as unknown as Record<string, unknown>,
+    );
+    for (const key of mustBeTranslatedKeys) {
+      assert.ok(leaves[key], `Missing ${locale}.${key}`);
+      assert.notEqual(
+        leaves[key],
+        enLeaves[key],
+        `${locale}.${key} should be localized (not verbatim English "${enLeaves[key]}")`,
+      );
+    }
+
+    // Verify dynamic formatting with localized languageNames
+    const t = UI_TRANSLATIONS[locale];
+    const askJa = formatTemplate(t.sparks.askInLanguage, {
+      language: t.languageNames.ja,
+    });
+    assert.ok(askJa.includes(t.languageNames.ja), `${locale} askInLanguage failed interpolation`);
+    assert.equal(
+      askJa.includes('{language}'),
+      false,
+      `${locale} askInLanguage left unreplaced {language}`,
+    );
+
+    const step1 = formatTemplate(t.levelCheck.stepCounter, { step: 1, total: 5 });
+    assert.ok(step1.includes('1') && step1.includes('5'), `${locale} stepCounter failed`);
+    assert.equal(/\{[a-zA-Z0-9_]+\}/.test(step1), false, `${locale} stepCounter left placeholder`);
+  }
 });

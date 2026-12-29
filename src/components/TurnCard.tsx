@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { AnimatedExpand } from '@/components/Motion';
+import { AnimatedExpand, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -51,15 +51,12 @@ function formatDuration(durationMs?: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-const EXPRESSION_KIND_META: Record<
-  ExpressionKind,
-  { label: string; icon: keyof typeof Ionicons.glyphMap }
-> = {
-  idiom: { label: 'Idiom & Lore', icon: 'book-outline' },
-  concept: { label: 'Cultural Concept', icon: 'compass-outline' },
-  dialect: { label: 'Local Expression', icon: 'location-outline' },
-  slang: { label: 'Street Slang', icon: 'flame-outline' },
-  accent: { label: 'Accent & Phrasing', icon: 'musical-notes-outline' },
+const EXPRESSION_KIND_ICONS: Record<ExpressionKind, keyof typeof Ionicons.glyphMap> = {
+  idiom: 'book-outline',
+  concept: 'compass-outline',
+  dialect: 'location-outline',
+  slang: 'flame-outline',
+  accent: 'musical-notes-outline',
 };
 
 const FLUENCY_TIERS: FluencyTier[] = [1, 2, 3, 4];
@@ -153,7 +150,7 @@ export function TurnCard({
   onToggleSavePhrase,
 }: TurnCardProps) {
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const { settings } = usePenpal();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
@@ -290,8 +287,11 @@ export function TurnCard({
             </View>
 
             {message.audioUri ? (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.95}
                 onPress={() => handlePlayMessage(false)}
+                accessibilityRole="button"
+                accessibilityLabel={playingMode !== 'none' ? ui.common.stop : ui.common.listen}
                 style={[
                   styles.smallPillButton,
                   {
@@ -311,7 +311,7 @@ export function TurnCard({
                   ]}>
                   {playingMode !== 'none' ? ui.common.stop : ui.common.listen}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             ) : null}
           </View>
 
@@ -332,7 +332,9 @@ export function TurnCard({
                   borderColor: colors.border,
                 },
               ]}
-              accessibilityLabel={`Speaking vibe: ${fluency.vibeLabel}`}>
+              accessibilityLabel={fmt(ui.turnCard.a11ySpeakingVibe, {
+                vibe: fluency.vibeLabel,
+              })}>
               <View style={styles.fluencyBars}>
                 {FLUENCY_TIERS.map((step) => {
                   const lit = step <= fluency.tier;
@@ -364,9 +366,12 @@ export function TurnCard({
           {message.mixedLanguageBridges && message.mixedLanguageBridges.length > 0 ? (
             <View style={styles.bridgesRow}>
               {message.mixedLanguageBridges.map((bridge, idx) => (
-                <Pressable
+                <TactilePressable
                   key={`${bridge.english}-${idx}`}
+                  pressedScale={0.95}
                   onPress={() => speakWithDeviceVoice(bridge.target, language, { rate: 0.85 })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${ui.common.hear} ${bridge.target}`}
                   style={[
                     styles.bridgePill,
                     {
@@ -382,7 +387,7 @@ export function TurnCard({
                     {bridge.target}
                   </Text>
                   <Ionicons name="volume-medium-outline" size={13} color={colors.amber} />
-                </Pressable>
+                </TactilePressable>
               ))}
             </View>
           ) : null}
@@ -405,15 +410,18 @@ export function TurnCard({
                 </View>
 
                 <View style={styles.recastActions}>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.94}
                     onPress={() =>
                       speakWithDeviceVoice(message.recast!.text, language, { rate: 0.88 })
                     }
                     style={styles.iconActionBtn}
-                    accessibilityLabel="Hear natural version">
+                    accessibilityRole="button"
+                    accessibilityLabel={`${ui.common.hear} · ${ui.turnCard.naturally}`}>
                     <Ionicons name="volume-high-outline" size={16} color={colors.sage} />
-                  </Pressable>
-                  <Pressable
+                  </TactilePressable>
+                  <TactilePressable
+                    pressedScale={0.94}
                     onPress={() =>
                       onToggleSavePhrase({
                         text: message.recast!.text,
@@ -424,13 +432,16 @@ export function TurnCard({
                       })
                     }
                     style={styles.iconActionBtn}
-                    accessibilityLabel={recastSaved ? 'Remove saved phrase' : 'Save phrase'}>
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      recastSaved ? ui.takeaways.saved : ui.takeaways.savePhrase
+                    }>
                     <Ionicons
                       name={recastSaved ? 'bookmark' : 'bookmark-outline'}
                       size={16}
                       color={colors.sage}
                     />
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               </View>
 
@@ -468,16 +479,18 @@ export function TurnCard({
                 </View>
 
                 {message.grammarTip.naturalSnippet ? (
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.94}
                     onPress={() =>
                       speakWithDeviceVoice(message.grammarTip!.naturalSnippet!, language, {
                         rate: 0.86,
                       })
                     }
                     style={styles.iconActionBtn}
-                    accessibilityLabel={`Hear ${message.grammarTip.naturalSnippet}`}>
+                    accessibilityRole="button"
+                    accessibilityLabel={`${ui.common.hear} ${message.grammarTip.naturalSnippet}`}>
                     <Ionicons name="volume-high-outline" size={16} color={colors.amber} />
-                  </Pressable>
+                  </TactilePressable>
                 ) : null}
               </View>
 
@@ -538,7 +551,8 @@ export function TurnCard({
                 </View>
 
                 <View style={styles.recastActions}>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.95}
                     onPress={() => void handleSpeakUpgrade(upgradeSuggestion.text)}
                     style={[
                       styles.upgradeListenPill,
@@ -550,8 +564,8 @@ export function TurnCard({
                     accessibilityRole="button"
                     accessibilityLabel={
                       playingUpgrade
-                        ? 'Stop listening to local phrasing'
-                        : 'Listen to local phrasing'
+                        ? ui.common.stop
+                        : `${ui.common.listen} · ${ui.turnCard.soundMoreLocal}`
                     }>
                     <Ionicons
                       name={playingUpgrade ? 'stop' : 'volume-high-outline'}
@@ -565,9 +579,10 @@ export function TurnCard({
                       ]}>
                       {playingUpgrade ? ui.common.stop : ui.common.listen}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
 
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.94}
                     onPress={() =>
                       onToggleSavePhrase({
                         text: upgradeSuggestion.text,
@@ -581,17 +596,16 @@ export function TurnCard({
                       })
                     }
                     style={styles.iconActionBtn}
+                    accessibilityRole="button"
                     accessibilityLabel={
-                      upgradeSaved
-                        ? 'Remove local phrase from journal'
-                        : 'Save local phrase to journal'
+                      upgradeSaved ? ui.takeaways.saved : ui.takeaways.savePhrase
                     }>
                     <Ionicons
                       name={upgradeSaved ? 'bookmark' : 'bookmark-outline'}
                       size={16}
                       color={accent}
                     />
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               </View>
 
@@ -631,12 +645,13 @@ export function TurnCard({
                     borderColor: cueBorder,
                   },
                 ]}>
-                <Pressable
+                <TactilePressable
+                  pressedScale={0.98}
                   onPress={() => setPronunciationExpanded(false)}
                   style={styles.pronunciationHeader}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: true }}
-                  accessibilityLabel="Collapse sound and mouth feel cue">
+                  accessibilityLabel={`${ui.common.close} · ${ui.feedback.accentHint}`}>
                   <View style={styles.pronunciationHeaderLeft}>
                     <Ionicons name="ear-outline" size={14} color={cueAccent} />
                     <Text
@@ -646,13 +661,14 @@ export function TurnCard({
                     </Text>
                   </View>
                   <Ionicons name="chevron-up" size={15} color={cueAccent} />
-                </Pressable>
+                </TactilePressable>
 
                 <View style={styles.pronunciationWordRow}>
                   <Text style={[styles.pronunciationWord, { color: colors.text }]}>
                     {pronunciationCue.targetWord}
                   </Text>
-                  <Pressable
+                  <TactilePressable
+                    pressedScale={0.95}
                     onPress={() => void handleSpeakCueWord(pronunciationCue.targetWord)}
                     style={[
                       styles.pronunciationHearBtn,
@@ -661,7 +677,7 @@ export function TurnCard({
                       },
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel={`Hear ${pronunciationCue.targetWord} slowly`}>
+                    accessibilityLabel={`${ui.common.hear} ${pronunciationCue.targetWord}`}>
                     <Ionicons
                       name={playingCueWord ? 'stop' : 'volume-high-outline'}
                       size={13}
@@ -674,7 +690,7 @@ export function TurnCard({
                       ]}>
                       {playingCueWord ? ui.common.stop : `${ui.common.hear} 0.8×`}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
 
                 <Text style={[styles.pronunciationObserved, { color: colors.textSecondary }]}>
@@ -698,7 +714,8 @@ export function TurnCard({
                 </View>
               </AnimatedExpand>
             ) : (
-              <Pressable
+              <TactilePressable
+                pressedScale={0.96}
                 onPress={() => setPronunciationExpanded(true)}
                 style={[
                   styles.pronunciationCollapsedPill,
@@ -709,7 +726,7 @@ export function TurnCard({
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: false }}
-                accessibilityLabel={`Expand accent hint for ${pronunciationCue.soundLabel}`}>
+                accessibilityLabel={`${ui.feedback.accentHint} · ${pronunciationCue.soundLabel}`}>
                 <Ionicons name="ear-outline" size={13} color={cueAccent} />
                 <Text
                   style={[styles.pronunciationPillLabel, { color: cueAccent }]}
@@ -717,7 +734,7 @@ export function TurnCard({
                   {ui.feedback.accentHint} · {pronunciationCue.soundLabel}
                 </Text>
                 <Ionicons name="chevron-down" size={13} color={cueAccent} />
-              </Pressable>
+              </TactilePressable>
             )
           ) : null}
         </View>
@@ -777,8 +794,11 @@ export function TurnCard({
           </View>
 
           <View style={styles.audioControls}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.95}
               onPress={() => handlePlayMessage(false)}
+              accessibilityRole="button"
+              accessibilityLabel={playingMode === 'normal' ? ui.common.stop : ui.common.listen}
               style={[
                 styles.smallPillButton,
                 {
@@ -806,10 +826,13 @@ export function TurnCard({
                     : ui.common.stop
                   : ui.common.listen}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
+              pressedScale={0.95}
               onPress={() => handlePlayMessage(true)}
+              accessibilityRole="button"
+              accessibilityLabel={playingMode === 'slow' ? ui.common.stop : `${ui.common.slow} 0.75×`}
               style={[
                 styles.smallPillButton,
                 {
@@ -827,7 +850,7 @@ export function TurnCard({
                 ]}>
                 0.75×
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
 
@@ -848,9 +871,12 @@ export function TurnCard({
           settings.nativeLanguage,
         ) ? (
           <View style={styles.meaningSection}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.96}
               onPress={() => setMeaningVisible((v) => !v)}
               style={styles.meaningToggle}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: meaningVisible }}
               hitSlop={6}>
               <Ionicons
                 name={meaningVisible ? 'eye-off-outline' : 'eye-outline'}
@@ -860,7 +886,7 @@ export function TurnCard({
               <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
                 {meaningVisible ? ui.turnCard.hideMeaning : ui.turnCard.peekMeaning}
               </Text>
-            </Pressable>
+            </TactilePressable>
             {meaningVisible ? (
               <AnimatedExpand>
                 <Text style={[styles.meaningText, { color: colors.textSecondary }]}>
@@ -875,12 +901,14 @@ export function TurnCard({
           <View style={[styles.expressionNotesSection, { borderTopColor: colors.border }]}>
             <View style={styles.expressionPillsRow}>
               {message.expressionNotes.map((note: ExpressionNote, idx: number) => {
-                const meta = EXPRESSION_KIND_META[note.kind] ?? EXPRESSION_KIND_META.concept;
-                const kindLabel = ui.turnCard.expressionKinds[note.kind] ?? meta.label;
+                const icon = EXPRESSION_KIND_ICONS[note.kind] ?? EXPRESSION_KIND_ICONS.concept;
+                const kindLabel =
+                  ui.turnCard.expressionKinds[note.kind] ?? ui.turnCard.expressionKinds.concept;
                 const isOpen = Boolean(expandedNotes[idx]);
                 return (
-                  <Pressable
+                  <TactilePressable
                     key={`${note.expression}-${idx}`}
+                    pressedScale={0.95}
                     onPress={() => toggleNoteExpanded(idx)}
                     style={[
                       styles.expressionPill,
@@ -891,9 +919,9 @@ export function TurnCard({
                     ]}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: isOpen }}
-                    accessibilityLabel={`${isOpen ? 'Hide' : 'Show'} ${kindLabel} note for ${note.expression}`}>
+                    accessibilityLabel={`${note.expression} · ${kindLabel}`}>
                     <Ionicons
-                      name={meta.icon}
+                      name={icon}
                       size={12}
                       color={isOpen ? accent : colors.textSecondary}
                     />
@@ -918,15 +946,16 @@ export function TurnCard({
                       size={12}
                       color={isOpen ? accent : colors.textMuted}
                     />
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
             </View>
 
             {message.expressionNotes.map((note: ExpressionNote, idx: number) => {
               if (!expandedNotes[idx]) return null;
-              const meta = EXPRESSION_KIND_META[note.kind] ?? EXPRESSION_KIND_META.concept;
-              const kindLabel = ui.turnCard.expressionKinds[note.kind] ?? meta.label;
+              const icon = EXPRESSION_KIND_ICONS[note.kind] ?? EXPRESSION_KIND_ICONS.concept;
+              const kindLabel =
+                ui.turnCard.expressionKinds[note.kind] ?? ui.turnCard.expressionKinds.concept;
               const noteSegments =
                 note.segments && note.segments.length > 0
                   ? note.segments
@@ -946,14 +975,15 @@ export function TurnCard({
                   ]}>
                   <View style={styles.expressionCardHeader}>
                     <View style={[styles.expressionKindBadge, { backgroundColor: softAccentBg }]}>
-                      <Ionicons name={meta.icon} size={11} color={accent} />
+                      <Ionicons name={icon} size={11} color={accent} />
                       <Text style={[styles.expressionKindBadgeText, { color: accent }]}>
                         {kindLabel}
                       </Text>
                     </View>
 
                     <View style={styles.recastActions}>
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.95}
                         onPress={() => void handleSpeakNote(idx, note.expression)}
                         style={[
                           styles.upgradeListenPill,
@@ -964,7 +994,7 @@ export function TurnCard({
                         ]}
                         accessibilityRole="button"
                         accessibilityLabel={
-                          isPlaying ? 'Stop listening' : `Listen to ${note.expression}`
+                          isPlaying ? ui.common.stop : `${ui.common.listen} ${note.expression}`
                         }>
                         <Ionicons
                           name={isPlaying ? 'stop' : 'volume-high-outline'}
@@ -978,9 +1008,10 @@ export function TurnCard({
                           ]}>
                           {isPlaying ? ui.common.stop : ui.common.listen}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
 
-                      <Pressable
+                      <TactilePressable
+                        pressedScale={0.94}
                         onPress={() =>
                           onToggleSavePhrase({
                             text: note.expression,
@@ -996,16 +1027,14 @@ export function TurnCard({
                         style={styles.iconActionBtn}
                         accessibilityRole="button"
                         accessibilityLabel={
-                          saved
-                            ? `Remove ${note.expression} from phrasebook`
-                            : `Save ${note.expression} to phrasebook`
+                          saved ? ui.takeaways.saved : ui.takeaways.savePhrase
                         }>
                         <Ionicons
                           name={saved ? 'bookmark' : 'bookmark-outline'}
                           size={16}
                           color={saved ? accent : colors.textSecondary}
                         />
-                      </Pressable>
+                      </TactilePressable>
                     </View>
                   </View>
 
@@ -1073,8 +1102,11 @@ export function TurnCard({
                         borderColor: saved ? `${accent}55` : 'transparent',
                       },
                     ]}>
-                    <Pressable
+                    <TactilePressable
+                      pressedScale={0.97}
                       onPress={() => speakWithDeviceVoice(phrase.text, language, { rate: 0.85 })}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${ui.common.hear} ${phrase.text}`}
                       style={styles.phraseChipBody}>
                       <Text style={[styles.phraseChipText, { color: colors.text }]}>
                         {phrase.text}
@@ -1082,8 +1114,9 @@ export function TurnCard({
                       <Text style={[styles.phraseChipMeaning, { color: colors.textSecondary }]}>
                         {phrase.meaning}
                       </Text>
-                    </Pressable>
-                    <Pressable
+                    </TactilePressable>
+                    <TactilePressable
+                      pressedScale={0.94}
                       onPress={() =>
                         onToggleSavePhrase({
                           text: phrase.text,
@@ -1094,13 +1127,16 @@ export function TurnCard({
                       }
                       hitSlop={8}
                       style={styles.phraseSaveBtn}
-                      accessibilityLabel={saved ? 'Remove from journal' : 'Save to journal'}>
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        saved ? ui.takeaways.saved : ui.takeaways.savePhrase
+                      }>
                       <Ionicons
                         name={saved ? 'bookmark' : 'bookmark-outline'}
                         size={16}
                         color={saved ? accent : colors.textSecondary}
                       />
-                    </Pressable>
+                    </TactilePressable>
                   </View>
                 );
               })}

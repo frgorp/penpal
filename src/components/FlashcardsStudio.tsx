@@ -13,7 +13,6 @@ import {
   Animated,
   type GestureResponderEvent,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -21,12 +20,13 @@ import {
 import Reanimated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { EXPAND_ENTERING, EXPAND_EXITING } from '@/components/Motion';
+import { EXPAND_ENTERING, EXPAND_EXITING, TactilePressable } from '@/components/Motion';
 import { ACCENT_DRILL_CARDS, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
+import type { formatTemplate, UiTranslations } from '@/i18n/translations';
 import {
   getLanguagePack,
   getPenpalAccent,
@@ -337,19 +337,21 @@ function buildOfflineSpokenCheckDemo(
   language: LanguageCode,
   penpalName: string,
   target: ActiveSpokenTarget,
+  ui: UiTranslations,
+  fmt: typeof formatTemplate,
 ): EchoCoachResponse {
   if (target.kind === 'accent' && target.accentCard) {
     const card = target.accentCard;
     return {
       heardText: card.targetPhrase,
       heardSegments: target.targetSegments,
-      warmFeedback: `Nice try out loud! Compare your voice side by side with ${penpalName} above — add a Gemini key in Settings for live accent listening.`,
-      rhythmTip: `Contrast focus: ${card.contrastPair}`,
+      warmFeedback: fmt(ui.flashcards.offlineAccentFeedback, { name: penpalName }),
+      rhythmTip: fmt(ui.flashcards.contrastFocus, { pair: card.contrastPair }),
       soundSpotlights: [
         {
           targetWord: card.targetPhrase,
           soundLabel: card.focusLabel,
-          whatWasHeard: `Offline preview · play Compare A → B to feel how ${penpalName} shapes this sound.`,
+          whatWasHeard: fmt(ui.flashcards.offlineAccentHeard, { name: penpalName }),
           mouthFeelCue: card.mouthFeelCue,
         },
       ],
@@ -370,14 +372,18 @@ function buildOfflineSpokenCheckDemo(
   return {
     ...demo,
     warmFeedback: answerHint
-      ? `Nice spoken reflex! Compare your clip against ${penpalName} saying “${target.targetText}” (feeling “${answerHint}” land smoothly) — add a Gemini key in Settings for live listening.`
+      ? fmt(ui.flashcards.offlineConjFeedback, {
+          name: penpalName,
+          sentence: target.targetText,
+          answer: answerHint,
+        })
       : demo.warmFeedback,
   };
 }
 
 export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioProps = {}) {
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -1006,9 +1012,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         return;
       }
       if (!permission.granted) {
-        setSpeechError(
-          'Microphone access is needed for Speak & Check. Enable mic permission in device or browser settings.',
-        );
+        setSpeechError(ui.flashcards.micPermissionError);
         return;
       }
 
@@ -1034,9 +1038,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       await resetAudioModeAfterRecording();
       if (isMountedRef.current) {
         setSpeechError(
-          err instanceof Error
-            ? err.message
-            : 'Could not start recording. Give it another relaxed try.',
+          err instanceof Error ? err.message : ui.dock.startRecordingError,
         );
       }
     }
@@ -1073,12 +1075,12 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
       const uri = recorder.uri;
       if (!uri) {
-        setSpeechError('Recording finished without an audio clip. Give it another try.');
+        setSpeechError(ui.echo.emptyRecordingError);
         return;
       }
 
       if (measuredDuration < 350) {
-        setSpeechError('That clip was very brief — hold or tap Speak & Check and say the full phrase.');
+        setSpeechError(ui.flashcards.shortRecordingError);
         return;
       }
 
@@ -1087,7 +1089,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       setSpeechError(null);
 
       if (!hasApiKey) {
-        setSpeechCoach(buildOfflineSpokenCheckDemo(language, penpal.name, snapshotTarget));
+        setSpeechCoach(
+          buildOfflineSpokenCheckDemo(language, penpal.name, snapshotTarget, ui, fmt),
+        );
         setIsOfflineCoachPreview(true);
         return;
       }
@@ -1116,9 +1120,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       } catch (err) {
         if (!isMountedRef.current || evalSeqRef.current !== seq) return;
         setSpeechError(
-          err instanceof Error
-            ? err.message
-            : 'Could not reach Gemini for live voice feedback. You can still replay Yours vs Listen above.',
+          err instanceof Error ? err.message : ui.flashcards.geminiVoiceCheckError,
         );
       } finally {
         if (isMountedRef.current && evalSeqRef.current === seq) {
@@ -1129,7 +1131,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       await resetAudioModeAfterRecording();
       if (isMountedRef.current) {
         setSpeechError(
-          err instanceof Error ? err.message : 'Could not finish audio recording.',
+          err instanceof Error ? err.message : ui.dock.finishRecordingError,
         );
       }
     }
@@ -1175,7 +1177,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     stopWebPropagation(e);
     if (!activeSpokenTarget) return;
     setSpeechError(null);
-    setSpeechCoach(buildOfflineSpokenCheckDemo(language, penpal.name, activeSpokenTarget));
+    setSpeechCoach(
+      buildOfflineSpokenCheckDemo(language, penpal.name, activeSpokenTarget, ui, fmt),
+    );
     setIsOfflineCoachPreview(true);
   };
 
@@ -1224,7 +1228,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       setConjQueue(shuffleStrings(orderedConjDeck.map((c) => c.id)));
       setConjIndex(0);
     }
-    showToast('Deck shuffled gently');
+    showToast(ui.flashcards.toastShuffled);
     triggerFlipAnimation();
   };
 
@@ -1285,8 +1289,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         setIsFlipped(false);
         showToast(
           currentKeys.length > 1
-            ? 'Tucked back in 2 cards ahead'
-            : 'Keep looping this one anytime',
+            ? ui.flashcards.toastRequeued
+            : ui.flashcards.toastKeepLooping,
         );
         triggerFlipAnimation();
         return;
@@ -1297,7 +1301,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         setVocabIndex((prev) => (prev + 1) % orderedVocabDeck.length);
       }
       setIsFlipped(false);
-      showToast(action === 'got' ? 'Marked as feeling natural' : 'Marked as warming up');
+      showToast(
+        action === 'got' ? ui.flashcards.toastMarkedNatural : ui.flashcards.toastMarkedWarming,
+      );
       triggerFlipAnimation();
       return;
     }
@@ -1317,8 +1323,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         setIsFlipped(false);
         showToast(
           currentIds.length > 1
-            ? 'Tucked back in 2 cards ahead'
-            : 'Keep looping this one anytime',
+            ? ui.flashcards.toastRequeued
+            : ui.flashcards.toastKeepLooping,
         );
         triggerFlipAnimation();
         return;
@@ -1333,7 +1339,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         setConjIndex((prev) => (prev + 1) % orderedConjDeck.length);
       }
       setIsFlipped(false);
-      showToast(action === 'got' ? 'Feels natural!' : 'Getting the rhythm!');
+      showToast(
+        action === 'got' ? ui.flashcards.toastFeelsNatural : ui.flashcards.toastGettingRhythm,
+      );
       triggerFlipAnimation();
     }
   };
@@ -1355,10 +1363,10 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       updateCardFamiliarity(language, currentAccentCard.id, nextFam);
       showToast(
         nextFam === 'natural'
-          ? 'Marked as natural!'
+          ? ui.flashcards.toastMarkedNatural
           : nextFam === 'warming_up'
-            ? 'Marked as warming up'
-            : 'Marked as new',
+            ? ui.flashcards.toastMarkedWarming
+            : ui.flashcards.toastMarkedNew,
       );
       return;
     }
@@ -1366,8 +1374,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     if (existing && FAMILIARITY_RANK[requested] < FAMILIARITY_RANK[existing]) {
       showToast(
         existing === 'natural'
-          ? 'Progress kept as Natural — loop anytime'
-          : 'Progress kept as Warming up — loop anytime',
+          ? ui.flashcards.toastKeptNatural
+          : ui.flashcards.toastKeptWarming,
       );
     }
   };
@@ -1408,29 +1416,28 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       <View style={[styles.inlineSpeakSection, { borderTopColor: colors.border }]}>
         <View style={styles.speakActionRow}>
           {isRecording ? (
-            <Pressable
+            <TactilePressable
+              pressedScale={0.94}
               onPress={(e) => {
                 stopWebPropagation(e);
                 void stopVoiceCheckRecording(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Cancel voice check recording"
+              accessibilityLabel={ui.dock.a11yCancelRecording}
               style={[styles.cancelRecBtn, { backgroundColor: colors.dangerSoft }]}>
               <Ionicons name="close" size={18} color={colors.danger} />
-            </Pressable>
+            </TactilePressable>
           ) : null}
 
           <Animated.View style={[styles.speakBtnWrap, { transform: [{ scale: pulseAnim }] }]}>
-            <Pressable
+            <TactilePressable
               onPress={handleSpeakCheckFallbackPress}
               onPressIn={handleSpeakCheckPressIn}
               onPressOut={handleSpeakCheckPressOut}
               disabled={isEvaluatingSpeech}
               accessibilityRole="button"
-              accessibilityLabel={
-                isRecording ? 'Stop recording and check pronunciation' : 'Speak and check aloud'
-              }
-              style={({ pressed }) => [
+              accessibilityLabel={isRecording ? ui.common.stop : ui.practice.speakAndCheck}
+              style={[
                 styles.speakCheckBtn,
                 {
                   backgroundColor: isRecording
@@ -1438,7 +1445,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     : isEvaluatingSpeech
                       ? colors.backgroundSelected
                       : accent,
-                  opacity: pressed ? 0.9 : 1,
                 },
               ]}>
               {isEvaluatingSpeech ? (
@@ -1465,19 +1471,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 {isRecording
                   ? `${ui.common.stop} · ${formatTimer(elapsedMs)}`
                   : isEvaluatingSpeech
-                    ? `${penpal.name} is listening...`
+                    ? fmt(ui.flashcards.penpalListening, { name: penpal.name })
                     : userRecordingUri
-                      ? 'Speak & Check again'
-                      : 'Speak & Check'}
+                      ? ui.flashcards.speakAndCheckAgain
+                      : ui.practice.speakAndCheck}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </Animated.View>
 
           {!hasApiKey && !isRecording && !speechCoach ? (
-            <Pressable
+            <TactilePressable
               onPress={handlePreviewOfflineVoiceCheck}
               accessibilityRole="button"
-              accessibilityLabel="Preview offline voice check"
+              accessibilityLabel={ui.echo.previewCoaching}
               style={[
                 styles.demoCheckBtn,
                 {
@@ -1487,16 +1493,16 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               ]}>
               <Ionicons name="sparkles-outline" size={13} color={accent} />
               <Text style={[styles.demoCheckBtnText, { color: colors.textSecondary }]}>
-                Demo
+                {ui.flashcards.demo}
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
 
         <Text style={[styles.speakMicroHint, { color: colors.textMuted }]}>
           {isRecording
-            ? 'Release (if held) or tap Stop when done'
-            : 'Hold or tap to say it aloud & compare A → B'}
+            ? ui.flashcards.speakHintRecording
+            : ui.flashcards.speakHintIdle}
         </Text>
 
         {speechError ? (
@@ -1528,13 +1534,15 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             {/* Compact A -> B Audio Comparison Controls */}
             <View style={styles.abControlsRow}>
               {userRecordingUri ? (
-                <Pressable
+                <TactilePressable
                   onPress={(e) => {
                     stopWebPropagation(e);
                     void handlePlayUserRecording();
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel="Replay your recording"
+                  accessibilityLabel={
+                    playingKey === 'user-clip' ? ui.common.stop : ui.feedback.replayYours
+                  }
                   style={[
                     styles.abPill,
                     {
@@ -1558,16 +1566,20 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       ? ui.common.stop
                       : `${ui.feedback.yours}${userDurationMs ? ` (${formatTimer(userDurationMs)})` : ''}`}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               ) : null}
 
-              <Pressable
+              <TactilePressable
                 onPress={(e) => {
                   stopWebPropagation(e);
                   void handleSpeak(target.targetText, nativePlayKey, 0.94);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Listen to ${target.targetText}`}
+                accessibilityLabel={
+                  playingKey === nativePlayKey
+                    ? ui.common.stop
+                    : fmt(ui.echo.hearWord, { word: target.targetText })
+                }
                 style={[
                   styles.abPill,
                   {
@@ -1587,15 +1599,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   ]}>
                   {playingKey === nativePlayKey ? ui.common.stop : ui.common.listen}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
                 onPress={(e) => {
                   stopWebPropagation(e);
                   void handleSpeak(target.targetText, slowPlayKey, 0.75);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Listen slowly to ${target.targetText}`}
+                accessibilityLabel={
+                  playingKey === slowPlayKey
+                    ? ui.common.stop
+                    : ui.practice.listenSlow075
+                }
                 style={[
                   styles.abPill,
                   {
@@ -1619,16 +1635,18 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   ]}>
                   {playingKey === slowPlayKey ? ui.common.stop : '0.75×'}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
               {userRecordingUri ? (
-                <Pressable
+                <TactilePressable
                   onPress={(e) => {
                     stopWebPropagation(e);
                     void handleCompareAB();
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel="Compare your recording followed by native voice"
+                  accessibilityLabel={
+                    playingKey === 'compare-ab' ? ui.common.stop : ui.feedback.compareAB
+                  }
                   style={[
                     styles.abPill,
                     {
@@ -1654,7 +1672,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       ? ui.feedback.comparing
                       : ui.feedback.compareAB}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               ) : null}
             </View>
 
@@ -1663,7 +1681,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               <View style={styles.coachBody}>
                 <View style={styles.coachHeaderRow}>
                   <Text style={[styles.coachTitle, { color: accent }]}>
-                    {penpal.name}’s ear
+                    {fmt(ui.echo.penpalsEar, { name: penpal.name })}
                   </Text>
                   {isOfflineCoachPreview ? (
                     <View
@@ -1672,7 +1690,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         { backgroundColor: colors.amberSoft },
                       ]}>
                       <Text style={[styles.offlinePillText, { color: colors.amber }]}>
-                        Offline preview
+                        {ui.echo.offlinePreview}
                       </Text>
                     </View>
                   ) : null}
@@ -1685,7 +1703,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       { backgroundColor: colors.backgroundPaper, borderColor: colors.border },
                     ]}>
                     <Text style={[styles.heardMicroLabel, { color: colors.textMuted }]}>
-                      HEARD
+                      {ui.flashcards.heardLabel}
                     </Text>
                     <FuriganaText
                       segments={speechCoach.heardSegments}
@@ -1735,13 +1753,17 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                               numberOfLines={2}>
                               {spotlight.soundLabel}
                             </Text>
-                            <Pressable
+                            <TactilePressable
                               onPress={(e) => {
                                 stopWebPropagation(e);
                                 void handleSpeak(spotlight.targetWord, spotKey, 0.8);
                               }}
                               accessibilityRole="button"
-                              accessibilityLabel={`Hear ${spotlight.targetWord}`}
+                              accessibilityLabel={
+                                isSpotPlaying
+                                  ? ui.common.stop
+                                  : fmt(ui.echo.hearWord, { word: spotlight.targetWord })
+                              }
                               style={[
                                 styles.hearSpotBtn,
                                 {
@@ -1764,7 +1786,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                                 numberOfLines={1}>
                                 {isSpotPlaying ? ui.common.stop : spotlight.targetWord}
                               </Text>
-                            </Pressable>
+                            </TactilePressable>
                           </View>
                           <Text
                             style={[styles.spotlightCueText, { color: colors.text }]}>
@@ -1846,7 +1868,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             styles.subDeckBar,
             { backgroundColor: colors.backgroundElement, borderColor: colors.border },
           ]}>
-          <Pressable
+          <TactilePressable
             onPress={() => handleSwitchSubDeck('vocab')}
             accessibilityRole="tab"
             accessibilityState={{ selected: activeSubDeck === 'vocab' }}
@@ -1875,12 +1897,12 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 { color: activeSubDeck === 'vocab' ? colors.text : colors.textSecondary },
               ]}
               numberOfLines={1}>
-              Vocab
+              {ui.flashcards.tabVocab}
             </Text>
-          </Pressable>
+          </TactilePressable>
 
           {hasAccentDeck ? (
-            <Pressable
+            <TactilePressable
               onPress={() => handleSwitchSubDeck('accent')}
               accessibilityRole="tab"
               accessibilityState={{ selected: activeSubDeck === 'accent' }}
@@ -1909,13 +1931,13 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   { color: activeSubDeck === 'accent' ? colors.text : colors.textSecondary },
                 ]}
                 numberOfLines={1}>
-                Accent & Flow
+                {ui.practice.accentAndFlow}
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
 
           {hasConjugationDeck ? (
-            <Pressable
+            <TactilePressable
               onPress={() => handleSwitchSubDeck('conjugation')}
               accessibilityRole="tab"
               accessibilityState={{ selected: activeSubDeck === 'conjugation' }}
@@ -1947,9 +1969,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   },
                 ]}
                 numberOfLines={1}>
-                Conjugation
+                {ui.flashcards.tabConjugation}
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
       ) : null}
@@ -1957,32 +1979,41 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       {/* Top Progress + Direction / Mode Badge */}
       <View style={styles.controlsRow}>
         <Text style={[styles.progressText, { color: colors.textSecondary }]} numberOfLines={1}>
-          Card {deckCount > 0 ? activeIndex + 1 : 0} of {deckCount} · {naturalCount} natural
+          {fmt(ui.flashcards.cardProgress, {
+            current: deckCount > 0 ? activeIndex + 1 : 0,
+            total: deckCount,
+            natural: naturalCount,
+          })}
         </Text>
 
         {activeSubDeck === 'vocab' ? (
-          <Pressable
+          <TactilePressable
             onPress={handleToggleDirection}
             accessibilityRole="button"
-            accessibilityLabel="Switch flashcard front side"
-            style={({ pressed }) => [
+            accessibilityLabel={
+              direction === 'target-first'
+                ? ui.flashcards.dirTargetFirst
+                : ui.flashcards.dirMeaningFirst
+            }
+            style={[
               styles.directionPill,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: colors.border,
-                opacity: pressed ? 0.82 : 1,
               },
             ]}>
             <Ionicons name="swap-horizontal" size={13} color={accent} />
             <Text style={[styles.directionPillText, { color: colors.text }]} numberOfLines={1}>
-              {direction === 'target-first' ? 'Target → Meaning' : 'Meaning → Target'}
+              {direction === 'target-first'
+                ? ui.flashcards.dirTargetFirst
+                : ui.flashcards.dirMeaningFirst}
             </Text>
-          </Pressable>
+          </TactilePressable>
         ) : activeSubDeck === 'accent' ? (
           <View style={[styles.reflexPill, { backgroundColor: accentSoft }]}>
             <Ionicons name="ear-outline" size={12} color={accent} />
             <Text style={[styles.reflexPillText, { color: accent }]}>
-              Mouth-feel drill
+              {ui.flashcards.mouthFeelDrill}
             </Text>
           </View>
         ) : (
@@ -1998,20 +2029,21 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       {/* 1. VOCAB FLIP CARD */}
       {activeSubDeck === 'vocab' && currentVocabCard ? (
         <Animated.View style={flipCardAnimatedStyle}>
-          <Pressable
+          <TactilePressable
+            pressedScale={0.98}
+            pressedOpacity={0.96}
             onPress={handleToggleFlip}
             accessibilityRole="button"
             accessibilityLabel={
-              isFlipped ? 'Flashcard back. Tap to flip to front.' : 'Flashcard front. Tap to flip.'
+              isFlipped ? ui.flashcards.tapToFlipBack : ui.flashcards.tapToFlip
             }
-            style={({ pressed }) => [
+            style={[
               styles.paperCard,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: isFlipped ? `${accent}50` : colors.border,
                 borderTopColor: accent,
                 shadowColor: colors.shadow,
-                opacity: pressed ? 0.97 : 1,
               },
             ]}>
             {/* Card Header */}
@@ -2044,8 +2076,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     },
                   ]}>
                   {currentVocabCard.source === 'phrasebook'
-                    ? 'Your phrasebook'
-                    : `With ${penpal.name}`}
+                    ? ui.flashcards.sourcePhrasebook
+                    : fmt(ui.flashcards.sourceCurated, { name: penpal.name })}
                 </Text>
               </View>
 
@@ -2058,8 +2090,10 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               <View style={styles.cardMainBody}>
                 <Text style={[styles.cardEyebrow, { color: colors.textMuted }]}>
                   {isFlipped
-                    ? `IN ${penpal.languageLabel.toUpperCase()} · TAP ANY WORD`
-                    : 'TAP ANY WORD TO HEAR IT'}
+                    ? fmt(ui.flashcards.eyebrowInLanguage, {
+                        language: ui.languageNames[language],
+                      })
+                    : ui.flashcards.eyebrowTapWord}
                 </Text>
 
                 <View style={styles.targetWordWrap}>
@@ -2074,13 +2108,17 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 </View>
 
                 <View style={styles.audioRow}>
-                  <Pressable
+                  <TactilePressable
                     onPress={(e) => {
                       stopWebPropagation(e);
                       void handleSpeak(currentVocabCard.frontText, 'vocab-normal', 0.94);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Listen to ${currentVocabCard.frontText}`}
+                    accessibilityLabel={
+                      playingKey === 'vocab-normal'
+                        ? ui.common.stop
+                        : fmt(ui.echo.hearWord, { word: currentVocabCard.frontText })
+                    }
                     style={[
                       styles.audioPrimaryBtn,
                       {
@@ -2099,15 +2137,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       ]}>
                       {playingKey === 'vocab-normal' ? ui.common.stop : `1.0× ${ui.common.listen}`}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
 
-                  <Pressable
+                  <TactilePressable
                     onPress={(e) => {
                       stopWebPropagation(e);
                       void handleSpeak(currentVocabCard.frontText, 'vocab-slow', 0.75);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Listen slowly to ${currentVocabCard.frontText}`}
+                    accessibilityLabel={
+                      playingKey === 'vocab-slow'
+                        ? ui.common.stop
+                        : ui.practice.listenSlow075
+                    }
                     style={[
                       styles.audioSecondaryBtn,
                       {
@@ -2132,7 +2174,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       ]}>
                       {playingKey === 'vocab-slow' ? ui.common.stop : `0.75× ${ui.common.slow}`}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
 
                 {/* When direction is meaning-first and card is flipped, show context & example right here */}
@@ -2153,9 +2195,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         ]}>
                         <View style={styles.exampleHeader}>
                           <Text style={[styles.exampleEyebrow, { color: accent }]}>
-                            IN REAL SPEECH
+                            {ui.flashcards.inRealSpeech}
                           </Text>
-                          <Pressable
+                          <TactilePressable
                             onPress={(e) => {
                               stopWebPropagation(e);
                               void handleSpeak(
@@ -2164,6 +2206,12 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                                 0.9,
                               );
                             }}
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                              playingKey === 'vocab-example'
+                                ? ui.common.stop
+                                : ui.common.listen
+                            }
                             style={[
                               styles.miniListenBtn,
                               {
@@ -2188,7 +2236,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                               ]}>
                               {playingKey === 'vocab-example' ? ui.common.stop : ui.common.listen}
                             </Text>
-                          </Pressable>
+                          </TactilePressable>
                         </View>
 
                         <FuriganaText
@@ -2231,7 +2279,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     ) : null}
 
                     {currentVocabCard.curatedId ? (
-                      <Pressable
+                      <TactilePressable
                         onPress={(e) => {
                           stopWebPropagation(e);
                           toggleSavedPhrase({
@@ -2243,6 +2291,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                             source: 'practice',
                           });
                         }}
+                        accessibilityRole="button"
                         style={[
                           styles.savePhraseBtn,
                           {
@@ -2262,9 +2311,11 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                             styles.savePhraseBtnText,
                             { color: currentVocabSaved ? accent : colors.textSecondary },
                           ]}>
-                          {currentVocabSaved ? 'Saved in Phrasebook' : 'Save to Phrasebook'}
+                          {currentVocabSaved
+                            ? ui.flashcards.savedInPhrasebook
+                            : ui.flashcards.saveToPhrasebook}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
                     ) : null}
                   </View>
                 ) : null}
@@ -2272,7 +2323,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             ) : !isFlipped && direction === 'meaning-first' ? (
               <View style={styles.cardMainBody}>
                 <Text style={[styles.cardEyebrow, { color: colors.textMuted }]}>
-                  HOW WOULD YOU SAY THIS?
+                  {ui.flashcards.howWouldYouSay}
                 </Text>
                 <Text style={[styles.meaningHeadline, { color: colors.text }]}>
                   “{currentVocabCard.meaning}”
@@ -2290,13 +2341,17 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   <Text style={[styles.cardEyebrow, { color: colors.textMuted }]}>
                     {ui.practice.meaning}
                   </Text>
-                  <Pressable
+                  <TactilePressable
                     onPress={(e) => {
                       stopWebPropagation(e);
                       void handleSpeak(currentVocabCard.frontText, 'vocab-back-echo', 0.92);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Hear ${currentVocabCard.frontText}`}
+                    accessibilityLabel={
+                      playingKey === 'vocab-back-echo'
+                        ? ui.common.stop
+                        : fmt(ui.echo.hearWord, { word: currentVocabCard.frontText })
+                    }
                     style={[
                       styles.miniListenBtn,
                       {
@@ -2317,7 +2372,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       numberOfLines={1}>
                       {currentVocabCard.frontText}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
 
                 <Text style={[styles.meaningHeadline, { color: colors.text }]}>
@@ -2335,13 +2390,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     ]}>
                     <View style={styles.exampleHeader}>
                       <Text style={[styles.exampleEyebrow, { color: accent }]}>
-                        IN REAL SPEECH
+                        {ui.flashcards.inRealSpeech}
                       </Text>
-                      <Pressable
+                      <TactilePressable
                         onPress={(e) => {
                           stopWebPropagation(e);
                           void handleSpeak(currentVocabCard.exampleText!, 'vocab-example', 0.9);
                         }}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          playingKey === 'vocab-example'
+                            ? ui.common.stop
+                            : ui.common.listen
+                        }
                         style={[
                           styles.miniListenBtn,
                           {
@@ -2365,7 +2426,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                           ]}>
                           {playingKey === 'vocab-example' ? ui.common.stop : ui.common.listen}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
                     </View>
 
                     <FuriganaText
@@ -2404,7 +2465,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 ) : null}
 
                 {currentVocabCard.curatedId ? (
-                  <Pressable
+                  <TactilePressable
                     onPress={(e) => {
                       stopWebPropagation(e);
                       toggleSavedPhrase({
@@ -2416,6 +2477,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         source: 'practice',
                       });
                     }}
+                    accessibilityRole="button"
                     style={[
                       styles.savePhraseBtn,
                       {
@@ -2435,9 +2497,11 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         styles.savePhraseBtnText,
                         { color: currentVocabSaved ? accent : colors.textSecondary },
                       ]}>
-                      {currentVocabSaved ? 'Saved in Phrasebook' : 'Save to Phrasebook'}
+                      {currentVocabSaved
+                        ? ui.flashcards.savedInPhrasebook
+                        : ui.flashcards.saveToPhrasebook}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 ) : null}
               </View>
             )}
@@ -2447,13 +2511,13 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               <Ionicons name="repeat-outline" size={14} color={colors.textMuted} />
               <Text style={[styles.flipFooterText, { color: colors.textMuted }]}>
                 {isFlipped
-                  ? 'Tap card to flip back'
+                  ? ui.flashcards.tapToFlipBack
                   : direction === 'meaning-first'
-                    ? 'Say it aloud, then tap card to flip'
-                    : 'Tap card to flip'}
+                    ? ui.flashcards.sayAndFlip
+                    : ui.flashcards.tapToFlip}
               </Text>
             </View>
-          </Pressable>
+          </TactilePressable>
         </Animated.View>
       ) : activeSubDeck === 'accent' && currentAccentCard ? (
         /* 2. ACCENT & FLOW DRILL CARD */
@@ -2542,7 +2606,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 },
               ]}>
               <Text style={[styles.mouthFeelEyebrow, { color: accent }]}>
-                MOUTH-FEEL CUE
+                {ui.flashcards.mouthFeelCue}
               </Text>
               <Text style={[styles.mouthFeelText, { color: colors.text }]}>
                 {currentAccentCard.mouthFeelCue}
@@ -2551,13 +2615,17 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
             {/* Listen 1.0x + 0.75x */}
             <View style={styles.audioRow}>
-              <Pressable
+              <TactilePressable
                 onPress={(e) => {
                   stopWebPropagation(e);
                   void handleSpeak(currentAccentCard.targetPhrase, 'accent-normal', 0.94);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Listen to ${currentAccentCard.targetPhrase}`}
+                accessibilityLabel={
+                  playingKey === 'accent-normal'
+                    ? ui.common.stop
+                    : fmt(ui.echo.hearWord, { word: currentAccentCard.targetPhrase })
+                }
                 style={[
                   styles.audioPrimaryBtn,
                   {
@@ -2576,15 +2644,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   ]}>
                   {playingKey === 'accent-normal' ? ui.common.stop : `1.0× ${ui.common.listen}`}
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
-              <Pressable
+              <TactilePressable
                 onPress={(e) => {
                   stopWebPropagation(e);
                   void handleSpeak(currentAccentCard.targetPhrase, 'accent-slow', 0.75);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Listen slowly to ${currentAccentCard.targetPhrase}`}
+                accessibilityLabel={
+                  playingKey === 'accent-slow'
+                    ? ui.common.stop
+                    : ui.practice.listenSlow075
+                }
                 style={[
                   styles.audioSecondaryBtn,
                   {
@@ -2607,7 +2679,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   ]}>
                   {playingKey === 'accent-slow' ? ui.common.stop : '0.75×'}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
 
             {/* Inline Speak & Check + A -> B Accent Coaching */}
@@ -2627,18 +2699,17 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 shadowColor: colors.shadow,
               },
             ]}>
-            <Pressable
+            <TactilePressable
+              pressedScale={0.98}
+              pressedOpacity={0.96}
               onPress={handleToggleFlip}
               accessibilityRole="button"
               accessibilityLabel={
                 isFlipped
-                  ? 'Conjugation card back. Tap to flip to front.'
-                  : 'Conjugation card front. Say it aloud or tap to flip.'
+                  ? ui.flashcards.tapAboveFlipBack
+                  : ui.flashcards.tapAboveSeePattern
               }
-              style={({ pressed }) => [
-                styles.conjFlipZone,
-                { opacity: pressed ? 0.96 : 1 },
-              ]}>
+              style={styles.conjFlipZone}>
               {/* Top Infinitive + Tense + Familiarity Row */}
               <View style={styles.conjTopRow}>
                 <View style={styles.conjMetaPills}>
@@ -2660,7 +2731,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 <View style={styles.cardMainBody}>
                   <View style={styles.pronounRow}>
                     <Text style={[styles.pronounLabel, { color: colors.textMuted }]}>
-                      SPEAKER CUE
+                      {ui.flashcards.speakerCue}
                     </Text>
                     <View style={[styles.pronounChip, { backgroundColor: accent }]}>
                       <Text style={[styles.pronounChipText, { color: onAccentText }]}>
@@ -2722,13 +2793,17 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
                   {/* Audio Row */}
                   <View style={styles.audioRow}>
-                    <Pressable
+                    <TactilePressable
                       onPress={(e) => {
                         stopWebPropagation(e);
                         void handleSpeak(currentConjCard.fullSentence, 'conj-normal', 0.94);
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Listen to ${currentConjCard.fullSentence}`}
+                      accessibilityLabel={
+                        playingKey === 'conj-normal'
+                          ? ui.common.stop
+                          : fmt(ui.echo.hearWord, { word: currentConjCard.fullSentence })
+                      }
                       style={[
                         styles.audioPrimaryBtn,
                         {
@@ -2749,15 +2824,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                           ? ui.common.stop
                           : `1.0× ${ui.common.listen}`}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
 
-                    <Pressable
+                    <TactilePressable
                       onPress={(e) => {
                         stopWebPropagation(e);
                         void handleSpeak(currentConjCard.fullSentence, 'conj-slow', 0.75);
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Listen slowly to ${currentConjCard.fullSentence}`}
+                      accessibilityLabel={
+                        playingKey === 'conj-slow'
+                          ? ui.common.stop
+                          : ui.practice.listenSlow075
+                      }
                       style={[
                         styles.audioSecondaryBtn,
                         {
@@ -2782,7 +2861,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         ]}>
                         {playingKey === 'conj-slow' ? ui.common.stop : '0.75×'}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
                   </View>
 
                   {/* Hear the Pattern Row */}
@@ -2798,7 +2877,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       <View style={styles.patternHeader}>
                         <Ionicons name="musical-notes-outline" size={13} color={accent} />
                         <Text style={[styles.patternTitle, { color: accent }]}>
-                          HEAR THE PATTERN · TAP ANY FORM
+                          {ui.flashcards.hearPattern}
                         </Text>
                       </View>
                       <View style={styles.patternChipsRow}>
@@ -2824,15 +2903,19 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                             .trim();
 
                           return (
-                            <Pressable
+                            <TactilePressable
                               key={chipKey}
                               onPress={(e) => {
                                 stopWebPropagation(e);
                                 void handleSpeak(spokenForm, chipKey, 0.88);
                               }}
                               accessibilityRole="button"
-                              accessibilityLabel={`Hear ${form}`}
-                              style={({ pressed }) => [
+                              accessibilityLabel={
+                                isSpeaking
+                                  ? ui.common.stop
+                                  : fmt(ui.echo.hearWord, { word: form })
+                              }
+                              style={[
                                 styles.patternChip,
                                 {
                                   backgroundColor: isSpeaking
@@ -2845,7 +2928,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                                     : matchesAnswer
                                       ? `${accent}55`
                                       : colors.border,
-                                  opacity: pressed ? 0.85 : 1,
                                 },
                               ]}>
                               <Ionicons
@@ -2872,7 +2954,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                                 ]}>
                                 {form}
                               </Text>
-                            </Pressable>
+                            </TactilePressable>
                           );
                         })}
                       </View>
@@ -2886,11 +2968,11 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 <Ionicons name="repeat-outline" size={14} color={colors.textMuted} />
                 <Text style={[styles.flipFooterText, { color: colors.textMuted }]}>
                   {isFlipped
-                    ? 'Tap above to flip back to prompt'
-                    : 'Tap above to flip & see full pattern'}
+                    ? ui.flashcards.tapAboveFlipBack
+                    : ui.flashcards.tapAboveSeePattern}
                 </Text>
               </View>
-            </Pressable>
+            </TactilePressable>
 
             {/* Inline Speak & Check Microphone + A -> B Voice Check */}
             {activeSpokenTarget ? renderInlineSpeakCheckPanel(activeSpokenTarget) : null}
@@ -2920,7 +3002,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             },
           ]}>
           <Text style={[styles.confidenceHeading, { color: colors.textSecondary }]}>
-            How does this sound feel in your mouth?
+            {ui.flashcards.howDoesSoundFeel}
           </Text>
 
           <View style={styles.confidenceRow}>
@@ -2962,18 +3044,18 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     : accent;
 
               return (
-                <Pressable
+                <TactilePressable
                   key={opt.value}
                   onPress={() => handleAccentFamiliarity(opt.value)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={`Mark accent card as ${opt.label}`}
-                  style={({ pressed }) => [
+                  accessibilityLabel={opt.label}
+                  style={[
                     styles.confidenceBtn,
                     {
                       backgroundColor: isSelected ? activeBg : colors.backgroundElement,
                       borderColor: isSelected ? `${activeFg}55` : colors.border,
-                      opacity: pressed ? 0.84 : isHigherAlready ? 0.6 : 1,
+                      opacity: isHigherAlready ? 0.6 : 1,
                     },
                   ]}>
                   <Ionicons
@@ -2989,7 +3071,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     numberOfLines={1}>
                     {opt.label}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               );
             })}
           </View>
@@ -3004,73 +3086,70 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             },
           ]}>
           <Text style={[styles.confidenceHeading, { color: colors.textSecondary }]}>
-            {isFlipped ? 'How did that feel?' : 'Tap the card to flip, or mark anytime'}
+            {isFlipped ? ui.flashcards.howDidThatFeel : ui.flashcards.tapToFlipOrMark}
           </Text>
 
           <View style={styles.confidenceRow}>
-            <Pressable
+            <TactilePressable
               onPress={() => handleConfidenceAction('again')}
               accessibilityRole="button"
-              accessibilityLabel="Practice again soon"
-              style={({ pressed }) => [
+              accessibilityLabel={ui.flashcards.againSoon}
+              style={[
                 styles.confidenceBtn,
                 {
                   backgroundColor: colors.backgroundElement,
                   borderColor: colors.borderStrong,
-                  opacity: pressed ? 0.84 : 1,
                 },
               ]}>
               <Ionicons name="refresh-outline" size={15} color={colors.text} />
               <Text style={[styles.confidenceBtnText, { color: colors.text }]} numberOfLines={1}>
-                Again soon
+                {ui.flashcards.againSoon}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               onPress={() => handleConfidenceAction('getting')}
               accessibilityRole="button"
-              accessibilityLabel="Getting it"
-              style={({ pressed }) => [
+              accessibilityLabel={ui.flashcards.gettingIt}
+              style={[
                 styles.confidenceBtn,
                 {
                   backgroundColor: colors.amberSoft,
                   borderColor: `${colors.amber}45`,
-                  opacity: pressed ? 0.84 : 1,
                 },
               ]}>
               <Ionicons name="sunny-outline" size={15} color={colors.amber} />
               <Text style={[styles.confidenceBtnText, { color: colors.amber }]} numberOfLines={1}>
-                Getting it
+                {ui.flashcards.gettingIt}
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               onPress={() => handleConfidenceAction('got')}
               accessibilityRole="button"
-              accessibilityLabel="Got it"
-              style={({ pressed }) => [
+              accessibilityLabel={ui.flashcards.gotIt}
+              style={[
                 styles.confidenceBtn,
                 {
                   backgroundColor: colors.sageSoft,
                   borderColor: `${colors.sage}50`,
-                  opacity: pressed ? 0.84 : 1,
                 },
               ]}>
               <Ionicons name="checkmark-circle-outline" size={15} color={colors.sage} />
               <Text style={[styles.confidenceBtnText, { color: colors.sage }]} numberOfLines={1}>
-                Got it
+                {ui.flashcards.gotIt}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       )}
 
       {/* Subtle Prev / Shuffle / Next Navigation */}
       <View style={styles.stepperRow}>
-        <Pressable
+        <TactilePressable
           onPress={() => handleStep(-1)}
           accessibilityRole="button"
-          accessibilityLabel="Previous card"
+          accessibilityLabel={ui.common.previous}
           style={[
             styles.stepperBtn,
             {
@@ -3082,12 +3161,12 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           <Text style={[styles.stepperBtnText, { color: colors.text }]}>
             {ui.common.previous}
           </Text>
-        </Pressable>
+        </TactilePressable>
 
-        <Pressable
+        <TactilePressable
           onPress={handleShuffle}
           accessibilityRole="button"
-          accessibilityLabel="Shuffle deck"
+          accessibilityLabel={ui.common.shuffle}
           style={[
             styles.shuffleBtn,
             {
@@ -3099,12 +3178,12 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           <Text style={[styles.shuffleBtnText, { color: colors.textSecondary }]}>
             {ui.common.shuffle}
           </Text>
-        </Pressable>
+        </TactilePressable>
 
-        <Pressable
+        <TactilePressable
           onPress={() => handleStep(1)}
           accessibilityRole="button"
-          accessibilityLabel="Next card"
+          accessibilityLabel={ui.common.next}
           style={[
             styles.stepperBtn,
             {
@@ -3116,7 +3195,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             {ui.common.next}
           </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
-        </Pressable>
+        </TactilePressable>
       </View>
     </View>
   );
