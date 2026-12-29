@@ -27,6 +27,13 @@ export interface UiTranslations {
     send: string;
     you: string;
     active: string;
+    previous: string;
+    next: string;
+    shuffle: string;
+    clearFilters: string;
+    synced: string;
+    syncing: string;
+    syncError: string;
   };
   talk: {
     newLetter: string;
@@ -97,6 +104,11 @@ export interface UiTranslations {
     moments: string;
     recall: string;
     listen: string;
+    freeChat: string;
+    spokenReflex: string;
+    meaning: string;
+    veil: string;
+    nextPhrase: string;
   };
   journal: {
     title: string;
@@ -119,6 +131,10 @@ export interface UiTranslations {
     noLettersTitle: string;
     noPhrasesTitle: string;
     continueLetter: string;
+    openLetter: string;
+    readyToBegin: string;
+    momentBadge: string;
+    noMatchingLetters: string;
   };
   camera: {
     title: string;
@@ -126,6 +142,9 @@ export interface UiTranslations {
     liveMode: string;
     sampleSigns: string;
     askInTalk: string;
+    cameraBtn: string;
+    pickPhoto: string;
+    rescan: string;
   };
   settings: {
     title: string;
@@ -133,16 +152,35 @@ export interface UiTranslations {
     myLanguageTitle: string;
     myLanguageDesc: string;
     penpalsTitle: string;
+    dialectsSwapTitle: string;
     levelTitle: string;
+    levelDesc: string;
     checkLevelBtn: string;
     voiceAudioTitle: string;
     learningAidsTitle: string;
     autoPlayReply: string;
+    autoPlayReplyDesc: string;
     echoBeforeReply: string;
+    echoBeforeReplyDesc: string;
+    geminiVoicesTitle: string;
+    geminiVoicesDesc: string;
+    alwaysOn: string;
     showRuby: string;
+    showRubyDesc: string;
     showMeaningByDefault: string;
+    showMeaningByDefaultDesc: string;
     showAccentHints: string;
+    showAccentHintsDesc: string;
+    cameraLiveScan: string;
+    cameraLiveScanDesc: string;
+    modelsPreviewTitle: string;
+    chatModelLabel: string;
+    ttsModelLabel: string;
+    loadSamplesBtn: string;
+    testConnection: string;
     cloudSyncTitle: string;
+    cloudSyncSignedInDesc: string;
+    cloudSyncSignedOutDesc: string;
     signInGoogle: string;
     signOut: string;
     syncNow: string;
@@ -188,6 +226,13 @@ const EN: UiTranslations = {
     send: 'Send',
     you: 'You',
     active: 'Active',
+    previous: 'Previous',
+    next: 'Next',
+    shuffle: 'Shuffle',
+    clearFilters: 'Clear filters',
+    synced: 'Synced',
+    syncing: 'Syncing...',
+    syncError: 'Sync error',
   },
   talk: {
     newLetter: 'New',
@@ -260,6 +305,11 @@ const EN: UiTranslations = {
     moments: 'Moments',
     recall: 'Recall',
     listen: 'Listen',
+    freeChat: 'Free chat',
+    spokenReflex: 'Spoken reflex',
+    meaning: 'Meaning',
+    veil: 'Veil',
+    nextPhrase: 'Next phrase',
   },
   journal: {
     title: 'Journal',
@@ -282,6 +332,10 @@ const EN: UiTranslations = {
     noLettersTitle: 'No letters here yet',
     noPhrasesTitle: 'No saved phrases yet',
     continueLetter: 'Continue letter',
+    openLetter: 'Open letter',
+    readyToBegin: 'Ready to begin',
+    momentBadge: 'Moment',
+    noMatchingLetters: 'No matching letters',
   },
   camera: {
     title: 'Camera Lens',
@@ -289,6 +343,9 @@ const EN: UiTranslations = {
     liveMode: 'Live',
     sampleSigns: 'Sample signs',
     askInTalk: 'Ask {name} in Talk',
+    cameraBtn: 'Camera',
+    pickPhoto: 'Pick photo',
+    rescan: 'Re-scan',
   },
   settings: {
     title: 'Settings',
@@ -296,16 +353,38 @@ const EN: UiTranslations = {
     myLanguageTitle: 'My Language & App UI',
     myLanguageDesc: 'Controls the app interface language and all penpal explanations & tips.',
     penpalsTitle: 'Active Penpals',
+    dialectsSwapTitle: 'Languages & Dialects (Swap in/out)',
     levelTitle: 'Conversation Level',
+    levelDesc: 'Each penpal adapts sentence length, vocabulary, and speaking pace organically.',
     checkLevelBtn: '1-min voice check-in',
     voiceAudioTitle: 'Voice & Audio',
     learningAidsTitle: 'Learning Aids',
     autoPlayReply: 'Auto-play penpal voice',
+    autoPlayReplyDesc: 'Hear your penpal speak as soon as they answer',
     echoBeforeReply: 'Echo before replying',
+    echoBeforeReplyDesc: 'Speak your penpal’s sentence aloud before recording your own reply',
+    geminiVoicesTitle: 'Gemini dialect voices',
+    geminiVoicesDesc:
+      'Always on — every reply, phrase, and word tap uses Gemini 3.8 regional voices with local caching',
+    alwaysOn: 'Always on',
     showRuby: 'Show readings (Furigana / Pinyin / Jyutping)',
+    showRubyDesc: 'Show hiragana above Japanese kanji, Pinyin above Chinese, and Jyutping above Cantonese',
     showMeaningByDefault: 'Show meanings by default',
+    showMeaningByDefaultDesc: 'Off by default so you absorb meaning naturally before peeking',
     showAccentHints: 'Show accent & mouth-feel hints',
+    showAccentHintsDesc: 'Show gentle tongue, lip, and tone cues on voice turns when helpful',
+    cameraLiveScan: 'Camera Lens live scan',
+    cameraLiveScanDesc: 'Auto-translate signs in the live camera viewfinder; turn off for capture-only mode',
+    modelsPreviewTitle: 'Models & Preview',
+    chatModelLabel: 'Multimodal conversation & transcription model',
+    ttsModelLabel: 'Gemini TTS voice model',
+    loadSamplesBtn: 'Load sample chats for all {count} penpals',
+    testConnection: 'Test Connection',
     cloudSyncTitle: 'Cloud Sync',
+    cloudSyncSignedInDesc:
+      'Your letters, phrasebook, and comfort levels sync automatically to Firebase. Your Gemini API key stays private on this device.',
+    cloudSyncSignedOutDesc:
+      'Sign in with Google to keep your penpal letters, saved phrases, and comfort levels retained across devices. Your Gemini API key always stays local.',
     signInGoogle: 'Sign in with Google',
     signOut: 'Sign out',
     syncNow: 'Sync now',
@@ -351,6 +430,13 @@ const ZH_TW: UiTranslations = {
     send: '送出',
     you: '你',
     active: '使用中',
+    previous: '上一句',
+    next: '下一句',
+    shuffle: '隨機排序',
+    clearFilters: '清除篩選',
+    synced: '已同步',
+    syncing: '同步中…',
+    syncError: '同步失敗',
   },
   talk: {
     newLetter: '新信件',
@@ -422,6 +508,11 @@ const ZH_TW: UiTranslations = {
     moments: '情境',
     recall: '回想',
     listen: '聽力',
+    freeChat: '自由聊天',
+    spokenReflex: '口說反射',
+    meaning: '意思',
+    veil: '遮罩',
+    nextPhrase: '下一句',
   },
   journal: {
     title: '筆記本',
@@ -444,6 +535,10 @@ const ZH_TW: UiTranslations = {
     noLettersTitle: '還沒有信件',
     noPhrasesTitle: '還沒有收藏短語',
     continueLetter: '繼續這封信',
+    openLetter: '開啟信件',
+    readyToBegin: '準備開始',
+    momentBadge: '情境',
+    noMatchingLetters: '找不到符合的信件',
   },
   camera: {
     title: '實景鏡頭',
@@ -451,6 +546,9 @@ const ZH_TW: UiTranslations = {
     liveMode: '即時',
     sampleSigns: '範例招牌',
     askInTalk: '在對話中問 {name}',
+    cameraBtn: '相機',
+    pickPhoto: '選取照片',
+    rescan: '重新掃描',
   },
   settings: {
     title: '設定',
@@ -458,16 +556,35 @@ const ZH_TW: UiTranslations = {
     myLanguageTitle: '我的語言與介面文字',
     myLanguageDesc: '同時切換 App 介面文字，以及所有筆友的翻譯與教學提示語言。',
     penpalsTitle: '啟用中的筆友',
+    dialectsSwapTitle: '語言與方言（自由開關）',
     levelTitle: '對話程度',
+    levelDesc: '每位筆友會自然調整句子長度、詞彙難度與語速。',
     checkLevelBtn: '1 分鐘語音程度小測',
     voiceAudioTitle: '語音與音訊',
     learningAidsTitle: '學習輔助',
     autoPlayReply: '自動播放筆友語音',
+    autoPlayReplyDesc: '筆友回覆後立刻自動朗讀語音',
     echoBeforeReply: '回覆前先跟讀',
+    echoBeforeReplyDesc: '先大聲跟讀筆友的句子，再錄製自己的回覆',
+    geminiVoicesTitle: 'Gemini 方言語音',
+    geminiVoicesDesc: '一律開啟——所有回覆、短語與單字點擊都使用 Gemini 3.8 區域語音並本機快取',
+    alwaysOn: '一律開啟',
     showRuby: '顯示標音（假名 / 拼音 / 粵拼）',
+    showRubyDesc: '在日文漢字顯示假名、中文顯示拼音、粵語顯示粵拼',
     showMeaningByDefault: '預設顯示意思',
+    showMeaningByDefaultDesc: '預設關閉，讓你先自然理解意思再偷看翻譯',
     showAccentHints: '顯示口音與發音提示',
+    showAccentHintsDesc: '語音對話時提供口型、舌位與語調小提醒',
+    cameraLiveScan: '實景鏡頭即時掃描',
+    cameraLiveScanDesc: '在相機畫面自動翻譯招牌；關閉後改為手動拍照翻譯',
+    modelsPreviewTitle: '模型與範例',
+    chatModelLabel: '多模態對話與轉錄模型',
+    ttsModelLabel: 'Gemini 語音合成模型',
+    loadSamplesBtn: '載入全部 {count} 位筆友的範例對話',
+    testConnection: '測試連線',
     cloudSyncTitle: '雲端同步',
+    cloudSyncSignedInDesc: '你的信件、短語本與程度會自動同步至 Firebase；Gemini API 金鑰只保留在本機。',
+    cloudSyncSignedOutDesc: '使用 Google 登入即可跨裝置保留信件、短語與程度；Gemini API 金鑰永遠只存在本機。',
     signInGoogle: '使用 Google 登入',
     signOut: '登出',
     syncNow: '立即同步',
@@ -513,6 +630,13 @@ const ZH_CN: UiTranslations = {
     send: '发送',
     you: '你',
     active: '当前',
+    previous: '上一句',
+    next: '下一句',
+    shuffle: '随机排序',
+    clearFilters: '清除筛选',
+    synced: '已同步',
+    syncing: '同步中…',
+    syncError: '同步失败',
   },
   talk: {
     newLetter: '新信件',
@@ -584,6 +708,11 @@ const ZH_CN: UiTranslations = {
     moments: '情境',
     recall: '回想',
     listen: '听力',
+    freeChat: '自由聊天',
+    spokenReflex: '口语反应',
+    meaning: '意思',
+    veil: '遮罩',
+    nextPhrase: '下一句',
   },
   journal: {
     title: '笔记本',
@@ -606,6 +735,10 @@ const ZH_CN: UiTranslations = {
     noLettersTitle: '还没有信件',
     noPhrasesTitle: '还没有收藏短语',
     continueLetter: '继续这封信',
+    openLetter: '打开信件',
+    readyToBegin: '准备开始',
+    momentBadge: '情境',
+    noMatchingLetters: '找不到匹配的信件',
   },
   camera: {
     title: '实景镜头',
@@ -613,6 +746,9 @@ const ZH_CN: UiTranslations = {
     liveMode: '实时',
     sampleSigns: '示例招牌',
     askInTalk: '在对话中问 {name}',
+    cameraBtn: '相机',
+    pickPhoto: '选择照片',
+    rescan: '重新扫描',
   },
   settings: {
     title: '设置',
@@ -620,16 +756,35 @@ const ZH_CN: UiTranslations = {
     myLanguageTitle: '我的语言与界面文字',
     myLanguageDesc: '同时切换 App 界面文字，以及所有笔友的翻译与教学提示语言。',
     penpalsTitle: '启用中的笔友',
+    dialectsSwapTitle: '语言与方言（自由开关）',
     levelTitle: '对话水平',
+    levelDesc: '每位笔友会自然调整句子长度、词汇难度与语速。',
     checkLevelBtn: '1 分钟语音水平小测',
     voiceAudioTitle: '语音与音频',
     learningAidsTitle: '学习辅助',
     autoPlayReply: '自动播放笔友语音',
+    autoPlayReplyDesc: '笔友回复后立刻自动朗读语音',
     echoBeforeReply: '回复前先跟读',
+    echoBeforeReplyDesc: '先大声跟读笔友的句子，再录制自己的回复',
+    geminiVoicesTitle: 'Gemini 方言语音',
+    geminiVoicesDesc: '始终开启——所有回复、短语与单词点击均使用 Gemini 3.8 区域语音并本地缓存',
+    alwaysOn: '始终开启',
     showRuby: '显示注音（假名 / 拼音 / 粤拼）',
+    showRubyDesc: '在日文汉字显示假名、中文显示拼音、粤语显示粤拼',
     showMeaningByDefault: '默认显示意思',
+    showMeaningByDefaultDesc: '默认关闭，让你先自然理解意思再查看翻译',
     showAccentHints: '显示口音与发音提示',
+    showAccentHintsDesc: '语音对话时提供口型、舌位与语调小提醒',
+    cameraLiveScan: '实景镜头实时扫描',
+    cameraLiveScanDesc: '在相机画面自动翻译招牌；关闭后改为手动拍照翻译',
+    modelsPreviewTitle: '模型与示例',
+    chatModelLabel: '多模态对话与转录模型',
+    ttsModelLabel: 'Gemini 语音合成模型',
+    loadSamplesBtn: '加载全部 {count} 位笔友的示例对话',
+    testConnection: '测试连接',
     cloudSyncTitle: '云端同步',
+    cloudSyncSignedInDesc: '你的信件、短语本与水平会自动同步至 Firebase；Gemini API 密钥仅保存在本地。',
+    cloudSyncSignedOutDesc: '使用 Google 登录即可跨设备保留信件、短语与水平；Gemini API 密钥永远只存在本地。',
     signInGoogle: '使用 Google 登录',
     signOut: '退出登录',
     syncNow: '立即同步',
@@ -675,6 +830,13 @@ const JA: UiTranslations = {
     send: '送信',
     you: 'あなた',
     active: '選択中',
+    previous: '前へ',
+    next: '次へ',
+    shuffle: 'シャッフル',
+    clearFilters: 'フィルタ解除',
+    synced: '同期済み',
+    syncing: '同期中…',
+    syncError: '同期エラー',
   },
   talk: {
     newLetter: '新規',
@@ -746,6 +908,11 @@ const JA: UiTranslations = {
     moments: 'シーン',
     recall: '思い出し',
     listen: '聴き取り',
+    freeChat: 'フリートーク',
+    spokenReflex: '瞬間発話',
+    meaning: '意味',
+    veil: '隠す',
+    nextPhrase: '次のフレーズ',
   },
   journal: {
     title: 'ノート',
@@ -768,6 +935,10 @@ const JA: UiTranslations = {
     noLettersTitle: 'まだ手紙がありません',
     noPhrasesTitle: '保存したフレーズがありません',
     continueLetter: '続きを話す',
+    openLetter: '手紙を開く',
+    readyToBegin: '会話の準備OK',
+    momentBadge: 'シーン',
+    noMatchingLetters: '一致する手紙がありません',
   },
   camera: {
     title: 'カメラレンズ',
@@ -775,6 +946,9 @@ const JA: UiTranslations = {
     liveMode: 'ライブ',
     sampleSigns: 'サンプル看板',
     askInTalk: 'トークで {name} に聞く',
+    cameraBtn: 'カメラ',
+    pickPhoto: '写真を選ぶ',
+    rescan: '再スキャン',
   },
   settings: {
     title: '設定',
@@ -782,16 +956,35 @@ const JA: UiTranslations = {
     myLanguageTitle: '表示言語と解説の言語',
     myLanguageDesc: 'アプリのUI言語と、ペンパルの翻訳・ヒントの言語を切り替えます。',
     penpalsTitle: '表示中のペンパル',
+    dialectsSwapTitle: '言語と方言の切り替え',
     levelTitle: '会話レベル',
+    levelDesc: '各ペンパルが文の長さ・語彙・話すスピードを自然に合わせます。',
     checkLevelBtn: '1分間レベルチェック',
     voiceAudioTitle: '音声とオーディオ',
     learningAidsTitle: '学習サポート',
     autoPlayReply: '返事の音声を自動再生',
+    autoPlayReplyDesc: 'ペンパルが返事したらすぐに音声を再生します',
     echoBeforeReply: '返信前にまず復唱',
+    echoBeforeReplyDesc: '自分の返事を録音する前に、ペンパルの文を声に出して復唱します',
+    geminiVoicesTitle: 'Gemini 方言ボイス',
+    geminiVoicesDesc: '常時オン — すべての返事・フレーズ・単語タップで Gemini 3.8 の地域ボイスを使用',
+    alwaysOn: '常時オン',
     showRuby: '読み仮名を表示（ふりがな / ピンイン / 粤拼）',
+    showRubyDesc: '漢字の上にふりがな・ピンイン・粤拼を表示します',
     showMeaningByDefault: '最初から意味を表示',
+    showMeaningByDefaultDesc: 'オフにすると、まず意味を自然に感じ取ってから確認できます',
     showAccentHints: 'アクセントと発音のヒントを表示',
+    showAccentHintsDesc: '音声ターンで舌・唇・イントネーションのコツを表示します',
+    cameraLiveScan: 'カメラレンズ ライブスキャン',
+    cameraLiveScanDesc: 'カメラ映像の看板を自動翻訳します（オフで撮影時のみ）',
+    modelsPreviewTitle: 'モデルとサンプル',
+    chatModelLabel: 'マルチモーダル会話・書き起こしモデル',
+    ttsModelLabel: 'Gemini TTS 音声モデル',
+    loadSamplesBtn: '全 {count} 人のサンプル会話を読み込む',
+    testConnection: '接続テスト',
     cloudSyncTitle: 'クラウド同期',
+    cloudSyncSignedInDesc: '手紙・フレーズ帳・レベルは Firebase に自動同期されます。Gemini API キーは端末内にのみ保存されます。',
+    cloudSyncSignedOutDesc: 'Google でログインすると手紙・フレーズ・レベルを端末間で同期できます。Gemini API キーは常にローカル保存です。',
     signInGoogle: 'Google でログイン',
     signOut: 'ログアウト',
     syncNow: '今すぐ同期',
@@ -837,6 +1030,13 @@ const FR: UiTranslations = {
     send: 'Envoyer',
     you: 'Vous',
     active: 'Actif',
+    previous: 'Précédent',
+    next: 'Suivant',
+    shuffle: 'Mélanger',
+    clearFilters: 'Effacer les filtres',
+    synced: 'Synchronisé',
+    syncing: 'Synchro…',
+    syncError: 'Erreur synchro',
   },
   talk: {
     newLetter: 'Nouveau',
@@ -909,6 +1109,11 @@ const FR: UiTranslations = {
     moments: 'Scènes',
     recall: 'Rappel',
     listen: 'Écoute',
+    freeChat: 'Discussion libre',
+    spokenReflex: 'Réflexe oral',
+    meaning: 'Sens',
+    veil: 'Masquer',
+    nextPhrase: 'Phrase suivante',
   },
   journal: {
     title: 'Carnet',
@@ -931,6 +1136,10 @@ const FR: UiTranslations = {
     noLettersTitle: 'Aucune lettre pour l’instant',
     noPhrasesTitle: 'Aucune expression enregistrée',
     continueLetter: 'Continuer la lettre',
+    openLetter: 'Ouvrir la lettre',
+    readyToBegin: 'Prêt à commencer',
+    momentBadge: 'Scène',
+    noMatchingLetters: 'Aucune lettre correspondante',
   },
   camera: {
     title: 'Objectif Caméra',
@@ -938,6 +1147,9 @@ const FR: UiTranslations = {
     liveMode: 'Direct',
     sampleSigns: 'Panneaux d’exemple',
     askInTalk: 'Demander à {name}',
+    cameraBtn: 'Caméra',
+    pickPhoto: 'Choisir photo',
+    rescan: 'Rescanner',
   },
   settings: {
     title: 'Réglages',
@@ -945,16 +1157,35 @@ const FR: UiTranslations = {
     myLanguageTitle: 'Ma langue et interface',
     myLanguageDesc: 'Définit la langue de l’interface et de toutes les explications.',
     penpalsTitle: 'Correspondants actifs',
+    dialectsSwapTitle: 'Langues et dialectes (Activer / Masquer)',
     levelTitle: 'Niveau de conversation',
+    levelDesc: 'Chaque correspondant adapte naturellement longueur, vocabulaire et rythme.',
     checkLevelBtn: 'Bilan vocal de 1 min',
     voiceAudioTitle: 'Voix et audio',
     learningAidsTitle: 'Aides à l’apprentissage',
     autoPlayReply: 'Lecture auto de la réponse',
+    autoPlayReplyDesc: 'Écoutez la voix de votre correspondant dès qu’il répond',
     echoBeforeReply: 'Répéter avant de répondre',
+    echoBeforeReplyDesc: 'Répétez la phrase à voix haute avant d’enregistrer votre réponse',
+    geminiVoicesTitle: 'Voix dialectales Gemini',
+    geminiVoicesDesc: 'Toujours activé — chaque réponse et mot utilise les voix régionales Gemini 3.8',
+    alwaysOn: 'Toujours actif',
     showRuby: 'Afficher les lectures (Furigana / Pinyin / Jyutping)',
+    showRubyDesc: 'Affiche furigana, pinyin et jyutping au-dessus des caractères',
     showMeaningByDefault: 'Afficher le sens par défaut',
+    showMeaningByDefaultDesc: 'Désactivé par défaut pour assimiler le sens avant de jeter un œil',
     showAccentHints: 'Afficher les conseils d’accent',
+    showAccentHintsDesc: 'Indique la position de la langue, des lèvres et des tons',
+    cameraLiveScan: 'Scan en direct Objectif',
+    cameraLiveScanDesc: 'Traduit automatiquement les panneaux dans le viseur',
+    modelsPreviewTitle: 'Modèles et aperçu',
+    chatModelLabel: 'Modèle conversation et transcription',
+    ttsModelLabel: 'Modèle vocal Gemini TTS',
+    loadSamplesBtn: 'Charger les exemples pour les {count} correspondants',
+    testConnection: 'Tester la connexion',
     cloudSyncTitle: 'Synchronisation Cloud',
+    cloudSyncSignedInDesc: 'Vos lettres, expressions et niveaux se synchronisent avec Firebase. Votre clé Gemini reste locale.',
+    cloudSyncSignedOutDesc: 'Connectez-vous avec Google pour conserver vos lettres et phrases sur tous vos appareils.',
     signInGoogle: 'Se connecter avec Google',
     signOut: 'Se déconnecter',
     syncNow: 'Synchroniser',
@@ -1000,6 +1231,13 @@ const KO: UiTranslations = {
     send: '보내기',
     you: '나',
     active: '사용 중',
+    previous: '이전',
+    next: '다음',
+    shuffle: '섞기',
+    clearFilters: '필터 초기화',
+    synced: '동기화됨',
+    syncing: '동기화 중…',
+    syncError: '동기화 오류',
   },
   talk: {
     newLetter: '새 편지',
@@ -1071,6 +1309,11 @@ const KO: UiTranslations = {
     moments: '상황극',
     recall: '떠올리기',
     listen: '듣기',
+    freeChat: '자유 대화',
+    spokenReflex: '말하기 반사',
+    meaning: '뜻',
+    veil: '가리기',
+    nextPhrase: '다음 문장',
   },
   journal: {
     title: '노트',
@@ -1093,6 +1336,10 @@ const KO: UiTranslations = {
     noLettersTitle: '아직 편지가 없어요',
     noPhrasesTitle: '저장한 표현이 없어요',
     continueLetter: '대화 이어가기',
+    openLetter: '편지 열기',
+    readyToBegin: '시작할 준비 완료',
+    momentBadge: '상황극',
+    noMatchingLetters: '일치하는 편지가 없어요',
   },
   camera: {
     title: '카메라 렌즈',
@@ -1100,6 +1347,9 @@ const KO: UiTranslations = {
     liveMode: '라이브',
     sampleSigns: '샘플 간판',
     askInTalk: '대화에서 {name}에게 묻기',
+    cameraBtn: '카메라',
+    pickPhoto: '사진 선택',
+    rescan: '다시 스캔',
   },
   settings: {
     title: '설정',
@@ -1107,16 +1357,35 @@ const KO: UiTranslations = {
     myLanguageTitle: '내 언어 및 앱 UI',
     myLanguageDesc: '앱 인터페이스 언어와 모든 펜팔 설명·팁 언어를 변경합니다.',
     penpalsTitle: '활성 펜팔',
+    dialectsSwapTitle: '언어 및 방언 전환',
     levelTitle: '대화 수준',
+    levelDesc: '각 펜팔이 문장 길이, 어휘, 말하기 속도를 자연스럽게 맞춰 줍니다.',
     checkLevelBtn: '1분 음성 레벨 체크',
     voiceAudioTitle: '음성 및 오디오',
     learningAidsTitle: '학습 도우미',
     autoPlayReply: '펜팔 음성 자동 재생',
+    autoPlayReplyDesc: '펜팔이 답장하면 바로 음성을 들려줍니다',
     echoBeforeReply: '답하기 전에 따라말하기',
+    echoBeforeReplyDesc: '내 답장을 녹음하기 전에 펜팔 문장을 먼저 소리 내어 따라 말합니다',
+    geminiVoicesTitle: 'Gemini 방언 음성',
+    geminiVoicesDesc: '항상 켜짐 — 모든 답장, 문구, 단어 탭에 Gemini 3.8 지역 음성을 사용합니다',
+    alwaysOn: '항상 켜짐',
     showRuby: '읽기 표시 (후리가나 / 병음 / 월병)',
+    showRubyDesc: '한자 위에 후리가나·병음·월병을 표시합니다',
     showMeaningByDefault: '뜻 기본 표시',
+    showMeaningByDefaultDesc: '기본으로 꺼 두어 먼저 뜻을 자연스럽게 익힌 뒤 확인할 수 있어요',
     showAccentHints: '억양 및 발음 힌트 표시',
+    showAccentHintsDesc: '음성 대화 시 혀·입술·성조 팁을 알려줍니다',
+    cameraLiveScan: '카메라 렌즈 실시간 스캔',
+    cameraLiveScanDesc: '카메라 화면에서 간판을 자동 번역합니다',
+    modelsPreviewTitle: '모델 및 샘플',
+    chatModelLabel: '멀티모달 대화 및 전사 모델',
+    ttsModelLabel: 'Gemini TTS 음성 모델',
+    loadSamplesBtn: '전체 {count}명 펜팔 샘플 대화 불러오기',
+    testConnection: '연결 테스트',
     cloudSyncTitle: '클라우드 동기화',
+    cloudSyncSignedInDesc: '편지, 표현장, 수준이 Firebase에 자동 동기화됩니다. Gemini API 키는 기기에만 보관됩니다.',
+    cloudSyncSignedOutDesc: 'Google로 로그인하면 여러 기기에서 편지, 표현, 수준을 유지할 수 있습니다.',
     signInGoogle: 'Google로 로그인',
     signOut: '로그아웃',
     syncNow: '지금 동기화',
@@ -1162,6 +1431,13 @@ const ES: UiTranslations = {
     send: 'Enviar',
     you: 'Tú',
     active: 'Activo',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    shuffle: 'Mezclar',
+    clearFilters: 'Limpiar filtros',
+    synced: 'Sincronizado',
+    syncing: 'Sincronizando…',
+    syncError: 'Error de sincro',
   },
   talk: {
     newLetter: 'Nueva',
@@ -1234,6 +1510,11 @@ const ES: UiTranslations = {
     moments: 'Escenas',
     recall: 'Recuerdo',
     listen: 'Escucha',
+    freeChat: 'Charla libre',
+    spokenReflex: 'Reflejo oral',
+    meaning: 'Significado',
+    veil: 'Ocultar',
+    nextPhrase: 'Siguiente frase',
   },
   journal: {
     title: 'Diario',
@@ -1248,7 +1529,7 @@ const ES: UiTranslations = {
     familiarityWarming: 'En progreso',
     familiarityNatural: 'Natural',
     feelsNatural: 'Ya suena natural',
-    sourceRecast: 'Reformulacion natural',
+    sourceRecast: 'Reformulación natural',
     sourcePenpal: 'De tu amigo',
     sourceSpoken: 'Dicho por ti',
     sourceCamera: 'Visto con Lente',
@@ -1256,6 +1537,10 @@ const ES: UiTranslations = {
     noLettersTitle: 'Aún no hay cartas aquí',
     noPhrasesTitle: 'Aún no hay frases guardadas',
     continueLetter: 'Continuar carta',
+    openLetter: 'Abrir carta',
+    readyToBegin: 'Listo para empezar',
+    momentBadge: 'Escena',
+    noMatchingLetters: 'Sin cartas coincidentes',
   },
   camera: {
     title: 'Lente de Cámara',
@@ -1263,6 +1548,9 @@ const ES: UiTranslations = {
     liveMode: 'En vivo',
     sampleSigns: 'Carteles de ejemplo',
     askInTalk: 'Preguntar a {name}',
+    cameraBtn: 'Cámara',
+    pickPhoto: 'Elegir foto',
+    rescan: 'Reescanear',
   },
   settings: {
     title: 'Ajustes',
@@ -1270,16 +1558,35 @@ const ES: UiTranslations = {
     myLanguageTitle: 'Mi idioma e interfaz',
     myLanguageDesc: 'Cambia el idioma de la interfaz y de todas las explicaciones y pistas.',
     penpalsTitle: 'Amigos activos',
+    dialectsSwapTitle: 'Idiomas y dialectos (Activar / Ocultar)',
     levelTitle: 'Nivel de conversación',
+    levelDesc: 'Cada amigo adapta de forma natural el vocabulario, la longitud y el ritmo.',
     checkLevelBtn: 'Prueba vocal de 1 min',
     voiceAudioTitle: 'Voz y audio',
     learningAidsTitle: 'Ayudas de aprendizaje',
     autoPlayReply: 'Reproducir respuesta automáticamente',
+    autoPlayReplyDesc: 'Escucha a tu amigo en cuanto responda',
     echoBeforeReply: 'Repetir antes de responder',
+    echoBeforeReplyDesc: 'Repite en voz alta la frase de tu amigo antes de grabar tu respuesta',
+    geminiVoicesTitle: 'Voces dialectales Gemini',
+    geminiVoicesDesc: 'Siempre activo — todas las respuestas y palabras usan voces regionales Gemini 3.8',
+    alwaysOn: 'Siempre activo',
     showRuby: 'Mostrar lecturas (Furigana / Pinyin / Jyutping)',
+    showRubyDesc: 'Muestra furigana, pinyin y jyutping sobre los caracteres',
     showMeaningByDefault: 'Mostrar significados por defecto',
+    showMeaningByDefaultDesc: 'Desactivado por defecto para captar el sentido antes de mirar',
     showAccentHints: 'Mostrar pistas de acento',
+    showAccentHintsDesc: 'Muestra pistas de boca, lengua y tono en tus grabaciones',
+    cameraLiveScan: 'Escaneo en vivo con Lente',
+    cameraLiveScanDesc: 'Traduce carteles automáticamente en el visor de cámara',
+    modelsPreviewTitle: 'Modelos y muestras',
+    chatModelLabel: 'Modelo de conversación y transcripción',
+    ttsModelLabel: 'Modelo de voz Gemini TTS',
+    loadSamplesBtn: 'Cargar muestras de los {count} amigos',
+    testConnection: 'Probar conexión',
     cloudSyncTitle: 'Sincronización en la nube',
+    cloudSyncSignedInDesc: 'Tus cartas, frases y niveles se sincronizan con Firebase. Tu clave Gemini queda local.',
+    cloudSyncSignedOutDesc: 'Inicia sesión con Google para conservar tus cartas y frases en todos tus dispositivos.',
     signInGoogle: 'Iniciar sesión con Google',
     signOut: 'Cerrar sesión',
     syncNow: 'Sincronizar ahora',
@@ -1325,6 +1632,13 @@ const DE: UiTranslations = {
     send: 'Senden',
     you: 'Du',
     active: 'Aktiv',
+    previous: 'Zurück',
+    next: 'Weiter',
+    shuffle: 'Mischen',
+    clearFilters: 'Filter zurücksetzen',
+    synced: 'Synchronisiert',
+    syncing: 'Synchronisiere…',
+    syncError: 'Sync-Fehler',
   },
   talk: {
     newLetter: 'Neu',
@@ -1397,6 +1711,11 @@ const DE: UiTranslations = {
     moments: 'Szenen',
     recall: 'Abruf',
     listen: 'Hören',
+    freeChat: 'Freier Chat',
+    spokenReflex: 'Sprechreflex',
+    meaning: 'Bedeutung',
+    veil: 'Verdecken',
+    nextPhrase: 'Nächster Satz',
   },
   journal: {
     title: 'Journal',
@@ -1419,6 +1738,10 @@ const DE: UiTranslations = {
     noLettersTitle: 'Noch keine Briefe hier',
     noPhrasesTitle: 'Noch keine Phrasen gemerkt',
     continueLetter: 'Brief fortsetzen',
+    openLetter: 'Brief öffnen',
+    readyToBegin: 'Bereit zum Start',
+    momentBadge: 'Szene',
+    noMatchingLetters: 'Keine passenden Briefe',
   },
   camera: {
     title: 'Kamera-Linse',
@@ -1426,6 +1749,9 @@ const DE: UiTranslations = {
     liveMode: 'Live',
     sampleSigns: 'Beispielschilder',
     askInTalk: '{name} im Chat fragen',
+    cameraBtn: 'Kamera',
+    pickPhoto: 'Foto wählen',
+    rescan: 'Neu scannen',
   },
   settings: {
     title: 'Optionen',
@@ -1433,16 +1759,35 @@ const DE: UiTranslations = {
     myLanguageTitle: 'Meine Sprache & App-UI',
     myLanguageDesc: 'Legt die App-Oberfläche sowie alle Übersetzungen und Tipps fest.',
     penpalsTitle: 'Aktive Brieffreunde',
+    dialectsSwapTitle: 'Sprachen & Dialekte (Ein-/Ausblenden)',
     levelTitle: 'Gesprächsniveau',
+    levelDesc: 'Jeder Brieffreund passt Satzlänge, Wortschatz und Tempo organisch an.',
     checkLevelBtn: '1-Minuten-Sprachcheck',
     voiceAudioTitle: 'Stimme & Audio',
     learningAidsTitle: 'Lernhilfen',
     autoPlayReply: 'Antwort automatisch vorlesen',
+    autoPlayReplyDesc: 'Höre die Antwort deines Brieffreunds sofort automatisch an',
     echoBeforeReply: 'Vor dem Antworten nachsprechen',
+    echoBeforeReplyDesc: 'Sprich den Satz laut nach, bevor du deine eigene Antwort aufnimmst',
+    geminiVoicesTitle: 'Gemini-Dialektstimmen',
+    geminiVoicesDesc: 'Immer aktiv — jede Antwort und jedes Wort nutzt regionale Gemini-3.8-Stimmen',
+    alwaysOn: 'Immer aktiv',
     showRuby: 'Lesehilfen zeigen (Furigana / Pinyin / Jyutping)',
+    showRubyDesc: 'Zeigt Furigana, Pinyin und Jyutping über Zeichen an',
     showMeaningByDefault: 'Bedeutung immer anzeigen',
+    showMeaningByDefaultDesc: 'Standardmäßig aus, damit du die Bedeutung erst natürlich erfasst',
     showAccentHints: 'Akzent- & Mundgefühl-Tipps zeigen',
+    showAccentHintsDesc: 'Zeigt hilfreiche Tipps zu Zunge, Lippen und Tonhöhe',
+    cameraLiveScan: 'Kamera-Linse Live-Scan',
+    cameraLiveScanDesc: 'Übersetzt Schilder automatisch im Live-Kamerabild',
+    modelsPreviewTitle: 'Modelle & Beispiele',
+    chatModelLabel: 'Multimodales Gesprächs- & Transkriptionsmodell',
+    ttsModelLabel: 'Gemini-TTS-Stimmmodell',
+    loadSamplesBtn: 'Beispiel-Chats für alle {count} Brieffreunde laden',
+    testConnection: 'Verbindung testen',
     cloudSyncTitle: 'Cloud-Synchronisierung',
+    cloudSyncSignedInDesc: 'Deine Briefe, Phrasen und Niveaus werden mit Firebase synchronisiert. Dein Gemini-Schlüssel bleibt lokal.',
+    cloudSyncSignedOutDesc: 'Melde dich mit Google an, um Briefe, Phrasen und Fortschritt geräteübergreifend zu behalten.',
     signInGoogle: 'Mit Google anmelden',
     signOut: 'Abmelden',
     syncNow: 'Jetzt synchronisieren',

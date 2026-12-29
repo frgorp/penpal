@@ -8,6 +8,7 @@ import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type { EchoPracticeItem, LanguageCode, PenpalExpression } from '@/types/penpal';
@@ -18,6 +19,7 @@ function phraseKey(text: string): string {
 
 export function ListenCatchCard() {
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -304,7 +306,9 @@ export function ListenCatchCard() {
                 hitSlop={6}
                 style={styles.hideLink}>
                 <Ionicons name="eye-off-outline" size={14} color={colors.textMuted} />
-                <Text style={[styles.hideLinkText, { color: colors.textMuted }]}>Veil</Text>
+                <Text style={[styles.hideLinkText, { color: colors.textMuted }]}>
+                  {ui.practice.veil}
+                </Text>
               </Pressable>
             </View>
 
@@ -396,7 +400,9 @@ export function ListenCatchCard() {
             },
           ]}>
           <Ionicons name="chevron-back" size={16} color={colors.text} />
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Previous</Text>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+            {ui.common.previous}
+          </Text>
         </Pressable>
 
         <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
@@ -412,7 +418,9 @@ export function ListenCatchCard() {
               borderColor: colors.border,
             },
           ]}>
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Next</Text>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+            {ui.common.next}
+          </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
         </Pressable>
       </View>

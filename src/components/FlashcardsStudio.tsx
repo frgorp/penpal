@@ -16,6 +16,7 @@ import { FuriganaText } from '@/components/FuriganaText';
 import { EXPAND_ENTERING, EXPAND_EXITING } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getLanguagePack, getPenpalAccent } from '@/languages/registry';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
@@ -257,6 +258,7 @@ function renderPromptSentenceWithBlank(
 
 export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioProps = {}) {
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -843,7 +845,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         ) : (
           <View style={[styles.reflexPill, { backgroundColor: accentSoft }]}>
             <Ionicons name="mic-outline" size={12} color={accent} />
-            <Text style={[styles.reflexPillText, { color: accent }]}>Spoken reflex</Text>
+            <Text style={[styles.reflexPillText, { color: accent }]}>
+              {ui.practice.spokenReflex}
+            </Text>
           </View>
         )}
       </View>
@@ -1140,7 +1144,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               /* Back side when direction === 'target-first' */
               <View style={styles.cardMainBody}>
                 <View style={styles.backHeaderRow}>
-                  <Text style={[styles.cardEyebrow, { color: colors.textMuted }]}>MEANING</Text>
+                  <Text style={[styles.cardEyebrow, { color: colors.textMuted }]}>
+                    {ui.practice.meaning}
+                  </Text>
                   <Pressable
                     onPress={(e) => {
                       stopWebPropagation(e);
@@ -1662,7 +1668,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             },
           ]}>
           <Ionicons name="chevron-back" size={16} color={colors.text} />
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Prev</Text>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+            {ui.common.previous}
+          </Text>
         </Pressable>
 
         <Pressable
@@ -1677,7 +1685,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             },
           ]}>
           <Ionicons name="shuffle-outline" size={15} color={colors.textSecondary} />
-          <Text style={[styles.shuffleBtnText, { color: colors.textSecondary }]}>Shuffle</Text>
+          <Text style={[styles.shuffleBtnText, { color: colors.textSecondary }]}>
+            {ui.common.shuffle}
+          </Text>
         </Pressable>
 
         <Pressable
@@ -1691,7 +1701,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               borderColor: colors.border,
             },
           ]}>
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Next</Text>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+            {ui.common.next}
+          </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
         </Pressable>
       </View>

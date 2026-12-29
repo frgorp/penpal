@@ -1099,7 +1099,7 @@ export default function TalkScreen() {
                   onPress={() => router.push('/settings')}
                   style={[styles.primaryMiniBtn, { backgroundColor: accent }]}>
                   <Text style={[styles.primaryMiniBtnText, { color: onAccentText }]}>
-                    Add API Key
+                    {ui.talk.openSettings}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -1112,7 +1112,7 @@ export default function TalkScreen() {
                     },
                   ]}>
                   <Text style={[styles.secondaryMiniBtnText, { color: colors.text }]}>
-                    Load sample chat
+                    {ui.talk.loadSample}
                   </Text>
                 </Pressable>
               </View>

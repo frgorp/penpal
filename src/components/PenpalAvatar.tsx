@@ -62,6 +62,7 @@ export function PenpalAvatar({
           source={source}
           style={styles.image}
           contentFit="cover"
+          cachePolicy="memory"
           transition={140}
           accessibilityLabel={`${profile.name} portrait${exprLabel}`}
           onError={() => setLoadError(true)}

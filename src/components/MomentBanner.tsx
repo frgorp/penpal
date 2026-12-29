@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FuriganaText } from '@/components/FuriganaText';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type { KeyPhrase, LanguageCode } from '@/types/penpal';
@@ -25,6 +26,7 @@ export function MomentBanner({
   onStartFreeChat,
 }: MomentBannerProps) {
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
@@ -105,7 +107,9 @@ export function MomentBanner({
           accessibilityRole="button"
           accessibilityLabel="Start a free chat letter">
           <Ionicons name="leaf-outline" size={13} color={colors.textSecondary} />
-          <Text style={[styles.freeChatText, { color: colors.textSecondary }]}>Free chat</Text>
+          <Text style={[styles.freeChatText, { color: colors.textSecondary }]}>
+            {ui.practice.freeChat}
+          </Text>
         </Pressable>
       </View>
 

@@ -50,7 +50,7 @@ function formatShortCheckedDate(iso?: string): string | null {
 export default function SettingsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const {
     firebaseConfigured,
     signingIn,
@@ -221,10 +221,10 @@ export default function SettingsScreen() {
                       { color: cloudSyncStatus === 'error' ? colors.danger : colors.sage },
                     ]}>
                     {cloudSyncStatus === 'syncing'
-                      ? 'Syncing...'
+                      ? ui.common.syncing
                       : cloudSyncStatus === 'error'
-                        ? 'Sync error'
-                        : 'Synced'}
+                        ? ui.common.syncError
+                        : ui.common.synced}
                   </Text>
                 </View>
               ) : null}
@@ -266,8 +266,7 @@ export default function SettingsScreen() {
                 </View>
 
                 <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                  Your letters, phrasebook, and comfort levels sync automatically to Firebase. Your
-                  Gemini API key stays private on this device.
+                  {ui.settings.cloudSyncSignedInDesc}
                 </Text>
 
                 <View style={styles.accountActions}>
@@ -279,7 +278,7 @@ export default function SettingsScreen() {
                       <ActivityIndicator size="small" color={primaryTextOnAccent} />
                     ) : (
                       <Text style={[styles.primaryBtnText, { color: primaryTextOnAccent }]}>
-                        Sync Now
+                        {ui.settings.syncNow}
                       </Text>
                     )}
                   </Pressable>
@@ -292,15 +291,16 @@ export default function SettingsScreen() {
                         borderColor: colors.border,
                       },
                     ]}>
-                    <Text style={[styles.outlineBtnText, { color: colors.text }]}>Sign Out</Text>
+                    <Text style={[styles.outlineBtnText, { color: colors.text }]}>
+                      {ui.settings.signOut}
+                    </Text>
                   </Pressable>
                 </View>
               </View>
             ) : (
               <View style={styles.accountSignedOut}>
                 <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                  Sign in with Google to keep your penpal letters, saved phrases, and comfort levels
-                  retained across devices. Your Gemini API key always stays local.
+                  {ui.settings.cloudSyncSignedOutDesc}
                 </Text>
 
                 {firebaseConfigured ? (
@@ -434,7 +434,7 @@ export default function SettingsScreen() {
                             : colors.textMuted,
                       },
                     ]}>
-                    Test Connection
+                    {ui.settings.testConnection}
                   </Text>
                 )}
               </Pressable>
@@ -529,7 +529,7 @@ export default function SettingsScreen() {
               {ui.settings.levelTitle}
             </Text>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-              Each penpal adapts sentence length, vocabulary, and speaking pace organically.
+              {ui.settings.levelDesc}
             </Text>
 
             {/* Active Penpal Expanded Level Picker + 1-Min Voice Check-In */}
@@ -613,7 +613,7 @@ export default function SettingsScreen() {
             {/* Compact Languages & Dialects Swap List (scales to 12+ languages) */}
             <View style={styles.dialectsSection}>
               <Text style={[styles.subsectionTitle, { color: colors.text }]}>
-                Languages & Dialects (Swap in/out)
+                {ui.settings.dialectsSwapTitle}
               </Text>
               <Text style={[styles.helperText, { color: colors.textSecondary }]}>
                 Tap a penpal to focus their level above, or toggle dialects in/out of your
@@ -732,7 +732,7 @@ export default function SettingsScreen() {
                   {ui.settings.showRuby}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Show hiragana above Japanese kanji, Pinyin above Chinese, and Jyutping above Cantonese
+                  {ui.settings.showRubyDesc}
                 </Text>
               </View>
               <Switch
@@ -750,7 +750,7 @@ export default function SettingsScreen() {
                   {ui.settings.autoPlayReply}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Hear your penpal speak as soon as they answer
+                  {ui.settings.autoPlayReplyDesc}
                 </Text>
               </View>
               <Switch
@@ -768,7 +768,7 @@ export default function SettingsScreen() {
                   {ui.settings.echoBeforeReply}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Speak your penpal&apos;s sentence aloud before recording your own reply
+                  {ui.settings.echoBeforeReplyDesc}
                 </Text>
               </View>
               <Switch
@@ -783,11 +783,10 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Gemini dialect voices
+                  {ui.settings.geminiVoicesTitle}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Always on — every reply, phrase, and word tap uses Gemini 3.8 regional voices
-                  with local caching
+                  {ui.settings.geminiVoicesDesc}
                 </Text>
               </View>
               <View
@@ -796,7 +795,9 @@ export default function SettingsScreen() {
                   { backgroundColor: activeSoftBg },
                 ]}>
                 <Ionicons name="sparkles" size={12} color={activeAccent} />
-                <Text style={[styles.syncBadgeText, { color: activeAccent }]}>Always on</Text>
+                <Text style={[styles.syncBadgeText, { color: activeAccent }]}>
+                  {ui.settings.alwaysOn}
+                </Text>
               </View>
             </View>
 
@@ -808,7 +809,7 @@ export default function SettingsScreen() {
                   {ui.settings.showMeaningByDefault}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Off by default so you absorb meaning naturally before peeking
+                  {ui.settings.showMeaningByDefaultDesc}
                 </Text>
               </View>
               <Switch
@@ -826,7 +827,7 @@ export default function SettingsScreen() {
                   {ui.settings.showAccentHints}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Show gentle tongue, lip, and tone cues on voice turns when helpful
+                  {ui.settings.showAccentHintsDesc}
                 </Text>
               </View>
               <Switch
@@ -841,10 +842,10 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Camera Lens live scan
+                  {ui.settings.cameraLiveScan}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Auto-translate signs in the live camera viewfinder; turn off for capture-only mode
+                  {ui.settings.cameraLiveScanDesc}
                 </Text>
               </View>
               <Switch
@@ -864,11 +865,13 @@ export default function SettingsScreen() {
                 borderColor: colors.border,
               },
             ]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Models & Preview</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {ui.settings.modelsPreviewTitle}
+            </Text>
 
             <View style={styles.modelField}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Multimodal conversation & transcription model
+                {ui.settings.chatModelLabel}
               </Text>
               <TextInput
                 value={settings.chatModel}
@@ -889,7 +892,7 @@ export default function SettingsScreen() {
 
             <View style={styles.modelField}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Gemini TTS voice model (auto-failover to gemini-3.8-flash-lite-tts)
+                {ui.settings.ttsModelLabel}
               </Text>
               <TextInput
                 value={settings.ttsModel}
@@ -917,7 +920,7 @@ export default function SettingsScreen() {
                 style={[styles.secondaryBtn, { backgroundColor: colors.backgroundElement }]}>
                 <Ionicons name="sparkles-outline" size={16} color={colors.text} />
                 <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                  Load sample chats for all {visibleLanguages.length} penpals
+                  {fmt(ui.settings.loadSamplesBtn, { count: visibleLanguages.length })}
                 </Text>
               </Pressable>
               {sampleLoadedNotice ? (
@@ -940,7 +943,7 @@ export default function SettingsScreen() {
             <View style={styles.aboutHeaderRow}>
               <Ionicons name="sparkles-outline" size={16} color={activeAccent} />
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                About Penpal · AI-Generated Project
+                {ui.settings.aboutTitle}
               </Text>
             </View>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>

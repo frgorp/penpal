@@ -27,6 +27,7 @@ import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { readAudioUriAsBase64 } from '@/services/audioFiles';
 import { evaluateSpokenPracticeWithGemini } from '@/services/geminiPractice';
@@ -408,6 +409,7 @@ export function EchoStudio({
 }: EchoStudioProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -1290,7 +1292,9 @@ export function EchoStudio({
             },
           ]}>
           <Ionicons name="chevron-back" size={16} color={colors.text} />
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Previous</Text>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+            {ui.common.previous}
+          </Text>
         </Pressable>
 
         <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
@@ -1306,7 +1310,9 @@ export function EchoStudio({
               borderColor: colors.border,
             },
           ]}>
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>Next</Text>
+          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+            {ui.common.next}
+          </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
         </Pressable>
       </View>

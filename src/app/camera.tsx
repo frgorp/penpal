@@ -1171,7 +1171,9 @@ export default function CameraLensScreen() {
                   },
                 ]}>
                 <Ionicons name="camera-outline" size={15} color={colors.text} />
-                <Text style={[styles.barPillText, { color: colors.text }]}>Camera</Text>
+                <Text style={[styles.barPillText, { color: colors.text }]}>
+                  {ui.camera.cameraBtn}
+                </Text>
               </Pressable>
 
               <View style={styles.actionBarRight}>
@@ -1187,7 +1189,9 @@ export default function CameraLensScreen() {
                     },
                   ]}>
                   <Ionicons name="images-outline" size={15} color={colors.text} />
-                  <Text style={[styles.barPillText, { color: colors.text }]}>Pick photo</Text>
+                  <Text style={[styles.barPillText, { color: colors.text }]}>
+                    {ui.camera.pickPhoto}
+                  </Text>
                 </Pressable>
 
                 {viewMode === 'sample' ? (
@@ -1226,7 +1230,9 @@ export default function CameraLensScreen() {
                       },
                     ]}>
                     <Ionicons name="refresh-outline" size={15} color={activeAccent} />
-                    <Text style={[styles.barPillText, { color: activeAccent }]}>Re-scan</Text>
+                    <Text style={[styles.barPillText, { color: activeAccent }]}>
+                      {ui.camera.rescan}
+                    </Text>
                   </Pressable>
                 )}
               </View>

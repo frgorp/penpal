@@ -258,7 +258,7 @@ export default function JournalScreen() {
                     color={colors.sage}
                   />
                   <Text style={[styles.cloudPillText, { color: colors.sage }]}>
-                    {cloudSyncStatus === 'syncing' ? 'Syncing' : 'Synced'}
+                    {cloudSyncStatus === 'syncing' ? ui.common.syncing : ui.common.synced}
                   </Text>
                 </View>
               ) : null}
@@ -481,7 +481,13 @@ export default function JournalScreen() {
                         styles.familiarityFilterText,
                         { color: active ? activeFg : colors.textSecondary },
                       ]}>
-                      {item.label}
+                      {item.key === 'all'
+                        ? ui.journal.familiarityAll
+                        : item.key === 'new'
+                          ? ui.journal.familiarityNew
+                          : item.key === 'warming_up'
+                            ? ui.journal.familiarityWarming
+                            : ui.journal.familiarityNatural}
                     </Text>
                   </Pressable>
                 );
@@ -508,7 +514,7 @@ export default function JournalScreen() {
                 ]}>
                 <Ionicons name="search-outline" size={26} color={colors.textMuted} />
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                  No matching letters
+                  {ui.journal.noMatchingLetters}
                 </Text>
                 <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
                   Try another word or clear your search filter to see all your penpal letters.
@@ -520,7 +526,7 @@ export default function JournalScreen() {
                   }}
                   style={[styles.sampleBtn, { backgroundColor: colors.backgroundElement }]}>
                   <Text style={[styles.sampleBtnText, { color: colors.text }]}>
-                    Clear filters
+                    {ui.common.clearFilters}
                   </Text>
                 </Pressable>
               </View>
@@ -565,7 +571,7 @@ export default function JournalScreen() {
                           ]}>
                           <Ionicons name="compass-outline" size={11} color={colors.amber} />
                           <Text style={[styles.momentBadgeText, { color: colors.amber }]}>
-                            Moment
+                            {ui.journal.momentBadge}
                           </Text>
                         </View>
                       ) : null}
@@ -595,12 +601,12 @@ export default function JournalScreen() {
                   <View style={styles.cardFooter}>
                     <Text style={[styles.metaText, { color: colors.textMuted }]}>
                       {userTurns === 0
-                        ? 'Ready to begin'
-                        : `${userTurns} spoken ${userTurns === 1 ? 'turn' : 'turns'}`}
+                        ? ui.journal.readyToBegin
+                        : `${userTurns} ${ui.tabs.talk}`}
                     </Text>
                     <View style={styles.openLinkRow}>
                       <Text style={[styles.openLinkText, { color: accent }]}>
-                        Open letter
+                        {ui.journal.openLetter}
                       </Text>
                       <Ionicons name="chevron-forward" size={14} color={accent} />
                     </View>
