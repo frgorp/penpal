@@ -29,115 +29,127 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
     languageCode: 'ja-JP',
     regionalVoiceId: 'ja-jp-advisor-6', // Osaka/Kansai Japanese male (closest to Kyoto)
     deliveryStyle:
-      'warm, relaxed everyday Kansai-Kyoto Japanese conversation with gentle natural pitch accent',
-    slowDeliveryStyle: 'warm, gentle, unhurried and clearly articulated Kyoto Japanese',
+      'warm, relaxed young Japanese man having an everyday Kansai-Kyoto conversation with gentle natural pitch accent',
+    slowDeliveryStyle:
+      'warm, gentle young Japanese man speaking unhurried, clearly articulated Kyoto Japanese',
     gender: 'male',
   },
   fr: {
     languageCode: 'fr-FR',
     regionalVoiceId: 'fr-fr-advisor-12', // Paris French female, engaging and empathic
-    deliveryStyle: 'warm, lively, expressive native French conversation with natural liaisons',
-    slowDeliveryStyle: 'warm, clear, gentle and unhurried native French pacing',
+    deliveryStyle:
+      'warm, lively, expressive Parisian French woman speaking natural everyday French with smooth liaisons',
+    slowDeliveryStyle:
+      'warm, clear, gentle Parisian French woman speaking at an unhurried native pace',
     gender: 'female',
   },
   'zh-TW': {
     languageCode: 'zh-TW',
     regionalVoiceId: 'zh-cn-techagent-1',
     voiceDesignPrompt:
-      'A warm, expressive 28-year-old native speaker from Taipei, Taiwan, speaking with a clear, unmistakable Taiwanese Mandarin accent, soft non-retroflex consonants, gentle rising sentence-final particles, and melodic Taipei cadence.',
+      'A warm, expressive 28-year-old Taiwanese woman from Taipei with a gentle, clear feminine voice, speaking with an unmistakable Taipei Taiwanese Mandarin accent, soft non-retroflex consonants, gentle rising sentence-final particles, and melodic Taipei cadence.',
     deliveryStyle:
-      'clear, unmistakable Taipei Taiwanese Mandarin accent with soft consonants, melodic cadence, and gentle friendly warmth',
+      'warm, friendly young Taiwanese woman speaking with an unmistakable Taipei Mandarin accent, soft consonants, and melodic cadence',
     slowDeliveryStyle:
-      'clear, slow, unmistakably Taiwanese Mandarin cadence with gentle rising particles',
+      'gentle, clear young Taiwanese woman speaking unhurried Taipei Mandarin with soft rising particles',
     gender: 'female',
   },
   'zh-HEN': {
     languageCode: 'zh-CN',
     regionalVoiceId: 'zh-cn-concierge-1',
     voiceDesignPrompt:
-      'A warm, expressive 38-year-old native speaker from Luoyang, Henan province in China, speaking with a strong, thick, unmistakable Henan dialect (Zhongyuan Mandarin) accent, distinctive Central Plains rising-falling tone contours, earthy regional vowel pronunciation, and lively local storytelling rhythm.',
+      'A warm, cheerful 38-year-old male storyteller from Luoyang in Henan province, speaking Mandarin with a clear Henan regional accent, distinctive Central Plains rising-falling tone contours, and friendly conversational warmth.',
     deliveryStyle:
-      'strong, thick, unmistakable Luoyang Henan dialect accent with pronounced Central Plains tone contours, earthy local rhythm, and cheerful warmth',
+      'warm, cheerful Henan man with a friendly masculine voice speaking Luoyang Henan regional accent with pronounced Central Plains tone contours and earthy storytelling warmth',
     slowDeliveryStyle:
-      'clear, unhurried, unmistakable Henan regional dialect accent with distinct Central Plains tone contours',
+      'clear, friendly Henan man speaking unhurried Henan regional accent with distinct Central Plains tone contours',
     gender: 'male',
   },
   yue: {
     languageCode: 'yue-HK',
     regionalVoiceId: 'yue-hk-concierge-1', // Native male Cantonese voice
     deliveryStyle:
-      'lively, unmistakably authentic Hong Kong Cantonese colloquial cadence with crisp Cantonese tones and warm local charm',
+      'lively, warm Hong Kong Cantonese man speaking authentic colloquial Cantonese with crisp tones and local charm',
     slowDeliveryStyle:
-      'clear, unhurried, authentic Hong Kong Cantonese with distinct Cantonese tone contours',
+      'clear, friendly Hong Kong Cantonese man speaking unhurried Cantonese with distinct tone contours',
     gender: 'male',
   },
   'zh-LM': {
     languageCode: 'zh-CN',
     regionalVoiceId: 'zh-cn-concierge-1',
     voiceDesignPrompt:
-      'A lively, expressive 32-year-old native speaker from Beijing, China, speaking with a strong, unmistakable Beijing northern Mandarin accent, prominent erhua r-colored endings, brisk street-casual cadence, and warm humor.',
+      'A lively, expressive 32-year-old Chinese man from Beijing with a crisp, playful masculine voice, speaking with a strong, unmistakable Beijing northern Mandarin accent, prominent erhua r-colored endings, brisk street-casual cadence, and warm humor.',
     deliveryStyle:
-      'strong, unmistakable Beijing northern Mandarin accent with prominent erhua endings, playful punchy street banter, and lively rhythm',
+      'lively, playful Beijing man with a crisp masculine voice speaking unmistakable northern Beijing Mandarin with prominent erhua endings and warm street humor',
     slowDeliveryStyle:
-      'clear, relaxed northern Beijing Mandarin accent with natural erhua endings and warm humor',
+      'clear, relaxed Beijing man speaking northern Beijing Mandarin with natural erhua endings and friendly humor',
     gender: 'male',
   },
   'zh-CL': {
     languageCode: 'zh-CN',
     regionalVoiceId: 'zh-cn-concierge-1',
     voiceDesignPrompt:
-      'A poised, deeply resonant 45-year-old male classical Chinese storyteller speaking Mandarin with dramatic historical recitation cadence, deliberate poetic pauses, and warm scholarly gravitas.',
+      'A poised, deeply resonant 45-year-old male classical Chinese storyteller with a rich, deep masculine voice, speaking Mandarin with dramatic historical recitation cadence, deliberate poetic pauses, and warm scholarly gravitas.',
     deliveryStyle:
-      'dramatic, deeply resonant classical Chinese storyteller cadence with measured poetic pauses and scholarly gravitas',
+      'poised, deeply resonant male classical Chinese storyteller speaking with measured poetic pauses and warm scholarly gravitas',
     slowDeliveryStyle:
-      'slow, deeply resonant classical Chinese recitation with poised poetic pauses',
+      'slow, deeply resonant male classical Chinese recitation with poised poetic pauses',
     gender: 'male',
   },
   ko: {
     languageCode: 'ko-KR',
     regionalVoiceId: 'ko-kr-advisor-7', // Seoul Korean female, clear and friendly
-    deliveryStyle: 'warm, expressive everyday Seoul Korean conversation with natural intonation',
-    slowDeliveryStyle: 'warm, gentle, clearly articulated Seoul Korean',
+    deliveryStyle:
+      'warm, expressive Seoul Korean woman having a friendly everyday conversation with natural intonation',
+    slowDeliveryStyle:
+      'warm, gentle Seoul Korean woman speaking clearly articulated, unhurried Seoul Korean',
     gender: 'female',
   },
   es: {
     languageCode: 'es-419',
     regionalVoiceId: 'es-419-assistant-1', // Mexican Spanish female, approachable
-    deliveryStyle: 'warm, expressive Mexico City Spanish with lively natural intonation',
-    slowDeliveryStyle: 'warm, clear, unhurried Mexican Spanish pacing',
+    deliveryStyle:
+      'warm, expressive Mexico City woman speaking lively natural Mexican Spanish',
+    slowDeliveryStyle:
+      'warm, clear Mexico City woman speaking at an unhurried Mexican Spanish pace',
     gender: 'female',
   },
   de: {
     languageCode: 'de-DE',
     regionalVoiceId: 'de-de-advisor-6', // German male, warm and engaging
-    deliveryStyle: 'warm, friendly, natural everyday Berlin German chat',
-    slowDeliveryStyle: 'clear, warm, unhurried German pronunciation',
+    deliveryStyle:
+      'warm, friendly Berlin German man having a natural everyday chat',
+    slowDeliveryStyle:
+      'clear, warm German man speaking unhurried, crisp German pronunciation',
     gender: 'male',
   },
   'en-US': {
     languageCode: 'en-US',
-    regionalVoiceId: 'Kore',
-    deliveryStyle: 'warm, natural everyday American conversation',
-    slowDeliveryStyle: 'warm, clear, relaxed American English pacing',
+    regionalVoiceId: 'en-us-podcaster-2', // 27-year-old East Coast American female
+    deliveryStyle:
+      'warm, friendly young Brooklyn woman speaking natural everyday American English',
+    slowDeliveryStyle:
+      'warm, clear young American woman speaking at a relaxed, unhurried pace',
     gender: 'female',
   },
   'en-GB': {
     languageCode: 'en-GB',
     regionalVoiceId: 'en-gb-advisor-8', // Winchester British English male
     deliveryStyle:
-      'unmistakable crisp London British English accent with warm dry wit and natural non-rhotic phrasing',
-    slowDeliveryStyle: 'crisp, clear, unmistakable British English pacing',
+      'warm, witty London British man with an unmistakable crisp British English accent and natural non-rhotic phrasing',
+    slowDeliveryStyle:
+      'crisp, clear British English man speaking at an unhurried London pace',
     gender: 'male',
   },
   'en-CAJ': {
     languageCode: 'en-US',
     regionalVoiceId: 'en-us-advisor-4', // Gulf Coast male
     voiceDesignPrompt:
-      'A warm, cheerful 40-year-old native speaker from Lafayette, Louisiana, speaking with a thick, unmistakable Cajun southern Louisiana accent, melodic French-inflected consonants, relaxed bayou drawl, and lively storytelling cadence.',
+      'A warm, cheerful 40-year-old Louisiana man from Lafayette with a rich, friendly masculine baritone voice, speaking with a thick, unmistakable Cajun southern Louisiana accent, melodic French-inflected consonants, relaxed bayou drawl, and lively storytelling cadence.',
     deliveryStyle:
-      'thick, unmistakable Lafayette Cajun Louisiana accent with cheerful bayou drawl and warm storytelling charm',
+      'warm, cheerful Cajun Louisiana man with a rich masculine voice speaking with an unmistakable Lafayette bayou drawl and storytelling charm',
     slowDeliveryStyle:
-      'clear, relaxed, unmistakable Cajun southern Louisiana accent and storytelling cadence',
+      'clear, relaxed Cajun Louisiana man speaking with an unmistakable southern Louisiana accent and storytelling cadence',
     gender: 'male',
   },
 };

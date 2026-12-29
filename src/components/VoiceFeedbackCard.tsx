@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -31,10 +31,29 @@ export interface VoiceFeedbackRecast {
   note?: string;
 }
 
+export interface FocusedDrillTarget {
+  kind: 'sound' | 'phrase';
+  text: string;
+  segments?: TextSegment[];
+  meaning?: string;
+  label: string;
+  cue?: string;
+}
+
+export interface FocusedDrillAttempt {
+  heardText?: string;
+  heardSegments?: TextSegment[];
+  warmFeedback: string;
+  mouthTip?: string;
+  userAudioUri?: string;
+}
+
 export interface VoiceFeedbackCardProps {
   mode: 'echo' | 'response';
   language: LanguageCode;
   showFurigana: boolean;
+  /** Target penpal text for echo mode so the user can A/B compare against the original prompt. */
+  echoTargetText?: string;
   heardText?: string;
   heardSegments?: TextSegment[];
   warmFeedback?: string;
@@ -45,19 +64,28 @@ export interface VoiceFeedbackCardProps {
   spotlightWord?: string;
   userAudioUri?: string;
   isCommitting?: boolean;
+  /** Optional focused micro-drill for practicing one specific word or phrase before continuing. */
+  focusedDrill?: FocusedDrillTarget | null;
+  focusedDrillAttempt?: FocusedDrillAttempt | null;
+  onStartFocusedDrill?: (target: FocusedDrillTarget) => void;
+  onExitFocusedDrill?: () => void;
   onRetry: () => void;
   onContinue: () => void;
 }
 
+type PlaybackKey = 'none' | 'user' | 'target' | 'ab' | 'recast' | 'cue';
+
 /**
- * Compact review & retry card shown immediately after an echo or spoken reply
- * so the user sees transcription, natural phrasing, and mouth-feel feedback
- * and can retry before moving the conversation forward.
+ * Compact review & retry card shown immediately after an echo or spoken reply:
+ * - Lets the user A/B compare their recording directly against Gemini's recommended sound.
+ * - Lets them drill just one specific word or phrase (without losing their conversation turn)
+ *   or retry the whole echo/reply before moving on.
  */
 export function VoiceFeedbackCard({
   mode,
   language,
   showFurigana,
+  echoTargetText,
   heardText,
   heardSegments,
   warmFeedback,
@@ -68,6 +96,10 @@ export function VoiceFeedbackCard({
   spotlightWord,
   userAudioUri,
   isCommitting = false,
+  focusedDrill = null,
+  focusedDrillAttempt = null,
+  onStartFocusedDrill,
+  onExitFocusedDrill,
   onRetry,
   onContinue,
 }: VoiceFeedbackCardProps) {
@@ -76,45 +108,22 @@ export function VoiceFeedbackCard({
   const accent = getPenpalAccent(language, isDark);
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
+  const cueAccent = isDark ? '#C3B1DC' : '#6B5785';
+  const cueBg = isDark ? '#25202B' : '#F3EFF7';
+  const cueBorder = isDark ? '#3C3347' : '#DDD3E8';
 
-  const [playingKey, setPlayingKey] = useState<'none' | 'user' | 'recast' | 'cue'>('none');
+  const [playingKey, setPlayingKey] = useState<PlaybackKey>('none');
+  const compareSeqRef = useRef(0);
 
   useEffect(() => {
+    compareSeqRef.current += 1;
     setPlayingKey('none');
-  }, [heardText, userAudioUri, mode]);
+  }, [heardText, userAudioUri, mode, focusedDrill?.text, focusedDrillAttempt?.userAudioUri]);
 
-  const handlePlayUser = async () => {
-    if (!userAudioUri) return;
-    if (playingKey === 'user') {
-      await stopAllAudioPlayback();
-      setPlayingKey('none');
-      return;
-    }
-    setPlayingKey('user');
-    try {
-      await playAudioUri(userAudioUri, {
-        onFinish: () => setPlayingKey((prev) => (prev === 'user' ? 'none' : prev)),
-      });
-    } catch {
-      setPlayingKey('none');
-    }
-  };
-
-  const handleSpeak = async (key: 'recast' | 'cue', text: string, rate: number) => {
-    if (playingKey === key) {
-      await stopAllAudioPlayback();
-      setPlayingKey('none');
-      return;
-    }
-    setPlayingKey(key);
-    try {
-      await speakWithDeviceVoice(text, language, {
-        rate,
-        onFinish: () => setPlayingKey((prev) => (prev === key ? 'none' : prev)),
-      });
-    } catch {
-      setPlayingKey('none');
-    }
+  const stopPlayback = async () => {
+    compareSeqRef.current += 1;
+    await stopAllAudioPlayback();
+    setPlayingKey('none');
   };
 
   const effectiveRecast: VoiceFeedbackRecast | undefined =
@@ -143,16 +152,132 @@ export function VoiceFeedbackCard({
   const cueWord = pronunciationCue?.targetWord ?? spotlightWord;
   const cueText = pronunciationCue?.mouthFeelCue ?? mouthTip;
 
-  const badgeLabel =
-    mode === 'echo'
+  // Resolve the active comparison pair (user recording + recommended Gemini sound)
+  const compareUserUri = focusedDrill
+    ? (focusedDrillAttempt?.userAudioUri ?? userAudioUri)
+    : userAudioUri;
+  const compareTargetText = focusedDrill
+    ? focusedDrill.text
+    : mode === 'echo'
+      ? (cueWord || echoTargetText)
+      : (effectiveRecast?.text || cueWord);
+  const compareTargetRate = focusedDrill
+    ? focusedDrill.kind === 'sound'
+      ? 0.8
+      : 0.88
+    : effectiveRecast
+      ? 0.88
+      : 0.84;
+
+  const handlePlayUser = async () => {
+    if (!compareUserUri) return;
+    if (playingKey === 'user') {
+      await stopPlayback();
+      return;
+    }
+    const seq = ++compareSeqRef.current;
+    setPlayingKey('user');
+    try {
+      await playAudioUri(compareUserUri, {
+        onFinish: () => {
+          if (compareSeqRef.current === seq) {
+            setPlayingKey('none');
+          }
+        },
+      });
+    } catch {
+      if (compareSeqRef.current === seq) {
+        setPlayingKey('none');
+      }
+    }
+  };
+
+  const handleSpeak = async (key: 'target' | 'recast' | 'cue', text: string, rate: number) => {
+    if (playingKey === key) {
+      await stopPlayback();
+      return;
+    }
+    const seq = ++compareSeqRef.current;
+    setPlayingKey(key);
+    try {
+      await speakWithDeviceVoice(text, language, {
+        rate,
+        onFinish: () => {
+          if (compareSeqRef.current === seq) {
+            setPlayingKey('none');
+          }
+        },
+      });
+    } catch {
+      if (compareSeqRef.current === seq) {
+        setPlayingKey('none');
+      }
+    }
+  };
+
+  const handlePlayBackToBackCompare = async () => {
+    if (!compareUserUri || !compareTargetText) return;
+    if (playingKey === 'ab') {
+      await stopPlayback();
+      return;
+    }
+    const seq = ++compareSeqRef.current;
+    setPlayingKey('ab');
+    try {
+      await playAudioUri(compareUserUri, {
+        onFinish: () => {
+          if (compareSeqRef.current !== seq) return;
+          setTimeout(() => {
+            if (compareSeqRef.current !== seq) return;
+            void speakWithDeviceVoice(compareTargetText, language, {
+              rate: compareTargetRate,
+              onFinish: () => {
+                if (compareSeqRef.current === seq) {
+                  setPlayingKey('none');
+                }
+              },
+            }).catch(() => {
+              if (compareSeqRef.current === seq) {
+                setPlayingKey('none');
+              }
+            });
+          }, 260);
+        },
+      });
+    } catch {
+      if (compareSeqRef.current === seq) {
+        setPlayingKey('none');
+      }
+    }
+  };
+
+  const badgeLabel = focusedDrill
+    ? `Drilling · ${focusedDrill.label}`
+    : mode === 'echo'
       ? 'Step 1 of 2 · Echo feedback'
       : 'Feedback on your reply';
 
-  const retryLabel = mode === 'echo' ? 'Retry echo' : 'Retry';
+  const retryLabel = focusedDrill
+    ? 'Back to full reply'
+    : mode === 'echo'
+      ? 'Retry echo'
+      : 'Retry reply';
   const continueLabel =
-    mode === 'echo'
-      ? 'Continue to reply'
-      : `Send to ${penpal.name}`;
+    mode === 'echo' ? 'Continue to reply' : `Send to ${penpal.name}`;
+
+  const drillSegments =
+    focusedDrill?.segments && focusedDrill.segments.length > 0
+      ? focusedDrill.segments
+      : focusedDrill?.text
+        ? fallbackSegmentText(focusedDrill.text, language)
+        : undefined;
+
+  const drillAttemptSegments =
+    focusedDrillAttempt?.heardSegments && focusedDrillAttempt.heardSegments.length > 0
+      ? focusedDrillAttempt.heardSegments
+      : focusedDrillAttempt?.heardText
+        ? fallbackSegmentText(focusedDrillAttempt.heardText, language)
+        : undefined;
 
   return (
     <Animated.View
@@ -169,7 +294,13 @@ export function VoiceFeedbackCard({
         <View style={styles.headerLeft}>
           <View style={[styles.badge, { backgroundColor: softAccentBg }]}>
             <Ionicons
-              name={mode === 'echo' ? 'repeat-outline' : 'sparkles-outline'}
+              name={
+                focusedDrill
+                  ? 'locate-outline'
+                  : mode === 'echo'
+                    ? 'repeat-outline'
+                    : 'sparkles-outline'
+              }
               size={12}
               color={accent}
             />
@@ -178,7 +309,7 @@ export function VoiceFeedbackCard({
             </Text>
           </View>
 
-          {fluency?.vibeLabel ? (
+          {!focusedDrill && fluency?.vibeLabel ? (
             <View style={[styles.vibeBadge, { backgroundColor: colors.sageSoft }]}>
               <Text style={[styles.vibeText, { color: colors.sage }]} numberOfLines={1}>
                 {fluency.vibeLabel}
@@ -186,13 +317,109 @@ export function VoiceFeedbackCard({
             </View>
           ) : null}
         </View>
+      </View>
 
-        {userAudioUri ? (
+      {/* Side-by-Side Audio Comparison Bar */}
+      {compareUserUri && compareTargetText ? (
+        <View
+          style={[
+            styles.compareBar,
+            {
+              backgroundColor: colors.backgroundElement,
+              borderColor: colors.border,
+            },
+          ]}>
           <Pressable
             onPress={() => void handlePlayUser()}
             disabled={isCommitting}
             style={[
-              styles.miniPill,
+              styles.comparePill,
+              {
+                backgroundColor:
+                  playingKey === 'user' ? accent : colors.backgroundPaper,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Play your recording">
+            <Ionicons
+              name={playingKey === 'user' ? 'stop' : 'play'}
+              size={11}
+              color={playingKey === 'user' ? onAccentText : colors.text}
+            />
+            <Text
+              style={[
+                styles.comparePillText,
+                { color: playingKey === 'user' ? onAccentText : colors.text },
+              ]}
+              numberOfLines={1}>
+              {playingKey === 'user' ? 'Stop' : 'Yours'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() =>
+              void handleSpeak('target', compareTargetText, compareTargetRate)
+            }
+            disabled={isCommitting}
+            style={[
+              styles.comparePill,
+              {
+                backgroundColor:
+                  playingKey === 'target' ? accent : colors.backgroundPaper,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Hear recommended sound">
+            <Ionicons
+              name={playingKey === 'target' ? 'stop' : 'volume-high-outline'}
+              size={12}
+              color={playingKey === 'target' ? onAccentText : accent}
+            />
+            <Text
+              style={[
+                styles.comparePillText,
+                { color: playingKey === 'target' ? onAccentText : accent },
+              ]}
+              numberOfLines={1}>
+              {playingKey === 'target' ? 'Stop' : 'Target'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handlePlayBackToBackCompare()}
+            disabled={isCommitting}
+            style={[
+              styles.comparePillWide,
+              {
+                backgroundColor:
+                  playingKey === 'ab' ? accent : softAccentBg,
+                borderColor: `${accent}45`,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Compare your recording followed by the recommended sound">
+            <Ionicons
+              name={playingKey === 'ab' ? 'stop' : 'swap-horizontal-outline'}
+              size={12}
+              color={playingKey === 'ab' ? onAccentText : accent}
+            />
+            <Text
+              style={[
+                styles.comparePillText,
+                { color: playingKey === 'ab' ? onAccentText : accent },
+              ]}
+              numberOfLines={1}>
+              {playingKey === 'ab' ? 'Comparing...' : 'Compare A → B'}
+            </Text>
+          </Pressable>
+        </View>
+      ) : compareUserUri ? (
+        <View style={styles.singleReplayRow}>
+          <Pressable
+            onPress={() => void handlePlayUser()}
+            disabled={isCommitting}
+            style={[
+              styles.comparePill,
               {
                 backgroundColor:
                   playingKey === 'user' ? accent : colors.backgroundElement,
@@ -203,20 +430,18 @@ export function VoiceFeedbackCard({
             <Ionicons
               name={playingKey === 'user' ? 'stop' : 'play'}
               size={11}
-              color={playingKey === 'user' ? onAccentText : colors.textSecondary}
+              color={playingKey === 'user' ? onAccentText : colors.text}
             />
             <Text
               style={[
-                styles.miniPillText,
-                {
-                  color: playingKey === 'user' ? onAccentText : colors.textSecondary,
-                },
+                styles.comparePillText,
+                { color: playingKey === 'user' ? onAccentText : colors.text },
               ]}>
-              {playingKey === 'user' ? 'Stop' : 'Replay'}
+              {playingKey === 'user' ? 'Stop' : 'Replay yours'}
             </Text>
           </Pressable>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
       {/* Scrollable compact feedback body */}
       <ScrollView
@@ -224,169 +449,286 @@ export function VoiceFeedbackCard({
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled>
-        {displaySegments ? (
-          <View style={styles.heardBlock}>
-            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-              {mode === 'echo' ? 'Heard your echo' : 'Heard you say'}
-            </Text>
-            <FuriganaText
-              segments={displaySegments}
-              language={language}
-              showFurigana={showFurigana}
-              fontSize={16}
-              accentColor={accent}
-            />
-          </View>
-        ) : null}
-
-        {warmFeedback ? (
-          <Text style={[styles.warmFeedbackText, { color: colors.text }]}>
-            {warmFeedback}
-          </Text>
-        ) : null}
-
-        {effectiveRecast ? (
-          <View
-            style={[
-              styles.tipBox,
-              {
-                backgroundColor: colors.sageSoft,
-                borderColor: `${colors.sage}38`,
-              },
-            ]}>
-            <View style={styles.tipHeader}>
-              <View style={styles.tipTitleRow}>
-                <Ionicons name="sparkles-outline" size={12} color={colors.sage} />
-                <Text style={[styles.tipTitle, { color: colors.sage }]}>
-                  More natural phrasing
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => void handleSpeak('recast', effectiveRecast.text, 0.88)}
-                style={[
-                  styles.tipListenPill,
-                  {
-                    backgroundColor:
-                      playingKey === 'recast' ? colors.sage : colors.backgroundPaper,
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Hear natural phrasing">
-                <Ionicons
-                  name={playingKey === 'recast' ? 'stop' : 'volume-high-outline'}
-                  size={12}
-                  color={playingKey === 'recast' ? '#FFFFFF' : colors.sage}
-                />
-                <Text
-                  style={[
-                    styles.tipListenText,
-                    { color: playingKey === 'recast' ? '#FFFFFF' : colors.sage },
-                  ]}>
-                  {playingKey === 'recast' ? 'Stop' : 'Hear it'}
-                </Text>
-              </Pressable>
-            </View>
-            <FuriganaText
-              segments={effectiveRecast.segments}
-              language={language}
-              showFurigana={showFurigana}
-              fontSize={15}
-              accentColor={colors.sage}
-            />
-            {effectiveRecast.note ? (
-              <Text style={[styles.tipNote, { color: colors.textSecondary }]}>
-                {effectiveRecast.note}
+        {focusedDrill ? (
+          /* Focused Single Word / Phrase Micro-Drill View */
+          <View style={styles.drillBody}>
+            <View
+              style={[
+                styles.tipBox,
+                {
+                  backgroundColor: softAccentBg,
+                  borderColor: `${accent}40`,
+                },
+              ]}>
+              <Text style={[styles.sectionLabel, { color: accent }]}>
+                Say just this {focusedDrill.kind === 'sound' ? 'word' : 'phrase'}
               </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {cueText ? (
-          <View
-            style={[
-              styles.tipBox,
-              {
-                backgroundColor: isDark ? '#25202B' : '#F3EFF7',
-                borderColor: isDark ? '#3C3347' : '#DDD3E8',
-              },
-            ]}>
-            <View style={styles.tipHeader}>
-              <View style={styles.tipTitleRow}>
-                <Ionicons
-                  name="ear-outline"
-                  size={12}
-                  color={isDark ? '#C3B1DC' : '#6B5785'}
+              {drillSegments ? (
+                <FuriganaText
+                  segments={drillSegments}
+                  language={language}
+                  showFurigana={showFurigana}
+                  fontSize={18}
+                  accentColor={accent}
                 />
-                <Text
-                  style={[styles.tipTitle, { color: isDark ? '#C3B1DC' : '#6B5785' }]}
-                  numberOfLines={1}>
-                  {pronunciationCue?.soundLabel
-                    ? `Sound & mouth feel · ${pronunciationCue.soundLabel}`
-                    : 'Sound & mouth feel'}
+              ) : null}
+              {focusedDrill.cue ? (
+                <Text style={[styles.tipNote, { color: colors.textSecondary }]}>
+                  {focusedDrill.cue}
                 </Text>
-              </View>
-
-              {cueWord ? (
-                <Pressable
-                  onPress={() => void handleSpeak('cue', cueWord, 0.8)}
-                  style={[
-                    styles.tipListenPill,
-                    {
-                      backgroundColor:
-                        playingKey === 'cue'
-                          ? isDark
-                            ? '#C3B1DC'
-                            : '#6B5785'
-                          : colors.backgroundPaper,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Hear ${cueWord}`}>
-                  <Ionicons
-                    name={playingKey === 'cue' ? 'stop' : 'volume-high-outline'}
-                    size={12}
-                    color={
-                      playingKey === 'cue'
-                        ? isDark
-                          ? '#161412'
-                          : '#FFFFFF'
-                        : isDark
-                          ? '#C3B1DC'
-                          : '#6B5785'
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.tipListenText,
-                      {
-                        color:
-                          playingKey === 'cue'
-                            ? isDark
-                              ? '#161412'
-                              : '#FFFFFF'
-                            : isDark
-                              ? '#C3B1DC'
-                              : '#6B5785',
-                      },
-                    ]}
-                    numberOfLines={1}>
-                    {playingKey === 'cue' ? 'Stop' : cueWord}
-                  </Text>
-                </Pressable>
               ) : null}
             </View>
-            <Text style={[styles.tipNote, { color: colors.text }]}>{cueText}</Text>
+
+            {focusedDrillAttempt ? (
+              <View
+                style={[
+                  styles.tipBox,
+                  {
+                    backgroundColor: colors.sageSoft,
+                    borderColor: `${colors.sage}38`,
+                  },
+                ]}>
+                {drillAttemptSegments ? (
+                  <View style={styles.heardBlock}>
+                    <Text style={[styles.sectionLabel, { color: colors.sage }]}>
+                      Latest attempt heard
+                    </Text>
+                    <FuriganaText
+                      segments={drillAttemptSegments}
+                      language={language}
+                      showFurigana={showFurigana}
+                      fontSize={15}
+                      accentColor={colors.sage}
+                    />
+                  </View>
+                ) : null}
+                <Text style={[styles.warmFeedbackText, { color: colors.text }]}>
+                  {focusedDrillAttempt.warmFeedback}
+                </Text>
+                {focusedDrillAttempt.mouthTip ? (
+                  <Text style={[styles.tipNote, { color: colors.textSecondary }]}>
+                    {focusedDrillAttempt.mouthTip}
+                  </Text>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={[styles.drillPromptHint, { color: colors.textSecondary }]}>
+                Tap Target above to hear it, then hold or tap the mic to practice just this{' '}
+                {focusedDrill.kind === 'sound' ? 'word' : 'phrase'}.
+              </Text>
+            )}
           </View>
-        ) : null}
+        ) : (
+          /* Full Echo / Reply Feedback View */
+          <>
+            {displaySegments ? (
+              <View style={styles.heardBlock}>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+                  {mode === 'echo' ? 'Heard your echo' : 'Heard you say'}
+                </Text>
+                <FuriganaText
+                  segments={displaySegments}
+                  language={language}
+                  showFurigana={showFurigana}
+                  fontSize={16}
+                  accentColor={accent}
+                />
+              </View>
+            ) : null}
+
+            {warmFeedback ? (
+              <Text style={[styles.warmFeedbackText, { color: colors.text }]}>
+                {warmFeedback}
+              </Text>
+            ) : null}
+
+            {effectiveRecast ? (
+              <View
+                style={[
+                  styles.tipBox,
+                  {
+                    backgroundColor: colors.sageSoft,
+                    borderColor: `${colors.sage}38`,
+                  },
+                ]}>
+                <View style={styles.tipHeader}>
+                  <View style={styles.tipTitleRow}>
+                    <Ionicons name="sparkles-outline" size={12} color={colors.sage} />
+                    <Text style={[styles.tipTitle, { color: colors.sage }]}>
+                      More natural phrasing
+                    </Text>
+                  </View>
+                  <View style={styles.tipActionRow}>
+                    <Pressable
+                      onPress={() => void handleSpeak('recast', effectiveRecast.text, 0.88)}
+                      style={[
+                        styles.tipListenPill,
+                        {
+                          backgroundColor:
+                            playingKey === 'recast' ? colors.sage : colors.backgroundPaper,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Hear natural phrasing">
+                      <Ionicons
+                        name={playingKey === 'recast' ? 'stop' : 'volume-high-outline'}
+                        size={12}
+                        color={playingKey === 'recast' ? '#FFFFFF' : colors.sage}
+                      />
+                      <Text
+                        style={[
+                          styles.tipListenText,
+                          { color: playingKey === 'recast' ? '#FFFFFF' : colors.sage },
+                        ]}>
+                        {playingKey === 'recast' ? 'Stop' : 'Hear'}
+                      </Text>
+                    </Pressable>
+
+                    {onStartFocusedDrill ? (
+                      <Pressable
+                        onPress={() => {
+                          void stopPlayback();
+                          onStartFocusedDrill({
+                            kind: 'phrase',
+                            text: effectiveRecast.text,
+                            segments: effectiveRecast.segments,
+                            meaning: effectiveRecast.meaning,
+                            label: 'Natural phrase',
+                            cue: effectiveRecast.note,
+                          });
+                        }}
+                        style={[
+                          styles.tipListenPill,
+                          { backgroundColor: colors.backgroundPaper },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Practice just this phrase">
+                        <Ionicons name="mic-outline" size={11} color={colors.sage} />
+                        <Text style={[styles.tipListenText, { color: colors.sage }]}>
+                          Practice
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+                <FuriganaText
+                  segments={effectiveRecast.segments}
+                  language={language}
+                  showFurigana={showFurigana}
+                  fontSize={15}
+                  accentColor={colors.sage}
+                />
+                {effectiveRecast.note ? (
+                  <Text style={[styles.tipNote, { color: colors.textSecondary }]}>
+                    {effectiveRecast.note}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            {cueText ? (
+              <View
+                style={[
+                  styles.tipBox,
+                  {
+                    backgroundColor: cueBg,
+                    borderColor: cueBorder,
+                  },
+                ]}>
+                <View style={styles.tipHeader}>
+                  <View style={styles.tipTitleRow}>
+                    <Ionicons name="ear-outline" size={12} color={cueAccent} />
+                    <Text style={[styles.tipTitle, { color: cueAccent }]} numberOfLines={1}>
+                      {pronunciationCue?.soundLabel
+                        ? `Sound & mouth feel · ${pronunciationCue.soundLabel}`
+                        : 'Sound & mouth feel'}
+                    </Text>
+                  </View>
+
+                  {cueWord ? (
+                    <View style={styles.tipActionRow}>
+                      <Pressable
+                        onPress={() => void handleSpeak('cue', cueWord, 0.8)}
+                        style={[
+                          styles.tipListenPill,
+                          {
+                            backgroundColor:
+                              playingKey === 'cue' ? cueAccent : colors.backgroundPaper,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Hear ${cueWord}`}>
+                        <Ionicons
+                          name={playingKey === 'cue' ? 'stop' : 'volume-high-outline'}
+                          size={12}
+                          color={
+                            playingKey === 'cue'
+                              ? isDark
+                                ? '#161412'
+                                : '#FFFFFF'
+                              : cueAccent
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.tipListenText,
+                            {
+                              color:
+                                playingKey === 'cue'
+                                  ? isDark
+                                    ? '#161412'
+                                    : '#FFFFFF'
+                                  : cueAccent,
+                            },
+                          ]}
+                          numberOfLines={1}>
+                          {playingKey === 'cue' ? 'Stop' : cueWord}
+                        </Text>
+                      </Pressable>
+
+                      {onStartFocusedDrill ? (
+                        <Pressable
+                          onPress={() => {
+                            void stopPlayback();
+                            onStartFocusedDrill({
+                              kind: 'sound',
+                              text: cueWord,
+                              label: pronunciationCue?.soundLabel || cueWord,
+                              cue: cueText,
+                            });
+                          }}
+                          style={[
+                            styles.tipListenPill,
+                            { backgroundColor: colors.backgroundPaper },
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Practice saying ${cueWord}`}>
+                          <Ionicons name="mic-outline" size={11} color={cueAccent} />
+                          <Text style={[styles.tipListenText, { color: cueAccent }]}>
+                            Practice
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={[styles.tipNote, { color: colors.text }]}>{cueText}</Text>
+              </View>
+            ) : null}
+          </>
+        )}
       </ScrollView>
 
-      {/* Retry vs Continue Actions */}
+      {/* Retry / Back vs Continue Actions */}
       <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
         <Pressable
           onPress={() => {
-            void stopAllAudioPlayback();
-            setPlayingKey('none');
-            onRetry();
+            void stopPlayback();
+            if (focusedDrill && onExitFocusedDrill) {
+              onExitFocusedDrill();
+            } else {
+              onRetry();
+            }
           }}
           disabled={isCommitting}
           style={[
@@ -399,14 +741,17 @@ export function VoiceFeedbackCard({
           ]}
           accessibilityRole="button"
           accessibilityLabel={retryLabel}>
-          <Ionicons name="refresh-outline" size={14} color={colors.text} />
+          <Ionicons
+            name={focusedDrill ? 'arrow-back-outline' : 'refresh-outline'}
+            size={14}
+            color={colors.text}
+          />
           <Text style={[styles.retryBtnText, { color: colors.text }]}>{retryLabel}</Text>
         </Pressable>
 
         <Pressable
           onPress={() => {
-            void stopAllAudioPlayback();
-            setPlayingKey('none');
+            void stopPlayback();
             onContinue();
           }}
           disabled={isCommitting}
@@ -478,18 +823,41 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  miniPill: {
+  compareBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    gap: 6,
+    padding: 4,
     borderRadius: Radius.pill,
-    flexShrink: 0,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  miniPillText: {
+  singleReplayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  comparePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  comparePillWide: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  comparePillText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   bodyScroll: {
     maxHeight: 220,
@@ -497,6 +865,13 @@ const styles = StyleSheet.create({
   bodyContent: {
     gap: 8,
     paddingBottom: 2,
+  },
+  drillBody: {
+    gap: 8,
+  },
+  drillPromptHint: {
+    fontSize: 12,
+    lineHeight: 17,
   },
   heardBlock: {
     gap: 2,
@@ -536,6 +911,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     flexShrink: 1,
+  },
+  tipActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 0,
   },
   tipListenPill: {
     flexDirection: 'row',

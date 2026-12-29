@@ -922,6 +922,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     showFurigana={settings.showFurigana}
                     fontSize={26}
                     accentColor={accent}
+                    showTranslationOnTap={false}
                   />
                 </View>
 

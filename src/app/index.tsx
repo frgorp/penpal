@@ -22,7 +22,11 @@ import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
 import { ReplySparksDrawer } from '@/components/ReplySparksDrawer';
 import { TurnCard } from '@/components/TurnCard';
-import { VoiceFeedbackCard } from '@/components/VoiceFeedbackCard';
+import {
+  type FocusedDrillAttempt,
+  type FocusedDrillTarget,
+  VoiceFeedbackCard,
+} from '@/components/VoiceFeedbackCard';
 import {
   getPenpalAccent,
   getRubyLabel,
@@ -121,6 +125,8 @@ export default function TalkScreen() {
   const [echoReview, setEchoReview] = useState<EchoReviewState | null>(null);
   const [echoStep2Ready, setEchoStep2Ready] = useState(false);
   const [pendingVoiceReview, setPendingVoiceReview] = useState<PendingVoiceReview | null>(null);
+  const [focusedDrill, setFocusedDrill] = useState<FocusedDrillTarget | null>(null);
+  const [focusedDrillAttempt, setFocusedDrillAttempt] = useState<FocusedDrillAttempt | null>(null);
   const [isCommittingReview, setIsCommittingReview] = useState(false);
   const [playingEchoAudio, setPlayingEchoAudio] = useState<
     'none' | 'prompt-normal' | 'prompt-slow' | 'user'
@@ -203,6 +209,8 @@ export default function TalkScreen() {
     setEchoReview(null);
     setEchoStep2Ready(false);
     setPendingVoiceReview(null);
+    setFocusedDrill(null);
+    setFocusedDrillAttempt(null);
     setIsCommittingReview(false);
     setPlayingEchoAudio('none');
   }, [activeConversation.id, activeLanguage]);
@@ -305,6 +313,74 @@ export default function TalkScreen() {
     const conversationId = activeConversation.id;
     const language = activeLanguage;
     const turnStamp = `${Date.now()}`;
+
+    // Focused single-word / single-phrase micro-drill (keeps the pending reply/echo intact).
+    if (focusedDrill) {
+      const drillTarget = focusedDrill;
+      setIsProcessing(true);
+      setStatusMessage(
+        hasApiKey
+          ? `${penpal.name} is listening to "${drillTarget.text}"...`
+          : 'Saving your practice clip...',
+      );
+
+      try {
+        const persistedDrillUri = await persistUserRecording(uri, `drill_${turnStamp}`).catch(
+          () => uri,
+        );
+
+        let warmFeedback = 'Nice try! Tap Compare A → B above to hear your take next to the target sound.';
+        let mouthTip: string | undefined;
+        let heardText: string | undefined;
+        let heardSegments: TextSegment[] | undefined;
+
+        if (hasApiKey) {
+          try {
+            const encoded = await readAudioUriAsBase64(uri);
+            const coach = await evaluateSpokenPracticeWithGemini({
+              apiKey: settings.geminiApiKey,
+              model: settings.chatModel,
+              language,
+              targetText: drillTarget.text,
+              targetMeaning: drillTarget.meaning ?? '',
+              mode: 'echo',
+              audioBase64: encoded.base64,
+              audioMimeType: encoded.mimeType,
+              nativeLanguage: settings.nativeLanguage,
+            });
+            if (coach.heardText) {
+              heardText = coach.heardText;
+              heardSegments = coach.heardSegments;
+            }
+            if (coach.warmFeedback) {
+              warmFeedback = coach.warmFeedback;
+            }
+            const topSpotlight = coach.soundSpotlights?.[0];
+            if (topSpotlight) {
+              mouthTip = `${topSpotlight.soundLabel}: ${topSpotlight.mouthFeelCue}`;
+            } else if (coach.rhythmTip) {
+              mouthTip = coach.rhythmTip;
+            }
+          } catch {
+            // Keep encouraging fallback so micro-drills stay responsive.
+          }
+        }
+
+        if (activeConversationIdRef.current === conversationId) {
+          setFocusedDrillAttempt({
+            heardText,
+            heardSegments,
+            warmFeedback,
+            mouthTip,
+            userAudioUri: persistedDrillUri,
+          });
+        }
+      } finally {
+        setIsProcessing(false);
+        setStatusMessage(null);
+      }
+      return;
+    }
 
     // Echo-First Step 1: shadow the penpal's latest line aloud, then show immediate feedback
     // so the learner can retry as many times as they want before advancing to Step 2.
@@ -487,6 +563,8 @@ export default function TalkScreen() {
         review.geminiResult.letterTitle,
       );
       setPendingVoiceReview(null);
+      setFocusedDrill(null);
+      setFocusedDrillAttempt(null);
       setEchoStep2Ready(false);
       setEchoReview(null);
       if (
@@ -513,6 +591,8 @@ export default function TalkScreen() {
     setEchoReview(null);
     setEchoStep2Ready(false);
     setPendingVoiceReview(null);
+    setFocusedDrill(null);
+    setFocusedDrillAttempt(null);
     if (latestPenpalMessage) {
       setEchoedMessageId(latestPenpalMessage.id);
     }
@@ -1025,7 +1105,21 @@ export default function TalkScreen() {
               pronunciationCue={pendingVoiceReview.geminiResult.pronunciationCue}
               userAudioUri={pendingVoiceReview.persistedUserUri}
               isCommitting={isCommittingReview}
-              onRetry={() => setPendingVoiceReview(null)}
+              focusedDrill={focusedDrill}
+              focusedDrillAttempt={focusedDrillAttempt}
+              onStartFocusedDrill={(target) => {
+                setFocusedDrill(target);
+                setFocusedDrillAttempt(null);
+              }}
+              onExitFocusedDrill={() => {
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
+              }}
+              onRetry={() => {
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
+                setPendingVoiceReview(null);
+              }}
               onContinue={() => void handleCommitPendingVoiceReview()}
             />
           ) : echoReview && needsEchoStep ? (
@@ -1033,15 +1127,32 @@ export default function TalkScreen() {
               mode="echo"
               language={activeLanguage}
               showFurigana={settings.showFurigana}
+              echoTargetText={latestPenpalMessage?.text}
               heardText={echoReview.heardText}
               heardSegments={echoReview.heardSegments}
               warmFeedback={echoReview.feedback}
               mouthTip={echoReview.mouthTip}
               spotlightWord={echoReview.spotlightWord}
               userAudioUri={echoReview.userAudioUri}
-              onRetry={() => setEchoReview(null)}
+              focusedDrill={focusedDrill}
+              focusedDrillAttempt={focusedDrillAttempt}
+              onStartFocusedDrill={(target) => {
+                setFocusedDrill(target);
+                setFocusedDrillAttempt(null);
+              }}
+              onExitFocusedDrill={() => {
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
+              }}
+              onRetry={() => {
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
+                setEchoReview(null);
+              }}
               onContinue={() => {
                 setEchoedMessageId(echoReview.targetMessageId);
+                setFocusedDrill(null);
+                setFocusedDrillAttempt(null);
                 setEchoReview(null);
                 setEchoStep2Ready(true);
               }}
@@ -1119,15 +1230,17 @@ export default function TalkScreen() {
             isProcessing={isProcessing}
             statusMessage={statusMessage}
             customMicHint={
-              pendingVoiceReview
-                ? 'Hold or tap to retry your reply, or tap Send above'
-                : echoReview && needsEchoStep
-                  ? 'Hold or tap to retry your echo, or tap Continue above'
-                  : needsEchoStep
-                    ? `Step 1 · Hold or tap to echo ${penpal.name}'s line aloud`
-                    : echoStep2Ready
-                      ? `Step 2 · Hold or tap to reply to ${penpal.name}`
-                      : undefined
+              focusedDrill
+                ? `Hold or tap to practice "${focusedDrill.text}"`
+                : pendingVoiceReview
+                  ? 'Hold or tap to retry your reply, or tap Send above'
+                  : echoReview && needsEchoStep
+                    ? 'Hold or tap to retry your echo, or tap Continue above'
+                    : needsEchoStep
+                      ? `Step 1 · Hold or tap to echo ${penpal.name}'s line aloud`
+                      : echoStep2Ready
+                        ? `Step 2 · Hold or tap to reply to ${penpal.name}`
+                        : undefined
             }
             sparksOpen={sparksOpen}
             onToggleSparks={() => setSparksOpen((prev) => !prev)}

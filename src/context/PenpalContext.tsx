@@ -33,6 +33,7 @@ import {
 } from '@/services/firebaseSync';
 import { resolveGeminiVoiceForLanguage } from '@/services/geminiVoices';
 import { configureSpeechEngine } from '@/services/speech';
+import { configureWordLookup } from '@/services/wordLookup';
 import {
   loadPersistedState,
   saveCardFamiliarity,
@@ -236,7 +237,17 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       ttsModel: settings.ttsModel,
       useGeminiVoice: true,
     });
-  }, [settings.geminiApiKey, settings.ttsModel]);
+    configureWordLookup({
+      apiKey: settings.geminiApiKey,
+      chatModel: settings.chatModel,
+      nativeLanguage: settings.nativeLanguage,
+    });
+  }, [
+    settings.chatModel,
+    settings.geminiApiKey,
+    settings.nativeLanguage,
+    settings.ttsModel,
+  ]);
 
   // Pre-warm designed dialect voices (e.g. Henan, Taiwanese, Cajun) quietly on switch so Listen is snappy.
   useEffect(() => {
