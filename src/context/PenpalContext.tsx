@@ -64,11 +64,13 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [conversations, setConversations] = useState<PenpalConversation[]>(() => [
     createStarterConversation('ja'),
     createStarterConversation('fr'),
+    createStarterConversation('zh-TW'),
   ]);
   const [phrases, setPhrases] = useState<SavedPhrase[]>([]);
   const [activeConversationIds, setActiveConversationIds] = useState<Record<LanguageCode, string>>({
     ja: '',
     fr: '',
+    'zh-TW': '',
   });
 
   useEffect(() => {
@@ -80,6 +82,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         let loadedConversations = persisted.conversations;
         const hasJa = loadedConversations.some((c) => c.language === 'ja');
         const hasFr = loadedConversations.some((c) => c.language === 'fr');
+        const hasZhTw = loadedConversations.some((c) => c.language === 'zh-TW');
 
         if (!hasJa) {
           loadedConversations = [createStarterConversation('ja'), ...loadedConversations];
@@ -87,9 +90,13 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         if (!hasFr) {
           loadedConversations = [...loadedConversations, createStarterConversation('fr')];
         }
+        if (!hasZhTw) {
+          loadedConversations = [...loadedConversations, createStarterConversation('zh-TW')];
+        }
 
         const latestJa = loadedConversations.find((c) => c.language === 'ja');
         const latestFr = loadedConversations.find((c) => c.language === 'fr');
+        const latestZhTw = loadedConversations.find((c) => c.language === 'zh-TW');
 
         setSettings(persisted.settings);
         setConversations(loadedConversations);
@@ -97,6 +104,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         setActiveConversationIds({
           ja: latestJa?.id ?? '',
           fr: latestFr?.id ?? '',
+          'zh-TW': latestZhTw?.id ?? '',
         });
         setHydrated(true);
       })
@@ -204,7 +212,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       const updated = prev.map((conv) => {
         if (conv.id !== conversationId) return conv;
         const isDefaultTitle =
-          conv.title === 'New chat with Haru' || conv.title === 'New chat with Camille';
+          conv.title === 'New chat with Haru' ||
+          conv.title === 'New chat with Camille' ||
+          conv.title === 'New chat with An';
         return {
           ...conv,
           title: isDefaultTitle && suggestedTitle ? suggestedTitle : conv.title,
@@ -265,6 +275,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     setActiveConversationIds({
       ja: sample.conversations[0].id,
       fr: sample.conversations[1].id,
+      'zh-TW': sample.conversations[2].id,
     });
   };
 

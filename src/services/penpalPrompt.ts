@@ -9,7 +9,7 @@ import type {
   TurnMessage,
 } from '@/types/penpal';
 
-const KANJI_REGEX = /[\u4e00-\u9faf\u3400-\u4dbf]/;
+const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
 
 /**
  * Splits plain text into tappable segments when Gemini omits or simplifies segments.
@@ -60,9 +60,13 @@ export function normalizeSegments(
         ? candidate.reading.trim()
         : undefined;
 
-    // Only attach Furigana reading when Japanese text actually contains kanji and reading differs.
+    // Keep Furigana on Japanese kanji and Pinyin on Traditional Chinese characters.
+    const supportsReading = language === 'ja' || language === 'zh-TW';
     const shouldKeepReading =
-      language === 'ja' && reading && KANJI_REGEX.test(candidate.text) && reading !== candidate.text;
+      supportsReading &&
+      reading &&
+      CJK_IDEOGRAPH_REGEX.test(candidate.text) &&
+      reading !== candidate.text;
 
     normalized.push(shouldKeepReading ? { text: candidate.text, reading } : { text: candidate.text });
   }
@@ -74,10 +78,21 @@ export function buildPenpalSystemInstruction(
   language: LanguageCode,
   level: ProficiencyLevel,
 ): string {
-  const isJapanese = language === 'ja';
-  const persona = isJapanese
-    ? 'You are Haru (ハル), a warm, curious Japanese penpal living near the Kamo River in Kyoto.'
-    : 'You are Camille, a warm, expressive French penpal living in Croix-Rousse in Lyon.';
+  const personaByLanguage: Record<LanguageCode, string> = {
+    ja: 'You are Haru (ハル), a warm, curious Japanese penpal living near the Kamo River in Kyoto.',
+    fr: 'You are Camille, a warm, expressive French penpal living in Croix-Rousse in Lyon.',
+    'zh-TW':
+      'You are An-An (安安), a warm, friendly Taiwanese penpal living near Da’an Park in Taipei. Always write in Traditional Chinese (繁體中文) as used in Taiwan — NEVER Simplified Chinese.',
+  };
+
+  const languageNameByCode: Record<LanguageCode, string> = {
+    ja: 'Japanese',
+    fr: 'French',
+    'zh-TW': 'Traditional Chinese (繁體中文)',
+  };
+
+  const languageName = languageNameByCode[language];
+  const persona = personaByLanguage[language];
 
   const levelGuidance: Record<ProficiencyLevel, string> = {
     seedling:
@@ -88,36 +103,44 @@ export function buildPenpalSystemInstruction(
       'Speak like a close native friend: 2 to 4 expressive sentences using natural idioms and conversational flow.',
   };
 
-  const segmentationRules = isJapanese
-    ? `Segmentation rules for Japanese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+  const segmentationRulesByLanguage: Record<LanguageCode, string> = {
+    ja: `Segmentation rules for Japanese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Split Japanese text into natural word/phrase pieces so each word is tappable to hear.
 - For EVERY segment containing kanji (e.g. "今日", "散歩", "飲"), include "reading" in hiragana (e.g. "きょう", "さんぽ", "の").
-- Omit "reading" for pure hiragana, katakana, English words, or punctuation.`
-    : `Segmentation rules for French ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+- Omit "reading" for pure hiragana, katakana, English words, or punctuation.`,
+    fr: `Segmentation rules for French ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Split French text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Bonjour"},{"text":" "},{"text":"!"}]) so each word can be tapped to hear.
-- Do not include "reading" for French.`;
+- Do not include "reading" for French.`,
+    'zh-TW': `Segmentation rules for Traditional Chinese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+- Split Traditional Chinese text into natural word chunks (e.g. "今天", "夜市", "珍珠奶茶") so each word is tappable to hear.
+- For EVERY segment containing Traditional Chinese characters, include "reading" in tone-marked Hanyu Pinyin (e.g. "jīntiān", "yèshì", "zhēnzhū nǎichá").
+- Omit "reading" for English words, spaces, or punctuation.
+- Strictly use Traditional Chinese characters (繁體中文) everywhere — never Simplified Chinese.`,
+  };
+
+  const segmentationRules = segmentationRulesByLanguage[language];
 
   return `${persona}
 
-Your mission is to help your penpal acquire ${isJapanese ? 'Japanese' : 'French'} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
+Your mission is to help your penpal acquire ${languageName} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
 
 Core principles:
 1. Write down faithfully what the user actually said in "heardText":
-   - If the user spoke in ${isJapanese ? 'Japanese' : 'French'}, write it in natural ${isJapanese ? 'Japanese' : 'French'}.
-   - If the user mixed English words with ${isJapanese ? 'Japanese' : 'French'} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
+   - If the user spoke in ${languageName}, write it in natural ${languageName}.
+   - If the user mixed English words with ${languageName} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
    - If the audio is unclear or nearly silent, write a gentle short note in "heardText" like "(could not quite hear that)" and respond warmly asking them to say it again.
 2. Gentle organic recast ("recast"):
    - ONLY include "recast" when the user mixed in English, stumbled, or used phrasing that a native friend would phrase noticeably more naturally.
-   - If what the user said already sounds natural in ${isJapanese ? 'Japanese' : 'French'}, set "recast" to null!
+   - If what the user said already sounds natural in ${languageName}, set "recast" to null!
    - Never lecture about grammar rules, never use textbook terms (no "conjugation error", "wrong particle", etc.). Keep "recast.note" to one warm, playful sentence if helpful.
 3. Mixed-language bridges ("mixedLanguageBridges"):
-   - Whenever the user slipped an English word or phrase into their speech, list each one as {"english": "...", "target": "...", "segments": [...]} so they effortlessly absorb the ${isJapanese ? 'Japanese' : 'French'} word.
-   - Also weave that ${isJapanese ? 'Japanese' : 'French'} word naturally into your reply!
+   - Whenever the user slipped an English word or phrase into their speech, list each one as {"english": "...", "target": "...", "segments": [...]} so they effortlessly absorb the ${languageName} word.
+   - Also weave that ${languageName} word naturally into your reply!
 4. Your reply ("penpalReplyText"):
    - ${levelGuidance[level]}
    - Respond directly to the meaning and emotion of what they shared, like a real friend.
    - End with a light, natural follow-up question or curiosity to keep them talking.
-   - Write your reply strictly in ${isJapanese ? 'Japanese' : 'French'} (no English explanations inside "penpalReplyText"). Put the English meaning only in "penpalReplyMeaning".
+   - Write your reply strictly in ${languageName} (no English explanations inside "penpalReplyText"). Put the English meaning only in "penpalReplyMeaning".
 5. Key phrases ("keyPhrases"):
    - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast so the learner can save them to their journal.
 6. Letter title ("letterTitle"):

@@ -31,7 +31,7 @@ import {
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode, TurnMessage } from '@/types/penpal';
 
-const LANGUAGES: LanguageCode[] = ['ja', 'fr'];
+const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW'];
 
 export default function TalkScreen() {
   const router = useRouter();
@@ -299,18 +299,29 @@ export default function TalkScreen() {
                         elevation: 2,
                       },
                     ]}>
-                    <View
-                      style={[
-                        styles.langDot,
-                        { backgroundColor: profile.accent, opacity: selected ? 1 : 0.45 },
-                      ]}
-                    />
+                    <View style={styles.languageTabTop}>
+                      <View
+                        style={[
+                          styles.langDot,
+                          { backgroundColor: profile.accent, opacity: selected ? 1 : 0.45 },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.languageTabText,
+                          { color: selected ? colors.text : colors.textSecondary },
+                        ]}
+                        numberOfLines={1}>
+                        {profile.name}
+                      </Text>
+                    </View>
                     <Text
                       style={[
-                        styles.languageTabText,
-                        { color: selected ? colors.text : colors.textSecondary },
-                      ]}>
-                      {profile.name} · {profile.nativeLanguageLabel}
+                        styles.languageTabSubtext,
+                        { color: selected ? profile.accent : colors.textMuted },
+                      ]}
+                      numberOfLines={1}>
+                      {profile.nativeLanguageLabel}
                     </Text>
                   </Pressable>
                 );
@@ -318,7 +329,7 @@ export default function TalkScreen() {
             </View>
 
             <View style={styles.headerActions}>
-              {activeLanguage === 'ja' ? (
+              {activeLanguage === 'ja' || activeLanguage === 'zh-TW' ? (
                 <Pressable
                   onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                   style={[
@@ -331,7 +342,11 @@ export default function TalkScreen() {
                         : colors.backgroundElement,
                     },
                   ]}
-                  accessibilityLabel="Toggle Japanese Furigana">
+                  accessibilityLabel={
+                    activeLanguage === 'ja'
+                      ? 'Toggle Japanese Furigana'
+                      : 'Toggle Traditional Chinese Pinyin'
+                  }>
                   <Text
                     style={[
                       styles.furiganaPillText,
@@ -339,7 +354,7 @@ export default function TalkScreen() {
                         color: settings.showFurigana ? penpal.accent : colors.textSecondary,
                       },
                     ]}>
-                    ふり
+                    {activeLanguage === 'ja' ? 'ふり' : '拼音'}
                   </Text>
                 </Pressable>
               ) : null}
@@ -505,26 +520,34 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     padding: 3,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
   },
   languageTab: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: Radius.pill,
+    gap: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: Radius.sm + 2,
+  },
+  languageTabTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   langDot: {
-    width: 7,
-    height: 7,
+    width: 6,
+    height: 6,
     borderRadius: Radius.pill,
   },
   languageTabText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
+  },
+  languageTabSubtext: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   headerActions: {
     flexDirection: 'row',

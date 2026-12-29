@@ -1,13 +1,13 @@
-export type LanguageCode = 'ja' | 'fr';
+export type LanguageCode = 'ja' | 'fr' | 'zh-TW';
 
 export type ProficiencyLevel = 'seedling' | 'growing' | 'conversational';
 
-export type PenpalId = 'haru' | 'camille';
+export type PenpalId = 'haru' | 'camille' | 'an';
 
 export interface TextSegment {
   /** Surface text to display (e.g. kanji "今日", kana "は", or French word "Bonjour"). */
   text: string;
-  /** Optional Japanese hiragana reading displayed as Furigana above kanji. */
+  /** Optional Japanese hiragana (Furigana) or Traditional Chinese Pinyin reading displayed above characters. */
   reading?: string;
 }
 

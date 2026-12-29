@@ -162,6 +162,72 @@ export const PENPALS: Record<LanguageCode, PenpalProfile> = {
       ],
     },
   },
+  'zh-TW': {
+    id: 'an',
+    language: 'zh-TW',
+    name: 'An',
+    nativeName: '安安',
+    languageLabel: 'Traditional Chinese',
+    nativeLanguageLabel: '繁體中文',
+    city: 'Taipei',
+    speechLocale: 'zh-TW',
+    geminiVoiceName: 'Leda',
+    accent: '#2F7A68',
+    accentSoft: '#E6F4F0',
+    accentSoftDark: '#182E28',
+    monogram: '安',
+    bio: 'Lives in Taipei near Da’an Park. Loves oolong tea, night markets, and relaxed evening chats.',
+    starterPromptHint: '隨便聊聊今天發生的事 — slip in English words whenever you get stuck.',
+    greeting: {
+      role: 'penpal',
+      text: '嗨！我是安安。你今天過得怎麼樣？卡住的時候夾一點英文也沒關係喔！',
+      segments: [
+        { text: '嗨', reading: 'hāi' },
+        { text: '！' },
+        { text: '我', reading: 'wǒ' },
+        { text: '是', reading: 'shì' },
+        { text: '安安', reading: 'Ān-ān' },
+        { text: '。' },
+        { text: '你', reading: 'nǐ' },
+        { text: '今天', reading: 'jīntiān' },
+        { text: '過得', reading: 'guòde' },
+        { text: '怎麼樣', reading: 'zěnmeyàng' },
+        { text: '？' },
+        { text: '卡住', reading: 'kǎzhù' },
+        { text: '的', reading: 'de' },
+        { text: '時候', reading: 'shíhòu' },
+        { text: '夾', reading: 'jiá' },
+        { text: '一點', reading: 'yìdiǎn' },
+        { text: '英文', reading: 'Yīngwén' },
+        { text: '也', reading: 'yě' },
+        { text: '沒關係', reading: 'méiguānxì' },
+        { text: '喔', reading: 'ō' },
+        { text: '！' },
+      ],
+      meaning: "Hi! I'm An-An. How is your day going? It's totally fine to mix in a little English if you get stuck!",
+      keyPhrases: [
+        {
+          text: '你今天過得怎麼樣？',
+          segments: [
+            { text: '你', reading: 'nǐ' },
+            { text: '今天', reading: 'jīntiān' },
+            { text: '過得', reading: 'guòde' },
+            { text: '怎麼樣', reading: 'zěnmeyàng' },
+            { text: '？' },
+          ],
+          meaning: 'How is your day going?',
+        },
+        {
+          text: '沒關係喔',
+          segments: [
+            { text: '沒關係', reading: 'méiguānxì' },
+            { text: '喔', reading: 'ō' },
+          ],
+          meaning: "No worries / It's totally fine",
+        },
+      ],
+    },
+  },
 };
 
 export const LEVEL_DESCRIPTIONS: Record<
@@ -199,6 +265,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   levels: {
     ja: 'seedling',
     fr: 'seedling',
+    'zh-TW': 'seedling',
   },
   activeLanguage: 'ja',
 };
@@ -211,7 +278,7 @@ export function createStarterConversation(language: LanguageCode): PenpalConvers
     id,
     language,
     penpalId: profile.id,
-    title: language === 'ja' ? 'New chat with Haru' : 'New chat with Camille',
+    title: `New chat with ${profile.name}`,
     createdAt: now,
     updatedAt: now,
     messages: [
@@ -235,6 +302,9 @@ export function createSampleConversations(): {
   const frTime1 = new Date(now - 1000 * 60 * 8).toISOString();
   const frTime2 = new Date(now - 1000 * 60 * 6).toISOString();
   const frTime3 = new Date(now - 1000 * 60 * 5).toISOString();
+  const zhTime1 = new Date(now - 1000 * 60 * 4).toISOString();
+  const zhTime2 = new Date(now - 1000 * 60 * 3).toISOString();
+  const zhTime3 = new Date(now - 1000 * 60 * 2).toISOString();
 
   const jaConversation: PenpalConversation = {
     id: 'sample_ja_coffee_walk',
@@ -522,6 +592,119 @@ export function createSampleConversations(): {
     ],
   };
 
+  const zhConversation: PenpalConversation = {
+    id: 'sample_zh_tw_night_market',
+    language: 'zh-TW',
+    penpalId: 'an',
+    title: 'Night market bubble tea',
+    createdAt: zhTime1,
+    updatedAt: zhTime3,
+    messages: [
+      {
+        ...PENPALS['zh-TW'].greeting,
+        id: 'sample_zh_m1',
+        createdAt: zhTime1,
+      },
+      {
+        id: 'sample_zh_m2',
+        role: 'user',
+        createdAt: zhTime2,
+        inputMode: 'voice',
+        durationMs: 4100,
+        text: '嗨安安！我今天去 night market 買了 bubble tea，很好喝！',
+        segments: [
+          { text: '嗨', reading: 'hāi' },
+          { text: '安安', reading: 'Ān-ān' },
+          { text: '！' },
+          { text: '我', reading: 'wǒ' },
+          { text: '今天', reading: 'jīntiān' },
+          { text: '去', reading: 'qù' },
+          { text: ' night market ' },
+          { text: '買了', reading: 'mǎile' },
+          { text: ' bubble tea' },
+          { text: '，' },
+          { text: '很', reading: 'hěn' },
+          { text: '好喝', reading: 'hǎohē' },
+          { text: '！' },
+        ],
+        meaning: 'Hi An-An! Today I went to the night market and bought bubble tea, it was really good!',
+        recast: {
+          text: '嗨安安！我今天去夜市買了珍珠奶茶，超好喝的！',
+          segments: [
+            { text: '嗨', reading: 'hāi' },
+            { text: '安安', reading: 'Ān-ān' },
+            { text: '！' },
+            { text: '我', reading: 'wǒ' },
+            { text: '今天', reading: 'jīntiān' },
+            { text: '去', reading: 'qù' },
+            { text: '夜市', reading: 'yèshì' },
+            { text: '買了', reading: 'mǎile' },
+            { text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' },
+            { text: '，' },
+            { text: '超好喝的', reading: 'chāo hǎohē de' },
+            { text: '！' },
+          ],
+          meaning: 'Hi An-An! I went to the night market today and got bubble tea — it was super delicious!',
+          note: 'In Taiwan, friends often say 超好喝的 (super tasty!) for drinks they love.',
+        },
+        mixedLanguageBridges: [
+          {
+            english: 'night market',
+            target: '夜市',
+            segments: [{ text: '夜市', reading: 'yèshì' }],
+          },
+          {
+            english: 'bubble tea',
+            target: '珍珠奶茶',
+            segments: [{ text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' }],
+          },
+        ],
+      },
+      {
+        id: 'sample_zh_m3',
+        role: 'penpal',
+        createdAt: zhTime3,
+        text: '哇，好羨慕喔！逛夜市配珍珠奶茶最棒了。你點的是半糖還是微糖？',
+        segments: [
+          { text: '哇', reading: 'wa' },
+          { text: '，' },
+          { text: '好羨慕', reading: 'hǎo xiànmù' },
+          { text: '喔', reading: 'ō' },
+          { text: '！' },
+          { text: '逛夜市', reading: 'guàng yèshì' },
+          { text: '配', reading: 'pèi' },
+          { text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' },
+          { text: '最棒了', reading: 'zuì bàng le' },
+          { text: '。' },
+          { text: '你', reading: 'nǐ' },
+          { text: '點', reading: 'diǎn' },
+          { text: '的', reading: 'de' },
+          { text: '是', reading: 'shì' },
+          { text: '半糖', reading: 'bàntáng' },
+          { text: '還是', reading: 'háishì' },
+          { text: '微糖', reading: 'wéitáng' },
+          { text: '？' },
+        ],
+        meaning: "Whoa, I'm so jealous! Strolling a night market with bubble tea is the best. Did you order half sugar or light sugar?",
+        keyPhrases: [
+          {
+            text: '好羨慕喔',
+            segments: [
+              { text: '好羨慕', reading: 'hǎo xiànmù' },
+              { text: '喔', reading: 'ō' },
+            ],
+            meaning: "I'm so jealous!",
+          },
+          {
+            text: '珍珠奶茶',
+            segments: [{ text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' }],
+            meaning: 'bubble tea / boba milk tea',
+          },
+        ],
+      },
+    ],
+  };
+
   const phrases: SavedPhrase[] = [
     {
       id: 'sample_phrase_ja_1',
@@ -555,10 +738,26 @@ export function createSampleConversations(): {
       conversationId: frConversation.id,
       createdAt: frTime2,
     },
+    {
+      id: 'sample_phrase_zh_1',
+      language: 'zh-TW',
+      text: '珍珠奶茶，超好喝的！',
+      segments: [
+        { text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' },
+        { text: '，' },
+        { text: '超好喝的', reading: 'chāo hǎohē de' },
+        { text: '！' },
+      ],
+      meaning: 'Bubble tea — super delicious!',
+      note: 'From talking about the night market with An',
+      source: 'recast',
+      conversationId: zhConversation.id,
+      createdAt: zhTime2,
+    },
   ];
 
   return {
-    conversations: [jaConversation, frConversation],
+    conversations: [jaConversation, frConversation, zhConversation],
     phrases,
   };
 }

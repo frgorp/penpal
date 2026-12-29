@@ -11,7 +11,7 @@
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Penpal uses your microphone so you can speak naturally with your Japanese and French penpals."
+        "NSMicrophoneUsageDescription": "Penpal uses your microphone so you can speak naturally with your Japanese, French, and Traditional Chinese penpals."
       }
     },
     "android": {
@@ -43,7 +43,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Penpal to use your microphone so you can talk with your Japanese and French penpals.",
+          "microphonePermission": "Allow Penpal to use your microphone so you can talk with your Japanese, French, and Traditional Chinese penpals.",
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }

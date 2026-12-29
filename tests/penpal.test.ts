@@ -159,12 +159,36 @@ test('parseGeminiTurnResponse omits redundant recast when identical to heardText
   assert.ok(parsed.penpalReplySegments.length >= 3);
 });
 
-test('buildPenpalSystemInstruction configures personas for Japanese and French', () => {
+test('buildPenpalSystemInstruction configures personas for Japanese, French, and Traditional Chinese', () => {
   const jaPrompt = buildPenpalSystemInstruction('ja', 'seedling');
   const frPrompt = buildPenpalSystemInstruction('fr', 'conversational');
+  const zhPrompt = buildPenpalSystemInstruction('zh-TW', 'growing');
 
   assert.match(jaPrompt, /Haru/);
   assert.match(jaPrompt, /hiragana/i);
   assert.match(frPrompt, /Camille/);
   assert.match(frPrompt, /French/);
+  assert.match(zhPrompt, /An-An/);
+  assert.match(zhPrompt, /繁體中文/);
+  assert.match(zhPrompt, /Pinyin/i);
+});
+
+test('normalizeSegments keeps Pinyin on Traditional Chinese characters and strips punctuation readings', () => {
+  const segments = normalizeSegments(
+    [
+      { text: '夜市', reading: 'yèshì' },
+      { text: '！', reading: '!' },
+      { text: ' bubble tea ', reading: 'bubble tea' },
+      { text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' },
+    ],
+    '夜市！ bubble tea 珍珠奶茶',
+    'zh-TW',
+  );
+
+  assert.deepEqual(segments, [
+    { text: '夜市', reading: 'yèshì' },
+    { text: '！' },
+    { text: ' bubble tea ' },
+    { text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' },
+  ]);
 });

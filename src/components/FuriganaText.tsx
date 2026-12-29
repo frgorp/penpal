@@ -32,8 +32,9 @@ export function FuriganaText({
 
   const textColor = color ?? colors.text;
   const readingColor = colors.textSecondary;
+  const supportsRuby = language === 'ja' || language === 'zh-TW';
   const hasAnyReading =
-    language === 'ja' && showFurigana && segments.some((seg) => Boolean(seg.reading));
+    supportsRuby && showFurigana && segments.some((seg) => Boolean(seg.reading));
 
   const handlePressSegment = (segment: TextSegment, index: number) => {
     if (!interactive) return;
@@ -55,7 +56,7 @@ export function FuriganaText({
     <View style={styles.container}>
       {segments.map((segment, index) => {
         const isWhitespaceOrPunctuation = NON_SPOKEN_REGEX.test(segment.text);
-        const showRuby = language === 'ja' && showFurigana && Boolean(segment.reading);
+        const showRuby = supportsRuby && showFurigana && Boolean(segment.reading);
         const isHighlighted = activeIndex === index;
 
         if (!interactive || isWhitespaceOrPunctuation) {
@@ -90,6 +91,7 @@ export function FuriganaText({
             style={({ pressed }) => [
               styles.segmentColumn,
               styles.tappableSegment,
+              showRuby && language === 'zh-TW' && styles.pinyinSegmentSpacing,
               (pressed || isHighlighted) && {
                 backgroundColor: accentColor ? `${accentColor}22` : colors.backgroundSelected,
               },
@@ -141,6 +143,9 @@ const styles = StyleSheet.create({
   tappableSegment: {
     borderRadius: 6,
     paddingHorizontal: 1,
+  },
+  pinyinSegmentSpacing: {
+    paddingHorizontal: 3,
   },
   readingText: {
     fontFamily: Fonts?.sans,
