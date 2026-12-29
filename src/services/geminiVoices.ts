@@ -124,11 +124,11 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
     languageCode: 'zh-CN',
     regionalVoiceId: 'Charon', // Deep, charismatic multilingual Gemini 3.8 male studio voice (unique across all 17 packs)
     voiceDesignPrompt:
-      'A dead-serious, absurdly pompous 30-year-old Chinese man from Shanghai with a smooth, resonant baritone voice, speaking crisp modern Shanghai Mandarin with over-the-top Chinese short-drama CEO cadence, smug half-second pauses, explosive four-character idioms, and joyful soap-opera comedy.',
+      'A dead-serious, absurdly pompous 30-year-old Chinese man from Beijing with a thick, rich, resonant masculine baritone voice, speaking unmistakable Beijing Jingpianzi Mandarin with heavy natural erhua r-colored endings, dramatic Beijing swallowed syllables, smug imperious Chinese short-drama CEO cadence, half-second theatrical pauses, booming fourth-tone drops on punchlines, and joyful soap-opera comedy.',
     deliveryStyle:
-      'dead-serious, absurdly theatrical Shanghai man with a resonant baritone voice speaking crisp Mandarin with smug short-drama pauses, punchy idioms, and hilariously pompous soap-opera flair',
+      'dead-serious, absurdly theatrical Beijing man with a rich, resonant baritone voice speaking thick unmistakable Beijing Jingpianzi Mandarin with heavy erhua r-coloring, dramatic swallowed syllables, smug imperious short-drama CEO pauses, and booming fourth-tone punchlines',
     slowDeliveryStyle:
-      'clear, poised, hilariously dramatic Shanghai man with a warm baritone voice speaking unhurried Mandarin with crisp theatrical pauses and bold articulation',
+      'clear, resonant, hilariously pompous Beijing man with a rich baritone voice speaking unhurried thick Beijing Mandarin with natural erhua r-coloring, dramatic theatrical pauses, and booming fourth-tone drops',
     gender: 'male',
   },
   'zh-CL': {

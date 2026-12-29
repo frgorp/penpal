@@ -118,7 +118,7 @@ test('zh-DJ (Shen · 沈总) registers cleanly as a hidden Back-Alley Bonus pack
   assert.equal(shen.nativeName, '沈总');
   assert.equal(shen.languageLabel, 'Short-Drama Chinese');
   assert.equal(shen.nativeLanguageLabel, '短剧中文');
-  assert.equal(shen.city, 'Shanghai');
+  assert.equal(shen.city, 'Beijing');
   assert.equal(shen.gender, 'male');
   assert.equal(shen.speechLocale, 'zh-CN');
   assert.equal(shen.geminiVoiceName, 'Orus');
@@ -135,10 +135,13 @@ test('zh-DJ (Shen · 沈总) registers cleanly as a hidden Back-Alley Bonus pack
   assert.equal(DEFAULT_SETTINGS.levels['zh-DJ'], 'seedling');
   assert.equal(DEFAULT_SETTINGS.enabledLanguages.includes('zh-DJ'), false);
 
-  // Clean learner-facing Accent Guide with zero LLM directive leaks
+  // Clean learner-facing Accent Guide with zero LLM directive leaks & thick Beijing 京片子 guidance
   const guide = getUserAccentGuide(ZH_DJ_PACK);
   assert.ok(guide.length >= 40);
   assert.equal(LLM_DIRECTIVE_LEAK_REGEX.test(guide), false);
+  assert.match(guide, /Beijing/);
+  assert.match(guide, /京片子/);
+  assert.match(guide, /儿化音/);
 
   // 6 signature dialectStarterMarkers
   assert.deepEqual(ZH_DJ_PACK.dialectStarterMarkers, [
@@ -150,11 +153,15 @@ test('zh-DJ (Shen · 沈总) registers cleanly as a hidden Back-Alley Bonus pack
     '哼，有意思',
   ]);
 
-  // Unique fallback regionalVoiceId across all 17 languages
+  // Unique fallback regionalVoiceId across all 17 languages + thick Beijing Jingpianzi voice design
   const voiceSpec = DIALECT_VOICE_SPECS['zh-DJ'];
   assert.equal(voiceSpec.languageCode, 'zh-CN');
   assert.equal(voiceSpec.gender, 'male');
-  assert.ok(voiceSpec.voiceDesignPrompt && voiceSpec.voiceDesignPrompt.includes('Shanghai'));
+  assert.ok(voiceSpec.voiceDesignPrompt && voiceSpec.voiceDesignPrompt.includes('Beijing'));
+  assert.match(voiceSpec.voiceDesignPrompt, /Jingpianzi/i);
+  assert.match(voiceSpec.voiceDesignPrompt, /erhua/i);
+  assert.match(voiceSpec.deliveryStyle, /Beijing/);
+  assert.match(voiceSpec.slowDeliveryStyle, /Beijing/);
   const allVoices = ALL_LANGUAGES.map((code) => DIALECT_VOICE_SPECS[code].regionalVoiceId);
   assert.equal(new Set(allVoices).size, ALL_LANGUAGES.length);
 
@@ -164,12 +171,13 @@ test('zh-DJ (Shen · 沈总) registers cleanly as a hidden Back-Alley Bonus pack
     assertValidPinyinSegments(kp.text, kp.segments, `greeting.kp(${kp.text})`);
   }
 
-  // Ensure pack stays 100% pure TS (no React Native, Expo, or Firebase imports)
+  // Ensure pack stays 100% pure TS (no React Native, Expo, or Firebase imports) and uses Beijing setting
   const packSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/languages/packs/zh-DJ.ts'),
     'utf8',
   );
   assert.doesNotMatch(packSource, /from ['"](react-native|expo|firebase)/);
+  assert.doesNotMatch(packSource, /Shanghai|French Concession|Nanjing West/i);
 
   // All 5 bundled avatar sprites exist on disk
   for (const file of [

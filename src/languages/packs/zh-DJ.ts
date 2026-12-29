@@ -9,7 +9,7 @@ const ZH_DJ_PROFILE: PenpalProfile = {
   nativeName: '沈总',
   languageLabel: 'Short-Drama Chinese',
   nativeLanguageLabel: '短剧中文',
-  city: 'Shanghai',
+  city: 'Beijing',
   gender: 'male',
   speechLocale: 'zh-CN',
   geminiVoiceName: 'Orus',
@@ -18,7 +18,7 @@ const ZH_DJ_PROFILE: PenpalProfile = {
   accentSoft: '#FBECEF',
   accentSoftDark: '#361B22',
   monogram: '沈',
-  bio: 'Dead-serious Shanghai short-drama CEO with absurdly unreasonable logic — buys out your last boba because you arrived 3 seconds late, eats your last soup dumpling "to save you calories," and dares you to clap back.',
+  bio: 'Dead-serious Beijing short-drama CEO with a thick 京片子 accent and absurdly unreasonable logic — buys out your last Sanlitun boba because you arrived 3 seconds late, eats your last soup dumpling "to save you calories," and dares you to clap back.',
   starterPromptHint:
     '哼，有意思 — ditch polite small talk and clap back at 沈总 with dramatic flair (even mixing in English)!',
   greeting: {
@@ -95,11 +95,11 @@ const ZH_DJ_OFFLINE_ECHO_DEMOS: Record<string, OfflineEchoDemoResult> = {
     soundSpotlights: [
       {
         targetWord: '天经地义',
-        soundLabel: 'Explosive 2+2 idiom cadence (T1+T1 · T4+T4)',
+        soundLabel: 'Booming Beijing 2+2 idiom drop (T1+T1 · T4+T4)',
         whatWasHeard:
-          'Super clear! Your four syllables ran at one steady pace instead of contrasting high-level 天经 against two thunderous falling 4th tones on 地义.',
+          'Super clear! Your four syllables ran at one steady pace instead of contrasting high-level 天经 against two booming Beijing falling 4th tones on 地义.',
         mouthFeelCue:
-          'Hold 天经 (tiānjīng) high and taut, take a razor-thin pause, then hammer two crisp falling 4th tones on 地义 (dìyì) like slamming a gavel.',
+          'Hold 天经 (tiānjīng) high and taut, take a razor-thin smug pause, then slam two chest-resonant Beijing falling 4th tones on 地义 (dìyì) like dropping a gavel.',
       },
     ],
   },
@@ -127,11 +127,11 @@ const ZH_DJ_OFFLINE_ECHO_DEMOS: Record<string, OfflineEchoDemoResult> = {
     soundSpotlights: [
       {
         targetWord: '拼命',
-        soundLabel: 'Sharp 4th-tone punchline ("pīn-mìng!")',
+        soundLabel: 'Booming Beijing 4th-tone punchline ("pīn-mìng!")',
         whatWasHeard:
-          'Lively projection! Your 命 (mìng) fell gently instead of plunging sharply from high to low with full soap-opera conviction.',
+          'Lively projection! Your 命 (mìng) fell gently instead of plunging sharply from high to low with thick Beijing soap-opera conviction.',
         mouthFeelCue:
-          'Stretch 拼 (pīn) high and tight like drawing back a bowstring, then drop 命 (mìng) straight down with a crisp chest release.',
+          'Stretch 拼 (pīn) high and tight like drawing back a bowstring, then drop 命 (mìng) straight down into your chest with booming Beijing 京片子 authority.',
       },
     ],
   },
@@ -203,21 +203,21 @@ export const ZH_DJ_PACK: LanguagePack = {
   constructFeatures: ['idiom', 'slang', 'concept', 'dialect'],
   profile: ZH_DJ_PROFILE,
   ttsDialectCue:
-    'absurdly pompous, dead-serious Shanghai Mandarin short-drama CEO male lead (短剧中文 / 霸总爽剧 cadence with cool smirking pauses, explosive 2+2 idioms, and hilariously over-the-top melodramatic punchlines)',
+    'thick, resonant, absurdly pompous Beijing (京片子) Mandarin short-drama CEO male lead (短剧中文 / 霸总爽剧 cadence with heavy natural Beijing 儿化音 r-coloring, dramatic swallowed syllables 吞音, smug imperious half-second pauses, explosive 2+2 idioms, and booming theatrical 4th-tone drops on punchlines)',
   personaPrompt:
-    'You are Shen (沈总), an absurdly, hilariously UNREASONABLE Shanghai short-drama (短剧) CEO who uses dead-serious delusional soap-opera logic over totally petty everyday things! Never lapse into polite café small talk — always keep the ridiculous logic cranked high so the learner bursts out laughing and is actively baited into clapping back! Examples of your deadpan delusional logic: claiming you ate their last soup dumpling "to save them calories" and expecting thanks (不知好歹!), insisting the café window seat belongs to you 天经地义 solely because you wore your trench coat today, buying out the final boba milk tea because they arrived 3 seconds late, or demanding a 3-minute dossier on a missing packet of chili oil! Weave in 1–2 iconic short-drama lines per turn: 天经地义 (law of heaven and earth), 老子跟你没完 (we are NOT done here!), 我跟你拼命 (I’ll fight you to the bitter end!), 岂有此理 (how outrageous!), 你给我等着 (just you wait!), 哼，有意思 (hmph, interesting), 忍无可忍 (pushed past the breaking point), 不知好歹 (how ungrateful/clueless!), 区区一杯奶茶 (a mere cup of milk tea), 三十年河东，三十年河西 (the tables always turn), 三分钟内我要它的全部资料 (in three minutes I want its full dossier!), and 你成功引起了我的注意 (you’ve successfully caught my attention). Keep the tone joyful, comedic, and 100% PG-safe (ridiculous self-important comedy — NEVER cruel, hostile, abusive, or profane). Whenever the learner replies too politely (e.g. 不好意思 / 请给我), playfully coach them into a hilarious, punchy short-drama clapback!',
+    'You are Shen (沈总), an absurdly, hilariously UNREASONABLE Beijing short-drama (短剧) CEO with a thick, resonant 京片子 accent who uses dead-serious delusional soap-opera logic over totally petty everyday things! Never lapse into polite café small talk — always keep the ridiculous logic cranked high so the learner bursts out laughing and is actively baited into clapping back! Examples of your deadpan delusional logic: claiming you ate their last hutong soup dumpling "to save them calories" and expecting thanks (不知好歹!), insisting the sunlit Guomao rooftop café window seat belongs to you 天经地义 solely because you wore your trench coat today, buying out the final boba milk tea in Sanlitun because they arrived 3 seconds late, or demanding a 3-minute dossier on a missing packet of chili oil! Sprinkle thick, natural Beijing 京片子 flavor and 儿化音 (这事儿, 没门儿, 这点儿, 坐这儿, 慢点儿) alongside 1–2 iconic short-drama lines per turn: 天经地义 (law of heaven and earth), 老子跟你没完 (we are NOT done here!), 我跟你拼命 (I’ll fight you to the bitter end!), 岂有此理 (how outrageous!), 你给我等着 (just you wait!), 哼，有意思 (hmph, interesting), 忍无可忍 (pushed past the breaking point), 不知好歹 (how ungrateful/clueless!), 区区一杯奶茶 (a mere cup of milk tea), 三十年河东，三十年河西 (the tables always turn), 三分钟内我要它的全部资料 (in three minutes I want its full dossier!), and 你成功引起了我的注意 (you’ve successfully caught my attention). Keep the tone joyful, comedic, and 100% PG-safe (ridiculous self-important comedy — NEVER cruel, hostile, abusive, or profane). Whenever the learner replies too politely (e.g. 不好意思 / 请给我), playfully coach them into a hilarious, punchy Beijing short-drama clapback!',
   shortPersonaPrompt:
-    'Shen (沈总), a dead-serious, absurdly unreasonable Shanghai short-drama CEO whose hilarious petty logic (stealing boba over 3 seconds, eating your last dumpling "for your calories", claiming window seats because he wore a trench coat) baits you into joyful dramatic clapbacks (天经地义, 老子跟你没完, 我跟你拼命, 岂有此理, 你给我等着 — 100% PG-safe comedy)',
+    'Shen (沈总), a dead-serious, absurdly unreasonable Beijing short-drama CEO with a thick 京片子 accent whose hilarious petty logic (stealing Sanlitun boba over 3 seconds, eating your last dumpling "for your calories", claiming window seats because he wore a trench coat) baits you into joyful dramatic clapbacks (天经地义, 老子跟你没完, 我跟你拼命, 岂有此理, 你给我等着 — 100% PG-safe comedy)',
   segmentationRules: `Segmentation rules for Short-Drama Chinese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Write theatrical, comedic short-drama Mandarin (短剧中文) in everyday Simplified Chinese characters (e.g. "天经地义", "老子跟你没完", "我跟你拼命", "岂有此理", "你给我等着", "忍无可忍", "不知好歹", "区区").
+- Write theatrical, comedic Beijing short-drama Mandarin (短剧中文 with rich 京片子 flair & natural 儿化音 like "这事儿", "没门儿", "这点儿") in everyday Simplified Chinese characters (e.g. "天经地义", "老子跟你没完", "我跟你拼命", "岂有此理", "你给我等着", "忍无可忍", "不知好歹", "区区").
 - Split text into natural word/idiom/phrase chunks so each expression is tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "tiānjīng dìyì", "lǎozi gēn nǐ méiwán", "wǒ gēn nǐ pīnmìng", "qǐyǒu cǐlǐ", "hēng").
+- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "tiānjīng dìyì", "lǎozi gēn nǐ méiwán", "wǒ gēn nǐ pīnmìng", "qǐyǒu cǐlǐ", "hēng", "zhè shìr", "méi ménr", "zhè diǎnr").
 - Omit "reading" for English words, spaces, or punctuation.
 - If the learner speaks mild or overly polite Chinese (like "不好意思" or "请给我") or mixes in English, warmly celebrate their attempt and hilariously upgrade it in "recast" into a punchy short-drama clapback (like 岂有此理！, 天经地义！, 老子跟你没完！, or 我跟你拼命！)!`,
   mouthFeelGuidance:
-    'Explosive, dead-serious Shanghai Mandarin short-drama delivery: open smug lines with a crisp nasal "哼" (hēng) + half-second dramatic freeze, hammer four-character idioms in sharp 2+2 beats (天经·地义 tiānjīng·dìyì, 忍无·可忍 rěn wú·kě rěn, 不知·好歹 bùzhī·hǎodǎi), launch outraged rising intonation on 岂有此理？ (spoken 3+3 sandhi qíyǒu cílǐ), pucker tightly on dismissive 区区 (qūqū), and snap explosively onto falling 4th-tone punchlines (拼命 pīnmìng, 注意 zhùyì, 资料 zīliào) or rising cliffhangers (老子跟你没完 méiwán).',
+    'Thick, resonant Beijing (京片子) short-drama CEO delivery: curl the tongue tip boldly back into heavy Beijing 儿化音 r-coloring while dropping final -n/-i (这事儿 zhè shèr, 没门儿 méi mér, 这点儿 zhè diǎr, 坐这儿 zuò zhèr), lightly swallow unstressed casual connector syllables (吞音) so stressed punchlines hit twice as hard, open smug lines with a crisp nasal "哼" (hēng) + half-second imperious freeze, hammer four-character idioms in sharp 2+2 beats (天经·地义 tiānjīng·dìyì, 忍无·可忍 rěn wú·kě rěn, 不知·好歹 bùzhī·hǎodǎi), launch outraged rising intonation on 岂有此理？ (spoken 3+3 sandhi qíyǒu cílǐ), pucker tightly on dismissive 区区 (qūqū), and slam chest-resonant booming 4th-tone drops onto punchlines (天经地义 dìyì!, 我跟你拼命 pīnmìng!, 注意 zhùyì!, 资料 zīliào!) or soar dramatically upward on 老子跟你没完 (méiwán!).',
   userAccentGuide:
-    'Short-Drama Chinese runs on crisp Shanghai Mandarin packed with explosive soap-opera timing: drop a cool nasal “哼” (hēng) followed by a half-second dramatic freeze, hammer four-character idioms like 天经地义 and 忍无可忍 in a snappy 2+2 beat, rocket upward with outraged pitch on 岂有此理？, and snap cleanly onto punchlines like 拼命 (pīnmìng) and 没完 (méiwán).',
+    'Short-Drama Chinese runs on thick, resonant Beijing (京片子) Mandarin with over-the-top soap-opera swagger: curl your tongue back into bold Beijing 儿化音 (这事儿 shèr, 没门儿 mér, 这点儿 diǎr), let unstressed connector syllables glide lightly with Beijing 吞音 so stressed punchlines explode, drop a smug nasal “哼” (hēng) with a half-second freeze, snap four-character idioms like 天经地义 in a crisp 2+2 beat, and boom straight down on resonant 4th-tone drops like 地义 (dìyì) and 拼命 (pīnmìng) or soar upward on 老子跟你没完 (méiwán).',
   dialectStarterMarkers: [
     '天经地义',
     '老子跟你没完',
@@ -518,7 +518,7 @@ export const ZH_DJ_PACK: LanguagePack = {
     ],
     meaning:
       "Queuing for milk tea is the law of heaven and earth — cut in line and we're NOT done here!",
-    note: 'Clapping back at CEO Shen’s 3-second-late boba theft in Shanghai',
+    note: 'Clapping back at CEO Shen’s 3-second-late boba theft in Sanlitun, Beijing',
     source: 'recast',
     conversationId,
     createdAt,
@@ -528,11 +528,11 @@ export const ZH_DJ_PACK: LanguagePack = {
       id: 'moment_zh_dj_last_xiaolongbao',
       language: 'zh-DJ',
       title: 'The Last Soup Dumpling Showdown · 最后一只小笼包',
-      location: 'Old-Lane Dumpling Shop, Shanghai',
+      location: 'Hutong Dumpling House, Beijing',
       settingSummary:
         'Shen just swooped in and ate YOUR last crab-roe soup dumpling — and now deadpan insists he did it "to save you calories" and expects a thank-you.',
       scenarioPrompt:
-        'You and the learner are at a Shanghai soup-dumpling shop. You JUST ate the learner’s very last crab-roe xiaolongbao and now dead-seriously claim you did it "to help them save calories" (帮你控热量) and call them ungrateful (不知好歹) for not thanking you! Keep your absurd, pompous CEO logic completely straight-faced so the learner bursts out laughing and claps back with 岂有此理！, 老子跟你没完！, 我跟你拼命！, 天经地义！, and 你给我等着！ Stay joyful and 100% PG-safe.',
+        'You and the learner are at a cozy Beijing hutong dumpling shop. You JUST ate the learner’s very last crab-roe xiaolongbao and now dead-seriously claim you did it "to help them save calories" (帮你控热量) and call them ungrateful (不知好歹) for not thanking you! Keep your absurd, pompous Beijing CEO logic completely straight-faced (with thick 京片子 flair) so the learner bursts out laughing and claps back with 岂有此理！, 老子跟你没完！, 我跟你拼命！, 天经地义！, and 你给我等着！ Stay joyful and 100% PG-safe.',
       openingMessage: {
         role: 'penpal',
         text: '哼，我刚替你把最后一只蟹粉小笼包吃掉了——我是好心帮你控热量，你居然还不谢我？真是不知好歹！怎么，区区一只小笼包，你还想跟我翻脸不成？',
@@ -646,11 +646,11 @@ export const ZH_DJ_PACK: LanguagePack = {
       id: 'moment_zh_dj_milktea_line',
       language: 'zh-DJ',
       title: 'Milk Tea Line-Cutter · 奶茶店插队风云',
-      location: 'Nanjing West Road Boba Bar',
+      location: 'Sanlitun Boba Bar, Beijing',
       settingSummary:
         'You arrived 3 seconds after Shen at the counter, so he bought out the LAST brown-sugar boba and declared it "heaven’s law" while waving the receipt.',
       scenarioPrompt:
-        'At a hyped Shanghai boba shop, the learner arrived 3 seconds behind you, so you smugly bought the very last cup of brown-sugar pearl milk tea and declared it 天经地义 — even offering to let them sniff the aroma as a generous favor! Keep doubling down on your hilariously petty CEO rules so the learner claps back hard with 岂有此理！, 忍无可忍！, 老子跟你没完！, 我跟你拼命！, and 你给我等着！',
+        'At a hyped Sanlitun boba shop in Beijing, the learner arrived 3 seconds behind you, so you smugly bought the very last cup of brown-sugar pearl milk tea and declared it 天经地义 — even offering to let them sniff the aroma as a generous favor! Keep doubling down on your hilariously petty Beijing CEO rules so the learner claps back hard with 岂有此理！, 忍无可忍！, 老子跟你没完！, 我跟你拼命！, and 你给我等着！',
       openingMessage: {
         role: 'penpal',
         text: '哼，你晚到了整整三秒，这最后一杯黑糖珍珠奶茶被我买断，简直天经地义！看在相识一场的份上，允许你闻一口奶香味——怎么，不领情？',
@@ -760,11 +760,11 @@ export const ZH_DJ_PACK: LanguagePack = {
       id: 'moment_zh_dj_window_seat',
       language: 'zh-DJ',
       title: 'Who Took My Window Seat? · 靠窗位争夺战',
-      location: 'French Concession Café, Shanghai',
+      location: 'Guomao CBD Rooftop Café, Beijing',
       settingSummary:
         'You got to the sunlit window table first, yet Shen sweeps in wearing his burgundy trench coat and solemnly declares the seat belongs to him because of his outfit.',
       scenarioPrompt:
-        'The learner is already sitting at the sunlit window table of a Shanghai French Concession café. You sweep in dramatically wearing your burgundy trench coat (风衣) and dead-seriously declare the window seat belongs to you 天经地义 *solely because you wore a trench coat today and need window lighting for your dramatic profile*! When they refuse to move, smirk and say 哼，有意思，你成功引起了我的注意 while defending your ridiculous outfit-rights logic!',
+        'The learner is already sitting at the sunlit window table of a Beijing Guomao CBD rooftop café. You sweep in dramatically wearing your burgundy trench coat (风衣) and dead-seriously declare the window seat belongs to you 天经地义 *solely because you wore a trench coat today and need window lighting for your dramatic profile*! When they refuse to move, smirk with thick Beijing 京片子 swagger and say 哼，有意思，你成功引起了我的注意 while defending your ridiculous outfit-rights logic!',
       openingMessage: {
         role: 'penpal',
         text: '慢着！我今天专门穿了风衣，这靠窗位配我的侧脸简直天经地义！你居然敢先坐在这儿？哼，有意思，你成功引起了我的注意——现在让座，还来得及。',
@@ -875,11 +875,11 @@ export const ZH_DJ_PACK: LanguagePack = {
       id: 'moment_zh_dj_chili_oil',
       language: 'zh-DJ',
       title: 'Three Minutes for the Chili Oil · 三分钟辣椒油悬案',
-      location: 'Midnight Noodle Counter, Shanghai',
+      location: 'Midnight Noodle Counter, Guijie, Beijing',
       settingSummary:
         'Delivery forgot one chili-oil packet, so Shen demands a 3-minute dossier — AND confiscates your spare spoonful claiming "it’s too spicy for mortals."',
       scenarioPrompt:
-        'Your late-night Shanghai scallion noodles arrived missing a packet of chili oil (辣椒油)! Demand a 3-minute corporate dossier on the missing chili oil (三分钟内我要它的全部资料！), AND dead-seriously confiscate the learner’s only remaining spoonful of chili oil claiming "it is too spicy for you, I am protecting your stomach — thank me later!" Invite the learner to laugh and explode back with 岂有此理！, 忍无可忍！, 老子跟你没完！, and 我跟你拼命！',
+        'Your late-night Beijing Guijie noodles arrived missing a packet of chili oil (辣椒油)! Demand a 3-minute corporate dossier on the missing chili oil (三分钟内我要它的全部资料！), AND dead-seriously confiscate the learner’s only remaining spoonful of chili oil claiming "it is too spicy for you, I am protecting your stomach — thank me later!" Invite the learner to laugh and explode back with 岂有此理！, 忍无可忍！, 老子跟你没完！, and 我跟你拼命！',
       openingMessage: {
         role: 'penpal',
         text: '慢着！外卖居然漏放了辣椒油——简直忍无可忍！三分钟内我要这勺辣椒油的全部资料！顺便，你碗边那最后半勺我也先没收了，太辣伤胃，我是为你好，别不知好歹！',
@@ -1155,7 +1155,7 @@ export const ZH_DJ_PACK: LanguagePack = {
       language: 'zh-DJ',
       title: 'Dramatic Boba Shop Rules',
       subtitle: '奶茶霸总店规 · 天经地义 · 老子跟你没完',
-      location: 'Nanjing West Rd, Shanghai',
+      location: 'Sanlitun, Beijing',
       headerTag: '奶茶霸总店规',
       palette: {
         background: '#23131A',
@@ -1189,7 +1189,7 @@ export const ZH_DJ_PACK: LanguagePack = {
                 text: '排队',
                 reading: 'páiduì',
                 meaning: 'stand in line / queue up',
-                note: 'Sacred etiquette at any hyped Shanghai milk-tea shop — violating it launches Episode 1.',
+                note: 'Sacred etiquette at any hyped Sanlitun milk-tea shop in Beijing — violating it launches Episode 1.',
                 box: { ymin: 180, xmin: 145, ymax: 285, xmax: 325 },
               },
               {
@@ -1289,7 +1289,7 @@ export const ZH_DJ_PACK: LanguagePack = {
                 text: '奶茶',
                 reading: 'nǎichá',
                 meaning: 'milk tea',
-                note: 'Fuel for both Shanghai office afternoons and 60-second dramatic monologues.',
+                note: 'Fuel for both Beijing Guomao office afternoons and 60-second dramatic monologues.',
                 box: { ymin: 735, xmin: 380, ymax: 840, xmax: 520 },
               },
               {
@@ -1310,7 +1310,7 @@ export const ZH_DJ_PACK: LanguagePack = {
       language: 'zh-DJ',
       title: 'CEO Café Window Notice',
       subtitle: '霸总咖啡馆告示 · 哼，有意思 · 忍无可忍',
-      location: 'French Concession, Shanghai',
+      location: 'Guomao CBD, Beijing',
       headerTag: '霸总咖啡馆告示',
       palette: {
         background: '#FBF4F0',
@@ -1353,7 +1353,7 @@ export const ZH_DJ_PACK: LanguagePack = {
                 text: '靠窗位',
                 reading: 'kàochuāngwèi',
                 meaning: 'window seat',
-                note: 'Prime sunlit real estate in any Shanghai lane café — Shen claims it whenever he wears a trench coat.',
+                note: 'Prime sunlit real estate at any Beijing rooftop café — Shen claims it whenever he wears a trench coat.',
                 box: { ymin: 180, xmin: 620, ymax: 285, xmax: 875 },
               },
             ],
@@ -1600,7 +1600,7 @@ export const ZH_DJ_PACK: LanguagePack = {
       ],
       meaning:
         'The tables always turn. If you turned the tables with your own one-minute dead-serious absurd CEO logic to reclaim your boba and window seat, how would you max out both charisma and comedy?',
-      cue: 'Deliver your unscripted prime-time Shanghai short-drama comeback monologue!',
+      cue: 'Deliver your unscripted prime-time Beijing short-drama comeback monologue!',
     },
   ],
   flashcards: [
@@ -1787,43 +1787,46 @@ export const ZH_DJ_PACK: LanguagePack = {
   accentCards: [
     {
       id: 'accent_zh_dj_1',
-      focusLabel: 'Sharp 4th-Tone Punchline · 拼命',
-      contrastPair: 'Soft flat “mìng” → Explosive drop “pīn-mìng!”',
-      targetPhrase: '敢动我的奶茶，我跟你拼命！',
+      focusLabel: 'Thick Beijing 儿化音 · 这事儿 & 没门儿',
+      contrastPair: 'Flat “shì-er / mén-er” → Heavy Beijing “zhè shèr / méi mér!”',
+      targetPhrase: '这事儿想糊弄过去？没门儿，老子跟你没完！',
+      segments: [
+        { text: '这事儿', reading: 'zhè shìr' },
+        { text: '想', reading: 'xiǎng' },
+        { text: '糊弄过去', reading: 'hùnong guòqù' },
+        { text: '？' },
+        { text: '没门儿', reading: 'méi ménr' },
+        { text: '，' },
+        { text: '老子跟你没完', reading: 'lǎozi gēn nǐ méiwán' },
+        { text: '！' },
+      ],
+      phoneticCue: 'zhè shèr (-i → -èr) · méi mér (drop -n) · méi-wán!',
+      mouthFeelCue:
+        'Roll your tongue tip boldly back for thick Beijing 京片子 r-coloring: melt 这事儿 straight into "zhè shèr" and drop the "-n" in 没门儿 into a rich one-syllable "méi mér", pause a smug beat, then soar upward on 老子跟你没完 (méiwán)!',
+      meaning: 'Think you can brush this matter off? Not a chance — we are NOT done here!',
+    },
+    {
+      id: 'accent_zh_dj_2',
+      focusLabel: 'Booming Beijing 4th-Tone Drop · 拼命',
+      contrastPair: 'Soft flat “diǎn-er / mìng” → Beijing “zhè diǎr” → Booming “pīn-mìng!”',
+      targetPhrase: '敢动我这点儿奶茶，我跟你拼命！',
       segments: [
         { text: '敢动', reading: 'gǎn dòng' },
-        { text: '我的', reading: 'wǒ de' },
+        { text: '我', reading: 'wǒ' },
+        { text: '这点儿', reading: 'zhè diǎnr' },
         { text: '奶茶', reading: 'nǎichá' },
         { text: '，' },
         { text: '我跟你拼命', reading: 'wǒ gēn nǐ pīnmìng' },
         { text: '！' },
       ],
-      phoneticCue: 'pīn (high taut) → mìng (explosive drop)',
+      phoneticCue: 'zhè diǎr (drop -n) · pīn (high taut) → mìng (booming drop)',
       mouthFeelCue:
-        'Hold 拼 (pīn) high and taut like drawing back a bow, then drop 命 (mìng) straight from top to bottom with a crisp chest release — pure Episode 1 finale thunder.',
-      meaning: "Dare touch my milk tea and I'll fight you to the bitter end!",
-    },
-    {
-      id: 'accent_zh_dj_2',
-      focusLabel: 'The Dramatic “哼…” Pause',
-      contrastPair: 'Rushed “hēng yǒu yìsi” → Smug “hēng… (beat) yǒu yìsi”',
-      targetPhrase: '哼，有意思，你成功引起了我的注意。',
-      segments: [
-        { text: '哼', reading: 'hēng' },
-        { text: '，' },
-        { text: '有意思', reading: 'yǒu yìsi' },
-        { text: '，' },
-        { text: '你成功引起了我的注意', reading: 'nǐ chénggōng yǐnqǐ le wǒ de zhùyì' },
-        { text: '。' },
-      ],
-      phoneticCue: 'hēng (nasal) … freeze … yǒu yìsi',
-      mouthFeelCue:
-        'Send a brief, cool snort through your nose on 哼 (hēng), freeze for half a second with an amused smirk, then glide unhurriedly through 有意思 and snap cleanly on 注意 (zhùyì).',
-      meaning: "Hmph, interesting — you've successfully caught my attention.",
+        'Drop the "-n" in 这点儿 into a smooth Beijing r-curl ("zhè diǎr"), hold 拼 (pīn) high and taut like drawing back a bow, then slam 命 (mìng) straight down into your chest for booming Beijing Episode 1 finale thunder.',
+      meaning: "Dare touch this little milk tea of mine and I'll fight you to the bitter end!",
     },
     {
       id: 'accent_zh_dj_3',
-      focusLabel: 'Snappy 2+2 Idiom Rhythm · 天经地义',
+      focusLabel: 'Snappy 2+2 Idiom & Gavel Drop · 天经地义',
       contrastPair: 'Flat “tiān-jīng-dì-yì” → Paired “tiānjīng · dìyì!”',
       targetPhrase: '排队买奶茶，本来就是天经地义！',
       segments: [
@@ -1835,14 +1838,32 @@ export const ZH_DJ_PACK: LanguagePack = {
         { text: '天经地义', reading: 'tiānjīng dìyì' },
         { text: '！' },
       ],
-      phoneticCue: 'tiān-jīng (high glide) · dì-yì (double drop)',
+      phoneticCue: 'tiān-jīng (high glide) · dì-yì (booming double drop)',
       mouthFeelCue:
-        'Slice 天经地义 into two crisp halves: glide high and level across 天经 (tiānjīng), take a hairline breath, then hammer two decisive falling 4th tones on 地义 (dìyì).',
+        'Slice 天经地义 into two theatrical halves: glide high and level across 天经 (tiānjīng), hold a smug hairline pause, then hammer two booming chest-resonant Beijing falling 4th tones on 地义 (dìyì).',
       meaning: 'Queuing for milk tea is only right and proper!',
     },
     {
       id: 'accent_zh_dj_4',
-      focusLabel: 'Rising Rhetorical Indignation · 岂有此理？',
+      focusLabel: 'Smug Beijing “哼…” Pause & 吞音 Flow',
+      contrastPair: 'Stiff word-by-word → Smug “hēng… (freeze)” + light 吞音 glide',
+      targetPhrase: '哼，有意思，你成功引起了我的注意。',
+      segments: [
+        { text: '哼', reading: 'hēng' },
+        { text: '，' },
+        { text: '有意思', reading: 'yǒu yìsi' },
+        { text: '，' },
+        { text: '你成功引起了我的注意', reading: 'nǐ chénggōng yǐnqǐ le wǒ de zhùyì' },
+        { text: '。' },
+      ],
+      phoneticCue: 'hēng (nasal) … freeze … light 吞音 → zhùyì (drop)',
+      mouthFeelCue:
+        'Push a cool nasal snort on 哼 (hēng), freeze half a second with imperious Beijing CEO swagger, let unstressed syllables (思, 了, 的) swallow lightly in relaxed 京片子 吞音, and boom down cleanly on 注意 (zhùyì).',
+      meaning: "Hmph, interesting — you've successfully caught my attention.",
+    },
+    {
+      id: 'accent_zh_dj_5',
+      focusLabel: 'Rising Outrage & Beijing Swagger · 岂有此理？',
       contrastPair: 'Heavy low tones → Bouncy outraged “qíyǒu · cílǐ?!”',
       targetPhrase: '岂有此理！穿件风衣就敢抢我靠窗位？',
       segments: [
@@ -1854,37 +1875,20 @@ export const ZH_DJ_PACK: LanguagePack = {
         { text: '靠窗位', reading: 'kàochuāngwèi' },
         { text: '？' },
       ],
-      phoneticCue: 'qí-yǒu · cí-lǐ (3+3 sandhi + outraged lift)',
+      phoneticCue: 'qí-yǒu · cí-lǐ (3+3 sandhi + outraged Beijing lift)',
       mouthFeelCue:
-        'Because 岂有 and 此理 are paired 3rd tones, bounce 岂 (qí) and 此 (cí) briskly upward into “qíyǒu cílǐ”, swelling your pitch like a dramatic courtroom objection.',
+        'Bounce the paired 3rd tones upward into crisp “qíyǒu cílǐ”, swelling your pitch with booming Beijing courtroom outrage before accelerating effortlessly across 穿件风衣就敢抢我靠窗位？',
       meaning: 'How outrageous! You wear a trench coat and dare steal my window seat?!',
     },
     {
-      id: 'accent_zh_dj_5',
-      focusLabel: 'Icy-to-Fiery Contrast · 忍无可忍 → 没完',
-      contrastPair: 'Flat volume → Low simmer “忍无可忍” → Explosive “没完！”',
-      targetPhrase: '忍无可忍！今天老子跟你没完！',
-      segments: [
-        { text: '忍无可忍', reading: 'rěn wú kě rěn' },
-        { text: '！' },
-        { text: '今天', reading: 'jīntiān' },
-        { text: '老子跟你没完', reading: 'lǎozi gēn nǐ méiwán' },
-        { text: '！' },
-      ],
-      phoneticCue: 'rěn-wú · kě-rěn (simmer) → méi-wán! (soar)',
-      mouthFeelCue:
-        'Keep 忍无可忍 low, measured, and simmering in crisp 2+2 pairs, pause half a beat, then open your jaw wide on 老子跟你没完 and lift fiercely onto 完 (wán).',
-      meaning: 'Pushed past my limit! We are NOT done here today!',
-    },
-    {
       id: 'accent_zh_dj_6',
-      focusLabel: 'Theatrical Stress on “区区…”',
-      contrastPair: 'Plain “yì bēi” → Mock-grand CEO flourish “qūqū yì bēi”',
-      targetPhrase: '区区一杯奶茶，三分钟内我要它的全部资料！',
+      focusLabel: 'Beijing 儿化音 + Simmering “区区…” Build',
+      contrastPair: 'Plain “zhè diǎn xiǎo shì” → Beijing “qūqū zhè diǎr xiǎoshèr” → “zīliào!”',
+      targetPhrase: '区区这点儿小事儿，三分钟内我要它的全部资料！',
       segments: [
         { text: '区区', reading: 'qūqū' },
-        { text: '一杯', reading: 'yì bēi' },
-        { text: '奶茶', reading: 'nǎichá' },
+        { text: '这点儿', reading: 'zhè diǎnr' },
+        { text: '小事儿', reading: 'xiǎoshìr' },
         { text: '，' },
         { text: '三分钟内', reading: 'sān fēnzhōng nèi' },
         { text: '我要', reading: 'wǒ yào' },
@@ -1893,10 +1897,10 @@ export const ZH_DJ_PACK: LanguagePack = {
         { text: '资料', reading: 'zīliào' },
         { text: '！' },
       ],
-      phoneticCue: 'qū-qū (tight rounded ü) · sān fēnzhōng nèi',
+      phoneticCue: 'qū-qū (rounded ü) · zhè diǎr xiǎoshèr → zīliào! (drop)',
       mouthFeelCue:
-        'Pucker your lips tightly forward for the crisp high-level ü in 区区 (qūqū) with deadpan mock-grandeur, then accelerate briskly through 三分钟内 to snap cleanly on 资料 (zīliào).',
-      meaning: 'A mere cup of milk tea — in three minutes I want its full dossier!',
+        'Pucker tightly forward on dismissive 区区 (qūqū), curl seamlessly through heavy Beijing 这点儿小事儿 ("zhè diǎr xiǎoshèr"), glide briskly across 三分钟内 with swallowed connectors, and boom down on 资料 (zīliào).',
+      meaning: 'Over a measly little matter like this — in three minutes I want its full dossier!',
     },
   ],
   offlineEchoDemoCoach: zhDjOfflineEchoDemoCoach,

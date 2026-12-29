@@ -594,11 +594,11 @@ const STARTER_FACTS_BY_LANGUAGE: Record<LanguageCode, StarterFactSpec> = {
   },
   'zh-DJ': {
     fresh: {
-      text: 'Insists the sunlit café window seat is his by law of heaven and earth solely because he wore his burgundy trench coat.',
+      text: 'Insists the sunlit Sanlitun café window seat is his by law of heaven and earth solely because he wore his burgundy trench coat.',
       category: 'quirk',
     },
     fading: {
-      text: 'Ate your last soup dumpling "to save you calories" and demanded a 3-minute dossier on a missing chili-oil packet.',
+      text: 'Ate your last Beijing hutong soup dumpling "to save you calories" and demanded a 3-minute dossier on missing chili oil.',
       category: 'recent',
     },
   },
