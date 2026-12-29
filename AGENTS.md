@@ -17,6 +17,10 @@ Penpal is an **organic, mobile-first voice language-learning app** designed to h
 - **Normalize mixed-language speaking:** When a learner slips in an English word because they got stuck, highlight it warmly with compact bridge pills (`mixedLanguageBridges`, e.g. `night market → 夜市`) and weave the target-language word naturally into the penpal's reply.
 - **Comprehension before translation:** English meanings (`meaning`) on penpal replies are hidden by default behind a subtle *"Peek meaning"* toggle (user-configurable in Settings).
 - **Every word is hearable:** All Japanese, French, Traditional Chinese, and Henan dialect segments in messages, recasts, and saved phrases are individually tappable to hear pronounced aloud, and full penpal replies support both normal (`1.0×`) and slow (`0.75×`) playback.
+- **Learner-produced replies first with 2-level collapsed hints:** Hint responses (`ReplySparksDrawer`) stay collapsed by default behind the dock lightbulb button so learners try speaking on their own first. **Level 1** (*"Ask in \<Language\>"*) encourages staying in-language by asking for clarification/meaning (`"What does X mean?"`, repeat, slower — dynamically populated with tappable word chips extracted from the penpal's latest message). **Level 2** (*"Still stuck? Show reply ideas"*) stays behind a second progressive toggle (auto-collapsing when the drawer closes or the conversation advances) for spoken inspiration only — **never** one-tap auto-send.
+- **Gentle articulation & mouth-feel speech coaching:** Using Gemini's native multimodal audio understanding, offer warm, concrete physical mouth/tongue/lip/breath/tone cues in Practice (`EchoStudio` & `RecallDeck` `soundSpotlights`) and optionally collapsed on Talk voice turns (`pronunciationCue`, governed by `settings.showPronunciationTips`) — strictly **voice-only** (never on typed text turns), never fabricated when audio already sounded natural, and never using numeric scores, red X marks, or IPA lectures.
+- **Real-world discovery via Camera Lens:** Onboard camera live instant text translation plus photo capture (and library picker) mode to freeze an image and effortlessly tap any specific word for Furigana/Pinyin, audio (`1.0×` / `0.75×`), phrasebook saving (`source: 'camera'`), and *"Ask [Penpal]"* Talk handoff (`pendingTalkPrompt`).
+- **Organic, non-gamified Practice Studio:** Four calm, zero-gamification modes — **Echo & Shadow** (side-by-side own voice vs native + mouth-feel coaching), **16 Everyday Moments** roleplays (4 per penpal, launching directly into Talk with a collapsible `MomentBanner` & Pocket Phrases), **Gentle Recall** (*Say It Your Way* with soft familiarity `new` → `warming_up` → `natural`), and ear-first **Listen & Catch** — complemented by **Letter Takeaways** (`LetterTakeawaysModal`) in Talk.
 
 ---
 
@@ -35,17 +39,17 @@ Languages are defined by `LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN'` in `s
 - **`zh-TW` must strictly use Traditional Chinese (繁體中文)** as used in Taiwan — **never Simplified Chinese** in prompts, sample data, or UI copy.
 - **`zh-HEN` must use authentic, warm Henan dialect (河南话 / 中原官话)** expressions (`中`, `俺`, `弄啥嘞`, `得劲`, etc.) written in everyday Simplified Chinese with Pinyin, and pass a Henan accent cue to Gemini TTS in `src/services/gemini.ts`.
 - Each language has an independent comfort level (`seedling`, `growing`, `conversational`) stored in `settings.levels[language]`.
-- Keep the **offline sample conversations** (`createSampleConversations()` in `src/constants/penpals.ts`) and **offline Camera Lens sample signs** (`CAMERA_SAMPLE_SIGNS` in `src/constants/cameraSamples.ts`) up to date for every supported language so users can preview the full UI without an API key.
+- Keep the **offline sample conversations** (`createSampleConversations()` in `src/constants/penpals.ts`), **offline Camera Lens sample signs** (`CAMERA_SAMPLE_SIGNS` in `src/constants/cameraSamples.ts`), and **offline Practice data** (`EVERYDAY_MOMENTS`, `CURATED_ECHO_ITEMS`, `OFFLINE_REPLY_SPARKS`, `buildClarificationHints`, and `getOfflineEchoDemoCoach` in `src/constants/practiceData.ts`) up to date for every supported language so users can preview the full UI without an API key.
 
 ### Checklist for Adding a New Language
 If asked to add another language later, update all of these together:
 1. `src/types/penpal.ts` (`LanguageCode`, `PenpalId`)
-2. `src/constants/penpals.ts` (`PENPALS`, `DEFAULT_SETTINGS.levels`, `createSampleConversations`) and `src/constants/cameraSamples.ts` (`CAMERA_SAMPLE_SIGNS`)
-3. `src/services/penpalPrompt.ts` (`personaByLanguage`, `languageNameByCode`, `segmentationRulesByLanguage`, and `normalizeSegments` if ruby readings apply) and `src/services/cameraTranslation.ts` (`buildCameraTranslationPrompt`, `GEMINI_CAMERA_TRANSLATION_SCHEMA`)
+2. `src/constants/penpals.ts` (`PENPALS`, `DEFAULT_SETTINGS.levels`, `createSampleConversations`), `src/constants/cameraSamples.ts` (`CAMERA_SAMPLE_SIGNS`), and `src/constants/practiceData.ts` (`EVERYDAY_MOMENTS`, `CURATED_ECHO_ITEMS`, `OFFLINE_REPLY_SPARKS`, `buildClarificationHints`, `getOfflineEchoDemoCoach`)
+3. `src/services/penpalPrompt.ts` (`personaByLanguage`, `languageNameByCode`, `segmentationRulesByLanguage`, and `normalizeSegments` if ruby readings apply), `src/services/practicePrompt.ts` (`PERSONA_BY_LANGUAGE`, `LANGUAGE_NAME_BY_CODE`, `SEGMENTATION_RULES_BY_LANGUAGE`, `PRONUNCIATION_FOCUS_BY_LANGUAGE`), and `src/services/cameraTranslation.ts` (`buildCameraTranslationPrompt`, `GEMINI_CAMERA_TRANSLATION_SCHEMA`)
 4. `src/components/FuriganaText.tsx` (if the language displays ruby readings above characters)
 5. `src/context/PenpalContext.tsx` (starter conversations, `activeConversationIds`, `isDefaultTitle`, `loadSampleJournal`)
-6. `src/app/index.tsx`, `src/app/camera.tsx`, `src/app/journal.tsx`, `src/app/settings.tsx` (`LANGUAGES` arrays, header ruby toggle if applicable, filter chips)
-7. `app.json` (microphone/camera usage strings) and `tests/penpal.test.ts` / `tests/camera.test.ts`
+6. `src/app/index.tsx`, `src/app/practice.tsx`, `src/app/camera.tsx`, `src/app/journal.tsx`, `src/app/settings.tsx` (`LANGUAGES` arrays, header ruby toggle if applicable, filter chips)
+7. `app.json` (microphone/camera usage strings) and `tests/penpal.test.ts` / `tests/camera.test.ts` / `tests/practice.test.ts`
 
 ---
 
@@ -54,35 +58,42 @@ If asked to add another language later, update all of these together:
 ### Framework & Navigation
 - **Expo SDK 58 + React Native + TypeScript (`strict: true`)** with **Expo Router** (`src/app/`).
 - **Cross-platform mobile-first:** Must work cleanly on **iOS**, **Android**, and **Web** (`web.output: "single"` in `app.json`). Do not add native-only code paths without clean `Platform.OS === 'web'` handling.
-- **3-tab bottom navigation** in `src/app/_layout.tsx`:
-  - `src/app/index.tsx` — **Talk** (penpal switcher, conversation canvas, push-to-talk dock)
-  - `src/app/journal.tsx` — **Journal** (saved past letters + personal phrasebook)
-  - `src/app/settings.tsx` — **Settings** (Gemini API key, models, per-language comfort levels, reading/audio aids)
+- **5-tab bottom navigation** in `src/app/_layout.tsx`:
+  - `src/app/index.tsx` — **Talk** (penpal switcher, conversation canvas, `MomentBanner`, Lens handoff banner, `LetterTakeawaysModal`, 2-level `ReplySparksDrawer`, push-to-talk dock)
+  - `src/app/practice.tsx` — **Practice** (Echo & Shadow with mouth-feel coaching, Everyday Moments roleplays, Gentle Recall, Listen & Catch)
+  - `src/app/camera.tsx` — **Lens** (live camera instant text translation, photo capture & library picker, tap-to-inspect word overlays, offline sample signs)
+  - `src/app/journal.tsx` — **Journal** (searchable saved past letters + familiarity-tracked personal phrasebook with Practice handoff)
+  - `src/app/settings.tsx` — **Settings** (Firebase Google Sign-In & Cloud Sync, Gemini API key & models, per-language comfort levels, reading/voice/Lens aids)
+- **Web 5-tab bar invariant (`react-native-web`):** Keep the `Platform.OS === 'web'` overrides in `src/app/_layout.tsx` — `tabBarStyle` (`height: 64`, `paddingTop: 4`, `paddingBottom: 4`), `tabBarItemStyle` (`height: 56`, `paddingVertical: 4`), `tabBarIconStyle` (`flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 26, marginBottom: 2`), and `tabBarLabelStyle` (`lineHeight: 14, flexShrink: 0`) — so `react-native-web` never collapses tab icons or clips bottom labels across all 5 tabs while leaving native safe-area tab sizing untouched.
 
 ### Audio, Microphone & File System (Expo SDK 58)
 - **Use `expo-audio`** (`useAudioRecorder`, `useAudioRecorderState`, `createAudioPlayer`, `setAudioModeAsync`), **never** deprecated `expo-av`.
 - **Use `expo-file-system` v2 class API** (`File`, `Directory`, `Paths`), **never** legacy `readAsStringAsync`/`writeAsStringAsync`.
-- **iOS speaker routing invariant:** Call `setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })` right before starting recording, and reset `allowsRecording: false` right after stopping so playback routes through the main loudspeaker instead of the earpiece.
-- **Dual push-to-talk gesture invariant:** `src/components/PushToTalkDock.tsx` intentionally supports **both** press-and-hold (`>= 400ms` sends on release) and tap-to-start / tap-to-stop, plus a cancel (`✕`) button and a compact keyboard fallback for quiet places. Do not remove either recording mode.
+- **iOS speaker routing invariant (all recording surfaces):** Call `setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })` right before starting recording, and reset `allowsRecording: false` right after stopping (including on cancel/error) across **every** recording surface — `PushToTalkDock`, `EchoStudio`, and `RecallDeck` — so playback always routes through the main loudspeaker instead of the earpiece.
+- **Dual push-to-talk gesture invariant:** `src/components/PushToTalkDock.tsx` intentionally supports **both** press-and-hold (`>= 400ms` sends on release) and tap-to-start / tap-to-stop, plus a cancel (`✕`) button, a compact keyboard fallback for quiet places, and the dock lightbulb toggle for collapsed 2-level hints. Do not remove either recording mode.
 - **Pure-TS binary/audio helpers:** `src/utils/audioWav.ts` implements base64 encode/decode and 16-bit PCM-to-WAV wrapping in pure TypeScript without Node's `Buffer` so it runs identically in Hermes (iOS/Android), Web browsers, and Node tests.
 
 ### Camera Lens (`expo-camera` + `expo-image-picker`, Expo SDK 58)
 - **Lifecycle & focus invariant:** `CameraView` must only mount when the Lens screen is focused (`useIsFocused()`), in live mode, with camera permission granted and camera available — unmount cleanly on blur or whenever viewing a captured photo or sample sign.
 - **Serialized live scan & clean cancellation:** Live viewfinder translation must serialize requests (never overlap concurrent Gemini calls) and cancel cleanly via `AbortController` / mounted checks on tab blur or when the user taps Capture so stale live scans never clobber a captured photo.
+- **`react-native-web` `ResizeObserver`/`onLayout` keyed-container invariant:** In `src/app/camera.tsx`, keep explicit distinct React keys (`key="lens-live"` and `key="lens-frozen"` on the mode `ScrollView`s, plus `key={`frozen-frame-${viewMode}`}` on the frozen photo/sample frame) so `react-native-web` cleanly re-attaches `ResizeObserver` and fires `onLayout` on mode transitions, ensuring `CameraWordOverlay` always mounts with valid dimensions on Web.
 - **Pure-TS coordinate projection:** Normalized `0..1000` `[ymin, xmin, ymax, xmax]` clamping, `contain`/`cover` frame projection, and padded word hit-testing live in pure-TS `src/utils/cameraGeometry.ts`.
 - **Offline 4-language sample signs:** Maintain rich, authentic everyday signs/menus for all 4 languages in `src/constants/cameraSamples.ts` (`ja`, `fr`, strictly Traditional Chinese `zh-TW`, authentic Henan dialect `zh-HEN`) so Lens works immediately offline and on Web/simulators without camera access or an API key.
 
 ### Gemini AI Integration
 - **Client-direct BYOK:** The Gemini API key is stored locally via `AsyncStorage` (Settings) or pre-populated via `EXPO_PUBLIC_GEMINI_API_KEY` in `.env` (gitignored). Do **not** hardcode keys or introduce a mandatory backend server unless explicitly requested.
-- **Single-turn multimodal JSON contract:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`. Camera Lens uses the same REST endpoint pattern via `src/services/cameraTranslation.ts` with `GEMINI_CAMERA_TRANSLATION_SCHEMA`.
+- **Single-turn multimodal JSON contracts:**
+  - **Talk:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) + optional `scenarioContext` to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`. `pronunciationCue` is strictly voice-only (never attached to typed text turns).
+  - **Practice & Level 2 Hints:** `src/services/geminiPractice.ts` uses `GEMINI_ECHO_COACH_SCHEMA` (multimodal audio evaluation returning warm feedback, rhythm tip, optional recast, and physical `soundSpotlights`) and `GEMINI_REPLY_SPARKS_SCHEMA` (contextual Level 2 reply ideas fetched only when the user opens Level 2) from `src/services/practicePrompt.ts`.
+  - **Camera Lens:** `src/services/cameraTranslation.ts` uses the same REST endpoint pattern with `GEMINI_CAMERA_TRANSLATION_SCHEMA`.
 - **TTS with graceful fallback:** `synthesizePenpalSpeech` calls `settings.ttsModel` (default `gemini-2.5-flash-preview-tts`) with `responseModalities: ["AUDIO"]`, wraps raw PCM into WAV via `pcm16ToWavBytes`, and persists it via `src/services/audioFiles.ts`. If Gemini TTS is disabled, rate-limited, or errors, the app **must** fall back seamlessly to `expo-speech` without failing the conversation turn.
-- **Keep pure logic testable in Node (via `tests/ts-loader.mjs`):** Pure-TS engine modules (`src/services/penpalPrompt.ts`, `src/services/cameraTranslation.ts`, `src/utils/audioWav.ts`, `src/utils/syncMerge.ts`, `src/utils/cameraGeometry.ts`, `src/constants/cameraSamples.ts`) must stay free of React Native / Expo / Firebase runtime imports so `npm test` can import and test them directly without mocks.
+- **Keep pure logic testable in Node (via `tests/ts-loader.mjs`):** All 9 pure-TS engine/data modules (`src/services/penpalPrompt.ts`, `src/services/practicePrompt.ts`, `src/services/cameraTranslation.ts`, `src/services/geminiPractice.ts`, `src/utils/cameraGeometry.ts`, `src/constants/cameraSamples.ts`, `src/constants/practiceData.ts`, `src/utils/audioWav.ts`, and `src/utils/syncMerge.ts`) must stay free of React Native / Expo / Firebase runtime imports so `npm test` can import and test them directly without mocks.
 - **Node 24 test loader invariant:** `npm test` runs `node --import ./tests/ts-loader.mjs --test tests/*.test.ts`. `tests/ts-loader.mjs` uses Node 24's built-in `registerHooks` from `node:module` to resolve `@/*` → `src/*` and extensionless relative imports → `.ts`, so all `src/` files MUST keep standard extensionless `@/` imports cleanly compatible with both Metro and `node --test` (do not add `.ts` extensions to `src/` imports).
 
 ### Firebase Auth & Cloud Firestore Sync (Optional, Local-First)
 - **Local-first invariant:** The app must remain 100% usable without Firebase configured or without signing in. `src/services/firebase.ts` returns `null` cleanly when `EXPO_PUBLIC_FIREBASE_*` vars are absent, and `src/context/AuthContext.tsx` only mounts `<NativeGoogleAuthBridge>` when native Google OAuth client IDs are present (avoiding `expo-auth-session` `invariantClientId` errors).
-- **Never sync `geminiApiKey` to Firestore:** `pickSyncableSettings()` in `src/utils/syncMerge.ts` intentionally strips `geminiApiKey` so user API keys stay private per-device.
-- **Sanitize before cloud write, preserve local audio on merge:** `sanitizeConversationForCloud()` strips device-local `file://`, `blob:`, and `data:` `audioUri` values plus `undefined` fields before writing to Firestore; `mergeConversations()` restores matching local `audioUri` entries so cloud sync never erases locally cached recordings.
+- **Never sync `geminiApiKey` to Firestore:** `pickSyncableSettings()` in `src/utils/syncMerge.ts` intentionally strips `geminiApiKey` so user API keys stay private per-device, while syncing preferences including `cameraLiveScanEnabled`, `showPronunciationTips`, `showFurigana`, `showMeaningByDefault`, models, and per-language `levels`.
+- **Synced metadata & sanitization:** `sanitizeConversationForCloud()` strips device-local `file://`, `blob:`, and `data:` `audioUri` values plus `undefined` fields before writing to Firestore while retaining Everyday Moment scenario metadata (`scenarioId`, `scenarioTitle`, `scenarioContext`, `scenarioPocketPhrases`) on `PenpalConversation`. `mergeConversations()` restores matching local `audioUri` entries so cloud sync never erases locally cached recordings. `SavedPhrase` syncs `familiarity` (`new` | `warming_up` | `natural`), `lastPracticedAt`, and `source` (`recast` | `penpal` | `spoken` | `camera` | `practice`), with `mergePhrases()` preferring the most recently practiced/created copy.
 - **Security rules:** Keep `firestore.rules` scoped strictly to `request.auth != null && request.auth.uid == userId` under `/users/{userId}/**`.
 
 ### Visual Design System
@@ -93,32 +104,58 @@ If asked to add another language later, update all of these together:
 
 ## 4. Key Files Map
 
-- `src/app/_layout.tsx` — Root `SafeAreaProvider`, `PenpalProvider`, bottom tabs
-- `src/app/index.tsx` — Talk screen & voice turn orchestration
-- `src/app/journal.tsx` — Saved letters & phrasebook screen
-- `src/app/settings.tsx` — API key, comfort levels, reading aids, model config
-- `src/components/FuriganaText.tsx` — Interactive word-tap + Japanese Furigana / Traditional Chinese Pinyin renderer
-- `src/components/TurnCard.tsx` — User transcript, bridge pills, gentle recast, and penpal reply cards
-- `src/components/PushToTalkDock.tsx` — Microphone recorder dock (`expo-audio` + `expo-haptics`)
+### Screens (`src/app/`)
+- `src/app/_layout.tsx` — Root `SafeAreaProvider`, `AuthProvider`, `PenpalProvider`, and 5-tab navigator (`Talk`, `Practice`, `Lens`, `Journal`, `Settings`)
+- `src/app/index.tsx` — Talk screen, voice/text turn orchestration, Moment banner, Lens handoff, Takeaways modal, and 2-level hints
+- `src/app/practice.tsx` — Practice Studio screen hosting Echo, Moments, Recall, and Listen modes with phrasebook handoff
+- `src/app/camera.tsx` — Camera Lens screen with focus-gated live viewfinder, serialized live scan, photo capture/picker, and offline sample signs
+- `src/app/journal.tsx` — Searchable saved letters (with Moment badges) & familiarity-tracked phrasebook with Practice handoff
+- `src/app/settings.tsx` — Firebase Google Sign-In & Cloud Sync, Gemini API key & models, comfort levels, and reading/voice/Lens toggles
+
+### UI Components (`src/components/`)
+- `src/components/FuriganaText.tsx` — Interactive word-tap + Japanese Furigana / Traditional Chinese & Henan Pinyin ruby renderer
+- `src/components/TurnCard.tsx` — User transcript, bridge pills, gentle recast, collapsible voice-only mouth-feel cue, and penpal reply cards
+- `src/components/PushToTalkDock.tsx` — Dual push-to-talk / tap-to-talk recorder dock (`expo-audio` + `expo-haptics`), keyboard fallback, and hints toggle
+- `src/components/ReplySparksDrawer.tsx` — Collapsed-by-default 2-level progressive hint tray (Level 1 target-language clarification + Level 2 spoken-inspiration reply ideas)
+- `src/components/MomentBanner.tsx` — Collapsible Everyday Moment scenario postcard & tap-to-hear Pocket Phrases banner in Talk
+- `src/components/LetterTakeawaysModal.tsx` — Stationery modal surfacing words bridged, natural recasts, and memorable phrases from a Talk letter
+- `src/components/EchoStudio.tsx` — Echo & Shadow voice practice studio with side-by-side replay, Gemini mouth-feel coaching (`PracticeCoachingCard`), and soft familiarity pills
+- `src/components/MomentsGrid.tsx` — Everyday Moments roleplay browser with tap-to-hear Pocket Phrases and Talk launch
+- `src/components/RecallDeck.tsx` — Gentle Recall (*Say It Your Way*) veiled cue deck with spoken evaluation, progressive hints, and familiarity pills
+- `src/components/ListenCatchCard.tsx` — Ear-first Listen & Catch comprehension card (`1.0×` / `0.75×`) with veiled script & meaning reveal
+- `src/components/CameraWordOverlay.tsx` — Live floating translation pills and frozen captured/sample interactive word hit-test overlays
+- `src/components/WordInspectorCard.tsx` — Stationery word inspector with Furigana/Pinyin, audio, cultural note, phrasebook save (`source: 'camera'`), and *"Ask [Penpal]"* handoff
+- `src/components/SampleSignCanvas.tsx` — Tactile offline chalkboard/menu sign renderer aligned 1:1 to normalized `0..1000` boxes
+
+### Constants, Context, Hooks & Types
+- `src/types/penpal.ts` — Core TypeScript contracts for turns, sound spotlights, conversations, phrases, settings, Camera Lens, and Practice Studio
+- `src/constants/penpals.ts` — Penpal profiles, starter greetings, default settings, comfort level descriptions, and sample conversations
+- `src/constants/cameraSamples.ts` — Pure-TS 4-language offline Camera Lens sample signs with aligned `0..1000` boxes
+- `src/constants/practiceData.ts` — Pure-TS 16 Everyday Moments, 20 curated Echo phrases, clarification word extraction & hint builders, offline reply sparks, and offline mouth-feel coaching demos
+- `src/constants/theme.ts` — Warm stationery color tokens, typography, radii, and spacing
 - `src/context/AuthContext.tsx` — Cross-platform Google Sign-In via Firebase Auth + `expo-auth-session`
-- `src/context/PenpalContext.tsx` — App state, `AsyncStorage` persistence, and automatic Firestore cloud sync
-- `src/services/firebase.ts` — Lazy Firebase App, Auth (`AsyncStorage` persistence on native), and Firestore init
-- `src/services/firebaseSync.ts` — Cloud Firestore bidirectional sync (`users/{uid}/conversations`, `phrases`, `meta/preferences`)
-- `src/utils/syncMerge.ts` — Pure conversation/phrase/settings merge and sanitization helpers
-- `firestore.rules` — Per-user Firestore security rules
-- `src/constants/penpals.ts` — Penpal profiles, starter greetings, defaults, sample conversations
-- `src/constants/cameraSamples.ts` — Pure-TS 4-language offline Camera Lens sample signs with aligned 0..1000 boxes
-- `src/constants/theme.ts` — Warm stationery color tokens, typography, spacing
-- `src/services/gemini.ts` — Gemini REST client (multimodal audio/text + TTS + connection test)
+- `src/context/PenpalContext.tsx` — App state, `AsyncStorage` persistence, Practice/Lens cross-tab handoffs, familiarity updates, and automatic Firestore cloud sync
+- `src/hooks/use-color-scheme.ts` & `src/hooks/use-color-scheme.web.ts` — Platform color scheme hooks
+- `src/hooks/use-theme.ts` — Theme color & dark-mode accessor hook
+- `src/global.css` — Web base stylesheet
+
+### Services, Utilities, Security & Tests
+- `src/services/gemini.ts` — Gemini REST client for Talk multimodal audio/text turns, Gemini TTS synthesis, and connection testing
+- `src/services/geminiPractice.ts` — Pure-TS Gemini REST client for Echo/Recall spoken practice coaching and Level 2 reply sparks
 - `src/services/cameraTranslation.ts` — Pure-TS Gemini Vision camera translation schema, prompts, parser, and REST client
-- `src/services/penpalPrompt.ts` — System instructions, JSON schema, segment normalization, response parser
-- `src/services/audioFiles.ts` — Cross-platform base64 reading & local audio persistence
+- `src/services/penpalPrompt.ts` — Pure-TS Talk system instructions (including target-language clarification guidance), JSON schema, segment normalization, and parser
+- `src/services/practicePrompt.ts` — Pure-TS Echo/Recall mouth-feel coaching prompts/schemas, Level 2 sparks prompts/schemas, and `extractLetterTakeaways`
+- `src/services/audioFiles.ts` — Cross-platform base64 reading & local audio persistence (`expo-file-system` v2)
 - `src/services/speech.ts` — Unified playback coordinator (`expo-audio` + Web `Audio` + `expo-speech`)
 - `src/services/storage.ts` — `AsyncStorage` load/save helpers
-- `src/utils/audioWav.ts` — Pure-TS base64 & RIFF/WAVE header wrapping
-- `src/utils/cameraGeometry.ts` — Pure-TS 0..1000 box clamping, `contain`/`cover` frame projection, and padded word hit-testing
+- `src/services/firebase.ts` — Lazy Firebase App, Auth (`AsyncStorage` persistence on native), and Firestore init
+- `src/services/firebaseSync.ts` — Cloud Firestore bidirectional sync (`users/{uid}/conversations`, `phrases`, `meta/preferences`)
+- `src/utils/audioWav.ts` — Pure-TS base64 & RIFF/WAVE PCM-to-WAV header wrapping
+- `src/utils/cameraGeometry.ts` — Pure-TS `0..1000` box clamping, `contain`/`cover` frame projection, and padded word hit-testing
+- `src/utils/syncMerge.ts` — Pure-TS conversation/phrase/settings merge, cloud sanitization, and `geminiApiKey` stripping helpers
+- `firestore.rules` — Per-user Cloud Firestore security rules
 - `tests/ts-loader.mjs` — Node 24 `module.registerHooks` loader resolving `@/*` and extensionless `.ts` imports for `npm test`
-- `tests/penpal.test.ts` & `tests/camera.test.ts` — Unit tests run via `node --test`
+- `tests/penpal.test.ts`, `tests/camera.test.ts`, & `tests/practice.test.ts` — Unit test suites run via `node --test`
 
 ---
 
@@ -126,7 +163,7 @@ If asked to add another language later, update all of these together:
 
 Before finishing any change:
 1. Run `npm run typecheck` (`tsc --noEmit`) — must pass with 0 errors. Note: `tests/` is excluded from `tsconfig.json` because it uses Node's built-in `node:test` runner.
-2. Run `npm test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.ts`) — keep tests passing and add tests for any changes to prompt parsing, segmentation, camera geometry/translation, or WAV/audio utilities.
+2. Run `npm test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.ts`) — keep all suites (`penpal.test.ts`, `camera.test.ts`, `practice.test.ts`) passing and add tests for any changes to prompt parsing, segmentation, clarification hints, practice coaching, camera geometry/translation, sync merging, or WAV/audio utilities.
 3. When modifying routes, native plugins, or platform-specific code, verify bundling with `npx expo export -p web` (and `ios`/`android` where relevant).
 4. **Update `AGENTS.md` (Living Document):** Whenever a product decision, UX invariant, architecture pattern, Expo module/permission, or key file is added or changed, update `AGENTS.md` in the same change/milestone so this guide never goes stale.
 5. Never commit `.env` or real API keys. Keep `docs/screenshots/` updated if major UI changes ship.

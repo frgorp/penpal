@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,10 +18,23 @@ import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice } from '@/services/speech';
-import type { LanguageCode, PenpalConversation, SavedPhrase } from '@/types/penpal';
+import type {
+  LanguageCode,
+  PenpalConversation,
+  PhraseFamiliarity,
+  SavedPhrase,
+} from '@/types/penpal';
 
 type JournalSection = 'letters' | 'phrases';
 type LanguageFilter = 'all' | LanguageCode;
+type FamiliarityFilter = 'all' | PhraseFamiliarity;
+
+const FAMILIARITY_FILTERS: { key: FamiliarityFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'new', label: 'New' },
+  { key: 'warming_up', label: 'Warming up' },
+  { key: 'natural', label: 'Natural' },
+];
 
 function formatRelativeDate(isoString: string): string {
   const date = new Date(isoString);
@@ -29,6 +43,70 @@ function formatRelativeDate(isoString: string): string {
     month: 'short',
     day: 'numeric',
   });
+}
+
+function getSourceMeta(source: SavedPhrase['source']): {
+  label: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+} {
+  switch (source) {
+    case 'recast':
+      return { label: 'Natural recast' };
+    case 'penpal':
+      return { label: 'From penpal' };
+    case 'spoken':
+      return { label: 'You said' };
+    case 'camera':
+      return { label: 'Spotted with Lens', icon: 'scan-outline' };
+    case 'practice':
+      return { label: 'From practice' };
+  }
+}
+
+function getNextFamiliarity(current: PhraseFamiliarity): PhraseFamiliarity {
+  switch (current) {
+    case 'new':
+      return 'warming_up';
+    case 'warming_up':
+      return 'natural';
+    case 'natural':
+      return 'new';
+  }
+}
+
+function getFamiliarityDisplay(
+  familiarity: PhraseFamiliarity,
+  colors: ReturnType<typeof useTheme>['colors'],
+): {
+  label: string;
+  bg: string;
+  fg: string;
+  dot: string;
+} {
+  switch (familiarity) {
+    case 'natural':
+      return {
+        label: 'Feels natural',
+        bg: colors.sageSoft,
+        fg: colors.sage,
+        dot: colors.sage,
+      };
+    case 'warming_up':
+      return {
+        label: 'Warming up',
+        bg: colors.amberSoft,
+        fg: colors.amber,
+        dot: colors.amber,
+      };
+    case 'new':
+    default:
+      return {
+        label: 'New',
+        bg: colors.backgroundElement,
+        fg: colors.textSecondary,
+        dot: colors.textMuted,
+      };
+  }
 }
 
 export default function JournalScreen() {
@@ -40,31 +118,71 @@ export default function JournalScreen() {
     conversations,
     phrases,
     cloudSyncStatus,
+    setActiveLanguage,
     openConversation,
     deleteConversation,
     removeSavedPhrase,
+    updatePhraseFamiliarity,
+    setFocusedPracticePhraseId,
     startNewConversation,
     loadSampleJournal,
   } = usePenpal();
 
   const [section, setSection] = useState<JournalSection>('letters');
   const [filter, setFilter] = useState<LanguageFilter>('all');
+  const [familiarityFilter, setFamiliarityFilter] = useState<FamiliarityFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredConversations = useMemo(
     () =>
-      conversations.filter((conv) => (filter === 'all' ? true : conv.language === filter)),
-    [conversations, filter],
+      conversations.filter((conv) => {
+        if (filter !== 'all' && conv.language !== filter) return false;
+        if (!normalizedQuery) return true;
+        if (conv.title.toLowerCase().includes(normalizedQuery)) return true;
+        if (conv.scenarioTitle?.toLowerCase().includes(normalizedQuery)) return true;
+        return conv.messages.some(
+          (msg) =>
+            msg.text.toLowerCase().includes(normalizedQuery) ||
+            (msg.meaning?.toLowerCase().includes(normalizedQuery) ?? false),
+        );
+      }),
+    [conversations, filter, normalizedQuery],
   );
 
   const filteredPhrases = useMemo(
-    () => phrases.filter((phrase) => (filter === 'all' ? true : phrase.language === filter)),
-    [phrases, filter],
+    () =>
+      phrases.filter((phrase) => {
+        if (filter !== 'all' && phrase.language !== filter) return false;
+        const phraseFamiliarity: PhraseFamiliarity = phrase.familiarity ?? 'new';
+        if (familiarityFilter !== 'all' && phraseFamiliarity !== familiarityFilter) {
+          return false;
+        }
+        if (!normalizedQuery) return true;
+        if (phrase.text.toLowerCase().includes(normalizedQuery)) return true;
+        if (phrase.meaning.toLowerCase().includes(normalizedQuery)) return true;
+        if (phrase.note?.toLowerCase().includes(normalizedQuery)) return true;
+        return phrase.segments.some(
+          (seg) => seg.reading?.toLowerCase().includes(normalizedQuery) ?? false,
+        );
+      }),
+    [familiarityFilter, filter, normalizedQuery, phrases],
   );
 
   const handleOpenLetter = (conversation: PenpalConversation) => {
     openConversation(conversation.id);
     router.navigate('/');
   };
+
+  const handlePracticePhrase = (phrase: SavedPhrase) => {
+    setFocusedPracticePhraseId(phrase.id);
+    setActiveLanguage(phrase.language);
+    router.navigate('/practice');
+  };
+
+  const hasActivePhraseFilters =
+    filter !== 'all' || familiarityFilter !== 'all' || normalizedQuery.length > 0;
 
   return (
     <SafeAreaView
@@ -94,6 +212,10 @@ export default function JournalScreen() {
             </View>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               Past penpal letters & phrases you’ve spoken
+            </Text>
+            <Text style={[styles.summaryCaption, { color: colors.textMuted }]}>
+              {conversations.length} {conversations.length === 1 ? 'letter' : 'letters'} ·{' '}
+              {phrases.length} saved {phrases.length === 1 ? 'phrase' : 'phrases'}
             </Text>
           </View>
 
@@ -147,6 +269,43 @@ export default function JournalScreen() {
             </Pressable>
           </View>
 
+          {/* Search Bar */}
+          <View
+            style={[
+              styles.searchBar,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="search-outline" size={16} color={colors.textMuted} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={
+                section === 'letters'
+                  ? 'Search letters, moments, or messages...'
+                  : 'Search phrases, meanings, or readings...'
+              }
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              accessibilityLabel={section === 'letters' ? 'Search letters' : 'Search phrasebook'}
+              style={[styles.searchInput, { color: colors.text }]}
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable
+                onPress={() => setSearchQuery('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                style={styles.clearSearchBtn}>
+                <Ionicons name="close-circle" size={17} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+
           {/* Language Filter Chips */}
           <View style={styles.filterRow}>
             {(
@@ -180,6 +339,74 @@ export default function JournalScreen() {
               );
             })}
           </View>
+
+          {/* Familiarity Filter Row (Phrasebook only) */}
+          {section === 'phrases' ? (
+            <View style={styles.familiarityFilterRow}>
+              {FAMILIARITY_FILTERS.map((item) => {
+                const active = familiarityFilter === item.key;
+                const dotColor =
+                  item.key === 'natural'
+                    ? colors.sage
+                    : item.key === 'warming_up'
+                      ? colors.amber
+                      : item.key === 'new'
+                        ? colors.textMuted
+                        : null;
+                const activeBg =
+                  item.key === 'natural'
+                    ? colors.sageSoft
+                    : item.key === 'warming_up'
+                      ? colors.amberSoft
+                      : item.key === 'new'
+                        ? colors.backgroundSelected
+                        : colors.backgroundPaper;
+                const activeBorder =
+                  item.key === 'natural'
+                    ? colors.sage
+                    : item.key === 'warming_up'
+                      ? colors.amber
+                      : colors.borderStrong;
+                const activeFg =
+                  item.key === 'natural'
+                    ? colors.sage
+                    : item.key === 'warming_up'
+                      ? colors.amber
+                      : colors.text;
+
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => setFamiliarityFilter(item.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.familiarityFilterChip,
+                      {
+                        backgroundColor: active ? activeBg : 'transparent',
+                        borderColor: active ? activeBorder : colors.border,
+                      },
+                    ]}>
+                    {dotColor ? (
+                      <View
+                        style={[
+                          styles.familiarityFilterDot,
+                          { backgroundColor: dotColor, opacity: active ? 1 : 0.65 },
+                        ]}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.familiarityFilterText,
+                        { color: active ? activeFg : colors.textSecondary },
+                      ]}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
         </View>
 
         {section === 'letters' ? (
@@ -187,6 +414,35 @@ export default function JournalScreen() {
             data={filteredConversations}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <View
+                style={[
+                  styles.emptyState,
+                  {
+                    backgroundColor: colors.backgroundPaper,
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <Ionicons name="search-outline" size={26} color={colors.textMuted} />
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                  No matching letters
+                </Text>
+                <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
+                  Try another word or clear your search filter to see all your penpal letters.
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    setSearchQuery('');
+                    setFilter('all');
+                  }}
+                  style={[styles.sampleBtn, { backgroundColor: colors.backgroundElement }]}>
+                  <Text style={[styles.sampleBtnText, { color: colors.text }]}>
+                    Clear filters
+                  </Text>
+                </Pressable>
+              </View>
+            }
             renderItem={({ item }) => {
               const penpal = PENPALS[item.language];
               const lastMessage = item.messages[item.messages.length - 1];
@@ -218,6 +474,18 @@ export default function JournalScreen() {
                           {penpal.name} · {penpal.nativeLanguageLabel}
                         </Text>
                       </View>
+                      {item.scenarioTitle ? (
+                        <View
+                          style={[
+                            styles.momentBadge,
+                            { backgroundColor: colors.amberSoft },
+                          ]}>
+                          <Ionicons name="compass-outline" size={11} color={colors.amber} />
+                          <Text style={[styles.momentBadgeText, { color: colors.amber }]}>
+                            Moment
+                          </Text>
+                        </View>
+                      ) : null}
                       <Text style={[styles.dateText, { color: colors.textMuted }]}>
                         {formatRelativeDate(item.updatedAt)}
                       </Text>
@@ -263,34 +531,70 @@ export default function JournalScreen() {
             data={filteredPhrases}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              <View
-                style={[
-                  styles.emptyState,
-                  {
-                    backgroundColor: colors.backgroundPaper,
-                    borderColor: colors.border,
-                  },
-                ]}>
-                <Ionicons name="bookmark-outline" size={28} color={colors.textMuted} />
-                <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                  No saved phrases yet
-                </Text>
-                <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
-                  Bookmark any natural recast or phrase while talking with Haru, Camille, An, or
-                  Lei to build your personal voice phrasebook.
-                </Text>
-                <Pressable
-                  onPress={loadSampleJournal}
-                  style={[styles.sampleBtn, { backgroundColor: colors.backgroundElement }]}>
-                  <Text style={[styles.sampleBtnText, { color: colors.text }]}>
-                    Load sample letters & phrases
+              phrases.length > 0 && hasActivePhraseFilters ? (
+                <View
+                  style={[
+                    styles.emptyState,
+                    {
+                      backgroundColor: colors.backgroundPaper,
+                      borderColor: colors.border,
+                    },
+                  ]}>
+                  <Ionicons name="search-outline" size={26} color={colors.textMuted} />
+                  <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                    No matching phrases
                   </Text>
-                </Pressable>
-              </View>
+                  <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
+                    Nothing matched your current search or filter. Clear filters to browse all
+                    saved phrases.
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      setSearchQuery('');
+                      setFilter('all');
+                      setFamiliarityFilter('all');
+                    }}
+                    style={[styles.sampleBtn, { backgroundColor: colors.backgroundElement }]}>
+                    <Text style={[styles.sampleBtnText, { color: colors.text }]}>
+                      Clear filters
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.emptyState,
+                    {
+                      backgroundColor: colors.backgroundPaper,
+                      borderColor: colors.border,
+                    },
+                  ]}>
+                  <Ionicons name="bookmark-outline" size={28} color={colors.textMuted} />
+                  <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                    No saved phrases yet
+                  </Text>
+                  <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
+                    Bookmark any natural recast, camera sign, or phrase while talking with Haru,
+                    Camille, An, or Lei to build your personal voice phrasebook.
+                  </Text>
+                  <Pressable
+                    onPress={loadSampleJournal}
+                    style={[styles.sampleBtn, { backgroundColor: colors.backgroundElement }]}>
+                    <Text style={[styles.sampleBtnText, { color: colors.text }]}>
+                      Load sample letters & phrases
+                    </Text>
+                  </Pressable>
+                </View>
+              )
             }
             renderItem={({ item }) => {
               const penpal = PENPALS[item.language];
+              const sourceMeta = getSourceMeta(item.source);
+              const familiarity: PhraseFamiliarity = item.familiarity ?? 'new';
+              const famDisplay = getFamiliarityDisplay(familiarity, colors);
+
               return (
                 <View
                   style={[
@@ -315,9 +619,18 @@ export default function JournalScreen() {
                           {penpal.nativeLanguageLabel}
                         </Text>
                       </View>
-                      <Text style={[styles.dateText, { color: colors.textMuted }]}>
-                        {item.source === 'recast' ? 'Natural recast' : 'From penpal'}
-                      </Text>
+                      <View style={styles.sourceMetaRow}>
+                        {sourceMeta.icon ? (
+                          <Ionicons
+                            name={sourceMeta.icon}
+                            size={12}
+                            color={colors.textMuted}
+                          />
+                        ) : null}
+                        <Text style={[styles.dateText, { color: colors.textMuted }]}>
+                          {sourceMeta.label}
+                        </Text>
+                      </View>
                     </View>
 
                     <View style={styles.phraseActions}>
@@ -362,6 +675,52 @@ export default function JournalScreen() {
                       {item.note}
                     </Text>
                   ) : null}
+
+                  <View
+                    style={[
+                      styles.phraseFooterRow,
+                      { borderTopColor: colors.border },
+                    ]}>
+                    <Pressable
+                      onPress={() =>
+                        updatePhraseFamiliarity(item.id, getNextFamiliarity(familiarity))
+                      }
+                      style={({ pressed }) => [
+                        styles.familiarityPill,
+                        {
+                          backgroundColor: famDisplay.bg,
+                          opacity: pressed ? 0.8 : 1,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Familiarity: ${famDisplay.label}. Tap to cycle.`}>
+                      <View
+                        style={[styles.familiarityDot, { backgroundColor: famDisplay.dot }]}
+                      />
+                      <Text style={[styles.familiarityPillText, { color: famDisplay.fg }]}>
+                        {famDisplay.label}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handlePracticePhrase(item)}
+                      style={({ pressed }) => [
+                        styles.practiceAloudBtn,
+                        {
+                          backgroundColor: isDark
+                            ? penpal.accentSoftDark
+                            : penpal.accentSoft,
+                          opacity: pressed ? 0.82 : 1,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Practice ${item.text} aloud`}>
+                      <Ionicons name="mic-outline" size={14} color={penpal.accent} />
+                      <Text style={[styles.practiceAloudText, { color: penpal.accent }]}>
+                        Practice aloud
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
               );
             }}
@@ -386,6 +745,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: Spacing.sm,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
@@ -418,6 +778,10 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 13,
+    marginTop: 2,
+  },
+  summaryCaption: {
+    fontSize: 12,
     marginTop: 2,
   },
   newLetterBtn: {
@@ -453,6 +817,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    height: 40,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 14,
+    paddingVertical: 0,
+  },
+  clearSearchBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   filterRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -465,6 +848,29 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontSize: 12,
+    fontWeight: '600',
+  },
+  familiarityFilterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  familiarityFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  familiarityFilterDot: {
+    width: 6,
+    height: 6,
+    borderRadius: Radius.pill,
+  },
+  familiarityFilterText: {
+    fontSize: 11,
     fontWeight: '600',
   },
   listContent: {
@@ -483,9 +889,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
   cardIdentity: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.sm,
   },
@@ -497,6 +907,23 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  momentBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+  },
+  momentBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  sourceMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   dateText: {
     fontSize: 12,
@@ -547,6 +974,45 @@ const styles = StyleSheet.create({
   phraseNote: {
     fontSize: 12,
     fontStyle: 'italic',
+  },
+  phraseFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.sm,
+    marginTop: 2,
+  },
+  familiarityPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+  },
+  familiarityDot: {
+    width: 7,
+    height: 7,
+    borderRadius: Radius.pill,
+  },
+  familiarityPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  practiceAloudBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+  },
+  practiceAloudText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   emptyState: {
     borderRadius: Radius.lg,

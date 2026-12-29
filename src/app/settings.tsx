@@ -492,6 +492,42 @@ export default function SettingsScreen() {
                 trackColor={{ true: activeAccent }}
               />
             </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  Sound & mouth-feel tips
+                </Text>
+                <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
+                  Show gentle tongue, lip, and tone cues on voice turns when helpful
+                </Text>
+              </View>
+              <Switch
+                value={settings.showPronunciationTips}
+                onValueChange={(val) => updateSettings({ showPronunciationTips: val })}
+                trackColor={{ true: activeAccent }}
+              />
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  Camera Lens live scan
+                </Text>
+                <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
+                  Auto-translate signs in the live camera viewfinder; turn off for capture-only mode
+                </Text>
+              </View>
+              <Switch
+                value={settings.cameraLiveScanEnabled}
+                onValueChange={(val) => updateSettings({ cameraLiveScanEnabled: val })}
+                trackColor={{ true: activeAccent }}
+              />
+            </View>
           </View>
 
           {/* Advanced Models & Sample Data */}
