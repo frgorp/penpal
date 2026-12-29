@@ -3,6 +3,7 @@ import { getLanguagePack, supportsRubyReadings } from '@/languages/registry';
 import type {
   ExpressionKind,
   ExpressionNote,
+  ExtractedPenpalFact,
   FluencyAssessment,
   FluencyTier,
   GeminiTurnResponse,
@@ -13,6 +14,7 @@ import type {
   LanguageCode,
   NativeLanguageCode,
   PenpalExpression,
+  PenpalFactCategory,
   PracticeTarget,
   ProficiencyLevel,
   SoundSpotlight,
@@ -39,6 +41,12 @@ const VALID_PENPAL_MOODS = new Set<PenpalExpression>([
   'talking',
   'confused',
   'surprised',
+]);
+const VALID_PENPAL_FACT_CATEGORIES = new Set<PenpalFactCategory>([
+  'life',
+  'favorite',
+  'quirk',
+  'recent',
 ]);
 
 /**
@@ -233,6 +241,7 @@ export interface LevelPromptProfile {
 export interface LearnerMemoryContext {
   weakSoundHints?: string[];
   recentBridgedWords?: string[];
+  penpalFacts?: string[];
 }
 
 export const LEVEL_PROMPT_PROFILES: Record<ProficiencyLevel, LevelPromptProfile> = {
@@ -433,6 +442,9 @@ export function buildPenpalSystemInstruction(
   const cleanBridgedWords = Array.from(
     new Set((learnerMemory?.recentBridgedWords ?? []).map((w) => w.trim()).filter(Boolean)),
   ).slice(0, 6);
+  const cleanPenpalFacts = Array.from(
+    new Set((learnerMemory?.penpalFacts ?? []).map((f) => f.trim()).filter(Boolean)),
+  ).slice(0, 6);
   const memoryLines: string[] = [];
   if (cleanWeakSounds.length > 0) {
     memoryLines.push(
@@ -442,6 +454,11 @@ export function buildPenpalSystemInstruction(
   if (cleanBridgedWords.length > 0) {
     memoryLines.push(
       `- Recently bridged words/phrases they are absorbing: ${cleanBridgedWords.join(', ')}. If 1–2 fit naturally into the conversation topic, weave them casually into your reply so they hear them again in real context (never force unrelated words).`,
+    );
+  }
+  if (cleanPenpalFacts.length > 0) {
+    memoryLines.push(
+      `- Personal continuity — details you've previously shared with the learner (stay consistent; only bring them up again if it fits naturally): ${cleanPenpalFacts.join('; ')}.`,
     );
   }
   const learnerMemorySection =
@@ -556,6 +573,9 @@ ${rule3Section}
      - Populate "practiceTarget" with ONLY the exact short target word or phrase ZZZ (typically 1–8 words / 2–16 CJK characters — NEVER the full "penpalReplyText" wrapper sentence like "Ah! This is how you say it..., can you repeat after me?"!), along with its natural "meaning" in ${nativeName} and an optional 1-line "tip" (concrete mouth-feel or dialect nuance in ${nativeName}).
      - If the recent conversation history shows you just invited the learner to practice a phrase and they just tried saying it, warmly react to their attempt and flow naturally back into the conversation (only include a new "practiceTarget" if they ask to learn or drill another specific phrase).
    - On normal conversational turns where the learner is NOT asking to be taught a phrase and you are NOT inviting them to repeat a specific expression aloud, set "practiceTarget" to null so everyday chat stays calm and uncluttered!
+13. Restrained penpal continuity fact ("penpalFact"):
+   - ONLY when your reply naturally reveals a specific, charming personal detail about yourself (a favorite spot/dish, hobby, neighborhood habit, quirk, or recent event), return "penpalFact": {"text": "<one crisp short sentence, <= 12 words, written in ${nativeName}>", "category": "life" | "favorite" | "quirk" | "recent"}.
+   - Otherwise set "penpalFact" to null! NEVER fabricate a detail you did not actually mention in "penpalReplyText", and NEVER repeat generic static bio lines.
 
 ${segmentationTokenGuidance}
 
@@ -706,6 +726,19 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
       },
       required: ['text', 'segments', 'meaning'],
     },
+    penpalFact: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        text: { type: 'STRING' },
+        category: {
+          type: 'STRING',
+          nullable: true,
+          enum: ['life', 'favorite', 'quirk', 'recent'],
+        },
+      },
+      required: ['text'],
+    },
     penpalMood: {
       type: 'STRING',
       nullable: true,
@@ -834,6 +867,19 @@ export const COMPACT_TURN_RESPONSE_SCHEMA = {
         tip: { type: 'STRING', nullable: true },
       },
       required: ['text', 'meaning'],
+    },
+    penpalFact: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        text: { type: 'STRING' },
+        category: {
+          type: 'STRING',
+          nullable: true,
+          enum: ['life', 'favorite', 'quirk', 'recent'],
+        },
+      },
+      required: ['text'],
     },
     penpalMood: {
       type: 'STRING',
@@ -1160,6 +1206,30 @@ export function parsePracticeTarget(
   };
 }
 
+export function parsePenpalFact(raw: unknown): ExtractedPenpalFact | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const candidate = raw as Record<string, unknown>;
+  const rawText = typeof candidate.text === 'string' ? candidate.text.trim().replace(/\s+/g, ' ') : '';
+  const text = rawText.length > 140 ? rawText.slice(0, 140).trim() : rawText;
+  if (!text) {
+    return undefined;
+  }
+  const rawCategory =
+    typeof candidate.category === 'string' ? candidate.category.trim().toLowerCase() : '';
+  const category: PenpalFactCategory | undefined = VALID_PENPAL_FACT_CATEGORIES.has(
+    rawCategory as PenpalFactCategory,
+  )
+    ? (rawCategory as PenpalFactCategory)
+    : undefined;
+
+  return {
+    text,
+    ...(category ? { category } : {}),
+  };
+}
+
 export function parseGeminiTurnResponse(
   rawText: string,
   language: LanguageCode,
@@ -1248,6 +1318,7 @@ export function parseGeminiTurnResponse(
   }
   const expressionNotes = parseExpressionNotes(parsed.expressionNotes, language);
   const practiceTarget = parsePracticeTarget(parsed.practiceTarget, language, penpalReplyText);
+  const penpalFact = parsePenpalFact(parsed.penpalFact);
   const rawMood =
     typeof parsed.penpalMood === 'string' ? parsed.penpalMood.trim().toLowerCase() : '';
   const penpalMood: PenpalExpression | undefined = VALID_PENPAL_MOODS.has(
@@ -1275,6 +1346,7 @@ export function parseGeminiTurnResponse(
     fluency,
     expressionNotes,
     ...(practiceTarget ? { practiceTarget } : {}),
+    ...(penpalFact ? { penpalFact } : {}),
     ...(penpalMood ? { penpalMood } : {}),
     letterTitle:
       typeof parsed.letterTitle === 'string' && parsed.letterTitle.trim().length > 0

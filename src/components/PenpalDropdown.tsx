@@ -31,6 +31,7 @@ export interface PenpalDropdownProps {
   activeExpression?: PenpalExpression;
   onSelectLanguage: (language: LanguageCode) => void;
   onOpenLevelCheck?: () => void;
+  onOpenProfile?: (language: LanguageCode) => void;
   externalOpen?: boolean;
   onExternalClose?: () => void;
   initialView?: PenpalDropdownView;
@@ -72,6 +73,7 @@ export function PenpalDropdown({
   activeExpression,
   onSelectLanguage,
   onOpenLevelCheck,
+  onOpenProfile,
   externalOpen,
   onExternalClose,
   initialView = 'choose',
@@ -84,6 +86,7 @@ export function PenpalDropdown({
   const [internalOpen, setInternalOpen] = useState(false);
   const [view, setView] = useState<DropdownView>(initialView);
   const levelCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const profileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isControlled = typeof externalOpen === 'boolean';
   const open = isControlled ? externalOpen : internalOpen;
 
@@ -97,6 +100,9 @@ export function PenpalDropdown({
     return () => {
       if (levelCheckTimerRef.current) {
         clearTimeout(levelCheckTimerRef.current);
+      }
+      if (profileTimerRef.current) {
+        clearTimeout(profileTimerRef.current);
       }
     };
   }, []);
@@ -163,6 +169,18 @@ export function PenpalDropdown({
     } else {
       onOpenLevelCheck();
     }
+  };
+
+  const handleTriggerOpenProfile = (code: LanguageCode) => {
+    if (!onOpenProfile) return;
+    handleClose();
+    if (profileTimerRef.current) {
+      clearTimeout(profileTimerRef.current);
+    }
+    profileTimerRef.current = setTimeout(() => {
+      profileTimerRef.current = null;
+      onOpenProfile(code);
+    }, 220);
   };
 
   return (
@@ -322,24 +340,8 @@ export function PenpalDropdown({
                       : pack.profile.accentSoft;
                     const progress = getDialectProgress(pack.code);
 
-                    return (
-                      <TactilePressable
-                        key={pack.code}
-                        pressedScale={0.98}
-                        haptic="selection"
-                        onPress={() => handleChooseLanguage(pack.code)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        accessibilityLabel={`${pack.profile.name} · ${ui.languageNames[pack.code]}`}
-                        style={[
-                          styles.packRow,
-                          {
-                            backgroundColor: isSelected
-                              ? packSoftBg
-                              : colors.backgroundElement,
-                            borderColor: isSelected ? packAccent : 'transparent',
-                          },
-                        ]}>
+                    const rowContent = (
+                      <>
                         <PenpalAvatar language={pack.code} size={44} />
 
                         <View style={styles.packMeta}>
@@ -399,6 +401,81 @@ export function PenpalDropdown({
                             </Text>
                           </View>
                         </View>
+                      </>
+                    );
+
+                    if (isSelected && onOpenProfile) {
+                      return (
+                        <View
+                          key={pack.code}
+                          style={[
+                            styles.packRow,
+                            {
+                              backgroundColor: packSoftBg,
+                              borderColor: packAccent,
+                            },
+                          ]}>
+                          <TactilePressable
+                            pressedScale={0.98}
+                            haptic="selection"
+                            onPress={() => handleChooseLanguage(pack.code)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: true }}
+                            accessibilityLabel={`${pack.profile.name} · ${ui.languageNames[pack.code]}`}
+                            style={styles.packRowMainTap}>
+                            {rowContent}
+                          </TactilePressable>
+
+                          <View style={styles.packRowTrailing}>
+                            <TactilePressable
+                              pressedScale={0.92}
+                              haptic="selection"
+                              hitSlop={6}
+                              onPress={() => handleTriggerOpenProfile(pack.code)}
+                              accessibilityRole="button"
+                              accessibilityLabel={fmt(ui.profile.viewProfileA11y, {
+                                name: pack.profile.name,
+                              })}
+                              style={[
+                                styles.profileIconBtn,
+                                { backgroundColor: colors.backgroundPaper },
+                              ]}>
+                              <Ionicons
+                                name="person-circle-outline"
+                                size={20}
+                                color={packAccent}
+                              />
+                            </TactilePressable>
+
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={22}
+                              color={packAccent}
+                            />
+                          </View>
+                        </View>
+                      );
+                    }
+
+                    return (
+                      <TactilePressable
+                        key={pack.code}
+                        pressedScale={0.98}
+                        haptic="selection"
+                        onPress={() => handleChooseLanguage(pack.code)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        accessibilityLabel={`${pack.profile.name} · ${ui.languageNames[pack.code]}`}
+                        style={[
+                          styles.packRow,
+                          {
+                            backgroundColor: isSelected
+                              ? packSoftBg
+                              : colors.backgroundElement,
+                            borderColor: isSelected ? packAccent : 'transparent',
+                          },
+                        ]}>
+                        {rowContent}
 
                         {isSelected ? (
                           <Ionicons
@@ -695,6 +772,26 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: Radius.md,
     borderWidth: 1.5,
+  },
+  packRowMainTap: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  packRowTrailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
+  profileIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   swapRow: {
     flexDirection: 'row',

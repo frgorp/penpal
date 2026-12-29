@@ -557,6 +557,22 @@ export interface UiTranslations {
     timedOutFallback: string;
     timedOutStopped: string;
   };
+  profile: {
+    title: string;
+    accentGuideHeading: string;
+    thingsYouLearned: string;
+    decayHint: string;
+    emptyMemories: string;
+    freshBadge: string;
+    fadingBadge: string;
+    pinnedBadge: string;
+    pinMemory: string;
+    unpinMemory: string;
+    forgetMemory: string;
+    startChatCta: string;
+    viewProfileA11y: string;
+    categories: Record<'life' | 'favorite' | 'quirk' | 'recent', string>;
+  };
 }
 
 const EN: UiTranslations = {
@@ -1210,6 +1226,28 @@ const EN: UiTranslations = {
     timedOutFallback: 'Voice took too long — switched to device voice.',
     timedOutStopped: 'Voice timed out — tap Listen to try again.',
   },
+  profile: {
+    title: 'About {name}',
+    accentGuideHeading: 'Accent & mouth-feel guide',
+    thingsYouLearned: 'Things you’ve learned',
+    decayHint: 'Unmentioned details fade gently over time — pin favorites to keep them.',
+    emptyMemories:
+      'Keep chatting with {name} and little personal details they share will appear here.',
+    freshBadge: 'Fresh',
+    fadingBadge: 'Fading',
+    pinnedBadge: 'Pinned',
+    pinMemory: 'Pin memory',
+    unpinMemory: 'Unpin memory',
+    forgetMemory: 'Forget memory',
+    startChatCta: 'Keep chatting with {name}',
+    viewProfileA11y: 'View {name}’s profile',
+    categories: {
+      life: 'Daily life',
+      favorite: 'Favorite',
+      quirk: 'Quirk',
+      recent: 'Recent',
+    },
+  },
 };
 
 const ZH_TW: UiTranslations = {
@@ -1840,6 +1878,27 @@ const ZH_TW: UiTranslations = {
     voiceErrorFallback: '暫時無法生成 Gemini 語音，請點「聆聽」再試一次。',
     timedOutFallback: '語音回應逾時——已切換為裝置語音播放。',
     timedOutStopped: '語音回應逾時——請點「聆聽」再試一次。',
+  },
+  profile: {
+    title: '關於 {name}',
+    accentGuideHeading: '口音與發音手感指南',
+    thingsYouLearned: '你認識的小細節',
+    decayHint: '久未提起的小記憶會慢慢淡去——釘選喜歡的內容就能永久留住。',
+    emptyMemories: '多跟 {name} 聊聊天，對方隨口分享的生活點滴就會自然記在這裡。',
+    freshBadge: '新鮮',
+    fadingBadge: '漸淡',
+    pinnedBadge: '已釘選',
+    pinMemory: '釘選記憶',
+    unpinMemory: '取消釘選',
+    forgetMemory: '淡忘這條記憶',
+    startChatCta: '繼續和 {name} 聊天',
+    viewProfileA11y: '查看 {name} 的個人檔案',
+    categories: {
+      life: '日常',
+      favorite: '最愛',
+      quirk: '小習慣',
+      recent: '近況',
+    },
   },
 };
 
@@ -2472,6 +2531,27 @@ const ZH_CN: UiTranslations = {
     timedOutFallback: '语音响应超时——已切换为设备语音播放。',
     timedOutStopped: '语音响应超时——请点“聆听”再试一次。',
   },
+  profile: {
+    title: '关于 {name}',
+    accentGuideHeading: '口音与发音手感指南',
+    thingsYouLearned: '你记住的小细节',
+    decayHint: '久未提起的小记忆会慢慢淡去——置顶喜欢的内容就能一直留住。',
+    emptyMemories: '多和 {name} 聊聊天，对方随口分享的生活点滴就会自然记在这里。',
+    freshBadge: '新鲜',
+    fadingBadge: '渐淡',
+    pinnedBadge: '已置顶',
+    pinMemory: '置顶记忆',
+    unpinMemory: '取消置顶',
+    forgetMemory: '忘掉这条记忆',
+    startChatCta: '继续和 {name} 聊天',
+    viewProfileA11y: '查看 {name} 的个人资料',
+    categories: {
+      life: '日常',
+      favorite: '偏爱',
+      quirk: '小习惯',
+      recent: '近况',
+    },
+  },
 };
 
 const YUE: UiTranslations = {
@@ -3099,6 +3179,27 @@ const YUE: UiTranslations = {
     voiceErrorFallback: '暫時整唔到 Gemini 語音，撳「聽下」再試一次。',
     timedOutFallback: '語音等得太耐——已轉用手機語音播住先。',
     timedOutStopped: '語音逾時——再撳「聽下」試一次。',
+  },
+  profile: {
+    title: '關於 {name}',
+    accentGuideHeading: '口音同發音手感貼士',
+    thingsYouLearned: '你記得嘅小細節',
+    decayHint: '好耐冇提過嘅回憶會慢慢淡忘——釘實鍾意嘅就可以一直留低。',
+    emptyMemories: '同 {name} 傾多啲偈，佢隨口講起嘅生活點滴就會自然留喺度。',
+    freshBadge: '新鮮',
+    fadingBadge: '慢慢淡緊',
+    pinnedBadge: '已釘實',
+    pinMemory: '釘實回憶',
+    unpinMemory: '取消釘實',
+    forgetMemory: '忘記呢段回憶',
+    startChatCta: '繼續同 {name} 傾偈',
+    viewProfileA11y: '睇下 {name} 嘅個人檔案',
+    categories: {
+      life: '日常',
+      favorite: '心頭好',
+      quirk: '小習慣',
+      recent: '近況',
+    },
   },
 };
 
@@ -3730,6 +3831,28 @@ const JA: UiTranslations = {
     voiceErrorFallback: 'Gemini 音声を生成できませんでした。「聴く」でもう一度お試しください。',
     timedOutFallback: '音声の応答が遅いため端末音声に切り替えました。',
     timedOutStopped: '音声がタイムアウトしました。「聴く」でもう一度お試しください。',
+  },
+  profile: {
+    title: '{name} について',
+    accentGuideHeading: 'アクセントと発音のコツ',
+    thingsYouLearned: 'これまでの小さな記憶',
+    decayHint: '話題に出ない記憶は少しずつ薄れていきます。残したいものはピン留めできます。',
+    emptyMemories:
+      '{name} との会話を続けると、さりげなく話してくれた日常のひとこまがここに残ります。',
+    freshBadge: '新しい',
+    fadingBadge: '薄れつつある',
+    pinnedBadge: 'ピン留め',
+    pinMemory: '記憶をピン留め',
+    unpinMemory: 'ピン留めを外す',
+    forgetMemory: 'この記憶を忘れる',
+    startChatCta: '{name} と話し続ける',
+    viewProfileA11y: '{name} のプロフィールを見る',
+    categories: {
+      life: '暮らし',
+      favorite: 'お気に入り',
+      quirk: 'ちょっとした癖',
+      recent: '最近のこと',
+    },
   },
 };
 
@@ -4376,6 +4499,29 @@ const FR: UiTranslations = {
     timedOutFallback: 'Voix trop lente — passage à la voix de l’appareil.',
     timedOutStopped: 'Délai vocal dépassé — touche Écouter pour réessayer.',
   },
+  profile: {
+    title: 'À propos de {name}',
+    accentGuideHeading: 'Guide d’accent et de prononciation',
+    thingsYouLearned: 'Ce que tu as appris',
+    decayHint:
+      'Les détails non évoqués s’estompent doucement — épingle tes préférés pour les garder.',
+    emptyMemories:
+      'Continue à discuter avec {name} et les petits détails partagés apparaîtront ici.',
+    freshBadge: 'Récent',
+    fadingBadge: 'S’estompe',
+    pinnedBadge: 'Épinglé',
+    pinMemory: 'Épingler ce souvenir',
+    unpinMemory: 'Désépingler ce souvenir',
+    forgetMemory: 'Oublier ce souvenir',
+    startChatCta: 'Continuer à parler avec {name}',
+    viewProfileA11y: 'Voir le profil de {name}',
+    categories: {
+      life: 'Quotidien',
+      favorite: 'Coup de cœur',
+      quirk: 'Petite manie',
+      recent: 'Nouveau',
+    },
+  },
 };
 
 const KO: UiTranslations = {
@@ -5006,6 +5152,27 @@ const KO: UiTranslations = {
     voiceErrorFallback: '지금은 Gemini 음성을 생성할 수 없어요. 듣기를 다시 탭해 보세요.',
     timedOutFallback: '음성 응답이 지연되어 기기 음성으로 전환했어요.',
     timedOutStopped: '음성 시간이 초과되었어요. 듣기를 다시 탭해 주세요.',
+  },
+  profile: {
+    title: '{name} 프로필',
+    accentGuideHeading: '억양 및 발음 감각 가이드',
+    thingsYouLearned: '알게 된 작은 이야기',
+    decayHint: '오래 언급되지 않은 기억은 서서히 흐려져요. 오래 남기고 싶다면 고정해 두세요.',
+    emptyMemories: '{name}의 이야기를 더 듣다 보면 소소한 일상들이 자연스럽게 이곳에 쌓여요.',
+    freshBadge: '선명함',
+    fadingBadge: '흐려지는 중',
+    pinnedBadge: '고정됨',
+    pinMemory: '기억 고정',
+    unpinMemory: '고정 해제',
+    forgetMemory: '이 기억 잊기',
+    startChatCta: '{name}에게 계속 말 걸기',
+    viewProfileA11y: '{name} 프로필 보기',
+    categories: {
+      life: '일상',
+      favorite: '취향',
+      quirk: '작은 습관',
+      recent: '근황',
+    },
   },
 };
 
@@ -5652,6 +5819,29 @@ const ES: UiTranslations = {
     timedOutFallback: 'La voz tardó demasiado — cambiando a la voz del dispositivo.',
     timedOutStopped: 'La voz agotó el tiempo — toca Escuchar para reintentar.',
   },
+  profile: {
+    title: 'Sobre {name}',
+    accentGuideHeading: 'Guía de acento y pronunciación',
+    thingsYouLearned: 'Detalles que has descubierto',
+    decayHint:
+      'Los recuerdos sin mencionar se desvanecen poco a poco; fija tus favoritos para conservarlos.',
+    emptyMemories:
+      'Sigue charlando con {name} y los pequeños detalles que comparta aparecerán aquí.',
+    freshBadge: 'Reciente',
+    fadingBadge: 'Desvaneciéndose',
+    pinnedBadge: 'Fijado',
+    pinMemory: 'Fijar recuerdo',
+    unpinMemory: 'Quitar fijado',
+    forgetMemory: 'Olvidar recuerdo',
+    startChatCta: 'Seguir charlando con {name}',
+    viewProfileA11y: 'Ver el perfil de {name}',
+    categories: {
+      life: 'Día a día',
+      favorite: 'Favorito',
+      quirk: 'Manía',
+      recent: 'Novedad',
+    },
+  },
 };
 
 const DE: UiTranslations = {
@@ -6296,6 +6486,29 @@ const DE: UiTranslations = {
     voiceErrorFallback: 'Gemini-Stimme konnte nicht erzeugt werden. Tippe nochmal auf Anhören.',
     timedOutFallback: 'Stimme brauchte zu lange — wechsle zur Gerätestimme.',
     timedOutStopped: 'Zeitüberschreitung bei der Stimme — tippe nochmal auf Anhören.',
+  },
+  profile: {
+    title: 'Über {name}',
+    accentGuideHeading: 'Akzent- & Aussprache-Guide',
+    thingsYouLearned: 'Was du erfahren hast',
+    decayHint:
+      'Unerwähnte Erinnerungen verblassen langsam – pinne Favoriten an, um sie zu behalten.',
+    emptyMemories:
+      'Plaudere weiter mit {name}, dann erscheinen hier nach und nach kleine persönliche Details.',
+    freshBadge: 'Frisch',
+    fadingBadge: 'Verblasst',
+    pinnedBadge: 'Angepinnt',
+    pinMemory: 'Erinnerung anpinnen',
+    unpinMemory: 'Anpinnen aufheben',
+    forgetMemory: 'Erinnerung vergessen',
+    startChatCta: 'Weiter mit {name} sprechen',
+    viewProfileA11y: 'Profil von {name} ansehen',
+    categories: {
+      life: 'Alltag',
+      favorite: 'Lieblingsdinge',
+      quirk: 'Eigenart',
+      recent: 'Neulich',
+    },
   },
 };
 

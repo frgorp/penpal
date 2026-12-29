@@ -24,6 +24,7 @@ import {
   TactilePressable,
 } from '@/components/Motion';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
+import { PenpalProfileModal } from '@/components/PenpalProfileModal';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
 import { ReplySparksDrawer } from '@/components/ReplySparksDrawer';
 import { TurnCard } from '@/components/TurnCard';
@@ -121,12 +122,13 @@ export default function TalkScreen() {
   const {
     settings,
     conversations,
-    learnerMemory,
     activeLanguage,
     activeConversation,
     setActiveLanguage,
     updateSettings,
     recordLearnerTurnMemory,
+    getLearnerMemoryForPrompt,
+    recordPenpalFact,
     startNewConversation,
     appendExchange,
     isPhraseSaved,
@@ -155,6 +157,7 @@ export default function TalkScreen() {
   const [controlsOpen, setControlsOpen] = useState(false);
   const [accentGuideOpen, setAccentGuideOpen] = useState(false);
   const [levelCheckOpen, setLevelCheckOpen] = useState(false);
+  const [profileLanguage, setProfileLanguage] = useState<LanguageCode | null>(null);
   const [dismissedLevelCheck, setDismissedLevelCheck] = useState<
     Partial<Record<LanguageCode, boolean>>
   >({});
@@ -827,7 +830,7 @@ export default function TalkScreen() {
         audioMimeType: encoded.mimeType,
         scenarioContext: activeConversation.scenarioContext,
         nativeLanguage: settings.nativeLanguage,
-        learnerMemory: learnerMemory[language],
+        learnerMemory: getLearnerMemoryForPrompt(language),
       });
 
       if (activeConversationIdRef.current === conversationId) {
@@ -918,6 +921,9 @@ export default function TalkScreen() {
         review.geminiResult.pronunciationCue,
         review.geminiResult.mixedLanguageBridges,
       );
+      if (review.geminiResult.penpalFact) {
+        recordPenpalFact(review.language, review.geminiResult.penpalFact);
+      }
       setPendingVoiceReview(null);
       setFocusedDrill(null);
       setFocusedDrillAttempt(null);
@@ -993,7 +999,7 @@ export default function TalkScreen() {
         userText,
         scenarioContext: activeConversation.scenarioContext,
         nativeLanguage: settings.nativeLanguage,
-        learnerMemory: learnerMemory[language],
+        learnerMemory: getLearnerMemoryForPrompt(language),
       });
 
       const userTurnId = `msg_user_${turnStamp}`;
@@ -1036,6 +1042,9 @@ export default function TalkScreen() {
 
       appendExchange(conversationId, userTurn, penpalTurn, geminiResult.letterTitle);
       recordLearnerTurnMemory(language, undefined, geminiResult.mixedLanguageBridges);
+      if (geminiResult.penpalFact) {
+        recordPenpalFact(language, geminiResult.penpalFact);
+      }
       if (penpalTurn.practiceTarget && activeConversationIdRef.current === conversationId) {
         setActivePracticeTarget({
           target: penpalTurn.practiceTarget,
@@ -1087,6 +1096,10 @@ export default function TalkScreen() {
                 onOpenLevelCheck={() => {
                   void stopAllAudioPlayback();
                   setLevelCheckOpen(true);
+                }}
+                onOpenProfile={(lang) => {
+                  void stopAllAudioPlayback();
+                  setProfileLanguage(lang);
                 }}
               />
             </View>
@@ -1653,6 +1666,7 @@ export default function TalkScreen() {
                       showPronunciationTips={settings.showPronunciationTips}
                       activePracticeMessageId={activePracticeTarget?.messageId ?? null}
                       onPracticeTarget={handleStartPracticeTarget}
+                      onPressPenpalProfile={() => setProfileLanguage(activeLanguage)}
                       isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
                       onToggleSavePhrase={(phrase) =>
                         toggleSavedPhrase({
@@ -2230,6 +2244,12 @@ export default function TalkScreen() {
           visible={levelCheckOpen}
           language={activeLanguage}
           onClose={() => setLevelCheckOpen(false)}
+        />
+
+        <PenpalProfileModal
+          visible={profileLanguage !== null}
+          language={profileLanguage ?? activeLanguage}
+          onClose={() => setProfileLanguage(null)}
         />
       </KeyboardAvoidingView>
     </SafeAreaView>

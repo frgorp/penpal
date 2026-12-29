@@ -284,21 +284,25 @@ test('buildConversationHistoryContext annotates penpal messages that carry a pra
   );
 });
 
-test('all 9 locales include the 9 guided tutoring i18n keys (546 leaf keys per locale)', () => {
+test('all 9 locales include the 9 guided tutoring i18n keys (>= 546 leaf keys per locale)', () => {
   const locales = Object.keys(UI_TRANSLATIONS) as UiLocale[];
   assert.equal(locales.length, 9);
 
   const enLeaves = collectLeafStrings(UI_TRANSLATIONS.en as unknown as Record<string, unknown>);
-  assert.equal(
-    Object.keys(enLeaves).length,
-    546,
-    `Expected exactly 546 leaf keys in UI_TRANSLATIONS.en, got ${Object.keys(enLeaves).length}`,
+  const enLeafCount = Object.keys(enLeaves).length;
+  assert.ok(
+    enLeafCount >= 546,
+    `Expected at least 546 leaf keys in UI_TRANSLATIONS.en, got ${enLeafCount}`,
   );
 
   for (const locale of locales) {
     const t = UI_TRANSLATIONS[locale];
     const leaves = collectLeafStrings(t as unknown as Record<string, unknown>);
-    assert.equal(Object.keys(leaves).length, 546, `${locale} must have 546 leaf keys`);
+    assert.equal(
+      Object.keys(leaves).length,
+      enLeafCount,
+      `${locale} must match UI_TRANSLATIONS.en leaf key count (${enLeafCount})`,
+    );
 
     assert.ok(t.talk.trySayingLabel.trim().length > 0);
     assert.ok(t.talk.trySayingCta.trim().length > 0);

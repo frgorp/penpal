@@ -32,6 +32,7 @@ import {
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
 import { prewarmDesignedVoiceForLanguage } from '@/services/geminiVoices';
+import type { LearnerMemoryContext } from '@/services/penpalPrompt';
 import { configureSpeechEngine } from '@/services/speech';
 import { configureWordLookup } from '@/services/wordLookup';
 import {
@@ -49,10 +50,12 @@ import type {
   AppSettings,
   DialectProgress,
   EverydayMoment,
+  ExtractedPenpalFact,
   LanguageBridge,
   LanguageCode,
   PendingTalkPrompt,
   PenpalConversation,
+  PenpalFact,
   PhraseFamiliarity,
   ProficiencyLevel,
   SavedPhrase,
@@ -60,6 +63,14 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+import {
+  getStarterPenpalFacts,
+  mergePenpalFactLists,
+  pruneDecayedFacts,
+  removePenpalFact as removePenpalFactFromList,
+  togglePinPenpalFact as togglePinPenpalFactInList,
+  upsertPenpalFact,
+} from '@/utils/penpalMemory';
 import { detectSystemNativeLanguage } from '@/utils/systemLocale';
 import {
   buildDialectProgressSummary,
@@ -114,6 +125,11 @@ interface PenpalContextValue {
     pronunciationCue?: SoundSpotlight,
     mixedLanguageBridges?: LanguageBridge[],
   ) => void;
+  getPenpalFacts: (language: LanguageCode) => PenpalFact[];
+  getLearnerMemoryForPrompt: (language: LanguageCode) => LearnerMemoryContext | undefined;
+  recordPenpalFact: (language: LanguageCode, fact: ExtractedPenpalFact) => void;
+  togglePinPenpalFact: (language: LanguageCode, factId: string) => void;
+  removePenpalFact: (language: LanguageCode, factId: string) => void;
   startNewConversation: (language?: LanguageCode) => PenpalConversation;
   startScenarioConversation: (moment: EverydayMoment) => PenpalConversation;
   openConversation: (conversationId: string) => void;
@@ -350,6 +366,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         overrides?.cardFamiliarityByLanguage ?? snapshot.cardFamiliarityByLanguage;
       const nextLearnerMemory = overrides?.learnerMemory ?? snapshot.learnerMemory;
       const dialectMemory = nextLearnerMemory[language];
+      const prunedFacts = pruneDecayedFacts(dialectMemory?.penpalFacts ?? []);
 
       const progress = buildDialectProgressSummary(language, {
         level: nextSettings.levels[language] ?? 'seedling',
@@ -359,6 +376,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         cardFamiliarity: nextCardFamiliarity[language],
         weakSoundHints: dialectMemory?.weakSoundHints,
         recentBridgedWords: dialectMemory?.recentBridgedWords,
+        penpalFacts: prunedFacts,
         existingUpdatedAt: overrides?.updatedAt,
       });
 
@@ -407,10 +425,19 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
           nextLearnerMemory[lang]?.recentBridgedWords,
           MAX_LEARNER_MEMORY_ITEMS,
         );
-        if (weakSoundHints.length > 0 || recentBridgedWords.length > 0) {
+        const penpalFacts = mergePenpalFactLists(
+          nextLearnerMemory[lang]?.penpalFacts ?? [],
+          prog.penpalFacts ?? [],
+        );
+        if (
+          weakSoundHints.length > 0 ||
+          recentBridgedWords.length > 0 ||
+          penpalFacts.length > 0
+        ) {
           nextLearnerMemory[lang] = {
             weakSoundHints,
             recentBridgedWords,
+            ...(penpalFacts.length > 0 ? { penpalFacts } : {}),
             updatedAt: prog.updatedAt || result.syncedAt,
           };
         }
@@ -675,6 +702,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         localCardFamiliarity: snapshot.cardFamiliarityByLanguage[language],
         localWeakSoundHints: snapshot.learnerMemory[language]?.weakSoundHints,
         localRecentBridgedWords: snapshot.learnerMemory[language]?.recentBridgedWords,
+        localPenpalFacts: pruneDecayedFacts(snapshot.learnerMemory[language]?.penpalFacts ?? []),
       })
         .then((result) => {
           const latest = latestStateRef.current;
@@ -713,13 +741,18 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
             latest.learnerMemory[language]?.recentBridgedWords,
             MAX_LEARNER_MEMORY_ITEMS,
           );
+          const mergedFacts = mergePenpalFactLists(
+            latest.learnerMemory[language]?.penpalFacts ?? [],
+            result.progress.penpalFacts ?? [],
+          );
           const nextLearnerMemory: LearnerMemoryByLanguage =
-            mergedHints.length > 0 || mergedBridges.length > 0
+            mergedHints.length > 0 || mergedBridges.length > 0 || mergedFacts.length > 0
               ? {
                   ...latest.learnerMemory,
                   [language]: {
                     weakSoundHints: mergedHints,
                     recentBridgedWords: mergedBridges,
+                    ...(mergedFacts.length > 0 ? { penpalFacts: mergedFacts } : {}),
                     updatedAt: result.progress.updatedAt || result.syncedAt,
                   },
                 }
@@ -779,6 +812,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         cardFamiliarity: cardFamiliarityByLanguage[language],
         weakSoundHints: learnerMemory[language]?.weakSoundHints,
         recentBridgedWords: learnerMemory[language]?.recentBridgedWords,
+        penpalFacts: pruneDecayedFacts(learnerMemory[language]?.penpalFacts ?? []),
       }),
     [
       cardFamiliarityByLanguage,
@@ -865,11 +899,131 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         MAX_LEARNER_MEMORY_ITEMS,
       );
 
+      const existingFacts = pruneDecayedFacts(prevEntry?.penpalFacts ?? []);
+
       const nextAll: LearnerMemoryByLanguage = {
         ...snapshot.learnerMemory,
         [language]: {
           weakSoundHints,
           recentBridgedWords,
+          ...(existingFacts.length > 0 ? { penpalFacts: existingFacts } : {}),
+          updatedAt: now,
+        },
+      };
+      latestStateRef.current = { ...snapshot, learnerMemory: nextAll };
+      setLearnerMemory(nextAll);
+      pushDialectProgressSnapshot(language, {
+        learnerMemory: nextAll,
+        updatedAt: now,
+      });
+    },
+    [pushDialectProgressSnapshot],
+  );
+
+  const getPenpalFacts = useCallback(
+    (language: LanguageCode): PenpalFact[] =>
+      pruneDecayedFacts(learnerMemory[language]?.penpalFacts ?? []),
+    [learnerMemory],
+  );
+
+  const getLearnerMemoryForPrompt = useCallback(
+    (language: LanguageCode): LearnerMemoryContext | undefined => {
+      const entry = latestStateRef.current.learnerMemory[language] ?? learnerMemory[language];
+      const weakSoundHints = entry?.weakSoundHints ?? [];
+      const recentBridgedWords = entry?.recentBridgedWords ?? [];
+      const penpalFacts = pruneDecayedFacts(entry?.penpalFacts ?? []).map((f) => f.text);
+      if (
+        weakSoundHints.length === 0 &&
+        recentBridgedWords.length === 0 &&
+        penpalFacts.length === 0
+      ) {
+        return undefined;
+      }
+      return {
+        ...(weakSoundHints.length > 0 ? { weakSoundHints } : {}),
+        ...(recentBridgedWords.length > 0 ? { recentBridgedWords } : {}),
+        ...(penpalFacts.length > 0 ? { penpalFacts } : {}),
+      };
+    },
+    [learnerMemory],
+  );
+
+  const recordPenpalFact = useCallback(
+    (language: LanguageCode, fact: ExtractedPenpalFact) => {
+      if (!fact || typeof fact.text !== 'string' || !fact.text.trim()) {
+        return;
+      }
+      const now = new Date().toISOString();
+      const snapshot = latestStateRef.current;
+      const prevEntry = snapshot.learnerMemory[language];
+      const nextFacts = upsertPenpalFact(prevEntry?.penpalFacts ?? [], fact, now);
+
+      const nextAll: LearnerMemoryByLanguage = {
+        ...snapshot.learnerMemory,
+        [language]: {
+          weakSoundHints: prevEntry?.weakSoundHints ?? [],
+          recentBridgedWords: prevEntry?.recentBridgedWords ?? [],
+          ...(nextFacts.length > 0 ? { penpalFacts: nextFacts } : {}),
+          updatedAt: now,
+        },
+      };
+      latestStateRef.current = { ...snapshot, learnerMemory: nextAll };
+      setLearnerMemory(nextAll);
+      pushDialectProgressSnapshot(language, {
+        learnerMemory: nextAll,
+        updatedAt: now,
+      });
+    },
+    [pushDialectProgressSnapshot],
+  );
+
+  const togglePinPenpalFact = useCallback(
+    (language: LanguageCode, factId: string) => {
+      const now = new Date().toISOString();
+      const snapshot = latestStateRef.current;
+      const prevEntry = snapshot.learnerMemory[language];
+      const currentFacts = pruneDecayedFacts(prevEntry?.penpalFacts ?? []);
+      if (!currentFacts.some((f) => f.id === factId)) {
+        return;
+      }
+      const nextFacts = pruneDecayedFacts(togglePinPenpalFactInList(currentFacts, factId));
+
+      const nextAll: LearnerMemoryByLanguage = {
+        ...snapshot.learnerMemory,
+        [language]: {
+          weakSoundHints: prevEntry?.weakSoundHints ?? [],
+          recentBridgedWords: prevEntry?.recentBridgedWords ?? [],
+          ...(nextFacts.length > 0 ? { penpalFacts: nextFacts } : {}),
+          updatedAt: now,
+        },
+      };
+      latestStateRef.current = { ...snapshot, learnerMemory: nextAll };
+      setLearnerMemory(nextAll);
+      pushDialectProgressSnapshot(language, {
+        learnerMemory: nextAll,
+        updatedAt: now,
+      });
+    },
+    [pushDialectProgressSnapshot],
+  );
+
+  const removePenpalFact = useCallback(
+    (language: LanguageCode, factId: string) => {
+      const now = new Date().toISOString();
+      const snapshot = latestStateRef.current;
+      const prevEntry = snapshot.learnerMemory[language];
+      const currentFacts = pruneDecayedFacts(prevEntry?.penpalFacts ?? []);
+      if (!currentFacts.some((f) => f.id === factId)) {
+        return;
+      }
+      const nextFacts = pruneDecayedFacts(removePenpalFactFromList(currentFacts, factId));
+
+      const nextAll: LearnerMemoryByLanguage = {
+        ...snapshot.learnerMemory,
+        [language]: {
+          weakSoundHints: prevEntry?.weakSoundHints ?? [],
+          recentBridgedWords: prevEntry?.recentBridgedWords ?? [],
+          ...(nextFacts.length > 0 ? { penpalFacts: nextFacts } : {}),
           updatedAt: now,
         },
       };
@@ -1148,6 +1302,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const loadSampleJournal = () => {
     const snapshot = latestStateRef.current;
     const sample = createSampleConversations();
+    const now = new Date().toISOString();
 
     const existingConvIds = new Set(snapshot.conversations.map((c) => c.id));
     const newConversations = sample.conversations.filter((c) => !existingConvIds.has(c.id));
@@ -1159,14 +1314,34 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     );
     const nextPhrases = [...newPhrases, ...snapshot.phrases];
 
+    const nextLearnerMemory: LearnerMemoryByLanguage = { ...snapshot.learnerMemory };
+    let seededFacts = false;
+    for (const lang of ALL_LANGUAGES) {
+      const prevEntry = nextLearnerMemory[lang];
+      const existingFacts = pruneDecayedFacts(prevEntry?.penpalFacts ?? []);
+      if (existingFacts.length === 0) {
+        nextLearnerMemory[lang] = {
+          weakSoundHints: prevEntry?.weakSoundHints ?? [],
+          recentBridgedWords: prevEntry?.recentBridgedWords ?? [],
+          penpalFacts: getStarterPenpalFacts(lang, now),
+          updatedAt: prevEntry?.updatedAt ?? now,
+        };
+        seededFacts = true;
+      }
+    }
+
     latestStateRef.current = {
       ...snapshot,
       conversations: nextConversations,
       phrases: nextPhrases,
+      learnerMemory: nextLearnerMemory,
     };
 
     setConversations(nextConversations);
     setPhrases(nextPhrases);
+    if (seededFacts) {
+      setLearnerMemory(nextLearnerMemory);
+    }
     setActiveConversationIds((prev) => {
       const next = { ...prev };
       for (const conv of sample.conversations) {
@@ -1176,7 +1351,6 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (firebaseConfigured && user?.uid) {
-      const now = new Date().toISOString();
       const touchedDialects = new Set<LanguageCode>();
       for (const conv of sample.conversations) {
         touchedDialects.add(conv.language);
@@ -1190,6 +1364,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         pushDialectProgressSnapshot(lang, {
           conversations: nextConversations,
           phrases: nextPhrases,
+          learnerMemory: nextLearnerMemory,
           updatedAt: now,
         });
       }
@@ -1219,6 +1394,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         getDialectProgress,
         updateCardFamiliarity,
         recordLearnerTurnMemory,
+        getPenpalFacts,
+        getLearnerMemoryForPrompt,
+        recordPenpalFact,
+        togglePinPenpalFact,
+        removePenpalFact,
         startNewConversation,
         startScenarioConversation,
         openConversation,

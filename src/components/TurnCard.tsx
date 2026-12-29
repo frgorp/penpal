@@ -37,6 +37,7 @@ interface TurnCardProps {
   showPronunciationTips?: boolean;
   activePracticeMessageId?: string | null;
   onPracticeTarget?: (target: PracticeTarget, messageId: string) => void;
+  onPressPenpalProfile?: () => void;
   isPhraseSaved: (text: string) => boolean;
   onToggleSavePhrase: (phrase: {
     text: string;
@@ -160,6 +161,7 @@ export function TurnCard({
   showPronunciationTips = true,
   activePracticeMessageId = null,
   onPracticeTarget,
+  onPressPenpalProfile,
   isPhraseSaved,
   onToggleSavePhrase,
 }: TurnCardProps) {
@@ -852,25 +854,53 @@ export function TurnCard({
           },
         ]}>
         <View style={styles.cardHeader}>
-          <View style={styles.penpalIdentity}>
-            <PenpalAvatar
-              language={language}
-              size={40}
-              expression={
-                playingMode !== 'none' || playingPracticeMode !== 'none'
-                  ? 'talking'
-                  : (message.mood ?? 'happy')
-              }
-            />
-            <View style={styles.penpalIdentityText}>
-              <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
-                {penpal.name}
-              </Text>
-              <Text style={[styles.penpalCity, { color: colors.textMuted }]} numberOfLines={1}>
-                {penpal.city} · {ui.turnCard.tapWords}
-              </Text>
+          {onPressPenpalProfile ? (
+            <TactilePressable
+              pressedScale={0.97}
+              haptic="selection"
+              onPress={onPressPenpalProfile}
+              accessibilityRole="button"
+              accessibilityLabel={fmt(ui.profile.viewProfileA11y, { name: penpal.name })}
+              style={styles.penpalIdentity}>
+              <PenpalAvatar
+                language={language}
+                size={40}
+                expression={
+                  playingMode !== 'none' || playingPracticeMode !== 'none'
+                    ? 'talking'
+                    : (message.mood ?? 'happy')
+                }
+              />
+              <View style={styles.penpalIdentityText}>
+                <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
+                  {penpal.name}
+                </Text>
+                <Text style={[styles.penpalCity, { color: colors.textMuted }]} numberOfLines={1}>
+                  {penpal.city} · {ui.turnCard.tapWords}
+                </Text>
+              </View>
+            </TactilePressable>
+          ) : (
+            <View style={styles.penpalIdentity}>
+              <PenpalAvatar
+                language={language}
+                size={40}
+                expression={
+                  playingMode !== 'none' || playingPracticeMode !== 'none'
+                    ? 'talking'
+                    : (message.mood ?? 'happy')
+                }
+              />
+              <View style={styles.penpalIdentityText}>
+                <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
+                  {penpal.name}
+                </Text>
+                <Text style={[styles.penpalCity, { color: colors.textMuted }]} numberOfLines={1}>
+                  {penpal.city} · {ui.turnCard.tapWords}
+                </Text>
+              </View>
             </View>
-          </View>
+          )}
 
           <View style={styles.audioControls}>
             <TactilePressable

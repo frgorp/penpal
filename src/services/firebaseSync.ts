@@ -16,10 +16,12 @@ import type {
   DialectProgress,
   LanguageCode,
   PenpalConversation,
+  PenpalFact,
   PhraseFamiliarity,
   ProficiencyLevel,
   SavedPhrase,
 } from '@/types/penpal';
+import { mergePenpalFactLists, sanitizePenpalFacts } from '@/utils/penpalMemory';
 import {
   applyRemoteSettings,
   buildDialectProgressSummary,
@@ -129,6 +131,7 @@ function normalizeRemoteDialectProgress(
   if (!raw) return undefined;
   const weakSoundHints = sanitizeLearnerMemoryList(raw.weakSoundHints);
   const recentBridgedWords = sanitizeLearnerMemoryList(raw.recentBridgedWords);
+  const penpalFacts = sanitizePenpalFacts(raw.penpalFacts);
   return stripUndefinedDeep({
     language,
     level: raw.level ?? 'seedling',
@@ -144,6 +147,7 @@ function normalizeRemoteDialectProgress(
     ...(raw.cardFamiliarity ? { cardFamiliarity: mergeCardFamiliarity(raw.cardFamiliarity) } : {}),
     ...(weakSoundHints.length > 0 ? { weakSoundHints } : {}),
     ...(recentBridgedWords.length > 0 ? { recentBridgedWords } : {}),
+    ...(penpalFacts.length > 0 ? { penpalFacts } : {}),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   });
 }
@@ -157,6 +161,7 @@ function hasDialectActivity(params: {
   cardFamiliarity?: Record<string, PhraseFamiliarity>;
   weakSoundHints?: string[];
   recentBridgedWords?: string[];
+  penpalFacts?: PenpalFact[];
 }): boolean {
   return (
     params.conversations.some((c) => !isEmptyStarterConversation(c)) ||
@@ -166,6 +171,7 @@ function hasDialectActivity(params: {
     Object.keys(params.cardFamiliarity ?? {}).length > 0 ||
     (params.weakSoundHints?.length ?? 0) > 0 ||
     (params.recentBridgedWords?.length ?? 0) > 0 ||
+    (params.penpalFacts?.length ?? 0) > 0 ||
     params.level !== 'seedling'
   );
 }
@@ -207,10 +213,12 @@ export async function pushDialectProgressToCloud(
 
   const weakSoundHints = sanitizeLearnerMemoryList(progress.weakSoundHints);
   const recentBridgedWords = sanitizeLearnerMemoryList(progress.recentBridgedWords);
+  const penpalFacts = sanitizePenpalFacts(progress.penpalFacts);
   const sanitizedProgress: DialectProgress = {
     ...progress,
     weakSoundHints: weakSoundHints.length > 0 ? weakSoundHints : undefined,
     recentBridgedWords: recentBridgedWords.length > 0 ? recentBridgedWords : undefined,
+    penpalFacts: penpalFacts.length > 0 ? penpalFacts : undefined,
   };
 
   await setDoc(dialectDocRef(uid, progress.language), stripUndefinedDeep(sanitizedProgress), {
@@ -297,6 +305,7 @@ export async function syncDialectProgressWithCloud(params: {
   localCardFamiliarity?: Record<string, PhraseFamiliarity>;
   localWeakSoundHints?: string[];
   localRecentBridgedWords?: string[];
+  localPenpalFacts?: PenpalFact[];
 }): Promise<DialectCloudSyncResult> {
   const db = getFirebaseDb();
   if (!db) {
@@ -314,12 +323,14 @@ export async function syncDialectProgressWithCloud(params: {
     localCardFamiliarity,
     localWeakSoundHints,
     localRecentBridgedWords,
+    localPenpalFacts,
   } = params;
 
   const dialectLocalConvs = localConversations.filter((c) => c.language === language);
   const dialectLocalPhrases = localPhrases.filter((p) => p.language === language);
   const cleanedLocalHints = sanitizeLearnerMemoryList(localWeakSoundHints);
   const cleanedLocalBridges = sanitizeLearnerMemoryList(localRecentBridgedWords);
+  const cleanedLocalFacts = sanitizePenpalFacts(localPenpalFacts);
 
   const [dialectSnap, convSnap, phraseSnap] = await Promise.all([
     getDoc(dialectDocRef(uid, language)),
@@ -347,6 +358,7 @@ export async function syncDialectProgressWithCloud(params: {
     cardFamiliarity: localCardFamiliarity,
     weakSoundHints: cleanedLocalHints,
     recentBridgedWords: cleanedLocalBridges,
+    penpalFacts: cleanedLocalFacts,
   });
 
   const localProgressCandidate = localActive
@@ -358,6 +370,7 @@ export async function syncDialectProgressWithCloud(params: {
         cardFamiliarity: localCardFamiliarity,
         weakSoundHints: cleanedLocalHints,
         recentBridgedWords: cleanedLocalBridges,
+        penpalFacts: cleanedLocalFacts,
         existingUpdatedAt: localLevelUpdatedAt,
       })
     : undefined;
@@ -366,6 +379,7 @@ export async function syncDialectProgressWithCloud(params: {
   const mergedCards = mergeCardFamiliarity(localCardFamiliarity, mergedMeta?.cardFamiliarity);
   const mergedHints = mergeLearnerMemoryLists(mergedMeta?.weakSoundHints, cleanedLocalHints);
   const mergedBridges = mergeLearnerMemoryLists(mergedMeta?.recentBridgedWords, cleanedLocalBridges);
+  const mergedFacts = mergePenpalFactLists(cleanedLocalFacts, mergedMeta?.penpalFacts ?? []);
   const effectiveLevel = mergedMeta?.level ?? localLevel;
   const effectiveCheckedAt = latestIso(localLevelCheckedAt, mergedMeta?.levelCheckedAt);
 
@@ -377,6 +391,7 @@ export async function syncDialectProgressWithCloud(params: {
     cardFamiliarity: mergedCards,
     weakSoundHints: mergedHints,
     recentBridgedWords: mergedBridges,
+    penpalFacts: mergedFacts,
     existingUpdatedAt: mergedMeta?.updatedAt,
   });
   const finalProgress = mergeDialectProgress(canonicalSummary, mergedMeta) ?? canonicalSummary;
@@ -393,6 +408,7 @@ export async function syncDialectProgressWithCloud(params: {
       cardFamiliarity: finalProgress.cardFamiliarity,
       weakSoundHints: finalProgress.weakSoundHints,
       recentBridgedWords: finalProgress.recentBridgedWords,
+      penpalFacts: finalProgress.penpalFacts,
     });
 
   if (shouldPersistProgress) {
@@ -448,7 +464,15 @@ export async function syncFullProgressWithCloud(params: {
     Record<LanguageCode, Record<string, PhraseFamiliarity>>
   >;
   localLearnerMemoryByLanguage?: Partial<
-    Record<LanguageCode, { weakSoundHints?: string[]; recentBridgedWords?: string[]; updatedAt?: string }>
+    Record<
+      LanguageCode,
+      {
+        weakSoundHints?: string[];
+        recentBridgedWords?: string[];
+        penpalFacts?: PenpalFact[];
+        updatedAt?: string;
+      }
+    >
   >;
 }): Promise<CloudSyncResult> {
   const db = getFirebaseDb();
@@ -567,6 +591,7 @@ export async function syncFullProgressWithCloud(params: {
     const localMem = localLearnerMemoryByLanguage[lang];
     const localHints = sanitizeLearnerMemoryList(localMem?.weakSoundHints);
     const localBridges = sanitizeLearnerMemoryList(localMem?.recentBridgedWords);
+    const localFacts = sanitizePenpalFacts(localMem?.penpalFacts);
     const remoteProgress = remoteDialectProgressByLang[lang];
     const localLevel = localSettings.levels[lang] ?? 'seedling';
     const localCheckedAt = localSettings.levelCheckedAt?.[lang];
@@ -581,6 +606,7 @@ export async function syncFullProgressWithCloud(params: {
       cardFamiliarity: localCardFam,
       weakSoundHints: localHints,
       recentBridgedWords: localBridges,
+      penpalFacts: localFacts,
     });
 
     const localProgressCandidate = localActive
@@ -592,6 +618,7 @@ export async function syncFullProgressWithCloud(params: {
           cardFamiliarity: localCardFam,
           weakSoundHints: localHints,
           recentBridgedWords: localBridges,
+          penpalFacts: localFacts,
           existingUpdatedAt: latestIso(localLevelUpdatedAt, localMem?.updatedAt),
         })
       : undefined;
@@ -600,6 +627,7 @@ export async function syncFullProgressWithCloud(params: {
     const mergedCards = mergeCardFamiliarity(localCardFam, mergedMeta?.cardFamiliarity);
     const mergedHints = mergeLearnerMemoryLists(mergedMeta?.weakSoundHints, localHints);
     const mergedBridges = mergeLearnerMemoryLists(mergedMeta?.recentBridgedWords, localBridges);
+    const mergedFacts = mergePenpalFactLists(localFacts, mergedMeta?.penpalFacts ?? []);
 
     // When remote has a per-dialect summary doc, honor its merged level; otherwise fall back to mergedSettings.
     const effectiveLevel = remoteProgress
@@ -618,6 +646,7 @@ export async function syncFullProgressWithCloud(params: {
       cardFamiliarity: mergedCards,
       weakSoundHints: mergedHints,
       recentBridgedWords: mergedBridges,
+      penpalFacts: mergedFacts,
       existingUpdatedAt: mergedMeta?.updatedAt,
     });
     const finalProgress = mergeDialectProgress(canonicalSummary, mergedMeta) ?? canonicalSummary;
@@ -643,6 +672,7 @@ export async function syncFullProgressWithCloud(params: {
         cardFamiliarity: finalProgress.cardFamiliarity,
         weakSoundHints: finalProgress.weakSoundHints,
         recentBridgedWords: finalProgress.recentBridgedWords,
+        penpalFacts: finalProgress.penpalFacts,
       });
 
     if (shouldPersistDialectDoc) {

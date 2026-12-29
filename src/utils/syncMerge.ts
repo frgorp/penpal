@@ -3,12 +3,14 @@ import type {
   DialectProgress,
   LanguageCode,
   PenpalConversation,
+  PenpalFact,
   PhraseFamiliarity,
   ProficiencyLevel,
   SavedPhrase,
   SyncableSettingField,
   TurnMessage,
 } from '@/types/penpal';
+import { mergePenpalFactLists, sanitizePenpalFacts } from '@/utils/penpalMemory';
 
 export const ACTIVE_DEFAULT_CHAT_MODEL = 'gemini-3.5-flash-lite';
 export const ACTIVE_DEFAULT_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
@@ -768,7 +770,9 @@ export function buildDialectProgressSummary(
     cardFamiliarity?: Record<string, PhraseFamiliarity>;
     weakSoundHints?: string[];
     recentBridgedWords?: string[];
+    penpalFacts?: PenpalFact[];
     existingUpdatedAt?: string;
+    nowMs?: number;
   },
 ): DialectProgress {
   const realConversations = params.conversations.filter(
@@ -788,6 +792,7 @@ export function buildDialectProgressSummary(
   const cleanedCards = mergeCardFamiliarity(params.cardFamiliarity);
   const cleanedWeakSoundHints = sanitizeLearnerMemoryList(params.weakSoundHints);
   const cleanedRecentBridgedWords = sanitizeLearnerMemoryList(params.recentBridgedWords);
+  const cleanedPenpalFacts = sanitizePenpalFacts(params.penpalFacts, params.nowMs);
 
   const updatedAt =
     params.existingUpdatedAt !== undefined
@@ -808,6 +813,7 @@ export function buildDialectProgressSummary(
     ...(cleanedRecentBridgedWords.length > 0
       ? { recentBridgedWords: cleanedRecentBridgedWords }
       : {}),
+    ...(cleanedPenpalFacts.length > 0 ? { penpalFacts: cleanedPenpalFacts } : {}),
     updatedAt,
   });
 }
@@ -818,11 +824,13 @@ export function buildDialectProgressSummary(
  * - Keeps the latest `levelCheckedAt` and `lastPracticedAt`
  * - Merges `cardFamiliarity` without regressing mastery
  * - Merges `weakSoundHints` and `recentBridgedWords` preferring newer items first (capped at 6)
+ * - Merges `penpalFacts` conflict-free (preserving pins, max mentions, latest mention, decaying stale entries)
  * - Keeps the max conversation, phrase, and natural-phrase counts
  */
 export function mergeDialectProgress(
   local?: DialectProgress,
   remote?: DialectProgress,
+  nowMs?: number,
 ): DialectProgress | undefined {
   if (!local && !remote) return undefined;
 
@@ -830,6 +838,7 @@ export function mergeDialectProgress(
     const cleanedCards = mergeCardFamiliarity(local.cardFamiliarity);
     const cleanedHints = sanitizeLearnerMemoryList(local.weakSoundHints);
     const cleanedBridges = sanitizeLearnerMemoryList(local.recentBridgedWords);
+    const cleanedFacts = sanitizePenpalFacts(local.penpalFacts, nowMs);
     return stripUndefinedDeep({
       ...local,
       ...(Object.keys(cleanedCards).length > 0
@@ -841,6 +850,7 @@ export function mergeDialectProgress(
       ...(cleanedBridges.length > 0
         ? { recentBridgedWords: cleanedBridges }
         : { recentBridgedWords: undefined }),
+      ...(cleanedFacts.length > 0 ? { penpalFacts: cleanedFacts } : { penpalFacts: undefined }),
     });
   }
 
@@ -848,6 +858,7 @@ export function mergeDialectProgress(
     const cleanedCards = mergeCardFamiliarity(remote.cardFamiliarity);
     const cleanedHints = sanitizeLearnerMemoryList(remote.weakSoundHints);
     const cleanedBridges = sanitizeLearnerMemoryList(remote.recentBridgedWords);
+    const cleanedFacts = sanitizePenpalFacts(remote.penpalFacts, nowMs);
     return stripUndefinedDeep({
       ...remote,
       ...(Object.keys(cleanedCards).length > 0
@@ -859,6 +870,7 @@ export function mergeDialectProgress(
       ...(cleanedBridges.length > 0
         ? { recentBridgedWords: cleanedBridges }
         : { recentBridgedWords: undefined }),
+      ...(cleanedFacts.length > 0 ? { penpalFacts: cleanedFacts } : { penpalFacts: undefined }),
     });
   }
 
@@ -876,6 +888,11 @@ export function mergeDialectProgress(
   const mergedBridges = remoteIsNewer
     ? mergeLearnerMemoryLists(r.recentBridgedWords, l.recentBridgedWords)
     : mergeLearnerMemoryLists(l.recentBridgedWords, r.recentBridgedWords);
+  const mergedFacts = mergePenpalFactLists(
+    sanitizePenpalFacts(l.penpalFacts, nowMs),
+    sanitizePenpalFacts(r.penpalFacts, nowMs),
+    nowMs,
+  );
 
   return stripUndefinedDeep({
     language: l.language,
@@ -888,6 +905,7 @@ export function mergeDialectProgress(
     ...(Object.keys(mergedCards).length > 0 ? { cardFamiliarity: mergedCards } : {}),
     ...(mergedHints.length > 0 ? { weakSoundHints: mergedHints } : {}),
     ...(mergedBridges.length > 0 ? { recentBridgedWords: mergedBridges } : {}),
+    ...(mergedFacts.length > 0 ? { penpalFacts: mergedFacts } : {}),
     updatedAt,
   });
 }
@@ -906,7 +924,10 @@ export function collectTargetSyncDialects(params: {
   localPhrases?: readonly SavedPhrase[];
   localCardFamiliarityByLanguage?: Partial<Record<LanguageCode, Record<string, PhraseFamiliarity>>>;
   localLearnerMemoryByLanguage?: Partial<
-    Record<LanguageCode, { weakSoundHints?: string[]; recentBridgedWords?: string[] }>
+    Record<
+      LanguageCode,
+      { weakSoundHints?: string[]; recentBridgedWords?: string[]; penpalFacts?: PenpalFact[] }
+    >
   >;
 }): LanguageCode[] {
   const target = new Set<LanguageCode>();
@@ -943,11 +964,13 @@ export function collectTargetSyncDialects(params: {
   if (params.localLearnerMemoryByLanguage) {
     for (const [lang, mem] of Object.entries(params.localLearnerMemoryByLanguage) as [
       LanguageCode,
-      { weakSoundHints?: string[]; recentBridgedWords?: string[] } | undefined,
+      { weakSoundHints?: string[]; recentBridgedWords?: string[]; penpalFacts?: PenpalFact[] } | undefined,
     ][]) {
       if (
         mem &&
-        ((mem.weakSoundHints?.length ?? 0) > 0 || (mem.recentBridgedWords?.length ?? 0) > 0)
+        ((mem.weakSoundHints?.length ?? 0) > 0 ||
+          (mem.recentBridgedWords?.length ?? 0) > 0 ||
+          (mem.penpalFacts?.length ?? 0) > 0)
       ) {
         target.add(lang);
       }

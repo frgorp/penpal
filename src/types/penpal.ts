@@ -69,6 +69,23 @@ export type PenpalExpression = 'happy' | 'listening' | 'talking' | 'confused' | 
 
 export type PenpalGender = 'female' | 'male' | 'neutral';
 
+export type PenpalFactCategory = 'life' | 'favorite' | 'quirk' | 'recent';
+
+export interface PenpalFact {
+  id: string;
+  text: string;
+  category?: PenpalFactCategory;
+  learnedAt: string;
+  lastMentionedAt: string;
+  mentions: number;
+  pinned?: boolean;
+}
+
+export type ExtractedPenpalFact = {
+  text: string;
+  category?: PenpalFactCategory;
+};
+
 export interface TextSegment {
   /** Surface text to display (e.g. kanji "今日", kana "は", or French word "Bonjour"). */
   text: string;
@@ -258,6 +275,8 @@ export interface DialectProgress {
   weakSoundHints?: string[];
   /** Recently bridged target/dialect words to gently weave back into conversation. */
   recentBridgedWords?: string[];
+  /** Organically decaying personal details learned about this penpal across letters. */
+  penpalFacts?: PenpalFact[];
   updatedAt: string;
 }
 
@@ -316,6 +335,7 @@ export interface GeminiTurnResponse {
   fluency?: FluencyAssessment;
   expressionNotes?: ExpressionNote[];
   practiceTarget?: PracticeTarget;
+  penpalFact?: ExtractedPenpalFact;
   penpalMood?: PenpalExpression;
   letterTitle?: string;
 }

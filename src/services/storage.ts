@@ -9,10 +9,12 @@ import type {
   LanguageCode,
   NativeLanguageCode,
   PenpalConversation,
+  PenpalFact,
   PhraseFamiliarity,
   SavedPhrase,
   SyncableSettingField,
 } from '@/types/penpal';
+import { pruneDecayedFacts, sanitizePenpalFacts } from '@/utils/penpalMemory';
 import { detectSystemNativeLanguage } from '@/utils/systemLocale';
 import {
   MAX_LEARNER_MEMORY_ITEMS,
@@ -39,6 +41,7 @@ export type CardFamiliarityByLanguage = Partial<
 export interface DialectLearnerMemory {
   weakSoundHints: string[];
   recentBridgedWords: string[];
+  penpalFacts?: PenpalFact[];
   updatedAt: string;
 }
 
@@ -129,6 +132,7 @@ function sanitizeLearnerMemory(raw: unknown): LearnerMemoryByLanguage {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return {};
   }
+  const nowMs = Date.now();
   const result: LearnerMemoryByLanguage = {};
   for (const [lang, entry] of Object.entries(raw as Record<string, unknown>)) {
     if (
@@ -148,7 +152,12 @@ function sanitizeLearnerMemory(raw: unknown): LearnerMemoryByLanguage {
       record.recentBridgedWords,
       MAX_LEARNER_MEMORY_ITEMS,
     );
-    if (weakSoundHints.length === 0 && recentBridgedWords.length === 0) {
+    const penpalFacts = pruneDecayedFacts(sanitizePenpalFacts(record.penpalFacts, nowMs), nowMs);
+    if (
+      weakSoundHints.length === 0 &&
+      recentBridgedWords.length === 0 &&
+      penpalFacts.length === 0
+    ) {
       continue;
     }
     const updatedAt =
@@ -158,6 +167,7 @@ function sanitizeLearnerMemory(raw: unknown): LearnerMemoryByLanguage {
     result[lang] = {
       weakSoundHints,
       recentBridgedWords,
+      ...(penpalFacts.length > 0 ? { penpalFacts } : {}),
       updatedAt,
     };
   }
