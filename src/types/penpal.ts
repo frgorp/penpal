@@ -40,7 +40,12 @@ export type LanguageCategory = 'core' | 'dialect' | 'accent' | 'classic' | 'bonu
 
 export type RubySystem = 'furigana' | 'pinyin' | 'jyutping' | 'none';
 
-export type ProficiencyLevel = 'seedling' | 'growing' | 'conversational';
+export type ProficiencyLevel =
+  | 'first_words'
+  | 'seedling'
+  | 'growing'
+  | 'conversational'
+  | 'local';
 
 export type PenpalId =
   | 'haru'

@@ -206,9 +206,11 @@ const EN: UiTranslations = {
     settings: 'Settings',
   },
   levels: {
+    first_words: 'First words',
     seedling: 'Seedling',
     growing: 'Growing',
     conversational: 'Conversational',
+    local: 'Local',
   },
   common: {
     listen: 'Listen',
@@ -410,9 +412,11 @@ const ZH_TW: UiTranslations = {
     settings: '設定',
   },
   levels: {
+    first_words: '初語',
     seedling: '萌芽',
     growing: '成長',
     conversational: '流暢',
+    local: '在地',
   },
   common: {
     listen: '聆聽',
@@ -610,9 +614,11 @@ const ZH_CN: UiTranslations = {
     settings: '设置',
   },
   levels: {
+    first_words: '初语',
     seedling: '萌芽',
     growing: '成长',
     conversational: '流畅',
+    local: '地道',
   },
   common: {
     listen: '聆听',
@@ -810,9 +816,11 @@ const JA: UiTranslations = {
     settings: '設定',
   },
   levels: {
+    first_words: 'はじめの一歩',
     seedling: 'めばえ',
     growing: 'のびのび',
     conversational: '会話',
+    local: 'ローカル',
   },
   common: {
     listen: '聴く',
@@ -1010,9 +1018,11 @@ const FR: UiTranslations = {
     settings: 'Réglages',
   },
   levels: {
+    first_words: 'Premiers mots',
     seedling: 'Débutant',
     growing: 'En progrès',
     conversational: 'Fluide',
+    local: 'Local',
   },
   common: {
     listen: 'Écouter',
@@ -1211,9 +1221,11 @@ const KO: UiTranslations = {
     settings: '설정',
   },
   levels: {
+    first_words: '첫걸음',
     seedling: '새싹',
     growing: '성장',
     conversational: '회화',
+    local: '현지인',
   },
   common: {
     listen: '듣기',
@@ -1411,9 +1423,11 @@ const ES: UiTranslations = {
     settings: 'Ajustes',
   },
   levels: {
+    first_words: 'Primeras palabras',
     seedling: 'Inicial',
     growing: 'Creciendo',
     conversational: 'Fluido',
+    local: 'Local',
   },
   common: {
     listen: 'Escuchar',
@@ -1612,9 +1626,11 @@ const DE: UiTranslations = {
     settings: 'Optionen',
   },
   levels: {
+    first_words: 'Erste Wörter',
     seedling: 'Einstieg',
     growing: 'Wachsend',
     conversational: 'Fließend',
+    local: 'Lokal',
   },
   common: {
     listen: 'Anhören',

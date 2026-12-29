@@ -20,6 +20,7 @@ import {
   DEFAULT_TTS_MODEL,
   LEVEL_DESCRIPTIONS,
   PENPALS,
+  PROFICIENCY_LEVELS,
 } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -36,9 +37,7 @@ import {
   getVisibleLanguages,
 } from '@/languages/registry';
 import { testGeminiConnection } from '@/services/gemini';
-import type { LanguageCode, ProficiencyLevel } from '@/types/penpal';
-
-const LEVELS: ProficiencyLevel[] = ['seedling', 'growing', 'conversational'];
+import type { LanguageCode } from '@/types/penpal';
 
 function formatShortCheckedDate(iso?: string): string | null {
   if (!iso) return null;
@@ -571,7 +570,7 @@ export default function SettingsScreen() {
               </Pressable>
 
               <View style={styles.levelOptions}>
-                {LEVELS.map((level) => {
+                {PROFICIENCY_LEVELS.map((level) => {
                   const info = LEVEL_DESCRIPTIONS[level];
                   const selected = settings.levels[settings.activeLanguage] === level;
                   return (
@@ -677,7 +676,7 @@ export default function SettingsScreen() {
                                   styles.dialectLevelPillText,
                                   { color: packAccent },
                                 ]}>
-                                {levelInfo.shortLabel}
+                                {ui.levels[progress.level] ?? levelInfo.shortLabel}
                               </Text>
                             </View>
                           </View>

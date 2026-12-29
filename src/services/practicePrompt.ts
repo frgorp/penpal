@@ -293,12 +293,16 @@ export function buildReplySparksPrompt(
   const historyText = buildConversationHistoryContext(history);
 
   const levelGuidance: Record<ProficiencyLevel, string> = {
+    first_words:
+      'Keep each reply idea ULTRA-SHORT and beginner-safe (3 to 6 basic survival words, single simple clause, present tense only, zero idioms).',
     seedling:
-      'Keep each reply idea short, warm, and easy to say aloud (1 brief everyday sentence with familiar words).',
+      'Keep each reply idea short, warm, and easy to say aloud (1 brief single-clause everyday sentence with familiar daily words, no subordinate clauses).',
     growing:
-      'Make each reply idea relaxed, natural everyday speech (1 to 2 friendly casual sentences).',
+      'Make each reply idea relaxed, natural everyday speech (1 to 2 friendly casual sentences with at most one simple connector like "because" or "but").',
     conversational:
-      'Make each reply idea expressive and idiomatic, like a close native friend chatting naturally.',
+      'Make each reply idea expressive and flowing (1 to 2 rich sentences with natural tenses, nuance, and common everyday idioms).',
+    local:
+      'Make each reply idea lively, unfiltered native speech with playful local slang, idioms, and authentic close-friend banter.',
   };
 
   const trimmedScenario = scenarioContext?.trim();
@@ -399,7 +403,7 @@ export const GEMINI_LEVEL_CHECK_SCHEMA = {
   properties: {
     recommendedLevel: {
       type: 'STRING',
-      enum: ['seedling', 'growing', 'conversational'],
+      enum: ['first_words', 'seedling', 'growing', 'conversational', 'local'],
     },
     summary: { type: 'STRING' },
     strengths: {
@@ -450,14 +454,16 @@ Write "summary", "strengths", and "nextFocus" warmly in ${nativeName}.
 The 3 escalating prompts your penpal responded to:
 ${promptOutline}
 
-Comfort levels in Penpal:
-- "seedling": Just starting out or warming up with short phrases, pauses, or mixing in ${nativeName}/English — benefits from short, warm 1–2 sentence replies and friendly repetition.
-- "growing": Can share everyday thoughts and weekend stories in 1–2 casual sentences with occasional pauses or mixed words — ready for relaxed daily conversation.
-- "conversational": Speaks fluidly and expressively across open-ended topics with natural flow and local flavor — ready for rich, natural friend-level chats!
+Comfort levels in Penpal (5 progressive paces):
+- "first_words": Brand new to ${languageName} — skipped most prompts, gave single words, or leaned heavily on ${nativeName}/English; benefits from ultra-short 3–6 word single-clause replies and basic survival vocabulary.
+- "seedling": Knows basic greetings and simple everyday words in short phrases with pauses; benefits from 1–2 short single-clause sentences and unhurried rhythm.
+- "growing": Can share everyday thoughts and weekend plans in 1–2 casual sentences with simple connectors ("because", "but", "when") and occasional pauses.
+- "conversational": Speaks fluidly across open-ended topics with varied tenses, natural storytelling, and common everyday idioms.
+- "local": Speaks effortlessly with authentic local rhythm, rich slang/idioms, and zero simplification needed — ready for unfiltered close-friend banter!
 
 Assessment rules:
 1. Listen warmly across all clips they shared (some prompts may be short or skipped — that is completely okay!).
-2. Choose the single "recommendedLevel" ("seedling", "growing", or "conversational") where chatting with ${pack.profile.name} will feel most comfortable and enjoyable right now.
+2. Choose the single "recommendedLevel" ("first_words", "seedling", "growing", "conversational", or "local") where chatting with ${pack.profile.name} will feel most comfortable and enjoyable right now.
 3. Write a warm, encouraging 1–2 sentence "summary" in ${nativeName} celebrating how they sounded.
 4. List 2 to 3 genuine "strengths" in ${nativeName} (e.g. warm rhythm, clear everyday vocabulary, fearless speaking).
 5. Optionally include one gentle, inspiring "nextFocus" in ${nativeName} (no textbook jargon or grammar lectures!).
@@ -466,9 +472,11 @@ Return ONLY valid JSON matching the requested schema.`;
 }
 
 const VALID_PROFICIENCY_LEVELS = new Set<ProficiencyLevel>([
+  'first_words',
   'seedling',
   'growing',
   'conversational',
+  'local',
 ]);
 
 export function parseLevelCheckResponse(rawText: string): LevelCheckAssessment {
@@ -605,8 +613,15 @@ export function estimateLevelOffline(
     (e) => e.sample.tier === 'conversational' && e.attempted,
   );
 
-  let recommendedLevel: ProficiencyLevel = 'seedling';
+  let recommendedLevel: ProficiencyLevel = 'first_words';
   if (
+    attemptedCount >= 3 &&
+    conversationalAttempt &&
+    conversationalAttempt.units >= 45 &&
+    totalUnits >= 95
+  ) {
+    recommendedLevel = 'local';
+  } else if (
     attemptedCount >= 3 &&
     conversationalAttempt &&
     conversationalAttempt.units >= 12 &&
@@ -620,16 +635,31 @@ export function estimateLevelOffline(
       totalUnits >= 14)
   ) {
     recommendedLevel = 'growing';
+  } else if (attemptedCount >= 1 && totalUnits >= 3.5) {
+    recommendedLevel = 'seedling';
+  }
+
+  if (recommendedLevel === 'local') {
+    return {
+      recommendedLevel,
+      summary: `Effortless flow across all three ${langLabel} prompts — ${penpalName} can chat with you completely unfiltered at full local speed!`,
+      strengths: [
+        'Rich, extended storytelling across open-ended prompts',
+        'Natural rhythm and high expressive depth',
+        `Ready for unfiltered ${langLabel} banter, idioms, and local slang`,
+      ],
+      nextFocus: `Dive into fast-paced cultural banter and local expressions with ${penpalName} in Talk.`,
+    };
   }
 
   if (recommendedLevel === 'conversational') {
     return {
       recommendedLevel,
-      summary: `You jumped right into all three ${langLabel} prompts with strong flow — ${penpalName} can chat with you at a lively, natural friend pace!`,
+      summary: `You jumped right into all three ${langLabel} prompts with strong flow — ${penpalName} can chat with you at a lively, natural storyteller pace!`,
       strengths: [
         'Comfortable speaking through open-ended stories',
         'Confident rhythm across all three check-in prompts',
-        `Ready for expressive ${langLabel} idioms and local flavor`,
+        `Ready for expressive ${langLabel} idioms and natural flow`,
       ],
       nextFocus: `Explore local expressions and playful banter with ${penpalName} in Talk and Everyday Moments.`,
     };
@@ -638,25 +668,35 @@ export function estimateLevelOffline(
   if (recommendedLevel === 'growing') {
     return {
       recommendedLevel,
-      summary: `Nice relaxed flow! ${penpalName} will chat in easygoing everyday ${langLabel} with natural follow-ups and gentle recasts whenever helpful.`,
+      summary: `Nice relaxed flow! ${penpalName} will chat in easygoing everyday ${langLabel} with simple connectors and gentle recasts whenever helpful.`,
       strengths: [
         'Steady comfort sharing everyday moments out loud',
         'Natural momentum moving beyond quick greetings',
       ],
-      nextFocus: `Try stretching into 2–3 casual sentences with ${penpalName} and save favorite phrases to echo.`,
+      nextFocus: `Try linking 2 casual sentences with ${penpalName} and save favorite phrases to echo.`,
+    };
+  }
+
+  if (recommendedLevel === 'seedling') {
+    return {
+      recommendedLevel,
+      summary: `Warm start! ${penpalName} will keep chats short, simple, and unhurried in ${langLabel} so everyday phrases sink in naturally.`,
+      strengths: [
+        'Jumped straight into speaking out loud',
+        `Great foundation for picking up everyday ${langLabel} organically`,
+      ],
+      nextFocus: `Start with short 1–2 sentence chats and tap any word in ${penpalName}’s replies to hear it aloud.`,
     };
   }
 
   return {
-    recommendedLevel: 'seedling',
-    summary: `Warm start! ${penpalName} will keep chats short, cozy, and welcoming in ${langLabel} so you can absorb phrases naturally — mixing in your native language anytime.`,
+    recommendedLevel: 'first_words',
+    summary: `Welcome! ${penpalName} will start right from your very first words in ${langLabel} — ultra-short lines, gentle repetition, and zero pressure so you can mix in your native language anytime.`,
     strengths: [
-      attemptedCount > 0
-        ? 'Jumped straight into speaking out loud'
-        : 'Ready to explore at a relaxed, zero-pressure pace',
-      `Great foundation for picking up everyday ${langLabel} organically`,
+      'Ready to explore at a cozy, zero-pressure pace',
+      `Starting fresh with friendly, bite-sized ${langLabel}`,
     ],
-    nextFocus: `Start with friendly 1-sentence chats and tap any word in ${penpalName}’s replies to hear it aloud.`,
+    nextFocus: `Say a single word or mix in your native language — ${penpalName} will keep replies tiny and easy to repeat.`,
   };
 }
 

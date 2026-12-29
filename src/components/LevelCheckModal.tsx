@@ -24,9 +24,10 @@ import {
 import { FuriganaText } from '@/components/FuriganaText';
 import { AnimatedSheet } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
-import { LEVEL_DESCRIPTIONS } from '@/constants/penpals';
+import { LEVEL_DESCRIPTIONS, PROFICIENCY_LEVELS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getLanguagePack, getPenpalAccent } from '@/languages/registry';
 import { readAudioUriAsBase64 } from '@/services/audioFiles';
@@ -62,8 +63,6 @@ interface StepResponseEntry {
   skipped?: boolean;
 }
 
-const ALL_LEVELS: ProficiencyLevel[] = ['seedling', 'growing', 'conversational'];
-
 function formatTimer(millis: number): string {
   const totalSeconds = Math.max(0, Math.floor(millis / 1000));
   const mins = Math.floor(totalSeconds / 60);
@@ -73,12 +72,16 @@ function formatTimer(millis: number): string {
 
 function getTierFriendlyTitle(tier: ProficiencyLevel): string {
   switch (tier) {
+    case 'first_words':
+      return 'First words';
     case 'seedling':
       return 'Warm hello';
     case 'growing':
       return 'Everyday chat';
     case 'conversational':
       return 'Free story';
+    case 'local':
+      return 'Local banter';
   }
 }
 
@@ -88,6 +91,7 @@ export function LevelCheckModal({
   onClose,
 }: LevelCheckModalProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const { settings, markLevelChecked } = usePenpal();
 
   const pack = useMemo(() => getLanguagePack(language), [language]);
@@ -740,7 +744,7 @@ export function LevelCheckModal({
                     Or pick any pace you prefer
                   </Text>
                   <View style={styles.altLevelsRow}>
-                    {ALL_LEVELS.map((lvl) => {
+                    {PROFICIENCY_LEVELS.map((lvl) => {
                       const info = LEVEL_DESCRIPTIONS[lvl];
                       const isRec = lvl === assessment.recommendedLevel;
                       return (
@@ -760,11 +764,12 @@ export function LevelCheckModal({
                             },
                           ]}>
                           <Text
+                            numberOfLines={1}
                             style={[
                               styles.altLevelPillText,
                               { color: isRec ? accent : colors.text },
                             ]}>
-                            {info.shortLabel}
+                            {ui.levels[lvl]}
                           </Text>
                         </Pressable>
                       );
@@ -1125,11 +1130,13 @@ export function LevelCheckModal({
 
                 {/* Step Navigation Footer */}
                 <View style={[styles.stepFooter, { borderTopColor: colors.border }]}>
-                  <View style={styles.stepFooterLeft}>
+                  <View style={styles.stepFooterNavRow}>
                     {stepIndex > 0 ? (
                       <Pressable
                         onPress={() => setStepIndex((i) => Math.max(0, i - 1))}
                         disabled={isRecording}
+                        accessibilityRole="button"
+                        accessibilityLabel="Previous prompt"
                         style={[
                           styles.navGhostBtn,
                           { backgroundColor: colors.backgroundElement },
@@ -1140,45 +1147,49 @@ export function LevelCheckModal({
                           color={colors.textSecondary}
                         />
                         <Text
+                          numberOfLines={1}
                           style={[styles.navGhostText, { color: colors.textSecondary }]}>
-                          Back
+                          {ui.common.previous}
                         </Text>
                       </Pressable>
-                    ) : null}
+                    ) : (
+                      <View />
+                    )}
 
-                    {!isLastStep && (answeredStepCount > 0 || stepIndex > 0) ? (
+                    {hasCurrentAnswer ? (
                       <Pressable
-                        onPress={handleFinishEarly}
+                        onPress={handleAdvanceStep}
                         disabled={isRecording}
-                        style={[
-                          styles.navGhostBtn,
-                          { backgroundColor: colors.backgroundElement },
-                        ]}>
+                        accessibilityRole="button"
+                        accessibilityLabel={isLastStep ? 'See my match' : 'Next prompt'}
+                        style={[styles.nextStepBtn, { backgroundColor: accent }]}>
                         <Text
-                          style={[styles.navGhostText, { color: colors.textSecondary }]}>
-                          Finish early
+                          numberOfLines={1}
+                          style={[
+                            styles.nextStepBtnText,
+                            { color: primaryTextOnAccent },
+                          ]}>
+                          {isLastStep ? 'See my match' : ui.common.next}
                         </Text>
+                        <Ionicons
+                          name="arrow-forward"
+                          size={15}
+                          color={primaryTextOnAccent}
+                        />
                       </Pressable>
                     ) : null}
                   </View>
 
-                  {hasCurrentAnswer ? (
+                  {!isLastStep && (answeredStepCount > 0 || stepIndex > 0) ? (
                     <Pressable
-                      onPress={handleAdvanceStep}
+                      onPress={handleFinishEarly}
                       disabled={isRecording}
-                      style={[styles.nextStepBtn, { backgroundColor: accent }]}>
+                      accessibilityRole="button"
+                      style={styles.finishEarlyLink}>
                       <Text
-                        style={[
-                          styles.nextStepBtnText,
-                          { color: primaryTextOnAccent },
-                        ]}>
-                        {isLastStep ? 'See my match' : 'Next prompt'}
+                        style={[styles.finishEarlyLinkText, { color: colors.textMuted }]}>
+                        Finish early & see my match
                       </Text>
-                      <Ionicons
-                        name="arrow-forward"
-                        size={15}
-                        color={primaryTextOnAccent}
-                      />
                     </Pressable>
                   ) : null}
                 </View>
@@ -1477,22 +1488,21 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   stepFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    gap: Spacing.xs + 2,
     paddingTop: Spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  stepFooterLeft: {
+  stepFooterNavRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'nowrap',
     gap: Spacing.sm,
   },
   navGhostBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -1505,14 +1515,25 @@ const styles = StyleSheet.create({
   nextStepBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
+    marginLeft: 'auto',
     gap: 6,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: Radius.pill,
   },
   nextStepBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
+  },
+  finishEarlyLink: {
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+  },
+  finishEarlyLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   resultWrap: {
     gap: Spacing.md,
@@ -1620,17 +1641,17 @@ const styles = StyleSheet.create({
   },
   altLevelsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.xs + 2,
     width: '100%',
   },
   altLevelPill: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    paddingHorizontal: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     borderRadius: Radius.pill,
     borderWidth: 1,
   },

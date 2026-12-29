@@ -38,24 +38,47 @@ export const PENPALS: Record<LanguageCode, PenpalProfile> = ALL_LANGUAGE_PACKS.r
   {} as Record<LanguageCode, PenpalProfile>,
 );
 
+export const PROFICIENCY_LEVELS: readonly ProficiencyLevel[] = [
+  'first_words',
+  'seedling',
+  'growing',
+  'conversational',
+  'local',
+] as const;
+
 export const LEVEL_DESCRIPTIONS: Record<
   ProficiencyLevel,
   { label: string; shortLabel: string; description: string }
 > = {
+  first_words: {
+    label: '1 · First Words (Brand new)',
+    shortLabel: 'First words',
+    description:
+      'Ultra-short 1-line replies (3–6 words), basic survival words, gentle repetition, and slower voice.',
+  },
   seedling: {
-    label: 'Seedling · Toddler-simple',
+    label: '2 · Seedling (Simple everyday)',
     shortLabel: 'Seedling',
-    description: 'Short, warm sentences with everyday words and lots of gentle repetition.',
+    description:
+      '1–2 short, single-clause sentences with concrete daily words and an unhurried speaking pace.',
   },
   growing: {
-    label: 'Growing · Everyday casual',
+    label: '3 · Growing (Casual daily)',
     shortLabel: 'Growing',
-    description: 'Natural daily conversation with friendly follow-ups and organic recasts.',
+    description:
+      '2 relaxed sentences with simple connectors ("because", "but", "then") and friendly follow-ups.',
   },
   conversational: {
-    label: 'Conversational · Close friend',
-    shortLabel: 'Friend',
-    description: 'Richer stories, casual expressions, and natural native pacing.',
+    label: '4 · Conversational (Storyteller)',
+    shortLabel: 'Conversational',
+    description:
+      '2–3 expressive sentences with richer tenses, nuance, common idioms, and natural rhythm.',
+  },
+  local: {
+    label: '5 · Local (Close friend)',
+    shortLabel: 'Local',
+    description:
+      'Unfiltered native flow: playful banter, regional slang, cultural shortcuts, and full local speed.',
   },
 };
 

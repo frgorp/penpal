@@ -337,7 +337,9 @@ export default function TalkScreen() {
           ttsModel: settings.ttsModel,
           language,
           text: replyText,
-          slow: settings.levels[language] === 'seedling',
+          slow:
+            settings.levels[language] === 'first_words' ||
+            settings.levels[language] === 'seedling',
           onStageChange: (stage) => {
             setStatusMessage(
               stage === 'designing_voice'

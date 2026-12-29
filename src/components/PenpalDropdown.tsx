@@ -362,7 +362,7 @@ export function PenpalDropdown({
                                   <Text
                                     style={[styles.metaChipText, { color: packAccent }]}
                                     numberOfLines={1}>
-                                    {levelInfo.shortLabel}
+                                    {ui.levels[progress.level] ?? levelInfo.shortLabel}
                                   </Text>
                                 </View>
 

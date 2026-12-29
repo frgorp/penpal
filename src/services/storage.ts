@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { DEFAULT_SETTINGS } from '@/constants/penpals';
+import { DEFAULT_SETTINGS, PROFICIENCY_LEVELS } from '@/constants/penpals';
 import { NATIVE_LANGUAGES } from '@/languages/nativeLanguages';
 import { isSupportedLanguageCode } from '@/languages/registry';
 import type {
@@ -38,6 +38,26 @@ export interface PersistedAppState {
 }
 
 const VALID_NATIVE_LANGUAGE_CODES = new Set<string>(NATIVE_LANGUAGES.map((o) => o.code));
+const VALID_PROFICIENCY_LEVELS = new Set<string>(PROFICIENCY_LEVELS);
+
+function sanitizeLevels(
+  raw: unknown,
+): AppSettings['levels'] {
+  const result = { ...DEFAULT_SETTINGS.levels };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return result;
+  }
+  for (const [lang, lvl] of Object.entries(raw as Record<string, unknown>)) {
+    if (
+      isSupportedLanguageCode(lang) &&
+      typeof lvl === 'string' &&
+      VALID_PROFICIENCY_LEVELS.has(lvl)
+    ) {
+      result[lang] = lvl as AppSettings['levels'][LanguageCode];
+    }
+  }
+  return result;
+}
 
 function isValidNativeLanguageCode(value: unknown): value is NativeLanguageCode {
   return typeof value === 'string' && VALID_NATIVE_LANGUAGE_CODES.has(value);
@@ -174,10 +194,7 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
           isSupportedLanguageCode(parsed.activeLanguage)
             ? parsed.activeLanguage
             : DEFAULT_SETTINGS.activeLanguage,
-        levels: {
-          ...DEFAULT_SETTINGS.levels,
-          ...(parsed.levels ?? {}),
-        },
+        levels: sanitizeLevels(parsed.levels),
         geminiApiKey:
           typeof parsed.geminiApiKey === 'string' && parsed.geminiApiKey.length > 0
             ? parsed.geminiApiKey

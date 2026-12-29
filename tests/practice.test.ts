@@ -1379,7 +1379,12 @@ test('1-minute organic voice level check-in prompts, prompt builder, parser, off
   assert.equal(parsedFallback.recommendedLevel, 'seedling');
   assert.ok(parsedFallback.strengths.length >= 1);
 
-  // Offline estimator covers seedling, growing, and conversational cleanly
+  // Offline estimator covers all 5 levels cleanly (first_words -> seedling -> growing -> conversational -> local)
+  const firstWordsEst = estimateLevelOffline('ja', [
+    { promptId: 'level_ja_1', tier: 'seedling', promptText: 'p1', durationMs: 0 },
+  ]);
+  assert.equal(firstWordsEst.recommendedLevel, 'first_words');
+
   const seedlingEst = estimateLevelOffline('ja', [
     { promptId: 'level_ja_1', tier: 'seedling', promptText: 'p1', durationMs: 1800 },
   ]);
@@ -1428,6 +1433,52 @@ test('1-minute organic voice level check-in prompts, prompt builder, parser, off
   ]);
   assert.equal(convEst.recommendedLevel, 'conversational');
   assert.ok(convEst.strengths.length >= 2);
+
+  const localEst = estimateLevelOffline('en-US', [
+    {
+      promptId: 'level_en_us_1',
+      tier: 'seedling',
+      promptText: 'p1',
+      spokenText:
+        'Hey Maya! Honestly I am doing pretty great today, grabbed an iced cold brew on my way over and the weather is finally crisp.',
+      durationMs: 7000,
+    },
+    {
+      promptId: 'level_en_us_2',
+      tier: 'growing',
+      promptText: 'p2',
+      spokenText:
+        'Last weekend I ended up wandering around Prospect Park with a couple of friends, grabbed bagels at that corner spot, and hung out till sunset.',
+      durationMs: 9000,
+    },
+    {
+      promptId: 'level_en_us_3',
+      tier: 'conversational',
+      promptText: 'p3',
+      spokenText:
+        'If I had a whole unplanned day off, I would probably sleep in, hit up a quiet diner for pancakes, wander through a used bookstore for a couple hours, and finish with late-night noodles.',
+      durationMs: 12000,
+    },
+  ]);
+  assert.equal(localEst.recommendedLevel, 'local');
+
+  // Verify buildPenpalSystemInstruction enforces distinct structural ceilings across all 5 levels
+  const pFirst = buildPenpalSystemInstruction('ja', 'first_words');
+  const pSeedling = buildPenpalSystemInstruction('ja', 'seedling');
+  const pGrowing = buildPenpalSystemInstruction('ja', 'growing');
+  const pConv = buildPenpalSystemInstruction('ja', 'conversational');
+  const pLocal = buildPenpalSystemInstruction('ja', 'local');
+  assert.match(pFirst, /LEVEL 1\/5/i);
+  assert.match(pFirst, /ZERO subordinate clauses/i);
+  assert.match(pSeedling, /LEVEL 2\/5/i);
+  assert.match(pGrowing, /LEVEL 3\/5/i);
+  assert.match(pConv, /LEVEL 4\/5/i);
+  assert.match(pLocal, /LEVEL 5\/5/i);
+  assert.match(pLocal, /zero training wheels/i);
+  assert.notEqual(pFirst, pSeedling);
+  assert.notEqual(pSeedling, pGrowing);
+  assert.notEqual(pGrowing, pConv);
+  assert.notEqual(pConv, pLocal);
 
   // assessLevelCheckWithGemini validates key & sends multimodal parts
   await assert.rejects(

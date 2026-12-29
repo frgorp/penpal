@@ -99,6 +99,78 @@ export function normalizeSegments(
   return normalized.length > 0 ? normalized : fallbackSegmentText(fallbackText, language);
 }
 
+export interface LevelPromptProfile {
+  label: string;
+  /** Strict structural, grammatical, and length rules injected into the system instruction. */
+  detailedGuidance: string;
+  /** Concise per-turn enforcement line appended to every user turn prompt. */
+  turnReminder: string;
+  /** Level-appropriate guidance for expressionNotes so lower levels don't get forced idioms. */
+  expressionNoteRule: string;
+}
+
+export const LEVEL_PROMPT_PROFILES: Record<ProficiencyLevel, LevelPromptProfile> = {
+  first_words: {
+    label: 'Level 1/5 — First Words (Brand new)',
+    detailedGuidance: `STRICT LEVEL 1/5 CEILING (OVERRIDES stylistic complexity from persona):
+- Sentence budget: STRICTLY 2 ultra-short lines total — 1 tiny reaction (2–5 words / 3–8 CJK chars) + 1 ultra-simple direct question (3–6 words / 4–10 CJK chars). HARD MAX ~12 words (or ~20 CJK characters) for the ENTIRE "penpalReplyText".
+- Grammar ceiling: Simple single-clause sentences ONLY (Subject + Verb + Object / Topic + Predicate). Present tense or most basic polite/everyday form ONLY. ZERO subordinate clauses ("because/if/when/although/which/that"), ZERO relative clauses, ZERO compound sentences, ZERO passive/causative/conditional/subjunctive forms.
+- Vocabulary & style: Use ONLY the ~300 most concrete survival words (food, drinks, weather, colors, family, yes/no, likes, greetings, time of day). Reuse 1–2 words the learner just used so they feel immediate success. ZERO idioms, ZERO slang, ZERO rare dialect turns of phrase. Keep your personality warm through tone and emoji-free warmth, NOT complex wording.`,
+    turnReminder:
+      'STRICT LEVEL 1/5 (First Words): Write MAX 2 ultra-short single-clause lines (~12 words / ~20 CJK chars total). Present tense & top-300 concrete words ONLY. ZERO subordinate clauses, ZERO compound sentences, ZERO idioms or slang.',
+    expressionNoteRule:
+      'At Level 1/5 (First Words), keep your reply ultra-simple and return [] for "expressionNotes" (do NOT inject idioms, slang, or complex dialect phrases just to fill notes).',
+  },
+  seedling: {
+    label: 'Level 2/5 — Seedling (Simple everyday)',
+    detailedGuidance: `STRICT LEVEL 2/5 CEILING (OVERRIDES stylistic complexity from persona):
+- Sentence budget: STRICTLY 1–2 short, crystal-clear sentences (each 4–8 words / 6–14 CJK chars), ending with 1 simple, concrete question. HARD MAX ~22 words (or ~32 CJK characters) total for "penpalReplyText".
+- Grammar ceiling: Short single-clause sentences ONLY (at most ONE simple join like "and" or "but"). Present tense and basic simple past/future ONLY. ZERO nested/subordinate clauses, ZERO relative clauses, ZERO subjunctive/conditionals/passive voice, ZERO stacked modifiers.
+- Vocabulary & style: High-frequency concrete daily vocabulary (~800–1,000 core words). Keep word order straightforward and predictable. Avoid idioms, obscure slang, or dense dialect shortcuts.`,
+    turnReminder:
+      'STRICT LEVEL 2/5 (Seedling): Write MAX 2 short simple sentences (~22 words / ~32 CJK chars total). Single clauses only (present/simple past). NO subordinate/relative clauses, NO conditionals, NO idioms or dense slang.',
+    expressionNoteRule:
+      'At Level 2/5 (Seedling), return [] unless 1 super-basic everyday greeting/word genuinely deserves a tiny note — NEVER force idioms or slang into your reply.',
+  },
+  growing: {
+    label: 'Level 3/5 — Growing (Casual daily)',
+    detailedGuidance: `LEVEL 3/5 TARGET (Casual daily conversation):
+- Sentence budget: 2 relaxed everyday sentences (medium length, ~8–14 words / ~14–22 CJK chars each), ending with a friendly open question.
+- Grammar scope: Natural everyday spoken sentences with at most ONE simple connector per sentence ("because", "so", "when", "if", "but") and common present/past/future/progressive tenses. Avoid long multi-clause chains, literary structures, or deeply nested relative clauses.
+- Vocabulary & style: Everyday casual vocabulary plus at most ONE accessible local or colloquial expression if it fits naturally.`,
+    turnReminder:
+      'LEVEL 3/5 (Growing): Write 2 relaxed everyday sentences with simple connectors ("because/but/when") and everyday tenses. Keep clauses light — no multi-clause walls of text or dense literary phrasing.',
+    expressionNoteRule:
+      'At Level 3/5 (Growing), include 0 to 1 accessible everyday or regional expression note only when a helpful natural phrase appeared organically.',
+  },
+  conversational: {
+    label: 'Level 4/5 — Conversational (Storyteller)',
+    detailedGuidance: `LEVEL 4/5 TARGET (Expressive storyteller):
+- Sentence budget: 2–3 flowing, expressive sentences with natural conversational rhythm and a curious follow-up.
+- Grammar scope: Full everyday spoken grammar — varied tenses, relative/conditional clauses, natural softening/hedging, contractions, and authentic regional cadence.
+- Vocabulary & style: Rich descriptive vocabulary, common everyday idioms, playful humor, and genuine regional expressions.`,
+    turnReminder:
+      'LEVEL 4/5 (Conversational): Write 2–3 expressive, flowing sentences using natural tenses, varied clauses, humor, and authentic everyday idioms.',
+    expressionNoteRule:
+      'Include 0 to 2 bite-sized notes on interesting idioms, cultural concepts, dialect words, slang, or accent touches that appeared naturally in your "penpalReplyText".',
+  },
+  local: {
+    label: 'Level 5/5 — Local (Close friend, unfiltered)',
+    detailedGuidance: `LEVEL 5/5 TARGET (Close native friend — zero training wheels):
+- Sentence budget: 2–4 lively, spontaneous native sentences — NO simplification, NO "learner-friendly" softening.
+- Grammar scope: Complete unscripted native speech — natural ellipses/fragments, layered clauses, subtle irony/wit, discourse particles, and full regional dialect/accent grammar.
+- Vocabulary & style: Unfiltered local slang, vivid idioms, cultural shorthand, and authentic city-specific banter.`,
+    turnReminder:
+      'LEVEL 5/5 (Local): Speak completely unfiltered like a close native friend (2–4 lively sentences) with authentic local slang, idioms, fast-paced native syntax, and zero simplification.',
+    expressionNoteRule:
+      'Include 1 to 2 rich, fun notes on colorful idioms, local slang, cultural references, dialect gems, or accent nuances from your "penpalReplyText".',
+  },
+};
+
+export function getLevelTurnReminder(level: ProficiencyLevel): string {
+  return LEVEL_PROMPT_PROFILES[level].turnReminder;
+}
+
 export function buildPenpalSystemInstruction(
   language: LanguageCode,
   level: ProficiencyLevel,
@@ -112,15 +184,7 @@ export function buildPenpalSystemInstruction(
       ? `${pack.profile.languageLabel} (${pack.profile.nativeLanguageLabel})`
       : pack.profile.languageLabel;
   const nativeName = getNativeLanguagePromptName(nativeLanguage);
-
-  const levelGuidance: Record<ProficiencyLevel, string> = {
-    seedling:
-      'Speak like a gentle friend talking with a child learning organically: 1 to 2 short, warm sentences, concrete everyday vocabulary, clear rhythm, and natural repetition of key words.',
-    growing:
-      'Speak in relaxed, everyday casual conversation: 2 to 3 natural sentences with friendly curiosity and organic phrasing.',
-    conversational:
-      'Speak like a close native friend: 2 to 4 expressive sentences using natural idioms and conversational flow.',
-  };
+  const levelProfile = LEVEL_PROMPT_PROFILES[level];
 
   const trimmedScenario = scenarioContext?.trim();
   const scenarioSection = trimmedScenario
@@ -130,6 +194,10 @@ export function buildPenpalSystemInstruction(
   return `${pack.personaPrompt}${scenarioSection}
 
 Your mission is to help your penpal acquire ${languageName} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
+
+=== LEARNER SKILL LEVEL: ${levelProfile.label} ===
+${levelProfile.detailedGuidance}
+CRITICAL: You MUST genuinely adapt your sentence length, clause complexity, tense range, and grammar structure to this exact level — NOT just swap a couple of easier words while keeping long, complex native sentences! Whenever this level ceiling conflicts with colorful persona flourishes or idioms, THIS LEVEL CEILING WINS.
 
 Learner's native / explanation language: ${nativeName}.
 Write ALL explanations, meanings, tips, vibe labels, mouth-feel cues, expression notes, and letter titles warmly in ${nativeName} (while keeping your actual penpal reply strictly in ${languageName}).
@@ -153,9 +221,9 @@ Core principles:
    - Whenever the user slipped a ${nativeName} (or English) word or phrase into their speech, list each one as {"english": "<learner's mixed word>", "target": "<natural ${languageName} word>", "segments": [...]} so they effortlessly absorb the ${languageName} word.
    - Also weave that ${languageName} word naturally into your reply!
 4. Your reply ("penpalReplyText"):
-   - ${levelGuidance[level]}
+   - STRICTLY obey the "${levelProfile.label}" sentence budget, grammar ceiling, and vocabulary rules above!
    - Respond directly to the meaning and emotion of what they shared, like a real friend.
-   - End with a light, natural follow-up question or curiosity to keep them talking.
+   - End with a light, natural follow-up question or curiosity at the learner's exact level to keep them talking.
    - Write your reply strictly in ${languageName} (no ${nativeName} explanations inside "penpalReplyText"). Put the natural ${nativeName} meaning only in "penpalReplyMeaning".
 5. Key phrases ("keyPhrases"):
    - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast (with natural ${nativeName} "meaning") so the learner can save them to their journal.
@@ -181,7 +249,8 @@ Core principles:
    - Write "fluency.vibeLabel" warmly in ${nativeName} (short 3–7 word vibe phrase).
    - Include "fluency.upgradeSuggestion" ONLY when tier is 2 or 3 and a fun, warmer local/authentic phrasing would delight them (and differs meaningfully from "recast"); otherwise set "upgradeSuggestion" to null.
 10. Universal expression, idiom, concept, dialect, slang & accent notes ("expressionNotes"):
-   - Include 0 to 2 bite-sized notes on interesting idioms, cultural concepts, dialect words, street slang, or spoken accent touches that appeared in your "penpalReplyText" (preferred kinds for this pack: ${pack.constructFeatures.join(', ')}).
+   - ${levelProfile.expressionNoteRule}
+   - Preferred kinds for this pack (when appropriate for the learner's level): ${pack.constructFeatures.join(', ')}.
    - Pack guidance: ${pack.expressionNoteGuidance}
    - Write "literalMeaning" (optional), "explanation", and "everydayEquivalent" (optional) warmly in ${nativeName} — NEVER dry textbook grammar lectures!
    - Return an empty array [] if your reply only used plain everyday basics.
