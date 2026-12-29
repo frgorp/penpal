@@ -59,8 +59,8 @@ export const LEVEL_DESCRIPTIONS: Record<
   },
 };
 
-export const DEFAULT_CHAT_MODEL = 'gemini-2.5-flash';
-export const DEFAULT_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+export const DEFAULT_CHAT_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   geminiApiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '',

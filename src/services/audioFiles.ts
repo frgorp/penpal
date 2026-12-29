@@ -88,3 +88,54 @@ export async function persistWavAudio(wavBytes: Uint8Array, id: string): Promise
   await file.write(wavBytes);
   return file.uri;
 }
+
+const webTtsMemoryCache = new Map<string, string>();
+const MAX_WEB_TTS_CACHE_ITEMS = 60;
+
+function getTtsCacheDirectory(): Directory {
+  const dir = new Directory(Paths.cache, 'penpal-tts-cache');
+  if (!dir.exists) {
+    dir.create({ idempotent: true, intermediates: true });
+  }
+  return dir;
+}
+
+/**
+ * Checks if a synthesized Gemini TTS clip already exists in local cache.
+ */
+export function getCachedTtsAudioUri(cacheKey: string): string | null {
+  if (Platform.OS === 'web') {
+    return webTtsMemoryCache.get(cacheKey) ?? null;
+  }
+
+  try {
+    const dir = getTtsCacheDirectory();
+    const file = new File(dir, `tts_${cacheKey}.wav`);
+    return file.exists ? file.uri : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves synthesized Gemini TTS WAV bytes into cache so repeat taps replay instantly.
+ */
+export async function saveCachedTtsAudio(
+  wavBytes: Uint8Array,
+  cacheKey: string,
+): Promise<string> {
+  if (Platform.OS === 'web') {
+    const dataUri = `data:audio/wav;base64,${uint8ArrayToBase64(wavBytes)}`;
+    if (webTtsMemoryCache.size >= MAX_WEB_TTS_CACHE_ITEMS) {
+      const oldestKey = webTtsMemoryCache.keys().next().value;
+      if (oldestKey) webTtsMemoryCache.delete(oldestKey);
+    }
+    webTtsMemoryCache.set(cacheKey, dataUri);
+    return dataUri;
+  }
+
+  const dir = getTtsCacheDirectory();
+  const file = new File(dir, `tts_${cacheKey}.wav`);
+  await file.write(wavBytes);
+  return file.uri;
+}

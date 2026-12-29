@@ -9,6 +9,56 @@ import type {
   TurnMessage,
 } from '@/types/penpal';
 
+export const ACTIVE_DEFAULT_CHAT_MODEL = 'gemini-3.5-flash-lite';
+export const ACTIVE_DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
+export const ACTIVE_FAILOVER_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+
+const RETIRED_CHAT_MODELS = new Set([
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+]);
+
+const RETIRED_TTS_MODELS = new Set([
+  'gemini-2.5-flash-preview-tts',
+  'gemini-2.5-pro-preview-tts',
+  'gemini-3.1-flash-tts-preview',
+]);
+
+export function migrateChatModel(model?: string | null): string {
+  const trimmed = typeof model === 'string' ? model.trim() : '';
+  if (!trimmed || RETIRED_CHAT_MODELS.has(trimmed)) {
+    return ACTIVE_DEFAULT_CHAT_MODEL;
+  }
+  return trimmed;
+}
+
+export function migrateTtsModel(model?: string | null): string {
+  const trimmed = typeof model === 'string' ? model.trim() : '';
+  if (!trimmed || RETIRED_TTS_MODELS.has(trimmed)) {
+    return ACTIVE_DEFAULT_TTS_MODEL;
+  }
+  return trimmed;
+}
+
+/**
+ * Returns the ordered list of Gemini TTS models to try on transient 429/503 errors
+ * so speech stays 100% Gemini-powered without ever falling back to robotic device TTS.
+ */
+export function getGeminiTtsFailoverModels(primaryModel?: string | null): string[] {
+  const primary = migrateTtsModel(primaryModel);
+  const candidates = [primary];
+  if (primary === ACTIVE_DEFAULT_TTS_MODEL) {
+    candidates.push(ACTIVE_FAILOVER_TTS_MODEL);
+  } else if (primary === ACTIVE_FAILOVER_TTS_MODEL) {
+    candidates.push(ACTIVE_DEFAULT_TTS_MODEL);
+  } else {
+    candidates.push(ACTIVE_FAILOVER_TTS_MODEL, ACTIVE_DEFAULT_TTS_MODEL);
+  }
+  return candidates;
+}
+
 export type SyncableSettings = Omit<AppSettings, 'geminiApiKey'> & {
   updatedAt?: string;
 };
@@ -111,12 +161,13 @@ export function applyRemoteSettings(
 
   return {
     ...local,
-    chatModel:
+    chatModel: migrateChatModel(
       typeof remote.chatModel === 'string' && remote.chatModel ? remote.chatModel : local.chatModel,
-    ttsModel:
+    ),
+    ttsModel: migrateTtsModel(
       typeof remote.ttsModel === 'string' && remote.ttsModel ? remote.ttsModel : local.ttsModel,
-    useGeminiVoice:
-      typeof remote.useGeminiVoice === 'boolean' ? remote.useGeminiVoice : local.useGeminiVoice,
+    ),
+    useGeminiVoice: true,
     autoPlayReply:
       typeof remote.autoPlayReply === 'boolean' ? remote.autoPlayReply : local.autoPlayReply,
     showFurigana:

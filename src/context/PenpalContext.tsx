@@ -31,6 +31,8 @@ import {
   syncDialectProgressWithCloud,
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
+import { resolveGeminiVoiceForLanguage } from '@/services/geminiVoices';
+import { configureSpeechEngine } from '@/services/speech';
 import {
   loadPersistedState,
   saveCardFamiliarity,
@@ -227,6 +229,27 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    configureSpeechEngine({
+      apiKey: settings.geminiApiKey,
+      ttsModel: settings.ttsModel,
+      useGeminiVoice: true,
+    });
+  }, [settings.geminiApiKey, settings.ttsModel]);
+
+  // Pre-warm designed dialect voices (e.g. Henan, Taiwanese, Cajun) quietly on switch so Listen is snappy.
+  useEffect(() => {
+    if (!hydrated || !settings.geminiApiKey.trim()) return;
+    const lang = settings.activeLanguage;
+    void resolveGeminiVoiceForLanguage({
+      apiKey: settings.geminiApiKey,
+      ttsModel: settings.ttsModel,
+      language: lang,
+      fallbackVoiceName: PENPALS[lang].geminiVoiceName,
+      gender: PENPALS[lang].gender,
+    }).catch(() => {});
+  }, [hydrated, settings.activeLanguage, settings.geminiApiKey, settings.ttsModel]);
 
   useEffect(() => {
     if (!hydrated) return;

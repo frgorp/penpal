@@ -20,6 +20,12 @@ import {
   isFirebaseConfigured,
 } from '@/services/firebase';
 import { upsertCloudUserProfile, type CloudUserProfile } from '@/services/firebaseSync';
+import {
+  configureNativeGoogleSignIn,
+  isNativeGoogleSignInAvailable,
+  signInWithNativeGoogle,
+  signOutNativeGoogle,
+} from '@/services/nativeGoogleSignIn';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -69,10 +75,10 @@ interface NativeGoogleBridgeProps {
 }
 
 /**
- * Mounted only on iOS/Android when Google OAuth client IDs are configured,
- * avoiding `invariantClientId` errors when Firebase is unconfigured.
+ * Fallback browser-based OAuth bridge for Expo Go / builds without the native
+ * @react-native-google-signin/google-signin TurboModule linked.
  */
-function NativeGoogleAuthBridge({
+function ExpoAuthSessionGoogleBridge({
   onRegisterPrompt,
   onSuccessIdToken,
   onFailure,
@@ -121,13 +127,20 @@ function NativeGoogleAuthBridge({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const firebaseConfigured = isFirebaseConfigured();
   const nativeGoogleConfigured = hasNativeGoogleOAuthConfig();
+  const useNativeSdk = Platform.OS !== 'web' && isNativeGoogleSignInAvailable();
 
   const [authReady, setAuthReady] = useState(!firebaseConfigured);
   const [signingIn, setSigningIn] = useState(false);
   const [user, setUser] = useState<CloudUserProfile | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const nativePromptRef = useRef<(() => Promise<void>) | null>(null);
+  const fallbackPromptRef = useRef<(() => Promise<void>) | null>(null);
+
+  useEffect(() => {
+    if (useNativeSdk && firebaseConfigured) {
+      configureNativeGoogleSignIn(getGoogleOAuthClientIds());
+    }
+  }, [firebaseConfigured, useNativeSdk]);
 
   useEffect(() => {
     if (!firebaseConfigured) {
@@ -163,27 +176,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return unsubscribe;
   }, [firebaseConfigured]);
 
-  const handleRegisterNativePrompt = useCallback((fn: (() => Promise<void>) | null) => {
-    nativePromptRef.current = fn;
+  const handleRegisterFallbackPrompt = useCallback((fn: (() => Promise<void>) | null) => {
+    fallbackPromptRef.current = fn;
   }, []);
 
-  const handleNativeIdToken = useCallback((idToken: string) => {
+  const signInWithGoogleIdToken = useCallback(async (idToken: string) => {
     const auth = getFirebaseAuth();
     if (!auth) return;
 
     setSigningIn(true);
     setAuthError(null);
-    const credential = GoogleAuthProvider.credential(idToken);
-    signInWithCredential(auth, credential)
-      .catch((err) => {
-        setAuthError(formatAuthError(err));
-      })
-      .finally(() => {
-        setSigningIn(false);
-      });
+    try {
+      const credential = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(auth, credential);
+    } catch (err) {
+      setAuthError(formatAuthError(err));
+    } finally {
+      setSigningIn(false);
+    }
   }, []);
 
-  const handleNativeFailure = useCallback((message: string) => {
+  const handleFallbackIdToken = useCallback(
+    (idToken: string) => {
+      void signInWithGoogleIdToken(idToken);
+    },
+    [signInWithGoogleIdToken],
+  );
+
+  const handleFallbackFailure = useCallback((message: string) => {
     setSigningIn(false);
     setAuthError(message);
   }, []);
@@ -208,7 +228,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         await signInWithPopup(auth, provider);
       } catch (err) {
-        const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: string }).code) : '';
+        const code =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code?: string }).code)
+            : '';
         if (code === 'auth/popup-blocked') {
           try {
             await signInWithRedirect(auth, provider);
@@ -225,27 +248,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (!nativeGoogleConfigured || !nativePromptRef.current) {
+    // Prefer native Google Play Services / GoogleSignIn SDK on standalone Android/iOS builds.
+    if (useNativeSdk) {
+      setSigningIn(true);
+      const nativeResult = await signInWithNativeGoogle(getGoogleOAuthClientIds());
+      if (nativeResult.type === 'success') {
+        await signInWithGoogleIdToken(nativeResult.idToken);
+        return;
+      }
+      if (nativeResult.type === 'cancelled') {
+        setSigningIn(false);
+        return;
+      }
+      if (nativeResult.type === 'error') {
+        setAuthError(nativeResult.message);
+        setSigningIn(false);
+        return;
+      }
+      // If native module unexpectedly reported unavailable, fall through to expo-auth-session.
+      setSigningIn(false);
+    }
+
+    if (!nativeGoogleConfigured || !fallbackPromptRef.current) {
       setAuthError(
-        'Set EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID / EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID in .env for native Google login.',
+        'Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env for native Google login.',
       );
       return;
     }
 
     setSigningIn(true);
     try {
-      await nativePromptRef.current();
+      await fallbackPromptRef.current();
     } catch (err) {
       setAuthError(formatAuthError(err));
       setSigningIn(false);
     }
-  }, [firebaseConfigured, nativeGoogleConfigured]);
+  }, [firebaseConfigured, nativeGoogleConfigured, signInWithGoogleIdToken, useNativeSdk]);
 
   const signOut = useCallback(async () => {
     setAuthError(null);
     const auth = getFirebaseAuth();
     if (!auth) return;
     try {
+      await signOutNativeGoogle();
       await firebaseSignOut(auth);
     } catch (err) {
       setAuthError(formatAuthError(err));
@@ -269,11 +314,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOut,
         clearAuthError,
       }}>
-      {Platform.OS !== 'web' && firebaseConfigured && nativeGoogleConfigured ? (
-        <NativeGoogleAuthBridge
-          onRegisterPrompt={handleRegisterNativePrompt}
-          onSuccessIdToken={handleNativeIdToken}
-          onFailure={handleNativeFailure}
+      {!useNativeSdk && Platform.OS !== 'web' && firebaseConfigured && nativeGoogleConfigured ? (
+        <ExpoAuthSessionGoogleBridge
+          onRegisterPrompt={handleRegisterFallbackPrompt}
+          onSuccessIdToken={handleFallbackIdToken}
+          onFailure={handleFallbackFailure}
         />
       ) : null}
       {children}

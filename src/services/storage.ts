@@ -11,6 +11,7 @@ import type {
   PhraseFamiliarity,
   SavedPhrase,
 } from '@/types/penpal';
+import { migrateChatModel, migrateTtsModel } from '@/utils/syncMerge';
 
 const STORAGE_KEYS = {
   settings: 'penpal.settings.v1',
@@ -111,6 +112,9 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
       settings = {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        chatModel: migrateChatModel(parsed.chatModel),
+        ttsModel: migrateTtsModel(parsed.ttsModel),
+        useGeminiVoice: true,
         showPronunciationTips:
           typeof parsed.showPronunciationTips === 'boolean'
             ? parsed.showPronunciationTips

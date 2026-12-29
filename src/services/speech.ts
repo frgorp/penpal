@@ -1,44 +1,112 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import * as Speech from 'expo-speech';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { PENPALS } from '@/constants/penpals';
+import { DEFAULT_TTS_MODEL } from '@/constants/penpals';
+import { getCachedTtsAudioUri, saveCachedTtsAudio } from '@/services/audioFiles';
+import { synthesizePenpalSpeech } from '@/services/gemini';
+import { isGemini38TtsModel, simpleStringHash } from '@/services/geminiVoices';
 import type { LanguageCode } from '@/types/penpal';
-import {
-  pickBestDeviceVoice,
-  type DeviceVoiceCandidate,
-} from '@/utils/voiceSelection';
+
+export interface SpeechEngineConfig {
+  apiKey: string;
+  ttsModel: string;
+  useGeminiVoice?: boolean;
+}
+
+export type SpeechStatusPhase = 'idle' | 'designing_voice' | 'generating' | 'playing' | 'error';
+
+export interface SpeechStatus {
+  phase: SpeechStatusPhase;
+  language?: LanguageCode;
+  source?: 'gemini' | 'cache';
+  errorMessage?: string;
+}
+
+type SpeechStatusListener = (status: SpeechStatus) => void;
+
+let speechEngineConfig: SpeechEngineConfig = {
+  apiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '',
+  ttsModel: DEFAULT_TTS_MODEL,
+  useGeminiVoice: true,
+};
+
+let currentSpeechStatus: SpeechStatus = { phase: 'idle' };
+const speechStatusListeners = new Set<SpeechStatusListener>();
 
 let activePlayer: AudioPlayer | null = null;
 let activeWebAudio: HTMLAudioElement | null = null;
-let cachedDeviceVoices: DeviceVoiceCandidate[] | null = null;
+let errorClearTimer: ReturnType<typeof setTimeout> | null = null;
+let playbackSeq = 0;
 
-async function loadAvailableDeviceVoices(): Promise<DeviceVoiceCandidate[]> {
-  if (cachedDeviceVoices && cachedDeviceVoices.length > 0) {
-    return cachedDeviceVoices;
+function clearErrorTimer(): void {
+  if (errorClearTimer) {
+    clearTimeout(errorClearTimer);
+    errorClearTimer = null;
   }
-  try {
-    const rawVoices = await Speech.getAvailableVoicesAsync();
-    if (Array.isArray(rawVoices) && rawVoices.length > 0) {
-      cachedDeviceVoices = rawVoices.map((v) => ({
-        identifier: v.identifier,
-        name: v.name,
-        language: v.language,
-      }));
-      return cachedDeviceVoices;
+}
+
+function emitSpeechStatus(next: SpeechStatus): void {
+  if (next.phase !== 'error') {
+    clearErrorTimer();
+  }
+  currentSpeechStatus = next;
+  for (const listener of speechStatusListeners) {
+    listener(next);
+  }
+}
+
+export function reportSpeechError(language: LanguageCode | undefined, message: string): void {
+  clearErrorTimer();
+  emitSpeechStatus({
+    phase: 'error',
+    language,
+    source: 'gemini',
+    errorMessage: message,
+  });
+  errorClearTimer = setTimeout(() => {
+    errorClearTimer = null;
+    if (currentSpeechStatus.phase === 'error') {
+      emitSpeechStatus({ phase: 'idle' });
     }
-  } catch {
-    // Ignore when voice listing is unsupported on the current runtime.
-  }
-  return [];
+  }, 4500);
+}
+
+export function getSpeechStatus(): SpeechStatus {
+  return currentSpeechStatus;
+}
+
+export function subscribeSpeechStatus(listener: SpeechStatusListener): () => void {
+  speechStatusListeners.add(listener);
+  return () => {
+    speechStatusListeners.delete(listener);
+  };
+}
+
+export function useSpeechStatus(): SpeechStatus {
+  const [status, setStatus] = useState<SpeechStatus>(currentSpeechStatus);
+  useEffect(() => {
+    setStatus(currentSpeechStatus);
+    return subscribeSpeechStatus(setStatus);
+  }, []);
+  return status;
+}
+
+/**
+ * Syncs Gemini TTS credentials and model from PenpalContext so every Listen / word-tap button
+ * across Talk, Practice, Moments, and Journal speaks exclusively with Gemini dialect voices.
+ */
+export function configureSpeechEngine(config: Partial<SpeechEngineConfig>): void {
+  speechEngineConfig = {
+    ...speechEngineConfig,
+    ...config,
+    useGeminiVoice: true,
+  };
 }
 
 export async function stopAllAudioPlayback(): Promise<void> {
-  try {
-    await Speech.stop();
-  } catch {
-    // Ignore speech stop errors on platforms where speech is idle.
-  }
+  playbackSeq += 1;
+  emitSpeechStatus({ phase: 'idle' });
 
   if (activeWebAudio) {
     try {
@@ -66,10 +134,31 @@ export async function stopAllAudioPlayback(): Promise<void> {
  */
 export async function playAudioUri(
   uri: string,
-  options?: { rate?: number; onFinish?: () => void },
+  options?: {
+    rate?: number;
+    onFinish?: () => void;
+    language?: LanguageCode;
+    source?: 'gemini' | 'cache';
+  },
 ): Promise<void> {
   await stopAllAudioPlayback();
+  const mySeq = playbackSeq;
   const rate = options?.rate ?? 1.0;
+
+  const handleDone = () => {
+    if (mySeq === playbackSeq) {
+      emitSpeechStatus({ phase: 'idle' });
+    }
+    options?.onFinish?.();
+  };
+
+  if (options?.language) {
+    emitSpeechStatus({
+      phase: 'playing',
+      language: options.language,
+      source: options.source ?? 'gemini',
+    });
+  }
 
   if (Platform.OS === 'web' && typeof Audio !== 'undefined') {
     const audio = new Audio(uri);
@@ -79,13 +168,13 @@ export async function playAudioUri(
       if (activeWebAudio === audio) {
         activeWebAudio = null;
       }
-      options?.onFinish?.();
+      handleDone();
     };
     audio.onerror = () => {
       if (activeWebAudio === audio) {
         activeWebAudio = null;
       }
-      options?.onFinish?.();
+      handleDone();
     };
     await audio.play();
     return;
@@ -95,6 +184,11 @@ export async function playAudioUri(
     allowsRecording: false,
     playsInSilentMode: true,
   });
+
+  if (mySeq !== playbackSeq) {
+    options?.onFinish?.();
+    return;
+  }
 
   const player = createAudioPlayer(uri);
   activePlayer = player;
@@ -117,7 +211,7 @@ export async function playAudioUri(
       } catch {
         // Ignore cleanup errors.
       }
-      options?.onFinish?.();
+      handleDone();
     }
   });
 
@@ -125,9 +219,12 @@ export async function playAudioUri(
 }
 
 /**
- * Instant tap-to-hear pronunciation for words, phrases, recasts, or fallback penpal speech.
+ * Speaks target-language text exclusively via Gemini TTS (regional & designed dialect voices)
+ * with local WAV disk caching so repeated taps replay instantaneously.
+ * Never falls back to robotic device TTS (`expo-speech`); surfaces a clear status notice
+ * if no Gemini API key is configured or if Gemini is temporarily unreachable.
  */
-export async function speakWithDeviceVoice(
+export async function speakWithGeminiVoice(
   text: string,
   language: LanguageCode,
   options?: { rate?: number; onFinish?: () => void },
@@ -139,26 +236,74 @@ export async function speakWithDeviceVoice(
   }
 
   await stopAllAudioPlayback();
+  const mySeq = playbackSeq;
 
-  if (Platform.OS !== 'web') {
-    await setAudioModeAsync({
-      allowsRecording: false,
-      playsInSilentMode: true,
-    }).catch(() => {});
+  const apiKey = speechEngineConfig.apiKey.trim();
+  if (!apiKey) {
+    reportSpeechError(language, 'Add your Gemini API key in Settings to hear voices.');
+    options?.onFinish?.();
+    return;
   }
 
-  const penpal = PENPALS[language];
-  const locale = penpal.speechLocale;
-  const availableVoices = await loadAvailableDeviceVoices();
-  const picked = pickBestDeviceVoice(availableVoices, locale, penpal.gender);
+  const rate = options?.rate ?? 0.94;
+  const isSlow = rate <= 0.8;
+  const ttsModel = speechEngineConfig.ttsModel.trim() || DEFAULT_TTS_MODEL;
+  const modelFamily = isGemini38TtsModel(ttsModel) ? 'g38' : ttsModel;
+  const cacheKey = simpleStringHash(
+    `v4:${language}:${modelFamily}:${isSlow ? 'slow' : 'norm'}:${cleaned}`,
+  );
 
-  Speech.speak(cleaned, {
-    language: locale,
-    ...(picked.voiceIdentifier ? { voice: picked.voiceIdentifier } : {}),
-    pitch: picked.fallbackPitch,
-    rate: options?.rate ?? 0.94,
-    onDone: options?.onFinish,
-    onStopped: options?.onFinish,
-    onError: options?.onFinish,
-  });
+  try {
+    let cachedUri = getCachedTtsAudioUri(cacheKey);
+    const fromCache = Boolean(cachedUri);
+
+    if (!cachedUri) {
+      emitSpeechStatus({ phase: 'generating', language, source: 'gemini' });
+      const wavBytes = await synthesizePenpalSpeech({
+        apiKey,
+        ttsModel,
+        language,
+        text: cleaned,
+        slow: isSlow,
+        onStageChange: (stage) => {
+          if (mySeq === playbackSeq) {
+            emitSpeechStatus({ phase: stage, language, source: 'gemini' });
+          }
+        },
+      });
+      if (mySeq !== playbackSeq) {
+        options?.onFinish?.();
+        return;
+      }
+      cachedUri = await saveCachedTtsAudio(wavBytes, cacheKey);
+    }
+
+    if (mySeq !== playbackSeq) {
+      options?.onFinish?.();
+      return;
+    }
+
+    await playAudioUri(cachedUri, {
+      rate: 1.0,
+      language,
+      source: fromCache ? 'cache' : 'gemini',
+      onFinish: options?.onFinish,
+    });
+  } catch (err) {
+    if (mySeq !== playbackSeq) {
+      options?.onFinish?.();
+      return;
+    }
+    const message =
+      err instanceof Error && err.message.trim()
+        ? err.message
+        : 'Could not generate Gemini voice right now. Tap Listen to try again.';
+    reportSpeechError(language, message);
+    options?.onFinish?.();
+  }
 }
+
+/**
+ * Legacy export alias kept for existing callers — now 100% Gemini-only (never uses device TTS).
+ */
+export const speakWithDeviceVoice = speakWithGeminiVoice;

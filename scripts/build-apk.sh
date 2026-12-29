@@ -253,14 +253,19 @@ resolve_java_home_from_bin() {
   dirname "$(dirname "$real_bin")"
 }
 
+is_valid_jdk_home() {
+  local dir="$1"
+  [[ -x "$dir/bin/java" && -x "$dir/bin/javac" && -x "$dir/bin/jlink" ]]
+}
+
 detect_java() {
   local candidate major
   JAVA_DETECTED_HOME=""
   JAVA_DETECTED_VERSION=""
   JAVA_DETECTED_MAJOR=0
 
-  # 1. Respect existing JAVA_HOME if valid
-  if [[ -n "${JAVA_HOME:-}" && -x "$JAVA_HOME/bin/java" ]]; then
+  # 1. Respect existing JAVA_HOME if it is a complete JDK (java + javac + jlink)
+  if [[ -n "${JAVA_HOME:-}" ]] && is_valid_jdk_home "$JAVA_HOME"; then
     JAVA_DETECTED_HOME="$JAVA_HOME"
     JAVA_DETECTED_VERSION="$(parse_java_version_string "$JAVA_HOME/bin/java")"
     JAVA_DETECTED_MAJOR="$(parse_java_major "$JAVA_HOME/bin/java")"
@@ -270,6 +275,11 @@ detect_java() {
   # 2. Gather candidate JDK homes (prefer JDK 17/21 LTS, then 22-25, then any 17+)
   local candidates=()
   local path_java_home=""
+
+  if command -v javac >/dev/null 2>&1; then
+    path_java_home="$(resolve_java_home_from_bin "$(command -v javac)")"
+    candidates+=("$path_java_home")
+  fi
 
   if command -v java >/dev/null 2>&1; then
     path_java_home="$(resolve_java_home_from_bin "$(command -v java)")"
@@ -315,7 +325,7 @@ detect_java() {
   local best_old_home="" best_old_ver="" best_old_major=0
   local tier
   for candidate in ${candidates[@]+"${candidates[@]}"}; do
-    [[ -x "$candidate/bin/java" ]] || continue
+    is_valid_jdk_home "$candidate" || continue
     major="$(parse_java_major "$candidate/bin/java")"
     if (( major >= 17 )); then
       if (( major <= 21 )); then

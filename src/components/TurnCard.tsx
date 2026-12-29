@@ -1,13 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
+import {
+  playAudioUri,
+  speakWithDeviceVoice,
+  stopAllAudioPlayback,
+  useSpeechStatus,
+} from '@/services/speech';
 import type {
   ExpressionKind,
   ExpressionNote,
@@ -84,6 +89,9 @@ export function TurnCard({
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const [meaningVisible, setMeaningVisible] = useState(showMeaningByDefault);
   const [playingMode, setPlayingMode] = useState<'none' | 'normal' | 'slow'>('none');
+  const speechStatus = useSpeechStatus();
+  const isGeneratingSpeech =
+    speechStatus.phase === 'generating' || speechStatus.phase === 'designing_voice';
   const [pronunciationExpanded, setPronunciationExpanded] = useState(false);
   const [playingCueWord, setPlayingCueWord] = useState(false);
   const [playingUpgrade, setPlayingUpgrade] = useState(false);
@@ -636,17 +644,25 @@ export function TurnCard({
                     playingMode === 'normal' ? accent : softAccentBg,
                 },
               ]}>
-              <Ionicons
-                name={playingMode === 'normal' ? 'stop' : 'volume-high'}
-                size={13}
-                color={playingMode === 'normal' ? onAccentText : accent}
-              />
+              {playingMode === 'normal' && isGeneratingSpeech ? (
+                <ActivityIndicator size="small" color={onAccentText} />
+              ) : (
+                <Ionicons
+                  name={playingMode === 'normal' ? 'stop' : 'volume-high'}
+                  size={13}
+                  color={playingMode === 'normal' ? onAccentText : accent}
+                />
+              )}
               <Text
                 style={[
                   styles.smallPillLabel,
                   { color: playingMode === 'normal' ? onAccentText : accent },
                 ]}>
-                {playingMode === 'normal' ? 'Stop' : 'Listen'}
+                {playingMode === 'normal'
+                  ? isGeneratingSpeech
+                    ? 'Gemini...'
+                    : 'Stop'
+                  : 'Listen'}
               </Text>
             </Pressable>
 
@@ -659,6 +675,9 @@ export function TurnCard({
                     playingMode === 'slow' ? accent : colors.backgroundElement,
                 },
               ]}>
+              {playingMode === 'slow' && isGeneratingSpeech ? (
+                <ActivityIndicator size="small" color={onAccentText} />
+              ) : null}
               <Text
                 style={[
                   styles.smallPillLabel,

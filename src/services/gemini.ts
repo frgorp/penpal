@@ -1,5 +1,10 @@
 import { getLanguagePack } from '@/languages/registry';
 import {
+  clearCachedDesignedVoice,
+  isGemini38TtsModel,
+  resolveGeminiVoiceForLanguage,
+} from '@/services/geminiVoices';
+import {
   buildConversationHistoryContext,
   buildPenpalSystemInstruction,
   GEMINI_TURN_RESPONSE_SCHEMA,
@@ -17,6 +22,7 @@ import {
   parseSampleRateFromMimeType,
   pcm16ToWavBytes,
 } from '@/utils/audioWav';
+import { getGeminiTtsFailoverModels } from '@/utils/syncMerge';
 import { getVoiceCharacterCue } from '@/utils/voiceSelection';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -44,6 +50,24 @@ interface GeminiGenerateContentResponse {
   error?: GeminiErrorBody['error'];
 }
 
+class GeminiApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'GeminiApiError';
+    this.status = status;
+  }
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function buildApiErrorMessage(status: number, body: GeminiErrorBody | null): string {
   const apiMessage = body?.error?.message;
   if (status === 400 && apiMessage?.toLowerCase().includes('api key')) {
@@ -53,7 +77,10 @@ function buildApiErrorMessage(status: number, body: GeminiErrorBody | null): str
     return 'Gemini rejected the API key. Check your key permissions in Google AI Studio.';
   }
   if (status === 429) {
-    return 'Gemini rate limit reached. Wait a few seconds and try talking again.';
+    return 'Gemini rate limit reached. Wait a few seconds and try again.';
+  }
+  if (status === 503) {
+    return 'Gemini is momentarily busy. Tap Listen again in a second.';
   }
   return apiMessage
     ? `Gemini error (${status}): ${apiMessage}`
@@ -67,7 +94,7 @@ async function callGenerateContent(
 ): Promise<GeminiGenerateContentResponse> {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
-    throw new Error('Add your Gemini API key in Settings to talk with your penpal.');
+    throw new GeminiApiError(401, 'Add your Gemini API key in Settings to talk with your penpal.');
   }
 
   const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(model.trim())}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
@@ -81,7 +108,7 @@ async function callGenerateContent(
 
   const data = (await response.json().catch(() => null)) as GeminiGenerateContentResponse | null;
   if (!response.ok || !data) {
-    throw new Error(buildApiErrorMessage(response.status, data));
+    throw new GeminiApiError(response.status, buildApiErrorMessage(response.status, data));
   }
   return data;
 }
@@ -207,42 +234,158 @@ export interface SynthesizeSpeechParams {
   language: LanguageCode;
   text: string;
   slow?: boolean;
+  onStageChange?: (stage: 'designing_voice' | 'generating') => void;
 }
 
 /**
- * Generates natural spoken audio via Gemini TTS and wraps returned PCM into a playable WAV file.
+ * Generates natural spoken audio via Gemini TTS using authentic regional & designed dialect voices.
+ * On Gemini 3.8 TTS, keeps verbatim text separate from `speechMetadata.style` so regional prosody
+ * stays natural and instructions are never spoken aloud.
  */
 export async function synthesizePenpalSpeech(
   params: SynthesizeSpeechParams,
 ): Promise<Uint8Array> {
   const pack = getLanguagePack(params.language);
-  const dialectCue = pack.ttsDialectCue || `natural ${pack.profile.languageLabel}`;
-  const voiceCharacter = getVoiceCharacterCue(pack.profile.gender);
-  const pacePrompt = params.slow
-    ? `Speak clearly and gently as ${voiceCharacter} at a slightly slower, relaxed pace in ${dialectCue}:`
-    : `Speak warmly and naturally as ${voiceCharacter} in ${dialectCue}:`;
+  const resolvedVoice = await resolveGeminiVoiceForLanguage({
+    apiKey: params.apiKey,
+    ttsModel: params.ttsModel,
+    language: params.language,
+    fallbackVoiceName: pack.profile.geminiVoiceName,
+    slow: params.slow,
+    gender: pack.profile.gender,
+    onDesigningVoice: () => params.onStageChange?.('designing_voice'),
+  });
+  params.onStageChange?.('generating');
 
-  const response = await callGenerateContent(params.apiKey, params.ttsModel, {
-    contents: [
-      {
-        parts: [
+  const buildPayload = (model: string, voiceName: string): Record<string, unknown> => {
+    if (isGemini38TtsModel(model)) {
+      return {
+        contents: [
           {
-            text: `${pacePrompt}\n${params.text}`,
+            role: 'user',
+            parts: [
+              {
+                text: params.text,
+                speechMetadata: {
+                  style: resolvedVoice.deliveryStyle,
+                },
+              },
+            ],
           },
         ],
-      },
-    ],
-    generationConfig: {
-      responseModalities: ['AUDIO'],
-      speechConfig: {
-        voiceConfig: {
-          prebuiltVoiceConfig: {
-            voiceName: pack.profile.geminiVoiceName,
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            languageCode: resolvedVoice.languageCode,
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName,
+              },
+            },
+          },
+        },
+      };
+    }
+
+    const dialectCue = pack.ttsDialectCue || `natural ${pack.profile.languageLabel}`;
+    const voiceCharacter = getVoiceCharacterCue(pack.profile.gender);
+    const pacePrompt = params.slow
+      ? `Speak clearly and gently as ${voiceCharacter} at a slightly slower, relaxed pace in ${dialectCue}:`
+      : `Speak warmly and naturally as ${voiceCharacter} in ${dialectCue}:`;
+
+    return {
+      contents: [
+        {
+          parts: [
+            {
+              text: `${pacePrompt}\n${params.text}`,
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName,
+            },
           },
         },
       },
-    },
-  });
+    };
+  };
+
+  // Try the primary Gemini TTS model and automatically fail over to its sibling Gemini 3.8 TTS
+  // model (e.g. gemini-3.8-flash-tts <-> gemini-3.8-flash-lite-tts) on transient 429/503 spikes,
+  // with one short backoff retry before giving up.
+  const candidateModels = getGeminiTtsFailoverModels(params.ttsModel);
+  let activeVoiceName = resolvedVoice.voiceName;
+  let clearedDesignedVoice = false;
+  let response: GeminiGenerateContentResponse | null = null;
+  let lastError: unknown = null;
+
+  for (let pass = 0; pass < 2 && !response; pass += 1) {
+    if (pass > 0) {
+      await sleepMs(1100);
+    }
+
+    for (const candidateModel of candidateModels) {
+      try {
+        response = await callGenerateContent(
+          params.apiKey,
+          candidateModel,
+          buildPayload(candidateModel, activeVoiceName),
+        );
+        break;
+      } catch (err) {
+        lastError = err;
+        const status = err instanceof GeminiApiError ? err.status : 0;
+
+        // If a cached designed voice expired or belonged to another API key (400/404), clear it
+        // and immediately retry with the language's regional Gemini voice.
+        if (
+          resolvedVoice.isDesignedVoice &&
+          !clearedDesignedVoice &&
+          (status === 400 || status === 404)
+        ) {
+          clearedDesignedVoice = true;
+          await clearCachedDesignedVoice(params.language).catch(() => {});
+          activeVoiceName = resolvedVoice.regionalVoiceId;
+          try {
+            response = await callGenerateContent(
+              params.apiKey,
+              candidateModel,
+              buildPayload(candidateModel, activeVoiceName),
+            );
+            break;
+          } catch (retryErr) {
+            lastError = retryErr;
+            const retryStatus = retryErr instanceof GeminiApiError ? retryErr.status : 0;
+            if (!isRetryableStatus(retryStatus)) {
+              throw retryErr;
+            }
+            continue;
+          }
+        }
+
+        // Fail over to the next Gemini TTS model on transient rate-limit / high-demand errors
+        // or if a custom model name isn't found (404).
+        if (isRetryableStatus(status) || status === 404) {
+          continue;
+        }
+
+        // Auth/config errors (401/403/invalid key) won't improve with failover or retries.
+        throw err;
+      }
+    }
+  }
+
+  if (!response) {
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('Gemini voice is temporarily unavailable. Tap Listen to try again.');
+  }
 
   const audioPart = response.candidates?.[0]?.content?.parts?.find(
     (part) => typeof part.inlineData?.data === 'string',
@@ -272,7 +415,7 @@ export async function testGeminiConnection(apiKey: string, model: string): Promi
       },
     ],
     generationConfig: {
-      maxOutputTokens: 16,
+      maxOutputTokens: 64,
       temperature: 0,
     },
   });

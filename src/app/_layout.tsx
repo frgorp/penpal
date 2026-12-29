@@ -6,6 +6,7 @@ import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SpeechStatusBanner } from '@/components/SpeechStatusBanner';
 import { getPenpalAccent } from '@/languages/registry';
 import { AuthProvider } from '@/context/AuthContext';
 import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
@@ -27,6 +28,7 @@ function PenpalTabsNavigator() {
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <SpeechStatusBanner />
       <Tabs
         screenOptions={{
           headerShown: false,

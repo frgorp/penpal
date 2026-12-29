@@ -518,21 +518,27 @@ export function EchoStudio({
     setErrorBanner(null);
   }, [currentItemKey, activeLanguage, settings.showMeaningByDefault]);
 
+  const recorderDurationRef = useRef<number>(0);
+  recorderDurationRef.current = recorderState.durationMillis ?? 0;
+
   useEffect(() => {
     if (!isRecording) {
+      recordingStartRef.current = 0;
       setElapsedMs(0);
       pulseAnim.setValue(1);
       return;
     }
 
-    const interval = setInterval(() => {
-      const stateDuration = recorderState.durationMillis;
-      if (stateDuration && stateDuration > 0) {
-        setElapsedMs(stateDuration);
-      } else {
-        setElapsedMs(Date.now() - recordingStartRef.current);
-      }
-    }, 150);
+    if (!recordingStartRef.current) {
+      recordingStartRef.current = Date.now();
+    }
+
+    const updateElapsed = () => {
+      const wallElapsed = Math.max(0, Date.now() - recordingStartRef.current);
+      setElapsedMs(Math.max(recorderDurationRef.current, wallElapsed));
+    };
+    updateElapsed();
+    const interval = setInterval(updateElapsed, 150);
 
     const pulseLoop = Animated.loop(
       Animated.sequence([
@@ -554,7 +560,7 @@ export function EchoStudio({
       clearInterval(interval);
       pulseLoop.stop();
     };
-  }, [isRecording, pulseAnim, recorderState.durationMillis]);
+  }, [isRecording, pulseAnim]);
 
   const handlePlayPenpal = async (slow = false) => {
     if (!currentItem) return;

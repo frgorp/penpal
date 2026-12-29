@@ -776,17 +776,21 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Gemini natural voice (TTS)
+                  Gemini dialect voices
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Uses expressive Gemini audio replies; falls back to device voice automatically
+                  Always on — every reply, phrase, and word tap uses Gemini 3.8 regional voices
+                  with local caching
                 </Text>
               </View>
-              <Switch
-                value={settings.useGeminiVoice}
-                onValueChange={(val) => updateSettings({ useGeminiVoice: val })}
-                trackColor={{ true: activeAccent }}
-              />
+              <View
+                style={[
+                  styles.syncBadge,
+                  { backgroundColor: activeSoftBg },
+                ]}>
+                <Ionicons name="sparkles" size={12} color={activeAccent} />
+                <Text style={[styles.syncBadgeText, { color: activeAccent }]}>Always on</Text>
+              </View>
             </View>
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -878,7 +882,7 @@ export default function SettingsScreen() {
 
             <View style={styles.modelField}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Gemini TTS voice model
+                Gemini TTS voice model (auto-failover to gemini-3.8-flash-lite-tts)
               </Text>
               <TextInput
                 value={settings.ttsModel}

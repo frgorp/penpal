@@ -44,7 +44,12 @@ import {
 import { evaluateSpokenPracticeWithGemini } from '@/services/geminiPractice';
 import { fallbackSegmentText } from '@/services/penpalPrompt';
 import { extractLetterTakeaways } from '@/services/practicePrompt';
-import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
+import {
+  playAudioUri,
+  reportSpeechError,
+  speakWithDeviceVoice,
+  stopAllAudioPlayback,
+} from '@/services/speech';
 import type { LanguageCode, PendingTalkPrompt, TurnMessage } from '@/types/penpal';
 import { inferLivePenpalExpression } from '@/utils/avatarExpression';
 
@@ -181,9 +186,30 @@ export default function TalkScreen() {
     }
   }, [settings.echoBeforeReply]);
 
+  const prevScrollStateRef = useRef<{ id: string; count: number }>({
+    id: activeConversation.id,
+    count: activeConversation.messages.length,
+  });
+
   useEffect(() => {
+    const prev = prevScrollStateRef.current;
+    const currentId = activeConversation.id;
+    const currentCount = activeConversation.messages.length;
+    prevScrollStateRef.current = { id: currentId, count: currentCount };
+
+    const switchedConversation = prev.id !== currentId;
+    const addedNewMessages = !switchedConversation && currentCount > prev.count;
+
     const timer = setTimeout(() => {
-      listRef.current?.scrollToEnd({ animated: true });
+      if (switchedConversation || currentCount <= 1) {
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      } else if (addedNewMessages) {
+        listRef.current?.scrollToIndex({
+          index: currentCount - 1,
+          animated: true,
+          viewPosition: 0,
+        });
+      }
     }, 80);
     return () => clearTimeout(timer);
   }, [activeConversation.id, activeConversation.messages.length]);
@@ -254,35 +280,42 @@ export default function TalkScreen() {
   ): Promise<string | undefined> => {
     let savedAudioUri: string | undefined;
 
-    if (settings.useGeminiVoice && settings.geminiApiKey.trim()) {
+    if (settings.geminiApiKey.trim()) {
       try {
-        setStatusMessage(`${PENPALS[language].name} is recording a voice reply...`);
+        const profile = PENPALS[language];
+        setStatusMessage(`Generating ${profile.languageLabel} voice with Gemini...`);
         const wavBytes = await synthesizePenpalSpeech({
           apiKey: settings.geminiApiKey,
           ttsModel: settings.ttsModel,
           language,
           text: replyText,
           slow: settings.levels[language] === 'seedling',
+          onStageChange: (stage) => {
+            setStatusMessage(
+              stage === 'designing_voice'
+                ? `Designing ${profile.languageLabel} accent voice with Gemini...`
+                : `Generating ${profile.languageLabel} voice with Gemini...`,
+            );
+          },
         });
         savedAudioUri = await persistWavAudio(wavBytes, turnId);
-      } catch {
-        // Fall back seamlessly to device speech when Gemini TTS is unavailable or throttled.
+      } catch (err) {
         savedAudioUri = undefined;
+        if (settings.autoPlayReply) {
+          const message =
+            err instanceof Error && err.message.trim()
+              ? err.message
+              : 'Could not generate Gemini voice right now. Tap Listen to try again.';
+          reportSpeechError(language, message);
+        }
       }
     }
 
-    if (settings.autoPlayReply) {
-      if (savedAudioUri) {
-        void playAudioUri(savedAudioUri).catch(() => {
-          void speakWithDeviceVoice(replyText, language, {
-            rate: settings.levels[language] === 'seedling' ? 0.85 : 0.95,
-          });
-        });
-      } else {
-        void speakWithDeviceVoice(replyText, language, {
-          rate: settings.levels[language] === 'seedling' ? 0.85 : 0.95,
-        });
-      }
+    if (settings.autoPlayReply && savedAudioUri) {
+      void playAudioUri(savedAudioUri, {
+        language,
+        source: 'gemini',
+      }).catch(() => {});
     }
 
     return savedAudioUri;
@@ -848,6 +881,12 @@ export default function TalkScreen() {
             data={activeConversation.messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messagesList}
+            onScrollToIndexFailed={({ averageItemLength, index }) => {
+              listRef.current?.scrollToOffset({
+                offset: Math.max(0, averageItemLength * index),
+                animated: true,
+              });
+            }}
             ListFooterComponent={
               activeConversation.messages.length <= 1 ? (
                 <View style={styles.starterFooterWrap}>
@@ -933,7 +972,7 @@ export default function TalkScreen() {
             onClose={() => setSparksOpen(false)}
           />
 
-          {/* Echo-First Step 1 / Step 2 Companion Strip */}
+          {/* Compact Echo-First Step 1 / Step 2 Strip (no duplicated passage text) */}
           {needsEchoStep && latestPenpalMessage ? (
             <View
               style={[
@@ -947,7 +986,7 @@ export default function TalkScreen() {
                 <View style={[styles.echoStepBadge, { backgroundColor: softAccentBg }]}>
                   <Ionicons name="repeat-outline" size={12} color={accent} />
                   <Text style={[styles.echoStepBadgeText, { color: accent }]} numberOfLines={1}>
-                    Step 1 of 2 · Echo {penpal.name}’s line aloud
+                    Step 1 of 2 · Echo {penpal.name}’s line above
                   </Text>
                 </View>
 
@@ -966,68 +1005,6 @@ export default function TalkScreen() {
                     Skip to reply
                   </Text>
                 </Pressable>
-              </View>
-
-              <View style={styles.echoPromptRow}>
-                <Text
-                  style={[styles.echoPromptPreview, { color: colors.text }]}
-                  numberOfLines={2}>
-                  {latestPenpalMessage.text}
-                </Text>
-
-                <View style={styles.echoAudioBtns}>
-                  <Pressable
-                    onPress={() => void handlePlayEchoPrompt(false)}
-                    style={[
-                      styles.echoMiniBtn,
-                      {
-                        backgroundColor:
-                          playingEchoAudio === 'prompt-normal' ? accent : softAccentBg,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Listen to ${penpal.name}'s line`}>
-                    <Ionicons
-                      name={playingEchoAudio === 'prompt-normal' ? 'stop' : 'volume-high-outline'}
-                      size={12}
-                      color={playingEchoAudio === 'prompt-normal' ? onAccentText : accent}
-                    />
-                    <Text
-                      style={[
-                        styles.echoMiniBtnText,
-                        { color: playingEchoAudio === 'prompt-normal' ? onAccentText : accent },
-                      ]}>
-                      {playingEchoAudio === 'prompt-normal' ? 'Stop' : 'Listen'}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => void handlePlayEchoPrompt(true)}
-                    style={[
-                      styles.echoMiniBtn,
-                      {
-                        backgroundColor:
-                          playingEchoAudio === 'prompt-slow'
-                            ? accent
-                            : colors.backgroundElement,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Listen to ${penpal.name}'s line slowly`}>
-                    <Text
-                      style={[
-                        styles.echoMiniBtnText,
-                        {
-                          color:
-                            playingEchoAudio === 'prompt-slow'
-                              ? onAccentText
-                              : colors.textSecondary,
-                        },
-                      ]}>
-                      0.75×
-                    </Text>
-                  </Pressable>
-                </View>
               </View>
             </View>
           ) : echoBanner ? (

@@ -197,22 +197,28 @@ export function LevelCheckModal({
     }
   }, [visible, recorder]);
 
+  const recorderDurationRef = useRef<number>(0);
+  recorderDurationRef.current = recorderState.durationMillis ?? 0;
+
   // Recording timer & gentle pulse animation.
   useEffect(() => {
     if (!isRecording) {
+      recordingStartRef.current = 0;
       setElapsedMs(0);
       pulseAnim.setValue(1);
       return;
     }
 
-    const interval = setInterval(() => {
-      const stateDuration = recorderState.durationMillis;
-      if (stateDuration && stateDuration > 0) {
-        setElapsedMs(stateDuration);
-      } else {
-        setElapsedMs(Date.now() - recordingStartRef.current);
-      }
-    }, 150);
+    if (!recordingStartRef.current) {
+      recordingStartRef.current = Date.now();
+    }
+
+    const updateElapsed = () => {
+      const wallElapsed = Math.max(0, Date.now() - recordingStartRef.current);
+      setElapsedMs(Math.max(recorderDurationRef.current, wallElapsed));
+    };
+    updateElapsed();
+    const interval = setInterval(updateElapsed, 150);
 
     const pulseLoop = Animated.loop(
       Animated.sequence([
@@ -234,7 +240,7 @@ export function LevelCheckModal({
       clearInterval(interval);
       pulseLoop.stop();
     };
-  }, [isRecording, pulseAnim, recorderState.durationMillis]);
+  }, [isRecording, pulseAnim]);
 
   const resetAudioModeAfterRecording = async () => {
     if (Platform.OS !== 'web') {

@@ -50,14 +50,20 @@ import {
   pickBestDeviceVoice,
 } from '../src/utils/voiceSelection.ts';
 import {
+  ACTIVE_DEFAULT_CHAT_MODEL,
+  ACTIVE_DEFAULT_TTS_MODEL,
+  ACTIVE_FAILOVER_TTS_MODEL,
   applyRemoteSettings,
   buildDialectProgressSummary,
+  getGeminiTtsFailoverModels,
   groupConversationsByDialect,
   groupPhrasesByDialect,
   mergeCardFamiliarity,
   mergeConversations,
   mergeDialectProgress,
   mergePhrases,
+  migrateChatModel,
+  migrateTtsModel,
   pickSyncableSettings,
   sanitizeConversationForCloud,
   stripUndefinedDeep,
@@ -479,6 +485,36 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages/nat
   assert.equal(preservedUnlock.echoBeforeReply, true);
   assert.equal(preservedUnlock.nativeLanguage, 'zh-TW');
   assert.deepEqual(preservedUnlock.enabledLanguages, ['ja', 'zh-TW', 'zh-LM']);
+  // Retired Gemini 2.5 models are automatically upgraded to active defaults during sync
+  assert.equal(preservedUnlock.chatModel, ACTIVE_DEFAULT_CHAT_MODEL);
+  assert.equal(preservedUnlock.ttsModel, ACTIVE_DEFAULT_TTS_MODEL);
+  assert.equal(applyRemoteSettings(merged, { useGeminiVoice: false }).useGeminiVoice, true);
+});
+
+test('migrateChatModel, migrateTtsModel, and getGeminiTtsFailoverModels keep TTS 100% Gemini-powered', () => {
+  assert.equal(migrateChatModel('gemini-2.5-flash'), 'gemini-3.5-flash-lite');
+  assert.equal(migrateChatModel('gemini-2.5-flash-lite'), 'gemini-3.5-flash-lite');
+  assert.equal(migrateChatModel(''), 'gemini-3.5-flash-lite');
+  assert.equal(migrateChatModel('gemini-3.8-flash'), 'gemini-3.8-flash');
+
+  assert.equal(migrateTtsModel('gemini-2.5-flash-preview-tts'), 'gemini-3.8-flash-tts');
+  assert.equal(migrateTtsModel('gemini-3.1-flash-tts-preview'), 'gemini-3.8-flash-tts');
+  assert.equal(migrateTtsModel(''), 'gemini-3.8-flash-tts');
+  assert.equal(migrateTtsModel('gemini-3.8-flash-lite-tts'), 'gemini-3.8-flash-lite-tts');
+
+  assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.8-flash-tts'), [
+    ACTIVE_DEFAULT_TTS_MODEL,
+    ACTIVE_FAILOVER_TTS_MODEL,
+  ]);
+  assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.8-flash-lite-tts'), [
+    ACTIVE_FAILOVER_TTS_MODEL,
+    ACTIVE_DEFAULT_TTS_MODEL,
+  ]);
+  assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.9-flash-tts'), [
+    'gemini-3.9-flash-tts',
+    ACTIVE_FAILOVER_TTS_MODEL,
+    ACTIVE_DEFAULT_TTS_MODEL,
+  ]);
 });
 
 test('sanitizeConversationForCloud strips local file/blob audio URIs and undefined fields', () => {
