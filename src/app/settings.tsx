@@ -112,6 +112,10 @@ export default function SettingsScreen() {
   );
   const fei = PENPALS['zh-LM'];
   const feiAccent = getPenpalAccent('zh-LM', isDark);
+  const trey = PENPALS['en-STR'];
+  const treyAccent = getPenpalAccent('en-STR', isDark);
+  const sal = PENPALS['en-MOB'];
+  const salAccent = getPenpalAccent('en-MOB', isDark);
 
   const handleFooterStampPress = () => {
     if (showBonusCard) return;
@@ -987,21 +991,25 @@ export default function SettingsScreen() {
               </View>
 
               <View style={styles.switchRow}>
-                <PenpalAvatar language="zh-LM" size={42} />
+                <View style={styles.bonusAvatarStack}>
+                  <PenpalAvatar language="zh-LM" size={34} />
+                  <PenpalAvatar language="en-STR" size={34} />
+                  <PenpalAvatar language="en-MOB" size={34} />
+                </View>
                 <View style={styles.switchCopy}>
                   <Text style={[styles.switchLabel, { color: colors.text }]}>
-                    {fei.nativeLanguageLabel} · {fei.name} ({fei.nativeName})
+                    {fei.name} · {trey.name} · {sal.name}
                   </Text>
                   <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                    Late-night skewer-stall street banter & cheeky everyday slang — switch off
-                    anytime to hide Fei again
+                    Street Chinese ({fei.nativeLanguageLabel}), Gangsta English (Southside LA),
+                    &amp; Italian Mobster (Little Italy) — switch off anytime to hide all three
                   </Text>
                 </View>
                 <Switch
                   value={settings.unlockBonusLanguages}
                   onValueChange={(val) => updateSettings({ unlockBonusLanguages: val })}
                   trackColor={{ true: feiAccent }}
-                  accessibilityLabel="Unlock Street Chinese with Fei"
+                  accessibilityLabel="Unlock hidden Back-Alley Bonus penpals"
                 />
               </View>
 
@@ -1009,6 +1017,11 @@ export default function SettingsScreen() {
                 <View style={styles.bonusActionRow}>
                   <Pressable
                     onPress={() => {
+                      if (!settings.enabledLanguages.includes('zh-LM')) {
+                        updateSettings({
+                          enabledLanguages: [...settings.enabledLanguages, 'zh-LM'],
+                        });
+                      }
                       setActiveLanguage('zh-LM');
                       router.navigate('/');
                     }}
@@ -1026,7 +1039,63 @@ export default function SettingsScreen() {
                         styles.bonusChatBtnText,
                         { color: primaryTextOnAccent },
                       ]}>
-                      Chat with Fei →
+                      Fei (流氓中文) →
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      if (!settings.enabledLanguages.includes('en-STR')) {
+                        updateSettings({
+                          enabledLanguages: [...settings.enabledLanguages, 'en-STR'],
+                        });
+                      }
+                      setActiveLanguage('en-STR');
+                      router.navigate('/');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Chat with Trey"
+                    style={({ pressed }) => [
+                      styles.bonusChatBtn,
+                      {
+                        backgroundColor: treyAccent,
+                        opacity: pressed ? 0.88 : 1,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.bonusChatBtnText,
+                        { color: primaryTextOnAccent },
+                      ]}>
+                      Trey (Gangsta) →
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      if (!settings.enabledLanguages.includes('en-MOB')) {
+                        updateSettings({
+                          enabledLanguages: [...settings.enabledLanguages, 'en-MOB'],
+                        });
+                      }
+                      setActiveLanguage('en-MOB');
+                      router.navigate('/');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Chat with Sal"
+                    style={({ pressed }) => [
+                      styles.bonusChatBtn,
+                      {
+                        backgroundColor: salAccent,
+                        opacity: pressed ? 0.88 : 1,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.bonusChatBtnText,
+                        { color: primaryTextOnAccent },
+                      ]}>
+                      Sal (Mobster) →
                     </Text>
                   </Pressable>
                 </View>
@@ -1507,9 +1576,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  bonusAvatarStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   bonusActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     paddingTop: 2,
   },
   bonusChatBtn: {

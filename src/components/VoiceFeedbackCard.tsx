@@ -19,6 +19,7 @@ import { fallbackSegmentText } from '@/services/penpalPrompt';
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type {
   FluencyAssessment,
+  GrammarTip,
   LanguageCode,
   SoundSpotlight,
   TextSegment,
@@ -58,6 +59,7 @@ export interface VoiceFeedbackCardProps {
   heardSegments?: TextSegment[];
   warmFeedback?: string;
   recast?: VoiceFeedbackRecast;
+  grammarTip?: GrammarTip;
   fluency?: FluencyAssessment;
   pronunciationCue?: SoundSpotlight;
   mouthTip?: string;
@@ -73,7 +75,7 @@ export interface VoiceFeedbackCardProps {
   onContinue: () => void;
 }
 
-type PlaybackKey = 'none' | 'user' | 'target' | 'ab' | 'recast' | 'cue';
+type PlaybackKey = 'none' | 'user' | 'target' | 'ab' | 'recast' | 'grammar' | 'cue';
 
 /**
  * Compact review & retry card shown immediately after an echo or spoken reply:
@@ -90,6 +92,7 @@ export function VoiceFeedbackCard({
   heardSegments,
   warmFeedback,
   recast,
+  grammarTip,
   fluency,
   pronunciationCue,
   mouthTip,
@@ -160,7 +163,7 @@ export function VoiceFeedbackCard({
     ? focusedDrill.text
     : mode === 'echo'
       ? (cueWord || echoTargetText)
-      : (effectiveRecast?.text || cueWord);
+      : (effectiveRecast?.text || grammarTip?.naturalSnippet || cueWord);
   const compareTargetRate = focusedDrill
     ? focusedDrill.kind === 'sound'
       ? 0.8
@@ -192,7 +195,11 @@ export function VoiceFeedbackCard({
     }
   };
 
-  const handleSpeak = async (key: 'target' | 'recast' | 'cue', text: string, rate: number) => {
+  const handleSpeak = async (
+    key: 'target' | 'recast' | 'grammar' | 'cue',
+    text: string,
+    rate: number,
+  ) => {
     if (playingKey === key) {
       await stopPlayback();
       return;
@@ -626,6 +633,116 @@ export function VoiceFeedbackCard({
               </View>
             ) : null}
 
+            {grammarTip ? (
+              <View
+                style={[
+                  styles.tipBox,
+                  {
+                    backgroundColor: colors.amberSoft,
+                    borderColor: `${colors.amber}40`,
+                  },
+                ]}>
+                <View style={styles.tipHeader}>
+                  <View style={styles.tipTitleRow}>
+                    <Ionicons name="bulb-outline" size={12} color={colors.amber} />
+                    <Text style={[styles.tipTitle, { color: colors.amber }]} numberOfLines={1}>
+                      Tiny grammar nudge
+                    </Text>
+                  </View>
+
+                  {grammarTip.naturalSnippet ? (
+                    <View style={styles.tipActionRow}>
+                      <Pressable
+                        onPress={() =>
+                          void handleSpeak('grammar', grammarTip.naturalSnippet!, 0.86)
+                        }
+                        style={[
+                          styles.tipListenPill,
+                          {
+                            backgroundColor:
+                              playingKey === 'grammar' ? colors.amber : colors.backgroundPaper,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Hear ${grammarTip.naturalSnippet}`}>
+                        <Ionicons
+                          name={playingKey === 'grammar' ? 'stop' : 'volume-high-outline'}
+                          size={12}
+                          color={playingKey === 'grammar' ? '#FFFFFF' : colors.amber}
+                        />
+                        <Text
+                          style={[
+                            styles.tipListenText,
+                            { color: playingKey === 'grammar' ? '#FFFFFF' : colors.amber },
+                          ]}>
+                          {playingKey === 'grammar' ? 'Stop' : 'Hear'}
+                        </Text>
+                      </Pressable>
+
+                      {onStartFocusedDrill ? (
+                        <Pressable
+                          onPress={() => {
+                            void stopPlayback();
+                            onStartFocusedDrill({
+                              kind: 'phrase',
+                              text: grammarTip.naturalSnippet!,
+                              label: 'Grammar tweak',
+                              cue: grammarTip.tip,
+                            });
+                          }}
+                          style={[
+                            styles.tipListenPill,
+                            { backgroundColor: colors.backgroundPaper },
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Practice saying ${grammarTip.naturalSnippet}`}>
+                          <Ionicons name="mic-outline" size={11} color={colors.amber} />
+                          <Text style={[styles.tipListenText, { color: colors.amber }]}>
+                            Practice
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+
+                {grammarTip.spokenSnippet || grammarTip.naturalSnippet ? (
+                  <View style={styles.grammarDiffRow}>
+                    {grammarTip.spokenSnippet ? (
+                      <Text
+                        style={[
+                          styles.grammarSpokenPill,
+                          {
+                            backgroundColor: colors.backgroundPaper,
+                            color: colors.textSecondary,
+                          },
+                        ]}>
+                        {grammarTip.spokenSnippet}
+                      </Text>
+                    ) : null}
+                    {grammarTip.spokenSnippet && grammarTip.naturalSnippet ? (
+                      <Ionicons name="arrow-forward" size={12} color={colors.amber} />
+                    ) : null}
+                    {grammarTip.naturalSnippet ? (
+                      <Text
+                        style={[
+                          styles.grammarNaturalPill,
+                          {
+                            backgroundColor: colors.backgroundPaper,
+                            color: colors.text,
+                            borderColor: `${colors.amber}45`,
+                          },
+                        ]}>
+                        {grammarTip.naturalSnippet}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                <Text style={[styles.tipNote, { color: colors.text }]}>{grammarTip.tip}</Text>
+              </View>
+            ) : null}
+
             {cueText ? (
               <View
                 style={[
@@ -640,8 +757,8 @@ export function VoiceFeedbackCard({
                     <Ionicons name="ear-outline" size={12} color={cueAccent} />
                     <Text style={[styles.tipTitle, { color: cueAccent }]} numberOfLines={1}>
                       {pronunciationCue?.soundLabel
-                        ? `Sound & mouth feel · ${pronunciationCue.soundLabel}`
-                        : 'Sound & mouth feel'}
+                        ? `Accent hint · ${pronunciationCue.soundLabel}`
+                        : 'Accent hint'}
                     </Text>
                   </View>
 
@@ -939,6 +1056,29 @@ const styles = StyleSheet.create({
   tipNote: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  grammarDiffRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  grammarSpokenPill: {
+    fontSize: 12,
+    fontWeight: '500',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+  },
+  grammarNaturalPill: {
+    fontSize: 12,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   actionsRow: {
     flexDirection: 'row',

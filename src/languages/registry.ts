@@ -1,6 +1,9 @@
 import { DE_PACK } from '@/languages/packs/de';
 import { EN_CAJ_PACK } from '@/languages/packs/en-CAJ';
 import { EN_GB_PACK } from '@/languages/packs/en-GB';
+import { EN_MOB_PACK } from '@/languages/packs/en-MOB';
+import { EN_STR_PACK } from '@/languages/packs/en-STR';
+import { EN_TX_PACK } from '@/languages/packs/en-TX';
 import { EN_US_PACK } from '@/languages/packs/en-US';
 import { ES_PACK } from '@/languages/packs/es';
 import { FR_PACK } from '@/languages/packs/fr';
@@ -30,8 +33,11 @@ export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
   'en-US': EN_US_PACK,
   'en-GB': EN_GB_PACK,
   'en-CAJ': EN_CAJ_PACK,
+  'en-TX': EN_TX_PACK,
   'zh-CL': ZH_CL_PACK,
   'zh-LM': ZH_LM_PACK,
+  'en-STR': EN_STR_PACK,
+  'en-MOB': EN_MOB_PACK,
 };
 
 export const ALL_LANGUAGE_PACKS: LanguagePack[] = Object.values(LANGUAGE_PACKS);

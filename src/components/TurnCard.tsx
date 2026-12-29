@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { AnimatedExpand, CARD_ENTERING } from '@/components/Motion';
+import { AnimatedExpand } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -197,7 +196,7 @@ export function TurnCard({
     };
 
     return (
-      <Animated.View entering={CARD_ENTERING} style={styles.userWrapper}>
+      <View style={styles.userWrapper}>
         <View
           style={[
             styles.userCard,
@@ -380,6 +379,76 @@ export function TurnCard({
             </View>
           ) : null}
 
+          {message.grammarTip ? (
+            <View
+              style={[
+                styles.grammarTipBox,
+                {
+                  backgroundColor: colors.amberSoft,
+                  borderColor: `${colors.amber}38`,
+                },
+              ]}>
+              <View style={styles.recastHeader}>
+                <View style={styles.roleBadgeRow}>
+                  <Ionicons name="bulb-outline" size={14} color={colors.amber} />
+                  <Text style={[styles.recastLabel, { color: colors.amber }]}>
+                    Tiny grammar nudge
+                  </Text>
+                </View>
+
+                {message.grammarTip.naturalSnippet ? (
+                  <Pressable
+                    onPress={() =>
+                      speakWithDeviceVoice(message.grammarTip!.naturalSnippet!, language, {
+                        rate: 0.86,
+                      })
+                    }
+                    style={styles.iconActionBtn}
+                    accessibilityLabel={`Hear ${message.grammarTip.naturalSnippet}`}>
+                    <Ionicons name="volume-high-outline" size={16} color={colors.amber} />
+                  </Pressable>
+                ) : null}
+              </View>
+
+              {message.grammarTip.spokenSnippet || message.grammarTip.naturalSnippet ? (
+                <View style={styles.grammarDiffRow}>
+                  {message.grammarTip.spokenSnippet ? (
+                    <Text
+                      style={[
+                        styles.grammarSpokenPill,
+                        {
+                          backgroundColor: colors.backgroundPaper,
+                          color: colors.textSecondary,
+                        },
+                      ]}>
+                      {message.grammarTip.spokenSnippet}
+                    </Text>
+                  ) : null}
+                  {message.grammarTip.spokenSnippet && message.grammarTip.naturalSnippet ? (
+                    <Ionicons name="arrow-forward" size={12} color={colors.amber} />
+                  ) : null}
+                  {message.grammarTip.naturalSnippet ? (
+                    <Text
+                      style={[
+                        styles.grammarNaturalPill,
+                        {
+                          backgroundColor: colors.backgroundPaper,
+                          color: colors.text,
+                          borderColor: `${colors.amber}45`,
+                        },
+                      ]}>
+                      {message.grammarTip.naturalSnippet}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+
+              <Text style={[styles.grammarTipText, { color: colors.text }]}>
+                {message.grammarTip.tip}
+              </Text>
+            </View>
+          ) : null}
+
           {upgradeSuggestion ? (
             <View
               style={[
@@ -502,7 +571,7 @@ export function TurnCard({
                     <Text
                       style={[styles.pronunciationTitle, { color: cueAccent }]}
                       numberOfLines={1}>
-                      Sound & mouth feel · {pronunciationCue.soundLabel}
+                      Accent hint · {pronunciationCue.soundLabel}
                     </Text>
                   </View>
                   <Ionicons name="chevron-up" size={15} color={cueAccent} />
@@ -569,19 +638,19 @@ export function TurnCard({
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: false }}
-                accessibilityLabel={`Expand sound and mouth feel cue for ${pronunciationCue.soundLabel}`}>
+                accessibilityLabel={`Expand accent hint for ${pronunciationCue.soundLabel}`}>
                 <Ionicons name="ear-outline" size={13} color={cueAccent} />
                 <Text
                   style={[styles.pronunciationPillLabel, { color: cueAccent }]}
                   numberOfLines={1}>
-                  Sound & mouth feel · {pronunciationCue.soundLabel}
+                  Accent hint · {pronunciationCue.soundLabel}
                 </Text>
                 <Ionicons name="chevron-down" size={13} color={cueAccent} />
               </Pressable>
             )
           ) : null}
         </View>
-      </Animated.View>
+      </View>
     );
   }
 
@@ -609,7 +678,7 @@ export function TurnCard({
   };
 
   return (
-    <Animated.View entering={CARD_ENTERING} style={styles.penpalWrapper}>
+    <View style={styles.penpalWrapper}>
       <View
         style={[
           styles.penpalCard,
@@ -961,7 +1030,7 @@ export function TurnCard({
           </View>
         ) : null}
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -1104,6 +1173,41 @@ const styles = StyleSheet.create({
   recastNote: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  grammarTipBox: {
+    marginTop: Spacing.xs,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  grammarDiffRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  grammarSpokenPill: {
+    fontSize: 12,
+    fontWeight: '500',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+  },
+  grammarNaturalPill: {
+    fontSize: 13,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  grammarTipText: {
+    fontSize: 12,
+    lineHeight: 18,
   },
   pronunciationCollapsedPill: {
     marginTop: 2,

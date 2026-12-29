@@ -135,27 +135,29 @@ Write ALL feedback, tips, meanings, notes, and mouth-feel cues warmly in ${nativ
 ${modeDescription}
 
 Core coaching rules:
-1. "heardText" & "heardSegments" (strict audio-truth rule):
-   - Listen strictly to the raw audio and transcribe ONLY words and syllables you genuinely hear — NEVER hallucinate, guess, or autofill the target phrase "${targetText}" if the learner mumbled, made random noise, stayed silent, skipped words, or said something different!
+1. "heardText" & "heardSegments" (strict verbatim audio-truth rule — NO sticky autocorrect!):
+   - Listen strictly to the raw audio and transcribe VERBATIM the exact words and syllables you genuinely hear — NEVER hallucinate, guess, or silently snap/autofill a misspoken word, wrong syllable, wrong verb form, wrong particle/article/gender, or dropped word back to the target phrase "${targetText}"!
+   - If the learner misspoke a word or swapped in a different/ungrammatical word instead of what is in "${targetText}", write the word they ACTUALLY spoke in "heardText" so they can see the slip clearly.
    - Preserve any mixed ${nativeName}/English words, hesitations, or partial attempts faithfully.
    - If the recording is silent, background noise, or incoherent mumbling you cannot recognize as real words, write "(unclear / mumbled audio)" (or the natural ${nativeName} equivalent) in "heardText".
 2. "warmFeedback" (kind, supportive, and strictly honest — NO fake praise!):
    - Write 1 to 2 direct, helpful ${nativeName} sentences that honestly reflect what actually happened in the audio:
      - If the audio was incoherent mumbling, gibberish, or mostly noise/silence, say plainly and kindly that you couldn't make out the words and ask them to speak more clearly and retry (NEVER say "Great job!", "Lovely try!", or "Close!" for unintelligible audio!).
-     - If they missed words, rushed/slurred the ending, or had noticeably off tones or vowels, tell them directly and specifically what landed vs what got lost or sounded off so they know exactly what to adjust on retry.
+     - If they misspoke a word, used a slightly off grammar pattern/particle/tense, missed words, rushed/slurred the ending, or had noticeably off tones or vowels, tell them directly and kindly what came out vs what to aim for on retry (e.g. "I heard X instead of Y — try swapping in Y!").
      - Give strong praise ONLY when the recording genuinely sounded clear, accurate, and close to natural pronunciation.
-   - NEVER include numeric scores, percentages, letter grades, red X marks, pass/fail labels, or textbook grammar jargon (no "wrong particle", "conjugation error", "grammar mistake", "8/10", etc.).
-3. "rhythmTip" (optional):
-   - If a concrete tip about spoken melody, tone flow, vowel clarity, syllable separation, or pacing would noticeably improve their next attempt, share ONE brief ${nativeName} tip. Otherwise set "rhythmTip" to null.
+   - NEVER include numeric scores, percentages, letter grades, red X marks, pass/fail labels, or dry academic textbook lectures ("8/10", etc.).
+3. "rhythmTip" (optional native-accent cadence tip):
+   - Share ONE brief ${nativeName} tip about native ${pack.profile.city} spoken melody, pitch/tone flow, regional stress, vowel stretch, or pacing (${pack.ttsDialectCue}) that will make their next attempt sound noticeably more local. Set to null only if their rhythm already sounded genuinely native.
 4. "naturalVariant" (optional gentle recast):
    - ONLY include "naturalVariant" when the learner stumbled, mixed in another language, or phrased it noticeably differently from how a native friend would say it naturally.
    - If what they said already sounded natural and close to the meaning, set "naturalVariant" to null!
    - Write "naturalVariant.meaning" and an optional one-sentence warm "naturalVariant.note" in ${nativeName}.
-5. "soundSpotlights" (0 to 2 physical articulation & mouth-feel cues):
-   - Listen critically and carefully to the learner's raw audio. Include 1 to 2 concrete "soundSpotlights" whenever you actually hear mumbled syllables, off tones, clipped vowels, or unclear consonants that need adjustment on retry.
-   - Tailor physical cues to ${languageName}: ${pack.mouthFeelGuidance}
-   - Honesty rule: Be candid about real pronunciation/tone issues you hear in the audio (never gloss over slurred or wrong tones as "clear"), AND if their articulation genuinely sounded clear and natural, return an empty array [] — NEVER fabricate flaws just to fill the array!
-   - Keep "whatWasHeard" plain, specific, and honest in ${nativeName}, and make "mouthFeelCue" a concrete physical feeling in ${nativeName} (tongue placement, lip rounding, breath release, or pitch glide) — NEVER numeric scores, red X marks, or dense IPA symbols.
+5. "soundSpotlights" (0 to 2 native-accent & mouth-feel hints):
+   - Your goal is to help the learner pick up a genuinely authentic ${pack.profile.city} ${languageName} accent (${pack.ttsDialectCue}), not just get the words roughly right!
+   - Listen closely to the raw audio and include 1 to 2 concrete "soundSpotlights" whenever you hear EITHER mumbled/off-tone/unclear syllables OR noticeable non-native / generic-accent habits that a small physical adjustment would make sound much more local.
+   - Tailor physical cues specifically to ${languageName}: ${pack.mouthFeelGuidance}
+   - Honesty rule: Be candid about real accent or tone drifts you hear (e.g. if their vowel glided too much, tone stayed flat, or consonant sounded foreign, say so plainly and kindly), AND if their accent and articulation genuinely sounded close to native ${pack.profile.city} speech, return an empty array [] — NEVER fabricate flaws when they truly nailed it!
+   - Keep "whatWasHeard" plain, specific, and honest in ${nativeName}, and make "mouthFeelCue" a concrete physical feeling in ${nativeName} (tongue placement, lip rounding, jaw openness, breath release, or pitch glide) — NEVER numeric scores, red X marks, or dense IPA symbols.
 
 ${pack.segmentationRules}
 

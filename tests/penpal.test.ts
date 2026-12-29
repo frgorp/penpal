@@ -327,7 +327,9 @@ test('bonus language visibility helpers, ruby support, Wing (yue) and Fei (zh-LM
     assert.ok(CORE_LANGUAGES.includes(coreCode), `CORE_LANGUAGES must include ${coreCode}`);
   }
   assert.equal(CORE_LANGUAGES.includes('zh-LM'), false);
-  assert.deepEqual(BONUS_LANGUAGES, ['zh-LM']);
+  assert.equal(CORE_LANGUAGES.includes('en-STR'), false);
+  assert.equal(CORE_LANGUAGES.includes('en-MOB'), false);
+  assert.deepEqual(BONUS_LANGUAGES, ['zh-LM', 'en-STR', 'en-MOB']);
   assert.deepEqual(ALL_LANGUAGES, [...CORE_LANGUAGES, ...BONUS_LANGUAGES]);
   assert.deepEqual(getVisibleLanguages(false), CORE_LANGUAGES);
   assert.deepEqual(getVisibleLanguages(true), ALL_LANGUAGES);
@@ -1429,4 +1431,75 @@ test('every LanguagePack uses a gender-matched Gemini TTS voice and pickBestDevi
   assert.deepEqual(pickBestDeviceVoice([], 'en-US', 'female'), { fallbackPitch: 1.06 });
   assert.deepEqual(pickBestDeviceVoice([], 'en-GB', 'male'), { fallbackPitch: 0.92 });
   assert.deepEqual(pickBestDeviceVoice([], 'en-US', 'neutral'), { fallbackPitch: 1.0 });
+});
+
+test('buildPenpalSystemInstruction enforces verbatim transcription and parseGeminiTurnResponse parses grammarTip cleanly', () => {
+  const prompt = buildPenpalSystemInstruction('fr', 'growing');
+  assert.match(prompt, /VERBATIM/i);
+  assert.match(prompt, /autocorrect/i);
+  assert.match(prompt, /grammarTip/);
+
+  const parsed = parseGeminiTurnResponse(
+    JSON.stringify({
+      heardText: 'Je suis allé à le parc.',
+      heardSegments: [{ text: 'Je suis allé à le parc.' }],
+      recast: {
+        text: 'Je suis allé au parc.',
+        segments: [{ text: 'Je suis allé au parc.' }],
+        meaning: 'I went to the park.',
+      },
+      grammarTip: {
+        spokenSnippet: 'à le parc',
+        naturalSnippet: 'au parc',
+        tip: 'In French, à + le blends into au.',
+      },
+      mixedLanguageBridges: [],
+      penpalReplyText: 'Super ! Il faisait beau au parc ?',
+      penpalReplySegments: [{ text: 'Super ! Il faisait beau au parc ?' }],
+      penpalReplyMeaning: 'Awesome! Was the weather nice at the park?',
+      keyPhrases: [],
+    }),
+    'fr',
+  );
+  assert.equal(parsed.heardText, 'Je suis allé à le parc.');
+  assert.deepEqual(parsed.grammarTip, {
+    spokenSnippet: 'à le parc',
+    naturalSnippet: 'au parc',
+    tip: 'In French, à + le blends into au.',
+  });
+
+  // Identical snippet pairs are stripped while keeping the tip; empty/null grammarTip is omitted
+  const samePair = parseGeminiTurnResponse(
+    JSON.stringify({
+      heardText: '昨日食べます',
+      heardSegments: [{ text: '昨日食べます' }],
+      grammarTip: {
+        spokenSnippet: '食べます',
+        naturalSnippet: '食べます',
+        tip: 'Use past tense with 昨日.',
+      },
+      mixedLanguageBridges: [],
+      penpalReplyText: '何を食べたの？',
+      penpalReplySegments: [{ text: '何を食べたの？' }],
+      penpalReplyMeaning: 'What did you eat?',
+      keyPhrases: [],
+    }),
+    'ja',
+  );
+  assert.deepEqual(samePair.grammarTip, { tip: 'Use past tense with 昨日.' });
+
+  const noTip = parseGeminiTurnResponse(
+    JSON.stringify({
+      heardText: 'Bonjour !',
+      heardSegments: [{ text: 'Bonjour !' }],
+      grammarTip: null,
+      mixedLanguageBridges: [],
+      penpalReplyText: 'Salut !',
+      penpalReplySegments: [{ text: 'Salut !' }],
+      penpalReplyMeaning: 'Hi!',
+      keyPhrases: [],
+    }),
+    'fr',
+  );
+  assert.equal(noTip.grammarTip, undefined);
 });

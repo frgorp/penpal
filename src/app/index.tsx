@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -117,6 +117,7 @@ export default function TalkScreen() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [sparksOpen, setSparksOpen] = useState(false);
   const [takeawaysOpen, setTakeawaysOpen] = useState(false);
+  const [accentGuideOpen, setAccentGuideOpen] = useState(false);
   const [levelCheckOpen, setLevelCheckOpen] = useState(false);
   const [dismissedLevelCheck, setDismissedLevelCheck] = useState<
     Partial<Record<LanguageCode, boolean>>
@@ -132,7 +133,13 @@ export default function TalkScreen() {
     'none' | 'prompt-normal' | 'prompt-slow' | 'user'
   >('none');
 
-  const listRef = useRef<FlatList<TurnMessage>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const lastCardLayoutRef = useRef<{ key: string; y: number; height: number } | null>(null);
+  const scrollContentHeightRef = useRef<number>(0);
+  const scrollViewportHeightRef = useRef<number>(0);
+  const pendingScrollTargetRef = useRef<{ key: string; animated: boolean } | null>(null);
+  const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
+  const [lastCardHeight, setLastCardHeight] = useState(0);
   const handledPendingPromptRef = useRef<PendingTalkPrompt | null>(null);
   const pendingTalkPromptRef = useRef<PendingTalkPrompt | null>(pendingTalkPrompt);
   pendingTalkPromptRef.current = pendingTalkPrompt;
@@ -140,6 +147,7 @@ export default function TalkScreen() {
   activeConversationIdRef.current = activeConversation.id;
 
   const penpal = PENPALS[activeLanguage];
+  const activePack = getLanguagePack(activeLanguage);
   const accent = getPenpalAccent(activeLanguage, isDark);
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
@@ -205,6 +213,7 @@ export default function TalkScreen() {
   useEffect(() => {
     setSparksOpen(false);
     setTakeawaysOpen(false);
+    setAccentGuideOpen(false);
     setEchoedMessageId(null);
     setEchoReview(null);
     setEchoStep2Ready(false);
@@ -223,33 +232,86 @@ export default function TalkScreen() {
     }
   }, [settings.echoBeforeReply]);
 
-  const prevScrollStateRef = useRef<{ id: string; count: number }>({
+  const prevScrollStateRef = useRef<{ id: string; count: number; initialized: boolean }>({
     id: activeConversation.id,
     count: activeConversation.messages.length,
+    initialized: false,
   });
+
+  const lastMessageId =
+    activeConversation.messages[activeConversation.messages.length - 1]?.id ?? '';
+  const lastCardTargetKey = `${activeConversation.id}:${lastMessageId}`;
+
+  const tryFlushPendingScroll = () => {
+    const pending = pendingScrollTargetRef.current;
+    const layout = lastCardLayoutRef.current;
+    if (!pending || !layout || layout.key !== pending.key) return;
+
+    const targetY = Math.max(0, layout.y - Spacing.md);
+    const contentHeight = scrollContentHeightRef.current;
+    const viewportHeight = scrollViewportHeightRef.current;
+    if (contentHeight <= 0 || contentHeight < layout.y + layout.height) return;
+    if (viewportHeight > 0 && contentHeight - viewportHeight < targetY - 4) return;
+
+    pendingScrollTargetRef.current = null;
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({
+        y: targetY,
+        animated: pending.animated,
+      });
+    });
+  };
 
   useEffect(() => {
     const prev = prevScrollStateRef.current;
     const currentId = activeConversation.id;
     const currentCount = activeConversation.messages.length;
-    prevScrollStateRef.current = { id: currentId, count: currentCount };
+    const isInitialMount = !prev.initialized;
+    const switchedConversation = !isInitialMount && prev.id !== currentId;
+    const addedNewMessages = !isInitialMount && !switchedConversation && currentCount > prev.count;
 
-    const switchedConversation = prev.id !== currentId;
-    const addedNewMessages = !switchedConversation && currentCount > prev.count;
+    prevScrollStateRef.current = {
+      id: currentId,
+      count: currentCount,
+      initialized: true,
+    };
 
-    const timer = setTimeout(() => {
-      if (switchedConversation || currentCount <= 1) {
-        listRef.current?.scrollToOffset({ offset: 0, animated: false });
-      } else if (addedNewMessages) {
-        listRef.current?.scrollToIndex({
-          index: currentCount - 1,
-          animated: true,
-          viewPosition: 0,
-        });
-      }
-    }, 80);
-    return () => clearTimeout(timer);
-  }, [activeConversation.id, activeConversation.messages.length]);
+    if (switchedConversation) {
+      lastCardLayoutRef.current = null;
+      scrollContentHeightRef.current = 0;
+      setLastCardHeight(0);
+    }
+
+    if (currentCount <= 1) {
+      pendingScrollTargetRef.current = null;
+      const timer = setTimeout(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+
+    if (isInitialMount || switchedConversation || addedNewMessages) {
+      const animated = addedNewMessages;
+      pendingScrollTargetRef.current = { key: lastCardTargetKey, animated };
+      tryFlushPendingScroll();
+
+      const fallbackTimer = setTimeout(() => {
+        const pending = pendingScrollTargetRef.current;
+        if (!pending || pending.key !== lastCardTargetKey) return;
+        pendingScrollTargetRef.current = null;
+        const layout = lastCardLayoutRef.current;
+        if (layout && layout.key === lastCardTargetKey) {
+          scrollRef.current?.scrollTo({
+            y: Math.max(0, layout.y - Spacing.md),
+            animated: pending.animated,
+          });
+        } else {
+          scrollRef.current?.scrollToEnd({ animated: pending.animated });
+        }
+      }, 280);
+      return () => clearTimeout(fallbackTimer);
+    }
+  }, [activeConversation.id, activeConversation.messages.length, lastCardTargetKey]);
 
   useEffect(() => {
     return () => {
@@ -535,6 +597,7 @@ export default function TalkScreen() {
         segments: review.geminiResult.heardSegments,
         meaning: review.geminiResult.heardMeaning,
         recast: review.geminiResult.recast,
+        grammarTip: review.geminiResult.grammarTip,
         mixedLanguageBridges: review.geminiResult.mixedLanguageBridges,
         pronunciationCue: review.geminiResult.pronunciationCue,
         fluency: review.geminiResult.fluency,
@@ -640,6 +703,7 @@ export default function TalkScreen() {
         segments: geminiResult.heardSegments,
         meaning: geminiResult.heardMeaning,
         recast: geminiResult.recast,
+        grammarTip: geminiResult.grammarTip,
         mixedLanguageBridges: geminiResult.mixedLanguageBridges,
         fluency: geminiResult.fluency,
         inputMode: 'text',
@@ -783,6 +847,34 @@ export default function TalkScreen() {
                 </Text>
               </Pressable>
 
+              <Pressable
+                onPress={() => setAccentGuideOpen((prev) => !prev)}
+                style={[
+                  styles.echoTogglePill,
+                  {
+                    backgroundColor: accentGuideOpen
+                      ? softAccentBg
+                      : colors.backgroundElement,
+                    borderColor: accentGuideOpen ? `${accent}45` : colors.border,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: accentGuideOpen }}
+                accessibilityLabel={`Toggle ${penpal.languageLabel} native accent hints`}>
+                <Ionicons
+                  name="ear-outline"
+                  size={12}
+                  color={accentGuideOpen ? accent : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.echoToggleText,
+                    { color: accentGuideOpen ? accent : colors.textSecondary },
+                  ]}>
+                  Accent
+                </Text>
+              </Pressable>
+
               {takeaways.totalCount >= 1 ? (
                 <Pressable
                   onPress={() => {
@@ -831,6 +923,59 @@ export default function TalkScreen() {
               ) : null}
             </View>
           </View>
+
+          {/* Native Accent Guide Card (toggleable via the Accent pill) */}
+          {accentGuideOpen ? (
+            <View
+              style={[
+                styles.accentGuideCard,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: `${accent}45`,
+                },
+              ]}>
+              <View style={styles.accentGuideHeader}>
+                <View style={styles.accentGuideTitleRow}>
+                  <Ionicons name="ear-outline" size={14} color={accent} />
+                  <Text style={[styles.accentGuideTitle, { color: accent }]} numberOfLines={1}>
+                    {penpal.city} · {penpal.languageLabel} accent cues
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setAccentGuideOpen(false)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close accent guide">
+                  <Ionicons name="close" size={16} color={colors.textSecondary} />
+                </Pressable>
+              </View>
+              <Text style={[styles.accentGuideSummary, { color: colors.text }]}>
+                {activePack.ttsDialectCue.charAt(0).toUpperCase() +
+                  activePack.ttsDialectCue.slice(1)}
+                .
+              </Text>
+              <View
+                style={[
+                  styles.accentGuideMouthBox,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <Text style={[styles.accentGuideMouthLabel, { color: accent }]}>
+                  Mouth-feel &amp; melody to aim for
+                </Text>
+                <Text style={[styles.accentGuideMouthText, { color: colors.textSecondary }]}>
+                  {activePack.mouthFeelGuidance.charAt(0).toUpperCase() +
+                    activePack.mouthFeelGuidance.slice(1)}
+                </Text>
+              </View>
+              <Text style={[styles.accentGuideFoot, { color: colors.textMuted }]}>
+                Speak or echo any phrase — {penpal.name} listens for these cues and gives live
+                accent hints you can A/B compare.
+              </Text>
+            </View>
+          ) : null}
 
           {/* Everyday Moment Postcard Banner (when started from Practice -> Everyday Moments) */}
           {activeConversation.scenarioTitle ? (
@@ -994,20 +1139,78 @@ export default function TalkScreen() {
             key={activeConversation.id}
             style={styles.flex}
             slideOffset={6}>
-            <FlatList
-              ref={listRef}
-              data={activeConversation.messages}
-              removeClippedSubviews={false}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.messagesList}
-            onScrollToIndexFailed={({ averageItemLength, index }) => {
-              listRef.current?.scrollToOffset({
-                offset: Math.max(0, averageItemLength * index),
-                animated: true,
-              });
-            }}
-            ListFooterComponent={
-              activeConversation.messages.length <= 1 ? (
+            <ScrollView
+              ref={scrollRef}
+              style={styles.flex}
+              contentContainerStyle={[
+                styles.messagesList,
+                activeConversation.messages.length > 1 &&
+                scrollViewportHeight > 0 &&
+                lastCardHeight > 0
+                  ? {
+                      paddingBottom: Math.max(
+                        Spacing.xl,
+                        Math.round(scrollViewportHeight - lastCardHeight - Spacing.md),
+                      ),
+                    }
+                  : null,
+              ]}
+              onLayout={(event) => {
+                const nextHeight = Math.round(event.nativeEvent.layout.height);
+                scrollViewportHeightRef.current = nextHeight;
+                if (Math.abs(nextHeight - scrollViewportHeight) > 2) {
+                  setScrollViewportHeight(nextHeight);
+                }
+                tryFlushPendingScroll();
+              }}
+              onContentSizeChange={(_w, h) => {
+                scrollContentHeightRef.current = h;
+                tryFlushPendingScroll();
+              }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              {activeConversation.messages.map((item, idx) => {
+                const isLast = idx === activeConversation.messages.length - 1;
+                return (
+                  <View
+                    key={item.id}
+                    onLayout={
+                      isLast
+                        ? (event) => {
+                            const { y, height } = event.nativeEvent.layout;
+                            const roundedHeight = Math.round(height);
+                            lastCardLayoutRef.current = {
+                              key: `${activeConversation.id}:${item.id}`,
+                              y,
+                              height,
+                            };
+                            if (Math.abs(roundedHeight - lastCardHeight) > 2) {
+                              setLastCardHeight(roundedHeight);
+                            }
+                            tryFlushPendingScroll();
+                          }
+                        : undefined
+                    }>
+                    <TurnCard
+                      message={item}
+                      language={activeLanguage}
+                      showFurigana={settings.showFurigana}
+                      showMeaningByDefault={settings.showMeaningByDefault}
+                      showPronunciationTips={settings.showPronunciationTips}
+                      isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
+                      onToggleSavePhrase={(phrase) =>
+                        toggleSavedPhrase({
+                          ...phrase,
+                          language: activeLanguage,
+                          conversationId: activeConversation.id,
+                        })
+                      }
+                    />
+                  </View>
+                );
+              })}
+
+              {activeConversation.messages.length <= 1 ? (
                 <View style={styles.starterFooterWrap}>
                   {showStarterLevelBanner ? (
                     <View
@@ -1054,26 +1257,8 @@ export default function TalkScreen() {
                     </Text>
                   </View>
                 </View>
-              ) : undefined
-            }
-            renderItem={({ item }) => (
-              <TurnCard
-                message={item}
-                language={activeLanguage}
-                showFurigana={settings.showFurigana}
-                showMeaningByDefault={settings.showMeaningByDefault}
-                showPronunciationTips={settings.showPronunciationTips}
-                isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
-                onToggleSavePhrase={(phrase) =>
-                  toggleSavedPhrase({
-                    ...phrase,
-                    language: activeLanguage,
-                    conversationId: activeConversation.id,
-                  })
-                }
-              />
-            )}
-          />
+              ) : null}
+            </ScrollView>
           </AnimatedSection>
 
           {/* Collapsible Hint Responses Drawer above Mic Dock */}
@@ -1101,6 +1286,7 @@ export default function TalkScreen() {
               heardText={pendingVoiceReview.geminiResult.heardText}
               heardSegments={pendingVoiceReview.geminiResult.heardSegments}
               recast={pendingVoiceReview.geminiResult.recast}
+              grammarTip={pendingVoiceReview.geminiResult.grammarTip}
               fluency={pendingVoiceReview.geminiResult.fluency}
               pronunciationCue={pendingVoiceReview.geminiResult.pronunciationCue}
               userAudioUri={pendingVoiceReview.persistedUserUri}
@@ -1386,6 +1572,60 @@ const styles = StyleSheet.create({
   takeawaysCountText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  accentGuideCard: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    gap: 7,
+  },
+  accentGuideHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  accentGuideTitleRow: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  accentGuideTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  accentGuideSummary: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  accentGuideMouthBox: {
+    borderRadius: Radius.sm + 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 3,
+  },
+  accentGuideMouthLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.35,
+    textTransform: 'uppercase',
+  },
+  accentGuideMouthText: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  accentGuideFoot: {
+    fontSize: 11,
+    lineHeight: 15,
   },
   lensPromptBanner: {
     marginHorizontal: Spacing.lg,

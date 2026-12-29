@@ -7,6 +7,7 @@ import type {
   FluencyTier,
   GeminiTurnResponse,
   GentleRecast,
+  GrammarTip,
   KeyPhrase,
   LanguageBridge,
   LanguageCode,
@@ -134,15 +135,20 @@ Learner's native / explanation language: ${nativeName}.
 Write ALL explanations, meanings, tips, vibe labels, mouth-feel cues, expression notes, and letter titles warmly in ${nativeName} (while keeping your actual penpal reply strictly in ${languageName}).
 
 Core principles:
-1. Write down faithfully what the user actually said in "heardText":
-   - Listen strictly to the raw audio and transcribe ONLY words you genuinely hear — NEVER hallucinate or invent a coherent sentence from incoherent mumbling, gibberish, sighs, or background noise!
-   - If the user spoke in ${languageName}, write it in natural ${languageName}.
+1. Write down LITERALLY and VERBATIM what the user actually said in "heardText" (anti-sticky rule):
+   - Listen strictly to the raw audio and transcribe ONLY the exact words, forms, and syllables you genuinely hear — NEVER hallucinate words from mumbling/noise AND NEVER silently autocorrect a misspeak, wrong word, wrong particle/preposition/article, wrong tense/conjugation, wrong gender/agreement, or wrong measure word into the "expected" or "correct" word!
+   - Do NOT let conversation context bias you into hearing the intended word if the speaker actually misspoke or used an ungrammatical form (for example, if they literally said "à le parc", "昨日食べます", or "一個咖啡", write those exact spoken words in "heardText" — put the fixed version in "recast" and explain lightly in "grammarTip" instead!).
    - If the user mixed ${nativeName} (or English) words with ${languageName} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
    - If the audio is silent, background noise, or incoherent mumbling that cannot be understood as real words, write a plain short note in "heardText" in ${nativeName} like "(unclear / mumbled audio)" — NEVER pretend you understood it. Set "fluency" to tier 1 with a candid vibeLabel like "Couldn't catch that — try again!", explain plainly in "pronunciationCue" that the words were mumbled/unclear, and ask them in ${languageName} in "penpalReplyText" to say it again a bit more clearly.
-2. Gentle organic recast ("recast"):
-   - ONLY include "recast" when the user mixed in another language, stumbled, or used phrasing that a native friend would phrase noticeably more naturally.
-   - If what the user said already sounds natural in ${languageName}, set "recast" to null!
-   - Never lecture about grammar rules, never use textbook terms (no "conjugation error", "wrong particle", etc.). Write "recast.meaning" and an optional one-sentence warm "recast.note" in ${nativeName}.
+2. Gentle organic recast ("recast") & light grammar nudge ("grammarTip"):
+   - ONLY include "recast" when the user mixed in another language, misspoke a word, made a grammar slip, or used phrasing that a native friend would say noticeably more naturally.
+   - If what the user said already sounds natural and accurate in ${languageName}, set "recast" to null!
+   - Write "recast.meaning" and an optional one-sentence warm "recast.note" in ${nativeName}.
+   - Include "grammarTip" ONLY when there was an actual grammar or word-choice slip (e.g., wrong particle, tense, verb form, preposition/contraction, gender/agreement, measure word, word order, or a misspoken word):
+     - "spokenSnippet": the short exact slice from "heardText" that slipped (optional if whole sentence changed).
+     - "naturalSnippet": the corresponding natural/correct slice in ${languageName}.
+     - "tip": ONE brief, friendly, plain-${nativeName} nudge a helpful friend would share (e.g. "With 昨日 (yesterday), switch -ます to past -ました" or "à + le blends into au"). Keep it light and everyday — NEVER write a dry textbook lecture, red X, or harsh criticism!
+   - If their grammar and word choice were already fine, set "grammarTip" to null.
 3. Mixed-language bridges ("mixedLanguageBridges"):
    - Whenever the user slipped a ${nativeName} (or English) word or phrase into their speech, list each one as {"english": "<learner's mixed word>", "target": "<natural ${languageName} word>", "segments": [...]} so they effortlessly absorb the ${languageName} word.
    - Also weave that ${languageName} word naturally into your reply!
@@ -155,10 +161,12 @@ Core principles:
    - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast (with natural ${nativeName} "meaning") so the learner can save them to their journal.
 6. Letter title ("letterTitle"):
    - Provide a cozy 3 to 6 word ${nativeName} title summarizing this conversation topic (e.g. "Morning coffee & rainy walk").
-7. Candid, helpful articulation & mouth-feel cue ("pronunciationCue"):
-   - ONLY include "pronunciationCue" when you are listening to a **voice recording** AND genuinely hear a clear, actionable articulation, mouth-position, breath, tone, or clarity issue in the audio (including mumbled, slurred, missed, or off-tone syllables).
-   - Be kind but genuinely honest — NEVER sugarcoat mumbled, slurred, or noticeably off-tone speech as "clear" or "great"! State plainly in "whatWasHeard" (in ${nativeName}) what actually came out unclear or off, and give ONE concrete physical cue in "mouthFeelCue" (in ${nativeName}) for ${languageName} (such as ${pack.mouthFeelGuidance}) they can feel right away with their tongue, lips, breath, or voice pitch.
-   - If the learner **typed** a text message, OR if their spoken pronunciation genuinely sounded clear and natural, set "pronunciationCue" to null — NEVER fabricate a flaw just to give feedback!
+7. Candid, actionable native-accent & mouth-feel hint ("pronunciationCue"):
+   - Your goal is to help the learner genuinely pick up an authentic ${pack.profile.city} ${languageName} accent (${pack.ttsDialectCue}), NOT just be understood!
+   - When listening to a **voice recording**, actively listen for ANY noticeable non-native or generic-accent habit (even when the words are intelligible!) as well as any mumbled, slurred, missed, or off-tone syllables.
+   - Focus specifically on the signature native-accent markers for ${languageName}: ${pack.mouthFeelGuidance}.
+   - Be kind, encouraging, and genuinely honest — NEVER sugarcoat mumbled, off-tone, or strongly foreign-accented speech as "native"! Pick the single highest-impact word or short phrase ("targetWord"), name the accent feature concisely in "soundLabel" (e.g. "Smoothed Texas 'I'", "French rounded 'u'", "Kyoto pitch drop", "Taipei soft 'sh'"), state plainly in "whatWasHeard" (in ${nativeName}) what their accent/pronunciation actually sounded like, and give ONE concrete physical cue in "mouthFeelCue" (in ${nativeName}) they can feel right away with their tongue, lips, jaw, breath, pitch, or cadence to sound noticeably more like a ${pack.profile.city} local.
+   - Set "pronunciationCue" to null ONLY when the learner **typed** a text message OR when their spoken recording genuinely already sounded close to native ${pack.profile.city} pronunciation, tones/pitch, and rhythm — NEVER fabricate a flaw when their accent truly nailed it!
    - NEVER use numeric scores, red X marks, or dense IPA lectures.
 8. When the learner asks for clarification in ${languageName}:
    - Whenever the learner asks what a word or phrase means, asks you to repeat yourself, or asks you to speak more slowly in ${languageName}, warmly affirm them for asking in ${languageName}!
@@ -227,6 +235,16 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
         note: { type: 'STRING', nullable: true },
       },
       required: ['text', 'segments', 'meaning'],
+    },
+    grammarTip: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        spokenSnippet: { type: 'STRING', nullable: true },
+        naturalSnippet: { type: 'STRING', nullable: true },
+        tip: { type: 'STRING' },
+      },
+      required: ['tip'],
     },
     mixedLanguageBridges: {
       type: 'ARRAY',
@@ -334,6 +352,37 @@ function stripJsonFences(raw: string): string {
     return trimmed.slice(firstBrace, lastBrace + 1);
   }
   return trimmed;
+}
+
+export function parseGrammarTip(raw: unknown): GrammarTip | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const candidate = raw as Record<string, unknown>;
+  const tip = typeof candidate.tip === 'string' ? candidate.tip.trim() : '';
+  if (!tip) {
+    return undefined;
+  }
+  const spokenSnippet =
+    typeof candidate.spokenSnippet === 'string' && candidate.spokenSnippet.trim().length > 0
+      ? candidate.spokenSnippet.trim()
+      : undefined;
+  const naturalSnippet =
+    typeof candidate.naturalSnippet === 'string' && candidate.naturalSnippet.trim().length > 0
+      ? candidate.naturalSnippet.trim()
+      : undefined;
+
+  // Omit redundant snippet pair if both are identical
+  const showPair =
+    spokenSnippet && naturalSnippet && spokenSnippet.toLowerCase() === naturalSnippet.toLowerCase()
+      ? false
+      : true;
+
+  return {
+    ...(showPair && spokenSnippet ? { spokenSnippet } : {}),
+    ...(showPair && naturalSnippet ? { naturalSnippet } : {}),
+    tip,
+  };
 }
 
 export function parseSoundSpotlight(raw: unknown): SoundSpotlight | undefined {
@@ -561,6 +610,7 @@ export function parseGeminiTurnResponse(
         .slice(0, 3)
     : [];
 
+  const grammarTip = parseGrammarTip(parsed.grammarTip);
   const pronunciationCue = parseSoundSpotlight(parsed.pronunciationCue);
   const fluency = parseFluencyAssessment(parsed.fluency, language, heardText);
   const expressionNotes = parseExpressionNotes(parsed.expressionNotes, language);
@@ -580,6 +630,7 @@ export function parseGeminiTurnResponse(
         ? parsed.heardMeaning.trim()
         : undefined,
     recast,
+    ...(grammarTip ? { grammarTip } : {}),
     mixedLanguageBridges,
     penpalReplyText,
     penpalReplySegments: normalizeSegments(parsed.penpalReplySegments, penpalReplyText, language),

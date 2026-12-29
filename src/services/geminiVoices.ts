@@ -152,6 +152,39 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
       'clear, relaxed Cajun Louisiana man speaking with an unmistakable southern Louisiana accent and storytelling cadence',
     gender: 'male',
   },
+  'en-TX': {
+    languageCode: 'en-US',
+    regionalVoiceId: 'en-us-advisor-4',
+    voiceDesignPrompt:
+      'A warm, easygoing 36-year-old Texas man from Austin with a friendly masculine baritone voice, speaking with a thick, unmistakable Texas southern drawl, relaxed stretched diphthongs, warm Hill Country cadence, and neighborly hospitality.',
+    deliveryStyle:
+      'warm, easygoing Texas man with a friendly masculine voice speaking with an unmistakable Austin Texas drawl, relaxed stretched vowels, and neighborly charm',
+    slowDeliveryStyle:
+      'clear, unhurried Texas man speaking with a warm, unmistakable Texas drawl and friendly Hill Country cadence',
+    gender: 'male',
+  },
+  'en-STR': {
+    languageCode: 'en-US',
+    regionalVoiceId: 'en-us-advisor-4',
+    voiceDesignPrompt:
+      'A cool, laid-back 30-year-old man from Los Angeles with a smooth, friendly masculine voice, speaking with a relaxed West Coast urban street cadence, easy rhythmic groove, natural blended contractions, and warm neighborhood charm.',
+    deliveryStyle:
+      'cool, laid-back Los Angeles man with a smooth masculine voice speaking relaxed West Coast urban street English with an easy rhythmic flow and friendly charm',
+    slowDeliveryStyle:
+      'clear, relaxed Los Angeles man speaking unhurried West Coast urban street English with smooth friendly rhythm',
+    gender: 'male',
+  },
+  'en-MOB': {
+    languageCode: 'en-US',
+    regionalVoiceId: 'en-us-advisor-4',
+    voiceDesignPrompt:
+      'A charismatic, gravelly-warm 44-year-old Italian-American man from Brooklyn, New York with a bold masculine voice, speaking with a thick, unmistakable old-school New York outer-borough accent, non-rhotic dropped r endings, rounded aw vowels in coffee and talk, brisk punchy street cadence, and playful classic cinema storyteller charm.',
+    deliveryStyle:
+      'charismatic, gravelly-warm old-school Brooklyn New York man with a bold masculine voice, thick New York accent, punchy wiseguy cadence, and friendly neighborhood charm',
+    slowDeliveryStyle:
+      'clear, relaxed old-school Brooklyn New York man speaking with a thick New York accent and warm classic movie storytelling rhythm',
+    gender: 'male',
+  },
 };
 
 interface CachedDesignedVoice {

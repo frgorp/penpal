@@ -118,6 +118,33 @@ export const PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>> = {
       surprised: require('../../assets/images/penpals/beau_surprised.jpg'),
     },
   },
+  wyatt: {
+    default: require('../../assets/images/penpals/wyatt.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/wyatt_listening.jpg'),
+      talking: require('../../assets/images/penpals/wyatt_talking.jpg'),
+      confused: require('../../assets/images/penpals/wyatt_confused.jpg'),
+      surprised: require('../../assets/images/penpals/wyatt_surprised.jpg'),
+    },
+  },
+  sal: {
+    default: require('../../assets/images/penpals/sal.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/sal_listening.jpg'),
+      talking: require('../../assets/images/penpals/sal_talking.jpg'),
+      confused: require('../../assets/images/penpals/sal_confused.jpg'),
+      surprised: require('../../assets/images/penpals/sal_surprised.jpg'),
+    },
+  },
+  trey: {
+    default: require('../../assets/images/penpals/trey.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/trey_listening.jpg'),
+      talking: require('../../assets/images/penpals/trey_talking.jpg'),
+      confused: require('../../assets/images/penpals/trey_confused.jpg'),
+      surprised: require('../../assets/images/penpals/trey_surprised.jpg'),
+    },
+  },
   moqing: {
     default: require('../../assets/images/penpals/moqing.jpg'),
     expressions: {

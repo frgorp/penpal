@@ -10,6 +10,9 @@ export type LanguageCode =
   | 'en-US'
   | 'en-GB'
   | 'en-CAJ'
+  | 'en-TX'
+  | 'en-STR'
+  | 'en-MOB'
   | 'zh-CL'
   | 'zh-LM';
 
@@ -51,6 +54,9 @@ export type PenpalId =
   | 'maya'
   | 'oliver'
   | 'beau'
+  | 'wyatt'
+  | 'trey'
+  | 'sal'
   | 'moqing'
   | 'fei';
 
@@ -79,6 +85,15 @@ export interface GentleRecast {
   meaning: string;
   /** Short, friendly non-textbook tip (e.g. "Sounds super natural with friends"). */
   note?: string;
+}
+
+export interface GrammarTip {
+  /** The exact part the learner actually said that slipped (e.g. "à le parc", "食べます"). */
+  spokenSnippet?: string;
+  /** The natural/correct pattern to use instead (e.g. "au parc", "食べました"). */
+  naturalSnippet?: string;
+  /** One short, friendly, plain-language nudge explaining the tweak (never harsh or textbook-heavy). */
+  tip: string;
 }
 
 export interface KeyPhrase {
@@ -158,6 +173,8 @@ export interface TurnMessage {
   meaning?: string;
   /** Gentle recast for a user message when phrasing was awkward or mixed with native language. */
   recast?: GentleRecast;
+  /** Light, friendly grammar or word-choice nudge when a specific slip occurred. */
+  grammarTip?: GrammarTip;
   /** Words where the learner fell back to their native language and how to say them organically. */
   mixedLanguageBridges?: LanguageBridge[];
   /** Memorable phrases from the exchange that can be saved to the phrasebook. */
@@ -245,6 +262,7 @@ export interface GeminiTurnResponse {
   heardSegments: TextSegment[];
   heardMeaning?: string;
   recast?: GentleRecast;
+  grammarTip?: GrammarTip;
   mixedLanguageBridges: LanguageBridge[];
   penpalReplyText: string;
   penpalReplySegments: TextSegment[];
