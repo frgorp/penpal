@@ -2,18 +2,32 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  ALL_LANGUAGE_PACKS,
   ALL_LANGUAGES,
   BONUS_LANGUAGES,
+  buildDefaultLevels,
   CORE_LANGUAGES,
+  getLanguagePack,
+  getPenpalAccent,
+  getRubyLabel,
+  getVisibleLanguages,
+  LANGUAGE_PACKS,
+  supportsRubyReadings,
+} from '../src/languages/registry.ts';
+import {
+  getNativeLanguageOption,
+  getNativeLanguagePromptName,
+  NATIVE_LANGUAGES,
+} from '../src/languages/nativeLanguages.ts';
+import {
   createSampleConversations,
   DEFAULT_SETTINGS,
-  getVisibleLanguages,
   PENPALS,
-  supportsRubyReadings,
 } from '../src/constants/penpals.ts';
 import {
   buildPenpalSystemInstruction,
   fallbackSegmentText,
+  GEMINI_TURN_RESPONSE_SCHEMA,
   normalizeSegments,
   parseGeminiTurnResponse,
 } from '../src/services/penpalPrompt.ts';
@@ -26,7 +40,12 @@ import {
 } from '../src/utils/audioWav.ts';
 import {
   applyRemoteSettings,
+  buildDialectProgressSummary,
+  groupConversationsByDialect,
+  groupPhrasesByDialect,
+  mergeCardFamiliarity,
   mergeConversations,
+  mergeDialectProgress,
   mergePhrases,
   pickSyncableSettings,
   sanitizeConversationForCloud,
@@ -296,7 +315,9 @@ test('bonus language visibility helpers, ruby support, and Fei (zh-LM) profile &
   assert.ok(sample.phrases.some((p) => p.language === 'zh-LM'));
 });
 
-test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages, and applyRemoteSettings preserves local key', () => {
+test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages/nativeLanguage/enabledLanguages/echoBeforeReply, and applyRemoteSettings preserves local key', () => {
+  assert.equal(DEFAULT_SETTINGS.echoBeforeReply, false);
+
   const local = {
     geminiApiKey: 'secret-local-key',
     chatModel: 'gemini-2.5-flash',
@@ -306,8 +327,14 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages, an
     showFurigana: true,
     showMeaningByDefault: false,
     showPronunciationTips: true,
+    echoBeforeReply: false,
     cameraLiveScanEnabled: true,
     unlockBonusLanguages: false,
+    nativeLanguage: 'en' as const,
+    enabledLanguages: [...CORE_LANGUAGES],
+    levelCheckedAt: {
+      fr: '2026-12-29T05:00:00Z',
+    },
     levels: {
       ja: 'seedling' as const,
       fr: 'seedling' as const,
@@ -321,11 +348,26 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages, an
   const syncable = pickSyncableSettings(local);
   assert.equal('geminiApiKey' in syncable, false);
   assert.equal(syncable.unlockBonusLanguages, false);
+  assert.equal(syncable.echoBeforeReply, false);
+  assert.equal(syncable.showPronunciationTips, true);
+  assert.equal(syncable.cameraLiveScanEnabled, true);
+  assert.equal(syncable.nativeLanguage, 'en');
+  assert.deepEqual(syncable.enabledLanguages, CORE_LANGUAGES);
+  assert.equal(syncable.levelCheckedAt?.fr, '2026-12-29T05:00:00Z');
 
   const merged = applyRemoteSettings(local, {
     activeLanguage: 'zh-LM',
     showFurigana: false,
+    showPronunciationTips: false,
+    echoBeforeReply: true,
+    cameraLiveScanEnabled: false,
     unlockBonusLanguages: true,
+    nativeLanguage: 'zh-TW',
+    enabledLanguages: ['ja', 'zh-TW', 'zh-LM', 'ja'],
+    levelCheckedAt: {
+      ja: '2026-12-29T01:00:00Z',
+      fr: '2026-12-29T02:00:00Z', // older than local fr -> must not regress!
+    },
     levels: {
       ja: 'growing',
       fr: 'seedling',
@@ -338,14 +380,24 @@ test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages, an
   assert.equal(merged.geminiApiKey, 'secret-local-key');
   assert.equal(merged.activeLanguage, 'zh-LM');
   assert.equal(merged.showFurigana, false);
+  assert.equal(merged.showPronunciationTips, false);
+  assert.equal(merged.echoBeforeReply, true);
+  assert.equal(merged.cameraLiveScanEnabled, false);
   assert.equal(merged.unlockBonusLanguages, true);
+  assert.equal(merged.nativeLanguage, 'zh-TW');
+  assert.deepEqual(merged.enabledLanguages, ['ja', 'zh-TW', 'zh-LM']);
+  assert.equal(merged.levelCheckedAt?.ja, '2026-12-29T01:00:00Z');
+  assert.equal(merged.levelCheckedAt?.fr, '2026-12-29T05:00:00Z');
   assert.equal(merged.levels.ja, 'growing');
   assert.equal(merged.levels['zh-TW'], 'conversational');
   assert.equal(merged.levels['zh-LM'], 'conversational');
 
-  // Preserves local unlockBonusLanguages when remote payload omits it
+  // Preserves local unlockBonusLanguages, nativeLanguage, enabledLanguages, and echoBeforeReply when remote payload omits them
   const preservedUnlock = applyRemoteSettings(merged, { showFurigana: true });
   assert.equal(preservedUnlock.unlockBonusLanguages, true);
+  assert.equal(preservedUnlock.echoBeforeReply, true);
+  assert.equal(preservedUnlock.nativeLanguage, 'zh-TW');
+  assert.deepEqual(preservedUnlock.enabledLanguages, ['ja', 'zh-TW', 'zh-LM']);
 });
 
 test('sanitizeConversationForCloud strips local file/blob audio URIs and undefined fields', () => {
@@ -490,4 +542,411 @@ test('mergePhrases deduplicates by language and text while keeping latest timest
   assert.equal(merged.length, 2);
   assert.equal(merged[0].meaning, 'Really hits the spot!');
   assert.equal(merged[1].language, 'fr');
+});
+
+test('LANGUAGE_PACKS registry invariants, dark-mode accents, enabledLanguages filtering, and NATIVE_LANGUAGES', () => {
+  assert.equal(ALL_LANGUAGE_PACKS.length, 5);
+  assert.deepEqual(Object.keys(LANGUAGE_PACKS), ALL_LANGUAGES);
+  assert.deepEqual(buildDefaultLevels(), {
+    ja: 'seedling',
+    fr: 'seedling',
+    'zh-TW': 'seedling',
+    'zh-HEN': 'seedling',
+    'zh-LM': 'seedling',
+  });
+
+  // getVisibleLanguages filters cleanly with optional enabledLanguages
+  assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-TW']), ['ja', 'zh-TW']);
+  assert.deepEqual(getVisibleLanguages(false, ['ja', 'zh-LM']), ['ja']);
+  assert.deepEqual(getVisibleLanguages(true, ['ja', 'zh-LM']), ['ja', 'zh-LM']);
+  assert.deepEqual(getVisibleLanguages(false, []), CORE_LANGUAGES);
+
+  // Ruby labels & dark-mode accents
+  assert.equal(getRubyLabel('ja'), 'Furigana');
+  assert.equal(getRubyLabel('fr'), undefined);
+  assert.equal(getRubyLabel('zh-TW'), 'Pinyin');
+  assert.equal(getRubyLabel('zh-HEN'), 'Pinyin');
+  assert.equal(getRubyLabel('zh-LM'), 'Pinyin');
+
+  assert.equal(getPenpalAccent('zh-LM', false), '#4E4A6E');
+  assert.equal(getPenpalAccent('zh-LM', true), '#A69EE0');
+
+  for (const pack of ALL_LANGUAGE_PACKS) {
+    assert.equal(getLanguagePack(pack.code), pack);
+    assert.ok(pack.family.length > 0);
+    assert.ok(pack.familyLabel.length > 0);
+    assert.ok(pack.constructFeatures.length >= 2);
+    assert.ok(pack.profile.accent.startsWith('#'));
+    assert.ok(pack.profile.accentDark.startsWith('#'));
+    assert.notEqual(
+      pack.profile.accentDark.toLowerCase(),
+      pack.profile.accent.toLowerCase(),
+      `${pack.code} must provide a distinct high-contrast dark-mode accent`,
+    );
+    assert.ok(pack.ttsDialectCue.trim().length > 0);
+    assert.ok(pack.personaPrompt.trim().length > 0);
+    assert.ok(pack.fluencyVibeGuidance.trim().length > 0);
+    assert.ok(pack.expressionNoteGuidance.trim().length > 0);
+    assert.ok(pack.cameraPromptNote.trim().length > 0);
+
+    // Every sample conversation includes realistic fluency & expressionNotes
+    const sampleConv = pack.sampleConversation({
+      t1: '2026-12-29T00:00:00Z',
+      t2: '2026-12-29T00:01:00Z',
+      t3: '2026-12-29T00:02:00Z',
+    });
+    const userTurn = sampleConv.messages.find((m) => m.role === 'user');
+    const replyTurn = sampleConv.messages[sampleConv.messages.length - 1];
+    assert.ok(userTurn?.fluency, `${pack.code} sample user turn should include fluency`);
+    assert.ok(userTurn.fluency.tier >= 1 && userTurn.fluency.tier <= 4);
+    assert.ok(userTurn.fluency.vibeLabel.trim().length > 0);
+    assert.ok(
+      replyTurn?.expressionNotes && replyTurn.expressionNotes.length >= 1,
+      `${pack.code} sample penpal reply should include expressionNotes`,
+    );
+  }
+
+  // Native language options
+  assert.deepEqual(
+    NATIVE_LANGUAGES.map((o) => o.code),
+    ['en', 'zh-TW', 'zh-CN', 'ja', 'fr', 'ko', 'es', 'de', 'yue'],
+  );
+  assert.equal(getNativeLanguagePromptName('en'), 'English');
+  assert.match(getNativeLanguagePromptName('zh-TW'), /繁體中文/);
+  assert.match(getNativeLanguagePromptName('yue'), /廣東話/);
+  assert.equal(getNativeLanguageOption('ja').nativeLabel, '日本語');
+  assert.equal(DEFAULT_SETTINGS.nativeLanguage, 'en');
+  assert.deepEqual(DEFAULT_SETTINGS.enabledLanguages, CORE_LANGUAGES);
+});
+
+test('parseGeminiTurnResponse parses fluency assessment and expressionNotes and honors nativeLanguage in prompt', () => {
+  assert.ok('fluency' in GEMINI_TURN_RESPONSE_SCHEMA.properties);
+  assert.ok('expressionNotes' in GEMINI_TURN_RESPONSE_SCHEMA.properties);
+
+  const zhTwPrompt = buildPenpalSystemInstruction('ja', 'growing', undefined, 'zh-TW');
+  assert.match(zhTwPrompt, /Traditional Chinese \(繁體中文\)/);
+  assert.match(zhTwPrompt, /fluency/);
+  assert.match(zhTwPrompt, /expressionNotes/);
+
+  const raw = JSON.stringify({
+    heardText: '我昨晚和朋友去吃烧烤了',
+    heardSegments: [{ text: '我昨晚', reading: 'wǒ zuówǎn' }, { text: '和朋友去吃烧烤了', reading: 'hé péngyou qù chī shāokǎo le' }],
+    mixedLanguageBridges: [],
+    penpalReplyText: '哟老铁，有两下子！下次喊我一起撸串！',
+    penpalReplySegments: [
+      { text: '哟', reading: 'yō' },
+      { text: '老铁', reading: 'lǎotiě' },
+      { text: '，' },
+      { text: '有两下子', reading: 'yǒu liǎng xiàzi' },
+      { text: '！' },
+    ],
+    penpalReplyMeaning: 'Yo iron bro, you got skills! Hit me up for skewers next time!',
+    keyPhrases: [],
+    fluency: {
+      tier: 2,
+      vibeLabel: 'A bit textbook — try street flavor!',
+      upgradeSuggestion: {
+        text: '昨晚跟哥们儿去撸串了！',
+        segments: [
+          { text: '昨晚', reading: 'zuówǎn' },
+          { text: '跟', reading: 'gēn' },
+          { text: '哥们儿', reading: 'gēmenr' },
+          { text: '去', reading: 'qù' },
+          { text: '撸串', reading: 'lūchuàn' },
+          { text: '了', reading: 'le' },
+          { text: '！', reading: '!' },
+        ],
+        meaning: 'Hit up skewers with the buddies last night!',
+        note: '撸串 sounds way more street than 吃烧烤.',
+      },
+    },
+    expressionNotes: [
+      {
+        expression: '有两下子',
+        segments: [{ text: '有两下子', reading: 'yǒu liǎng xiàzi' }],
+        kind: 'idiom',
+        literalMeaning: 'have two moves',
+        explanation: 'Playful praise meaning someone has got real skills.',
+        everydayEquivalent: '真厉害',
+      },
+      {
+        expression: '有两下子',
+        segments: [],
+        kind: 'slang',
+        explanation: 'Duplicate should be ignored.',
+      },
+      {
+        expression: '撸串',
+        segments: [{ text: '撸串', reading: 'lūchuàn' }],
+        kind: 'slang',
+        explanation: 'Feasting on sizzling street BBQ skewers.',
+      },
+    ],
+  });
+
+  const parsed = parseGeminiTurnResponse(raw, 'zh-LM');
+  assert.equal(parsed.fluency?.tier, 2);
+  assert.equal(parsed.fluency?.vibeLabel, 'A bit textbook — try street flavor!');
+  assert.equal(parsed.fluency?.upgradeSuggestion?.text, '昨晚跟哥们儿去撸串了！');
+  // Punctuation reading stripped cleanly
+  assert.equal(parsed.fluency?.upgradeSuggestion?.segments.at(-1)?.reading, undefined);
+  assert.equal(parsed.expressionNotes?.length, 2);
+  assert.equal(parsed.expressionNotes?.[0].kind, 'idiom');
+  assert.equal(parsed.expressionNotes?.[0].literalMeaning, 'have two moves');
+  assert.equal(parsed.expressionNotes?.[1].kind, 'slang');
+
+  // Out-of-range fluency tier and empty expressionNotes are omitted cleanly
+  const invalidParsed = parseGeminiTurnResponse(
+    JSON.stringify({
+      heardText: 'Bonjour',
+      heardSegments: [{ text: 'Bonjour' }],
+      mixedLanguageBridges: [],
+      penpalReplyText: 'Salut !',
+      penpalReplySegments: [{ text: 'Salut' }, { text: ' !' }],
+      penpalReplyMeaning: 'Hey!',
+      keyPhrases: [],
+      fluency: { tier: 9, vibeLabel: 'Invalid tier' },
+      expressionNotes: [],
+    }),
+    'fr',
+  );
+  assert.equal(invalidParsed.fluency, undefined);
+  assert.equal(invalidParsed.expressionNotes, undefined);
+});
+
+test('mergeCardFamiliarity ranks natural > warming_up > new and never regresses mastery', () => {
+  assert.deepEqual(mergeCardFamiliarity(undefined, undefined), {});
+  assert.deepEqual(mergeCardFamiliarity({ c1: 'warming_up' }, undefined), { c1: 'warming_up' });
+  assert.deepEqual(mergeCardFamiliarity(undefined, { c2: 'natural' }), { c2: 'natural' });
+
+  const merged = mergeCardFamiliarity(
+    {
+      c1: 'natural',
+      c2: 'new',
+      c3: 'warming_up',
+      localOnly: 'new',
+    },
+    {
+      c1: 'warming_up', // lower than local -> must stay natural
+      c2: 'warming_up', // higher than local -> upgrades to warming_up
+      c3: 'natural', // higher than local -> upgrades to natural
+      remoteOnly: 'warming_up',
+    },
+  );
+
+  assert.deepEqual(merged, {
+    c1: 'natural',
+    c2: 'warming_up',
+    c3: 'natural',
+    localOnly: 'new',
+    remoteOnly: 'warming_up',
+  });
+});
+
+test('buildDialectProgressSummary isolates a single dialect, excludes empty starters, and tracks counts and timestamps', () => {
+  const starterJa = {
+    id: 'starter_ja',
+    language: 'ja' as const,
+    penpalId: 'haru' as const,
+    title: 'New chat with Haru',
+    createdAt: '2026-12-29T00:00:00Z',
+    updatedAt: '2026-12-29T09:00:00Z',
+    messages: [
+      {
+        id: 'w1',
+        role: 'penpal' as const,
+        createdAt: '2026-12-29T00:00:00Z',
+        text: 'やあ！',
+        segments: [{ text: 'やあ！' }],
+      },
+    ],
+  };
+
+  const realJa = {
+    id: 'chat_ja',
+    language: 'ja' as const,
+    penpalId: 'haru' as const,
+    title: 'Morning stroll',
+    createdAt: '2026-12-29T01:00:00Z',
+    updatedAt: '2026-12-29T03:00:00Z',
+    messages: [
+      {
+        id: 'm1',
+        role: 'penpal' as const,
+        createdAt: '2026-12-29T01:00:00Z',
+        text: 'やあ！',
+        segments: [{ text: 'やあ！' }],
+      },
+      {
+        id: 'm2',
+        role: 'user' as const,
+        createdAt: '2026-12-29T02:00:00Z',
+        text: '散歩したよ',
+        segments: [{ text: '散歩', reading: 'さんぽ' }, { text: 'したよ' }],
+      },
+    ],
+  };
+
+  const realFr = {
+    id: 'chat_fr',
+    language: 'fr' as const,
+    penpalId: 'camille' as const,
+    title: 'Café chat',
+    createdAt: '2026-12-29T04:00:00Z',
+    updatedAt: '2026-12-29T08:00:00Z',
+    messages: [
+      {
+        id: 'fm1',
+        role: 'user' as const,
+        createdAt: '2026-12-29T08:00:00Z',
+        text: 'Salut !',
+        segments: [{ text: 'Salut' }],
+      },
+    ],
+  };
+
+  const phrases = [
+    {
+      id: 'p_ja_1',
+      language: 'ja' as const,
+      text: '散歩する',
+      segments: [{ text: '散歩', reading: 'さんぽ' }, { text: 'する' }],
+      meaning: 'to take a walk',
+      source: 'penpal' as const,
+      createdAt: '2026-12-29T02:30:00Z',
+      familiarity: 'natural' as const,
+      lastPracticedAt: '2026-12-29T04:15:00Z',
+    },
+    {
+      id: 'p_ja_2',
+      language: 'ja' as const,
+      text: 'いいね！',
+      segments: [{ text: 'いいね！' }],
+      meaning: 'nice!',
+      source: 'recast' as const,
+      createdAt: '2026-12-29T02:45:00Z',
+      familiarity: 'warming_up' as const,
+    },
+    {
+      id: 'p_fr_1',
+      language: 'fr' as const,
+      text: 'C’est génial',
+      segments: [{ text: 'C’est' }, { text: ' ' }, { text: 'génial' }],
+      meaning: 'That’s awesome',
+      source: 'penpal' as const,
+      createdAt: '2026-12-29T08:05:00Z',
+      familiarity: 'natural' as const,
+    },
+  ];
+
+  const jaSummary = buildDialectProgressSummary('ja', {
+    level: 'growing',
+    levelCheckedAt: '2026-12-29T01:30:00Z',
+    conversations: [starterJa, realJa, realFr],
+    phrases,
+    cardFamiliarity: { 'ja-card-1': 'natural', 'ja-card-2': 'warming_up' },
+    existingUpdatedAt: '2026-12-29T02:00:00Z',
+  });
+
+  assert.equal(jaSummary.language, 'ja');
+  assert.equal(jaSummary.level, 'growing');
+  assert.equal(jaSummary.levelCheckedAt, '2026-12-29T01:30:00Z');
+  assert.equal(jaSummary.conversationCount, 1); // empty starter excluded, fr excluded
+  assert.equal(jaSummary.phraseCount, 2);
+  assert.equal(jaSummary.naturalPhraseCount, 1);
+  assert.equal(jaSummary.lastPracticedAt, '2026-12-29T04:15:00Z'); // phrase lastPracticedAt > realJa.updatedAt
+  assert.equal(jaSummary.updatedAt, '2026-12-29T04:15:00Z');
+  assert.deepEqual(jaSummary.cardFamiliarity, {
+    'ja-card-1': 'natural',
+    'ja-card-2': 'warming_up',
+  });
+
+  // Untouched dialect has 0 conversations/phrases and omits empty cardFamiliarity
+  const untouched = buildDialectProgressSummary('zh-HEN', {
+    level: 'seedling',
+    conversations: [starterJa, realJa, realFr],
+    phrases,
+    existingUpdatedAt: '2026-12-29T00:00:00Z',
+  });
+  assert.equal(untouched.conversationCount, 0);
+  assert.equal(untouched.phraseCount, 0);
+  assert.equal(untouched.naturalPhraseCount, 0);
+  assert.equal(untouched.lastPracticedAt, undefined);
+  assert.equal('cardFamiliarity' in untouched, false);
+  assert.equal(untouched.updatedAt, '2026-12-29T00:00:00Z');
+});
+
+test('mergeDialectProgress picks newest updatedAt level, latest timestamps, max counts, and non-regressing cards', () => {
+  assert.equal(mergeDialectProgress(undefined, undefined), undefined);
+
+  const localOnly = mergeDialectProgress(
+    {
+      language: 'zh-TW',
+      level: 'growing',
+      conversationCount: 2,
+      phraseCount: 3,
+      naturalPhraseCount: 1,
+      cardFamiliarity: { 'tw-1': 'warming_up' },
+      updatedAt: '2026-12-29T01:00:00Z',
+    },
+    undefined,
+  );
+  assert.equal(localOnly?.level, 'growing');
+  assert.deepEqual(localOnly?.cardFamiliarity, { 'tw-1': 'warming_up' });
+
+  const merged = mergeDialectProgress(
+    {
+      language: 'zh-TW',
+      level: 'seedling',
+      levelCheckedAt: '2026-12-29T01:00:00Z',
+      lastPracticedAt: '2026-12-29T05:00:00Z',
+      conversationCount: 4,
+      phraseCount: 6,
+      naturalPhraseCount: 2,
+      cardFamiliarity: { 'tw-1': 'natural', 'tw-2': 'new' },
+      updatedAt: '2026-12-29T02:00:00Z',
+    },
+    {
+      language: 'zh-TW',
+      level: 'conversational',
+      levelCheckedAt: '2026-12-29T03:30:00Z',
+      lastPracticedAt: '2026-12-29T04:00:00Z',
+      conversationCount: 2,
+      phraseCount: 9,
+      naturalPhraseCount: 5,
+      cardFamiliarity: { 'tw-1': 'warming_up', 'tw-2': 'warming_up', 'tw-3': 'natural' },
+      updatedAt: '2026-12-29T03:30:00Z',
+    },
+  );
+
+  assert.ok(merged);
+  assert.equal(merged.language, 'zh-TW');
+  assert.equal(merged.level, 'conversational'); // remote updatedAt is newer
+  assert.equal(merged.levelCheckedAt, '2026-12-29T03:30:00Z'); // latest
+  assert.equal(merged.lastPracticedAt, '2026-12-29T05:00:00Z'); // latest (local)
+  assert.equal(merged.conversationCount, 4); // max
+  assert.equal(merged.phraseCount, 9); // max
+  assert.equal(merged.naturalPhraseCount, 5); // max
+  assert.equal(merged.updatedAt, '2026-12-29T03:30:00Z');
+  assert.deepEqual(merged.cardFamiliarity, {
+    'tw-1': 'natural',
+    'tw-2': 'warming_up',
+    'tw-3': 'natural',
+  });
+});
+
+test('groupConversationsByDialect and groupPhrasesByDialect partition items cleanly by language', () => {
+  const sample = createSampleConversations();
+  const convByDialect = groupConversationsByDialect(sample.conversations);
+  const phraseByDialect = groupPhrasesByDialect(sample.phrases);
+
+  for (const lang of ALL_LANGUAGES) {
+    assert.equal(convByDialect[lang]?.length, 1, `Expected 1 sample conversation for ${lang}`);
+    assert.equal(convByDialect[lang]?.[0].language, lang);
+    assert.equal(phraseByDialect[lang]?.length, 1, `Expected 1 sample phrase for ${lang}`);
+    assert.equal(phraseByDialect[lang]?.[0].language, lang);
+  }
+
+  const subset = groupConversationsByDialect(sample.conversations.filter((c) => c.language === 'ja'));
+  assert.deepEqual(Object.keys(subset), ['ja']);
 });

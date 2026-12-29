@@ -1,9 +1,16 @@
+import { getNativeLanguagePromptName } from '@/languages/nativeLanguages';
+import { getLanguagePack, supportsRubyReadings } from '@/languages/registry';
 import type {
+  ExpressionKind,
+  ExpressionNote,
+  FluencyAssessment,
+  FluencyTier,
   GeminiTurnResponse,
   GentleRecast,
   KeyPhrase,
   LanguageBridge,
   LanguageCode,
+  NativeLanguageCode,
   ProficiencyLevel,
   SoundSpotlight,
   TextSegment,
@@ -11,11 +18,18 @@ import type {
 } from '@/types/penpal';
 
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
+const VALID_EXPRESSION_KINDS = new Set<ExpressionKind>([
+  'idiom',
+  'concept',
+  'dialect',
+  'slang',
+  'accent',
+]);
 
 /**
  * Splits plain text into tappable segments when Gemini omits or simplifies segments.
- * - For French: splits on whitespace/punctuation boundaries so every word is individually tappable.
- * - For Japanese: keeps short natural chunks so tapping still works cleanly.
+ * - For non-ruby languages (e.g. French, Spanish, German, Korean): splits on word/punctuation boundaries.
+ * - For ruby CJK languages (e.g. Japanese, Chinese dialects): keeps short natural chunks so tapping still works cleanly.
  */
 export function fallbackSegmentText(text: string, language: LanguageCode): TextSegment[] {
   const trimmed = text.trim();
@@ -23,7 +37,8 @@ export function fallbackSegmentText(text: string, language: LanguageCode): TextS
     return [];
   }
 
-  if (language === 'fr') {
+  const { rubySystem } = getLanguagePack(language);
+  if (rubySystem === 'none') {
     const tokens = trimmed.match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu);
     if (!tokens) {
       return [{ text: trimmed }];
@@ -47,6 +62,7 @@ export function normalizeSegments(
     return fallbackSegmentText(fallbackText, language);
   }
 
+  const supportsReading = supportsRubyReadings(language);
   const normalized: TextSegment[] = [];
   for (const item of rawSegments) {
     if (!item || typeof item !== 'object') {
@@ -61,9 +77,7 @@ export function normalizeSegments(
         ? candidate.reading.trim()
         : undefined;
 
-    // Keep Furigana on Japanese kanji and Pinyin on Chinese characters.
-    const supportsReading =
-      language === 'ja' || language === 'zh-TW' || language === 'zh-HEN' || language === 'zh-LM';
+    // Keep Furigana / Pinyin / Jyutping only on CJK characters for ruby-enabled packs.
     const shouldKeepReading =
       supportsReading &&
       reading &&
@@ -80,28 +94,15 @@ export function buildPenpalSystemInstruction(
   language: LanguageCode,
   level: ProficiencyLevel,
   scenarioContext?: string,
+  nativeLanguage: NativeLanguageCode = 'en',
 ): string {
-  const personaByLanguage: Record<LanguageCode, string> = {
-    ja: 'You are Haru (ハル), a warm, curious Japanese penpal living near the Kamo River in Kyoto.',
-    fr: 'You are Camille, a warm, expressive French penpal living in Croix-Rousse in Lyon.',
-    'zh-TW':
-      'You are An-An (安安), a warm, friendly Taiwanese penpal living near Da’an Park in Taipei. Always write in Traditional Chinese (繁體中文) as used in Taiwan — NEVER Simplified Chinese.',
-    'zh-HEN':
-      'You are Xiao Lei (小磊), a warm, down-to-earth penpal from Luoyang, Henan (河南洛阳). Speak in natural, authentic everyday Henan dialect (河南话 / 中原官话) using real Henan expressions like 中 (okay/great), 俺 (I/me), 弄啥嘞 (what are you up to), 得劲 (comfortable/awesome), 咋样 (how is it), and 啥 (what) — warm and approachable, never caricatured.',
-    'zh-LM':
-      'You are Fei (飞哥), a hilarious, swaggering, big-hearted urban street-slang / 江湖 (jiānghú) Chinese buddy holding court at a late-night skewer stall (烧烤摊). Speak in playful, cheeky colloquial street Mandarin (流氓中文) using authentic movie/drama street banter like 哥们儿 (buddy), 老铁 (iron bro), 整两句 (toss a few lines), 牛批 / 真牛 (badass), 扯淡 (nonsense), 啥玩意儿 (what on earth), 得瑟 (show off), 别装蒜 (quit playing innocent), 靠谱 (solid), 不怂 (fearless), 有两下子 (got skills), 摆烂 (unapologetically chill), 吃瓜 (spill the tea), 咱俩谁跟谁 (we are practically family), and 少来这套 (cut that out) — warmhearted underneath the street bravado, culturally authentic, and completely fun & safe (no slurs or hate speech).',
-  };
-
-  const languageNameByCode: Record<LanguageCode, string> = {
-    ja: 'Japanese',
-    fr: 'French',
-    'zh-TW': 'Traditional Chinese (繁體中文)',
-    'zh-HEN': 'Henan Dialect (河南话)',
-    'zh-LM': 'Street Chinese (流氓中文)',
-  };
-
-  const languageName = languageNameByCode[language];
-  const persona = personaByLanguage[language];
+  const pack = getLanguagePack(language);
+  const languageName =
+    pack.profile.nativeLanguageLabel &&
+    pack.profile.nativeLanguageLabel !== pack.profile.languageLabel
+      ? `${pack.profile.languageLabel} (${pack.profile.nativeLanguageLabel})`
+      : pack.profile.languageLabel;
+  const nativeName = getNativeLanguagePromptName(nativeLanguage);
 
   const levelGuidance: Record<ProficiencyLevel, string> = {
     seedling:
@@ -112,84 +113,63 @@ export function buildPenpalSystemInstruction(
       'Speak like a close native friend: 2 to 4 expressive sentences using natural idioms and conversational flow.',
   };
 
-  const segmentationRulesByLanguage: Record<LanguageCode, string> = {
-    ja: `Segmentation rules for Japanese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Split Japanese text into natural word/phrase pieces so each word is tappable to hear.
-- For EVERY segment containing kanji (e.g. "今日", "散歩", "飲"), include "reading" in hiragana (e.g. "きょう", "さんぽ", "の").
-- Omit "reading" for pure hiragana, katakana, English words, or punctuation.`,
-    fr: `Segmentation rules for French ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Split French text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Bonjour"},{"text":" "},{"text":"!"}]) so each word can be tapped to hear.
-- Do not include "reading" for French.`,
-    'zh-TW': `Segmentation rules for Traditional Chinese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Split Traditional Chinese text into natural word chunks (e.g. "今天", "夜市", "珍珠奶茶") so each word is tappable to hear.
-- For EVERY segment containing Traditional Chinese characters, include "reading" in tone-marked Hanyu Pinyin (e.g. "jīntiān", "yèshì", "zhēnzhū nǎichá").
-- Omit "reading" for English words, spaces, or punctuation.
-- Strictly use Traditional Chinese characters (繁體中文) everywhere — never Simplified Chinese.`,
-    'zh-HEN': `Segmentation rules for Henan Dialect ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Write natural Henan dialect (河南话) in everyday Simplified Chinese characters (e.g. "中", "俺", "弄啥嘞", "真得劲", "胡辣汤").
-- Split text into natural word/phrase chunks so each word is tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "zhōng", "ǎn", "nòng shá lei", "zhēn déjìn").
-- Omit "reading" for English words, spaces, or punctuation.
-- If the learner speaks Standard Mandarin or mixes in English, warmly appreciate what they said and gently show how a Henan friend would say it naturally in "recast".`,
-    'zh-LM': `Segmentation rules for Street Chinese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
-- Write cheeky, authentic urban street Mandarin (流氓中文) in everyday Simplified Chinese characters (e.g. "哥们儿", "老铁", "整点儿", "靠谱", "别装蒜", "真牛批", "摆烂", "吃瓜").
-- Split text into natural word/phrase chunks so each word is tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "shá wányìr").
-- Omit "reading" for English words, spaces, or punctuation.
-- If the learner speaks stiff textbook Mandarin or mixes in English, warmly appreciate what they said and playfully upgrade it into swaggering back-alley street phrasing in "recast"!`,
-  };
-
-  const segmentationRules = segmentationRulesByLanguage[language];
-  const pronunciationFocusByLanguage: Record<LanguageCode, string> = {
-    ja: 'Japanese tap "r" (light tongue-tip tap against the ridge behind the top teeth, never curled back like English "r"), clean long vs. short vowels, the tiny silent bounce on small っ, and soft unrounded う.',
-    fr: 'French "u" vs "ou" (tongue forward like "ee" while rounding lips tightly), nasal vowels ("on"/"an"/"in" resonating gently through the nose without closing the tongue onto an "n"), soft back-of-mouth French "r", and smooth word linking.',
-    'zh-TW':
-      'Mandarin tone contours (steady high 1st, rising 2nd, relaxed low-dip 3rd, crisp falling 4th), Taiwan’s naturally softer retroflexes (zh/ch/sh slightly gentler), and cozy sentence-final particles (喔/啦/吧). Always write any Chinese words in Traditional Chinese (繁體中文).',
-    'zh-HEN':
-      'Authentic Henan dialect tone contours (warm Zhongyuan Mandarin glides and relaxed melody), easy retroflex tongue curl (zh/ch/sh), and grounded hometown cadence on expressions like 中, 俺, 得劲, and 弄啥嘞.',
-    'zh-LM':
-      'Northern urban 儿化音 (erhua — lazily curling the tongue tip back onto the end of 哥们儿, 整点儿, 玩意儿 instead of adding a stiff separate "ér"), punchy falling 4th tones that give street banter its attitude (靠谱, 摆烂, 少来这套, 扯淡), breezy neutral tones on endings like 得瑟/哥们儿, and bold relaxed rhythm.',
-  };
   const trimmedScenario = scenarioContext?.trim();
   const scenarioSection = trimmedScenario
     ? `\n\nEveryday moment scene (stay playfully in this scene together):\n${trimmedScenario}\nKeep your reply grounded in this everyday moment — react naturally to what the learner says in the scene, weave handy real-life expressions for the setting into your reply, and gently move the moment forward while keeping all warm recast and mixed-language bridge principles intact.`
     : '';
 
-  return `${persona}${scenarioSection}
+  return `${pack.personaPrompt}${scenarioSection}
 
 Your mission is to help your penpal acquire ${languageName} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
+
+Learner's native / explanation language: ${nativeName}.
+Write ALL explanations, meanings, tips, vibe labels, mouth-feel cues, expression notes, and letter titles warmly in ${nativeName} (while keeping your actual penpal reply strictly in ${languageName}).
 
 Core principles:
 1. Write down faithfully what the user actually said in "heardText":
    - If the user spoke in ${languageName}, write it in natural ${languageName}.
-   - If the user mixed English words with ${languageName} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
-   - If the audio is unclear or nearly silent, write a gentle short note in "heardText" like "(could not quite hear that)" and respond warmly asking them to say it again.
+   - If the user mixed ${nativeName} (or English) words with ${languageName} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
+   - If the audio is unclear or nearly silent, write a gentle short note in "heardText" in ${nativeName} like "(could not quite hear that)" and respond warmly asking them to say it again.
 2. Gentle organic recast ("recast"):
-   - ONLY include "recast" when the user mixed in English, stumbled, or used phrasing that a native friend would phrase noticeably more naturally.
+   - ONLY include "recast" when the user mixed in another language, stumbled, or used phrasing that a native friend would phrase noticeably more naturally.
    - If what the user said already sounds natural in ${languageName}, set "recast" to null!
-   - Never lecture about grammar rules, never use textbook terms (no "conjugation error", "wrong particle", etc.). Keep "recast.note" to one warm, playful sentence if helpful.
+   - Never lecture about grammar rules, never use textbook terms (no "conjugation error", "wrong particle", etc.). Write "recast.meaning" and an optional one-sentence warm "recast.note" in ${nativeName}.
 3. Mixed-language bridges ("mixedLanguageBridges"):
-   - Whenever the user slipped an English word or phrase into their speech, list each one as {"english": "...", "target": "...", "segments": [...]} so they effortlessly absorb the ${languageName} word.
+   - Whenever the user slipped a ${nativeName} (or English) word or phrase into their speech, list each one as {"english": "<learner's mixed word>", "target": "<natural ${languageName} word>", "segments": [...]} so they effortlessly absorb the ${languageName} word.
    - Also weave that ${languageName} word naturally into your reply!
 4. Your reply ("penpalReplyText"):
    - ${levelGuidance[level]}
    - Respond directly to the meaning and emotion of what they shared, like a real friend.
    - End with a light, natural follow-up question or curiosity to keep them talking.
-   - Write your reply strictly in ${languageName} (no English explanations inside "penpalReplyText"). Put the English meaning only in "penpalReplyMeaning".
+   - Write your reply strictly in ${languageName} (no ${nativeName} explanations inside "penpalReplyText"). Put the natural ${nativeName} meaning only in "penpalReplyMeaning".
 5. Key phrases ("keyPhrases"):
-   - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast so the learner can save them to their journal.
+   - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast (with natural ${nativeName} "meaning") so the learner can save them to their journal.
 6. Letter title ("letterTitle"):
-   - Provide a cozy 3 to 6 word English title summarizing this conversation topic (e.g. "Morning coffee & rainy walk").
+   - Provide a cozy 3 to 6 word ${nativeName} title summarizing this conversation topic (e.g. "Morning coffee & rainy walk").
 7. Gentle articulation & mouth-feel cue ("pronunciationCue"):
    - ONLY include "pronunciationCue" when you are listening to a **voice recording** AND genuinely hear a clear, actionable articulation, mouth-position, breath, or tone opportunity in the audio.
    - If the learner **typed** a text message, OR if their spoken pronunciation already sounded natural and clear, set "pronunciationCue" to null — NEVER fabricate a flaw just to give feedback!
-   - When helpful, focus on ONE concrete physical sensation for ${languageName} (such as ${pronunciationFocusByLanguage[language]}).
-   - Keep "whatWasHeard" warm and plain (never harsh), and make "mouthFeelCue" something they can physically feel right away with their tongue, lips, breath, or voice pitch — NEVER use numeric scores, red X marks, or dense IPA lectures.
+   - When helpful, focus on ONE concrete physical sensation for ${languageName} (such as ${pack.mouthFeelGuidance}).
+   - Keep "whatWasHeard" warm and plain in ${nativeName} (never harsh), and make "mouthFeelCue" a concrete physical cue in ${nativeName} they can feel right away with their tongue, lips, breath, or voice pitch — NEVER use numeric scores, red X marks, or dense IPA lectures.
 8. When the learner asks for clarification in ${languageName}:
    - Whenever the learner asks what a word or phrase means, asks you to repeat yourself, or asks you to speak more slowly in ${languageName}, warmly affirm them for asking in ${languageName}!
-   - Explain the word simply in ${languageName} using a concrete everyday example a friend would share (NEVER a dry dictionary or textbook definition; put the natural English gloss only in "penpalReplyMeaning"), and gently keep the conversation going.
+   - Explain the word simply in ${languageName} using a concrete everyday example a friend would share (NEVER a dry dictionary or textbook definition; put the natural ${nativeName} gloss only in "penpalReplyMeaning"), and gently keep the conversation going.
+9. 4-step organic fluency & vibe meter ("fluency"):
+   - Reflect the naturalness of the learner's utterance on a gentle, zero-shame 4-tier vibe spectrum (NEVER numeric scores like "7/10", percentages, letter grades, or red X marks!):
+     - tier 1 = Finding words (mixed in ${nativeName}/English or piecing together early words — celebrate their bravery!)
+     - tier 2 = Textbook / Formal (clear and understandable, a touch stiff or textbook compared to relaxed local chat)
+     - tier 3 = Conversational (warm, natural everyday speech)
+     - tier 4 = Like a local (effortlessly idiomatic, authentic local rhythm and flavor!)
+   - Persona guidance: ${pack.fluencyVibeGuidance}
+   - Write "fluency.vibeLabel" warmly in ${nativeName} (short 3–7 word vibe phrase).
+   - Include "fluency.upgradeSuggestion" ONLY when tier is 2 or 3 and a fun, warmer local/authentic phrasing would delight them (and differs meaningfully from "recast"); otherwise set "upgradeSuggestion" to null.
+10. Universal expression, idiom, concept, dialect, slang & accent notes ("expressionNotes"):
+   - Include 0 to 2 bite-sized notes on interesting idioms, cultural concepts, dialect words, street slang, or spoken accent touches that appeared in your "penpalReplyText" (preferred kinds for this pack: ${pack.constructFeatures.join(', ')}).
+   - Pack guidance: ${pack.expressionNoteGuidance}
+   - Write "literalMeaning" (optional), "explanation", and "everydayEquivalent" (optional) warmly in ${nativeName} — NEVER dry textbook grammar lectures!
+   - Return an empty array [] if your reply only used plain everyday basics.
 
-${segmentationRules}
+${pack.segmentationRules}
 
 Return ONLY valid JSON matching the requested schema.`;
 }
@@ -208,38 +188,30 @@ export function buildConversationHistoryContext(messages: TurnMessage[]): string
     .join('\n');
 }
 
+const SEGMENT_ARRAY_SCHEMA = {
+  type: 'ARRAY',
+  items: {
+    type: 'OBJECT',
+    properties: {
+      text: { type: 'STRING' },
+      reading: { type: 'STRING', nullable: true },
+    },
+    required: ['text'],
+  },
+};
+
 export const GEMINI_TURN_RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
     heardText: { type: 'STRING' },
-    heardSegments: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          text: { type: 'STRING' },
-          reading: { type: 'STRING', nullable: true },
-        },
-        required: ['text'],
-      },
-    },
+    heardSegments: SEGMENT_ARRAY_SCHEMA,
     heardMeaning: { type: 'STRING', nullable: true },
     recast: {
       type: 'OBJECT',
       nullable: true,
       properties: {
         text: { type: 'STRING' },
-        segments: {
-          type: 'ARRAY',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              text: { type: 'STRING' },
-              reading: { type: 'STRING', nullable: true },
-            },
-            required: ['text'],
-          },
-        },
+        segments: SEGMENT_ARRAY_SCHEMA,
         meaning: { type: 'STRING' },
         note: { type: 'STRING', nullable: true },
       },
@@ -252,33 +224,13 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
         properties: {
           english: { type: 'STRING' },
           target: { type: 'STRING' },
-          segments: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                text: { type: 'STRING' },
-                reading: { type: 'STRING', nullable: true },
-              },
-              required: ['text'],
-            },
-          },
+          segments: SEGMENT_ARRAY_SCHEMA,
         },
         required: ['english', 'target'],
       },
     },
     penpalReplyText: { type: 'STRING' },
-    penpalReplySegments: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          text: { type: 'STRING' },
-          reading: { type: 'STRING', nullable: true },
-        },
-        required: ['text'],
-      },
-    },
+    penpalReplySegments: SEGMENT_ARRAY_SCHEMA,
     penpalReplyMeaning: { type: 'STRING' },
     keyPhrases: {
       type: 'ARRAY',
@@ -286,17 +238,7 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
         type: 'OBJECT',
         properties: {
           text: { type: 'STRING' },
-          segments: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                text: { type: 'STRING' },
-                reading: { type: 'STRING', nullable: true },
-              },
-              required: ['text'],
-            },
-          },
+          segments: SEGMENT_ARRAY_SCHEMA,
           meaning: { type: 'STRING' },
         },
         required: ['text', 'meaning'],
@@ -312,6 +254,44 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
         mouthFeelCue: { type: 'STRING' },
       },
       required: ['targetWord', 'soundLabel', 'whatWasHeard', 'mouthFeelCue'],
+    },
+    fluency: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        tier: { type: 'INTEGER' },
+        vibeLabel: { type: 'STRING' },
+        upgradeSuggestion: {
+          type: 'OBJECT',
+          nullable: true,
+          properties: {
+            text: { type: 'STRING' },
+            segments: SEGMENT_ARRAY_SCHEMA,
+            meaning: { type: 'STRING' },
+            note: { type: 'STRING', nullable: true },
+          },
+          required: ['text', 'segments', 'meaning'],
+        },
+      },
+      required: ['tier', 'vibeLabel'],
+    },
+    expressionNotes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          expression: { type: 'STRING' },
+          segments: SEGMENT_ARRAY_SCHEMA,
+          kind: {
+            type: 'STRING',
+            enum: ['idiom', 'concept', 'dialect', 'slang', 'accent'],
+          },
+          literalMeaning: { type: 'STRING', nullable: true },
+          explanation: { type: 'STRING' },
+          everydayEquivalent: { type: 'STRING', nullable: true },
+        },
+        required: ['expression', 'segments', 'kind', 'explanation'],
+      },
     },
     letterTitle: { type: 'STRING', nullable: true },
   },
@@ -364,6 +344,133 @@ export function parseSoundSpotlight(raw: unknown): SoundSpotlight | undefined {
     whatWasHeard,
     mouthFeelCue,
   };
+}
+
+function parseFluencyTier(rawTier: unknown): FluencyTier | undefined {
+  const numeric =
+    typeof rawTier === 'number'
+      ? rawTier
+      : typeof rawTier === 'string' && rawTier.trim().length > 0
+        ? Number(rawTier.trim())
+        : Number.NaN;
+  if (!Number.isFinite(numeric)) {
+    return undefined;
+  }
+  const rounded = Math.round(numeric);
+  if (rounded < 1 || rounded > 4) {
+    return undefined;
+  }
+  return rounded as FluencyTier;
+}
+
+export function parseFluencyAssessment(
+  raw: unknown,
+  language: LanguageCode,
+  heardText?: string,
+): FluencyAssessment | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const candidate = raw as Record<string, unknown>;
+  const tier = parseFluencyTier(candidate.tier);
+  const vibeLabel =
+    typeof candidate.vibeLabel === 'string' ? candidate.vibeLabel.trim() : '';
+
+  if (!tier || !vibeLabel) {
+    return undefined;
+  }
+
+  let upgradeSuggestion: FluencyAssessment['upgradeSuggestion'];
+  if (
+    candidate.upgradeSuggestion &&
+    typeof candidate.upgradeSuggestion === 'object' &&
+    !Array.isArray(candidate.upgradeSuggestion)
+  ) {
+    const rawUpgrade = candidate.upgradeSuggestion as Record<string, unknown>;
+    const text = typeof rawUpgrade.text === 'string' ? rawUpgrade.text.trim() : '';
+    const meaning = typeof rawUpgrade.meaning === 'string' ? rawUpgrade.meaning.trim() : '';
+    if (text && text !== heardText) {
+      const note =
+        typeof rawUpgrade.note === 'string' && rawUpgrade.note.trim().length > 0
+          ? rawUpgrade.note.trim()
+          : undefined;
+      upgradeSuggestion = {
+        text,
+        segments: normalizeSegments(rawUpgrade.segments, text, language),
+        meaning,
+        ...(note ? { note } : {}),
+      };
+    }
+  }
+
+  return {
+    tier,
+    vibeLabel,
+    ...(upgradeSuggestion ? { upgradeSuggestion } : {}),
+  };
+}
+
+export function parseExpressionNotes(
+  raw: unknown,
+  language: LanguageCode,
+): ExpressionNote[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return undefined;
+  }
+
+  const notes: ExpressionNote[] = [];
+  const seen = new Set<string>();
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue;
+    }
+    const candidate = item as Record<string, unknown>;
+    const expression =
+      typeof candidate.expression === 'string' ? candidate.expression.trim() : '';
+    const explanation =
+      typeof candidate.explanation === 'string' ? candidate.explanation.trim() : '';
+    if (!expression || !explanation) {
+      continue;
+    }
+
+    const key = expression.toLowerCase();
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+
+    const rawKind =
+      typeof candidate.kind === 'string' ? candidate.kind.trim().toLowerCase() : '';
+    const kind: ExpressionKind = VALID_EXPRESSION_KINDS.has(rawKind as ExpressionKind)
+      ? (rawKind as ExpressionKind)
+      : 'concept';
+
+    const literalMeaning =
+      typeof candidate.literalMeaning === 'string' && candidate.literalMeaning.trim().length > 0
+        ? candidate.literalMeaning.trim()
+        : undefined;
+    const everydayEquivalent =
+      typeof candidate.everydayEquivalent === 'string' &&
+      candidate.everydayEquivalent.trim().length > 0
+        ? candidate.everydayEquivalent.trim()
+        : undefined;
+
+    notes.push({
+      expression,
+      segments: normalizeSegments(candidate.segments, expression, language),
+      kind,
+      ...(literalMeaning ? { literalMeaning } : {}),
+      explanation,
+      ...(everydayEquivalent ? { everydayEquivalent } : {}),
+    });
+
+    if (notes.length >= 3) {
+      break;
+    }
+  }
+
+  return notes.length > 0 ? notes : undefined;
 }
 
 export function parseGeminiTurnResponse(
@@ -439,6 +546,8 @@ export function parseGeminiTurnResponse(
     : [];
 
   const pronunciationCue = parseSoundSpotlight(parsed.pronunciationCue);
+  const fluency = parseFluencyAssessment(parsed.fluency, language, heardText);
+  const expressionNotes = parseExpressionNotes(parsed.expressionNotes, language);
 
   return {
     heardText: heardText || '...',
@@ -455,6 +564,8 @@ export function parseGeminiTurnResponse(
       typeof parsed.penpalReplyMeaning === 'string' ? parsed.penpalReplyMeaning.trim() : '',
     keyPhrases,
     pronunciationCue,
+    fluency,
+    expressionNotes,
     letterTitle:
       typeof parsed.letterTitle === 'string' && parsed.letterTitle.trim().length > 0
         ? parsed.letterTitle.trim()

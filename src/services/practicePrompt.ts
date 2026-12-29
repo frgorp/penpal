@@ -1,74 +1,24 @@
+import { getNativeLanguagePromptName } from '@/languages/nativeLanguages';
+import { getLanguagePack } from '@/languages/registry';
+import {
+  buildConversationHistoryContext,
+  normalizeSegments,
+  parseSoundSpotlight,
+} from '@/services/penpalPrompt';
 import type {
   EchoCoachResponse,
   GentleRecast,
   KeyPhrase,
   LanguageBridge,
   LanguageCode,
+  LevelCheckAssessment,
+  LevelCheckPrompt,
+  NativeLanguageCode,
   ProficiencyLevel,
   ReplySpark,
   SoundSpotlight,
   TurnMessage,
 } from '@/types/penpal';
-import {
-  buildConversationHistoryContext,
-  normalizeSegments,
-  parseSoundSpotlight,
-} from '@/services/penpalPrompt';
-
-const PERSONA_BY_LANGUAGE: Record<LanguageCode, string> = {
-  ja: 'Haru (ハル), a warm Japanese penpal in Kyoto',
-  fr: 'Camille, a warm French penpal in Lyon',
-  'zh-TW':
-    'An-An (安安), a warm Taiwanese penpal in Taipei (always strictly using Traditional Chinese 繁體中文 — NEVER Simplified Chinese)',
-  'zh-HEN':
-    'Xiao Lei (小磊), a warm penpal in Luoyang, Henan speaking authentic everyday Henan dialect (河南话 / 中原官话: 中, 俺, 弄啥嘞, 得劲, 咋样, 啥, 可美)',
-  'zh-LM':
-    'Fei (飞哥), a hilarious, swaggering, big-hearted street-slang / 江湖 Chinese buddy at a back-alley BBQ skewer stall speaking cheeky colloquial Mandarin (流氓中文: 哥们儿, 老铁, 整两句, 牛批, 扯淡, 啥玩意儿, 得瑟, 别装蒜, 靠谱, 不怂, 有两下子, 摆烂, 吃瓜, 咱俩谁跟谁, 少来这套 — fun & safe, zero slurs)',
-};
-
-const LANGUAGE_NAME_BY_CODE: Record<LanguageCode, string> = {
-  ja: 'Japanese',
-  fr: 'French',
-  'zh-TW': 'Traditional Chinese (繁體中文)',
-  'zh-HEN': 'Henan Dialect (河南话)',
-  'zh-LM': 'Street Chinese (流氓中文)',
-};
-
-const SEGMENTATION_RULES_BY_LANGUAGE: Record<LanguageCode, string> = {
-  ja: `Segmentation rules for Japanese:
-- Split Japanese text into natural word/phrase pieces so each word is tappable to hear.
-- For EVERY segment containing kanji (e.g. "今日", "散歩", "飲"), include "reading" in hiragana (e.g. "きょう", "さんぽ", "の").
-- Omit "reading" for pure hiragana, katakana, English words, or punctuation.`,
-  fr: `Segmentation rules for French:
-- Split French text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Bonjour"},{"text":" "},{"text":"!"}]) so each word can be tapped to hear.
-- Do not include "reading" for French.`,
-  'zh-TW': `Segmentation rules for Traditional Chinese:
-- Split Traditional Chinese text into natural word chunks (e.g. "今天", "夜市", "珍珠奶茶") so each word is tappable to hear.
-- For EVERY segment containing Traditional Chinese characters, include "reading" in tone-marked Hanyu Pinyin (e.g. "jīntiān", "yèshì", "zhēnzhū nǎichá").
-- Omit "reading" for English words, spaces, or punctuation.
-- Strictly use Traditional Chinese characters (繁體中文) everywhere — never Simplified Chinese.`,
-  'zh-HEN': `Segmentation rules for Henan Dialect:
-- Write natural Henan dialect (河南话) in everyday Simplified Chinese characters (e.g. "中", "俺", "弄啥嘞", "真得劲", "胡辣汤").
-- Split text into natural word/phrase chunks so each word is tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "zhōng", "ǎn", "nòng shá lei", "zhēn déjìn").
-- Omit "reading" for English words, spaces, or punctuation.`,
-  'zh-LM': `Segmentation rules for Street Chinese:
-- Write cheeky urban street Mandarin (流氓中文) in everyday Simplified Chinese characters (e.g. "哥们儿", "老铁", "整点儿", "靠谱", "别装蒜", "真牛批", "摆烂", "吃瓜").
-- Split text into natural word/phrase chunks so each word is tappable to hear.
-- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "shá wányìr").
-- Omit "reading" for English words, spaces, or punctuation.`,
-};
-
-const PRONUNCIATION_FOCUS_BY_LANGUAGE: Record<LanguageCode, string> = {
-  ja: 'Japanese tap "r" (light tongue-tip tap on the ridge behind top teeth, not curled back like English "r"), clean long vs. short vowels, the tiny silent beat on small っ, and soft unrounded う.',
-  fr: 'French "u" vs "ou" (tongue forward like "ee" while rounding lips tightly), nasal vowels ("on"/"an"/"in" resonating gently through the nose without a hard "n" closure), gentle back-of-mouth French "r", and smooth liaison flow.',
-  'zh-TW':
-    'Mandarin tone contours (steady high 1st, rising 2nd, relaxed low-dip 3rd, crisp falling 4th), Taiwan’s naturally softer retroflexes (zh/ch/sh slightly gentler), and warm sentence-final particles (喔/啦/吧). Always write Chinese text in Traditional Chinese (繁體中文).',
-  'zh-HEN':
-    'Warm Henan dialect tone glides (authentic Zhongyuan Mandarin pitch melody), relaxed retroflex tongue curl (zh/ch/sh), and grounded hometown rhythm on expressions like 中, 俺, 得劲, and 弄啥嘞.',
-  'zh-LM':
-    'Northern urban 儿化音 (erhua curl — smoothly rolling the tongue tip back at the end of 哥们儿, 整点儿, 玩意儿 instead of saying a stiff separate "ér"), punchy falling 4th tones that pack cheeky attitude (靠谱, 摆烂, 少来这套, 扯淡), and relaxed breezy street cadence.',
-};
 
 function stripJsonFences(raw: string): string {
   const trimmed = raw.trim();
@@ -92,6 +42,14 @@ function stripJsonFences(raw: string): string {
     return trimmed.slice(firstBrace, lastBrace + 1);
   }
   return trimmed;
+}
+
+function getPackLanguageDisplayName(language: LanguageCode): string {
+  const pack = getLanguagePack(language);
+  return pack.profile.nativeLanguageLabel &&
+    pack.profile.nativeLanguageLabel !== pack.profile.languageLabel
+    ? `${pack.profile.languageLabel} (${pack.profile.nativeLanguageLabel})`
+    : pack.profile.languageLabel;
 }
 
 export const GEMINI_ECHO_COACH_SCHEMA = {
@@ -154,10 +112,11 @@ export function buildEchoCoachPrompt(
   targetText: string,
   targetMeaning: string,
   mode: 'echo' | 'recall',
+  nativeLanguage: NativeLanguageCode = 'en',
 ): string {
-  const persona = PERSONA_BY_LANGUAGE[language];
-  const languageName = LANGUAGE_NAME_BY_CODE[language];
-  const segmentationRules = SEGMENTATION_RULES_BY_LANGUAGE[language];
+  const pack = getLanguagePack(language);
+  const languageName = getPackLanguageDisplayName(language);
+  const nativeName = getNativeLanguagePromptName(nativeLanguage);
 
   const modeDescription =
     mode === 'echo'
@@ -166,32 +125,35 @@ export function buildEchoCoachPrompt(
 - Meaning: "${targetMeaning}"`
       : `Gentle Recall practice: The learner saw the meaning cue "${targetMeaning}" and tried saying it from memory in their own words (one natural version is "${targetText}", though any natural way of expressing the idea is wonderful!).`;
 
-  return `You are ${persona}.
+  return `You are ${pack.shortPersonaPrompt}.
 
 You are listening to your friend practice speaking ${languageName} aloud — just like a warm, patient friend encouraging a child discovering words through sound and play, NEVER like a teacher grading a test.
+
+Learner's native / explanation language: ${nativeName}.
+Write ALL feedback, tips, meanings, notes, and mouth-feel cues warmly in ${nativeName}.
 
 ${modeDescription}
 
 Core coaching rules:
 1. "heardText" & "heardSegments":
-   - Faithfully transcribe what the learner actually spoke — including any mixed English words, pauses, or playful improvisations. Never erase their effort.
-   - If the recording is very quiet or unclear, write "(could not quite hear that)" in "heardText" and invite them warmly in "warmFeedback" to give it another relaxed try.
+   - Faithfully transcribe what the learner actually spoke — including any mixed ${nativeName} or English words, pauses, or playful improvisations. Never erase their effort.
+   - If the recording is very quiet or unclear, write "(could not quite hear that)" (or the natural ${nativeName} equivalent) in "heardText" and invite them warmly in "warmFeedback" to give it another relaxed try.
 2. "warmFeedback":
-   - Write 1 to 2 warm, encouraging English sentences noticing what sounded great, clear, or close to the spirit of the phrase.
+   - Write 1 to 2 warm, encouraging ${nativeName} sentences noticing what sounded great, clear, or close to the spirit of the phrase.
    - NEVER include numeric scores, percentages, letter grades, red X marks, pass/fail labels, or textbook grammar jargon (no "wrong particle", "conjugation error", "grammar mistake", "8/10", etc.).
 3. "rhythmTip" (optional):
-   - If a tiny, friendly tip about spoken melody, tone flow, vowel softness, or pacing would help it feel even smoother in their mouth, share ONE brief English tip. Otherwise set "rhythmTip" to null.
+   - If a tiny, friendly tip about spoken melody, tone flow, vowel softness, or pacing would help it feel even smoother in their mouth, share ONE brief ${nativeName} tip. Otherwise set "rhythmTip" to null.
 4. "naturalVariant" (optional gentle recast):
-   - ONLY include "naturalVariant" when the learner stumbled, mixed in English, or phrased it noticeably differently from how a native friend would say it naturally.
+   - ONLY include "naturalVariant" when the learner stumbled, mixed in another language, or phrased it noticeably differently from how a native friend would say it naturally.
    - If what they said already sounded natural and close to the meaning, set "naturalVariant" to null!
-   - Keep "naturalVariant.note" to one warm, non-textbook sentence if included.
+   - Write "naturalVariant.meaning" and an optional one-sentence warm "naturalVariant.note" in ${nativeName}.
 5. "soundSpotlights" (0 to 2 physical articulation & mouth-feel cues):
    - Listen carefully to the learner's raw audio. Include up to 2 concrete "soundSpotlights" ONLY for specific sounds, mouth/tongue/lip positions, breath timings, or tone contours you actually hear in the recording that would help the phrase feel smoother in their mouth.
-   - Tailor physical cues to ${languageName}: ${PRONUNCIATION_FOCUS_BY_LANGUAGE[language]}
+   - Tailor physical cues to ${languageName}: ${pack.mouthFeelGuidance}
    - Honesty rule: ONLY comment on articulation you genuinely hear in the audio. If their articulation already sounded clear and natural, return an empty array [] — NEVER fabricate flaws just to fill the array!
-   - Keep "whatWasHeard" warm and plain, and make "mouthFeelCue" a concrete physical feeling (tongue placement, lip rounding, breath release, or pitch glide) — NEVER numeric scores, red X marks, or dense IPA symbols.
+   - Keep "whatWasHeard" warm and plain in ${nativeName}, and make "mouthFeelCue" a concrete physical feeling in ${nativeName} (tongue placement, lip rounding, breath release, or pitch glide) — NEVER numeric scores, red X marks, or dense IPA symbols.
 
-${segmentationRules}
+${pack.segmentationRules}
 
 Return ONLY valid JSON matching the requested schema.`;
 }
@@ -317,10 +279,11 @@ export function buildReplySparksPrompt(
   level: ProficiencyLevel,
   history: TurnMessage[],
   scenarioContext?: string,
+  nativeLanguage: NativeLanguageCode = 'en',
 ): string {
-  const persona = PERSONA_BY_LANGUAGE[language];
-  const languageName = LANGUAGE_NAME_BY_CODE[language];
-  const segmentationRules = SEGMENTATION_RULES_BY_LANGUAGE[language];
+  const pack = getLanguagePack(language);
+  const languageName = getPackLanguageDisplayName(language);
+  const nativeName = getNativeLanguagePromptName(nativeLanguage);
   const historyText = buildConversationHistoryContext(history);
 
   const levelGuidance: Record<ProficiencyLevel, string> = {
@@ -337,9 +300,10 @@ export function buildReplySparksPrompt(
     ? `\nActive everyday scene:\n${trimmedScenario}\nMake sure all reply ideas fit naturally inside this scene!`
     : '';
 
-  return `You are helping a language learner chatting with ${persona}.
+  return `You are helping a language learner chatting with ${pack.shortPersonaPrompt}.
 
 The learner tapped "Need a spark?" to get gentle, natural spoken reply ideas they could say next in ${languageName}.
+Learner's native / explanation language: ${nativeName}.
 ${scenarioLine}
 
 Recent conversation:
@@ -351,11 +315,11 @@ Suggest exactly 3 varied, natural spoken ways the learner could reply next in ${
 - For each spark, include:
   - "text": the natural spoken ${languageName} reply
   - "segments": tappable segments following the rules below
-  - "meaning": natural English meaning
-  - "vibe": a short, friendly 2 to 3 word English cue (e.g. "Warm & casual", "Ask back", "Playful", "Share a pick")
+  - "meaning": natural ${nativeName} meaning
+  - "vibe": a short, friendly 2 to 3 word ${nativeName} cue (e.g. "Warm & casual", "Ask back", "Playful", "Share a pick")
 - Never include grammar explanations, fill-in-the-blank drills, or textbook labels.
 
-${segmentationRules}
+${pack.segmentationRules}
 
 Return ONLY valid JSON matching the requested schema.`;
 }
@@ -418,6 +382,276 @@ export function parseReplySparksResponse(
   }
 
   return sparks;
+}
+
+// ---------------------------------------------------------------------------
+// 1-Minute Organic Voice Level Check-In Engine
+// ---------------------------------------------------------------------------
+
+export const GEMINI_LEVEL_CHECK_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    recommendedLevel: {
+      type: 'STRING',
+      enum: ['seedling', 'growing', 'conversational'],
+    },
+    summary: { type: 'STRING' },
+    strengths: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+    },
+    nextFocus: { type: 'STRING', nullable: true },
+  },
+  required: ['recommendedLevel', 'summary', 'strengths'],
+};
+
+export interface LevelCheckSampleInput {
+  promptId: string;
+  tier: ProficiencyLevel;
+  promptText: string;
+  /** Optional text/transcript when estimating offline or in text fallback mode. */
+  spokenText?: string;
+  /** Optional voice clip duration in milliseconds. */
+  durationMs?: number;
+  /** Optional base64-encoded audio clip sent to Gemini multimodal assessment. */
+  audioBase64?: string;
+  audioMimeType?: string;
+}
+
+export function buildLevelCheckPrompt(
+  language: LanguageCode,
+  prompts: LevelCheckPrompt[],
+  nativeLanguage: NativeLanguageCode = 'en',
+): string {
+  const pack = getLanguagePack(language);
+  const languageName = getPackLanguageDisplayName(language);
+  const nativeName = getNativeLanguagePromptName(nativeLanguage);
+
+  const promptOutline = prompts
+    .map(
+      (p, idx) =>
+        `${idx + 1}. [${p.tier}] "${p.promptText}" (${p.meaning})`,
+    )
+    .join('\n');
+
+  return `You are ${pack.shortPersonaPrompt}.
+
+You are listening to your friend's relaxed 1-minute voice check-in in ${languageName} so you can match their comfortable conversation pace — NEVER a graded placement test, NEVER red X marks, percentages, or numeric scores!
+
+Learner's native / explanation language: ${nativeName}.
+Write "summary", "strengths", and "nextFocus" warmly in ${nativeName}.
+
+The 3 escalating prompts your penpal responded to:
+${promptOutline}
+
+Comfort levels in Penpal:
+- "seedling": Just starting out or warming up with short phrases, pauses, or mixing in ${nativeName}/English — benefits from short, warm 1–2 sentence replies and friendly repetition.
+- "growing": Can share everyday thoughts and weekend stories in 1–2 casual sentences with occasional pauses or mixed words — ready for relaxed daily conversation.
+- "conversational": Speaks fluidly and expressively across open-ended topics with natural flow and local flavor — ready for rich, natural friend-level chats!
+
+Assessment rules:
+1. Listen warmly across all clips they shared (some prompts may be short or skipped — that is completely okay!).
+2. Choose the single "recommendedLevel" ("seedling", "growing", or "conversational") where chatting with ${pack.profile.name} will feel most comfortable and enjoyable right now.
+3. Write a warm, encouraging 1–2 sentence "summary" in ${nativeName} celebrating how they sounded.
+4. List 2 to 3 genuine "strengths" in ${nativeName} (e.g. warm rhythm, clear everyday vocabulary, fearless speaking).
+5. Optionally include one gentle, inspiring "nextFocus" in ${nativeName} (no textbook jargon or grammar lectures!).
+
+Return ONLY valid JSON matching the requested schema.`;
+}
+
+const VALID_PROFICIENCY_LEVELS = new Set<ProficiencyLevel>([
+  'seedling',
+  'growing',
+  'conversational',
+]);
+
+export function parseLevelCheckResponse(rawText: string): LevelCheckAssessment {
+  const fallback: LevelCheckAssessment = {
+    recommendedLevel: 'seedling',
+    summary:
+      'Lovely warm-up! Starting at a cozy, relaxed pace will let everyday phrases sink in effortlessly.',
+    strengths: ['Willingness to speak out loud', 'Great starting energy'],
+    nextFocus: 'Play around with short everyday greetings and favorite topics.',
+  };
+
+  const jsonText = stripJsonFences(rawText);
+  let parsed: Record<string, unknown>;
+  try {
+    const candidate = JSON.parse(jsonText) as unknown;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      return fallback;
+    }
+    parsed = candidate as Record<string, unknown>;
+  } catch {
+    return fallback;
+  }
+
+  const rawLevel =
+    typeof parsed.recommendedLevel === 'string'
+      ? parsed.recommendedLevel.trim().toLowerCase()
+      : '';
+  const recommendedLevel: ProficiencyLevel = VALID_PROFICIENCY_LEVELS.has(
+    rawLevel as ProficiencyLevel,
+  )
+    ? (rawLevel as ProficiencyLevel)
+    : 'seedling';
+
+  const summary =
+    typeof parsed.summary === 'string' && parsed.summary.trim().length > 0
+      ? parsed.summary.trim()
+      : fallback.summary;
+
+  const strengths: string[] = [];
+  if (Array.isArray(parsed.strengths)) {
+    const seen = new Set<string>();
+    for (const item of parsed.strengths) {
+      if (typeof item !== 'string') continue;
+      const trimmed = item.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      strengths.push(trimmed);
+      if (strengths.length >= 4) break;
+    }
+  }
+
+  const nextFocus =
+    typeof parsed.nextFocus === 'string' && parsed.nextFocus.trim().length > 0
+      ? parsed.nextFocus.trim()
+      : undefined;
+
+  return {
+    recommendedLevel,
+    summary,
+    strengths: strengths.length > 0 ? strengths : fallback.strengths,
+    ...(nextFocus ? { nextFocus } : {}),
+  };
+}
+
+const CJK_OR_KANA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/g;
+
+function estimateSampleComfortUnits(
+  sample: LevelCheckSampleInput,
+  language: LanguageCode,
+): { attempted: boolean; units: number } {
+  const durationMs = typeof sample.durationMs === 'number' && Number.isFinite(sample.durationMs)
+    ? Math.max(0, sample.durationMs)
+    : 0;
+  const text = sample.spokenText?.trim() ?? '';
+  const hasAudio = Boolean(sample.audioBase64 && sample.audioBase64.trim().length > 0);
+
+  const attempted = durationMs >= 800 || text.length >= 2 || hasAudio;
+  if (!attempted) {
+    return { attempted: false, units: 0 };
+  }
+
+  // Estimate expressive depth from spoken duration and/or transcript length.
+  let textUnits = 0;
+  if (text.length > 0) {
+    const { rubySystem } = getLanguagePack(language);
+    if (rubySystem !== 'none') {
+      const targetChars = text.match(CJK_OR_KANA_REGEX)?.length ?? 0;
+      const latinWords = text
+        .replace(CJK_OR_KANA_REGEX, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean).length;
+      // Target-script characters count strongly; mixed English words still count gently.
+      textUnits = targetChars * 1.1 + latinWords * 0.4;
+    } else {
+      const words = text.split(/\s+/).filter(Boolean).length;
+      textUnits = words * 2.0;
+    }
+  }
+
+  // ~2.5s of steady speech ≈ 6 units; ~6s ≈ 15 units.
+  const durationUnits = durationMs > 0 ? (durationMs / 1000) * 2.5 : 0;
+  const units = Math.max(textUnits, durationUnits, hasAudio ? 4 : 0);
+
+  return { attempted: true, units };
+}
+
+/**
+ * Pure-TS offline estimator for the 1-minute voice level check-in when no Gemini API key
+ * is configured. Uses clip participation, tier progression, and spoken length to suggest
+ * a comfortable starting pace (never a score or pass/fail grade).
+ */
+export function estimateLevelOffline(
+  language: LanguageCode,
+  samples: LevelCheckSampleInput[],
+): LevelCheckAssessment {
+  const pack = getLanguagePack(language);
+  const penpalName = pack.profile.name;
+  const langLabel = pack.profile.languageLabel;
+
+  const evaluated = samples.map((sample) => ({
+    sample,
+    ...estimateSampleComfortUnits(sample, language),
+  }));
+
+  const attemptedList = evaluated.filter((e) => e.attempted);
+  const attemptedCount = attemptedList.length;
+  const totalUnits = attemptedList.reduce((sum, e) => sum + e.units, 0);
+
+  const growingAttempt = evaluated.find((e) => e.sample.tier === 'growing' && e.attempted);
+  const conversationalAttempt = evaluated.find(
+    (e) => e.sample.tier === 'conversational' && e.attempted,
+  );
+
+  let recommendedLevel: ProficiencyLevel = 'seedling';
+  if (
+    attemptedCount >= 3 &&
+    conversationalAttempt &&
+    conversationalAttempt.units >= 12 &&
+    totalUnits >= 28
+  ) {
+    recommendedLevel = 'conversational';
+  } else if (
+    attemptedCount >= 2 &&
+    ((growingAttempt && growingAttempt.units >= 7) ||
+      (conversationalAttempt && conversationalAttempt.units >= 7) ||
+      totalUnits >= 14)
+  ) {
+    recommendedLevel = 'growing';
+  }
+
+  if (recommendedLevel === 'conversational') {
+    return {
+      recommendedLevel,
+      summary: `You jumped right into all three ${langLabel} prompts with strong flow — ${penpalName} can chat with you at a lively, natural friend pace!`,
+      strengths: [
+        'Comfortable speaking through open-ended stories',
+        'Confident rhythm across all three check-in prompts',
+        `Ready for expressive ${langLabel} idioms and local flavor`,
+      ],
+      nextFocus: `Explore local expressions and playful banter with ${penpalName} in Talk and Everyday Moments.`,
+    };
+  }
+
+  if (recommendedLevel === 'growing') {
+    return {
+      recommendedLevel,
+      summary: `Nice relaxed flow! ${penpalName} will chat in easygoing everyday ${langLabel} with natural follow-ups and gentle recasts whenever helpful.`,
+      strengths: [
+        'Steady comfort sharing everyday moments out loud',
+        'Natural momentum moving beyond quick greetings',
+      ],
+      nextFocus: `Try stretching into 2–3 casual sentences with ${penpalName} and save favorite phrases to echo.`,
+    };
+  }
+
+  return {
+    recommendedLevel: 'seedling',
+    summary: `Warm start! ${penpalName} will keep chats short, cozy, and welcoming in ${langLabel} so you can absorb phrases naturally — mixing in your native language anytime.`,
+    strengths: [
+      attemptedCount > 0
+        ? 'Jumped straight into speaking out loud'
+        : 'Ready to explore at a relaxed, zero-pressure pace',
+      `Great foundation for picking up everyday ${langLabel} organically`,
+    ],
+    nextFocus: `Start with friendly 1-sentence chats and tap any word in ${penpalName}’s replies to hear it aloud.`,
+  };
 }
 
 export interface LetterTakeaways {

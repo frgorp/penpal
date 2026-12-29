@@ -1,34 +1,142 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DEFAULT_SETTINGS } from '@/constants/penpals';
-import type { AppSettings, PenpalConversation, SavedPhrase } from '@/types/penpal';
+import { NATIVE_LANGUAGES } from '@/languages/nativeLanguages';
+import { isSupportedLanguageCode } from '@/languages/registry';
+import type {
+  AppSettings,
+  LanguageCode,
+  NativeLanguageCode,
+  PenpalConversation,
+  PhraseFamiliarity,
+  SavedPhrase,
+} from '@/types/penpal';
 
 const STORAGE_KEYS = {
   settings: 'penpal.settings.v1',
   conversations: 'penpal.conversations.v1',
   phrases: 'penpal.phrases.v1',
+  cardFamiliarity: 'penpal.cardFamiliarity.v1',
 } as const;
+
+export type CardFamiliarityByLanguage = Partial<
+  Record<LanguageCode, Record<string, PhraseFamiliarity>>
+>;
 
 export interface PersistedAppState {
   settings: AppSettings;
   conversations: PenpalConversation[];
   phrases: SavedPhrase[];
+  cardFamiliarityByLanguage: CardFamiliarityByLanguage;
+}
+
+const VALID_NATIVE_LANGUAGE_CODES = new Set<string>(NATIVE_LANGUAGES.map((o) => o.code));
+
+function isValidNativeLanguageCode(value: unknown): value is NativeLanguageCode {
+  return typeof value === 'string' && VALID_NATIVE_LANGUAGE_CODES.has(value);
+}
+
+function isValidFamiliarity(value: unknown): value is PhraseFamiliarity {
+  return value === 'new' || value === 'warming_up' || value === 'natural';
+}
+
+function sanitizeEnabledLanguages(raw: unknown): LanguageCode[] {
+  if (!Array.isArray(raw)) {
+    return [...DEFAULT_SETTINGS.enabledLanguages];
+  }
+  const seen = new Set<LanguageCode>();
+  const valid: LanguageCode[] = [];
+  for (const entry of raw) {
+    if (typeof entry === 'string' && isSupportedLanguageCode(entry) && !seen.has(entry)) {
+      seen.add(entry);
+      valid.push(entry);
+    }
+  }
+  return valid.length > 0 ? valid : [...DEFAULT_SETTINGS.enabledLanguages];
+}
+
+function sanitizeLevelCheckedAt(raw: unknown): Partial<Record<LanguageCode, string>> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const cleaned: Partial<Record<LanguageCode, string>> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (isSupportedLanguageCode(key) && typeof value === 'string' && value.length > 0) {
+      cleaned[key] = value;
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
+function sanitizeCardFamiliarityByLanguage(raw: unknown): CardFamiliarityByLanguage {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const result: CardFamiliarityByLanguage = {};
+  for (const [lang, map] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isSupportedLanguageCode(lang) || !map || typeof map !== 'object' || Array.isArray(map)) {
+      continue;
+    }
+    const cleanedMap: Record<string, PhraseFamiliarity> = {};
+    for (const [cardId, familiarity] of Object.entries(map as Record<string, unknown>)) {
+      if (cardId.length > 0 && isValidFamiliarity(familiarity)) {
+        cleanedMap[cardId] = familiarity;
+      }
+    }
+    if (Object.keys(cleanedMap).length > 0) {
+      result[lang] = cleanedMap;
+    }
+  }
+  return result;
 }
 
 export async function loadPersistedState(): Promise<PersistedAppState> {
-  const [rawSettings, rawConversations, rawPhrases] = await Promise.all([
+  const [rawSettings, rawConversations, rawPhrases, rawCardFamiliarity] = await Promise.all([
     AsyncStorage.getItem(STORAGE_KEYS.settings),
     AsyncStorage.getItem(STORAGE_KEYS.conversations),
     AsyncStorage.getItem(STORAGE_KEYS.phrases),
+    AsyncStorage.getItem(STORAGE_KEYS.cardFamiliarity),
   ]);
 
-  let settings: AppSettings = { ...DEFAULT_SETTINGS };
+  let settings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    enabledLanguages: [...DEFAULT_SETTINGS.enabledLanguages],
+    levels: { ...DEFAULT_SETTINGS.levels },
+  };
+
   if (rawSettings) {
     try {
       const parsed = JSON.parse(rawSettings) as Partial<AppSettings>;
+      const levelCheckedAt = sanitizeLevelCheckedAt(parsed.levelCheckedAt);
       settings = {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        showPronunciationTips:
+          typeof parsed.showPronunciationTips === 'boolean'
+            ? parsed.showPronunciationTips
+            : DEFAULT_SETTINGS.showPronunciationTips,
+        echoBeforeReply:
+          typeof parsed.echoBeforeReply === 'boolean'
+            ? parsed.echoBeforeReply
+            : DEFAULT_SETTINGS.echoBeforeReply,
+        cameraLiveScanEnabled:
+          typeof parsed.cameraLiveScanEnabled === 'boolean'
+            ? parsed.cameraLiveScanEnabled
+            : DEFAULT_SETTINGS.cameraLiveScanEnabled,
+        unlockBonusLanguages:
+          typeof parsed.unlockBonusLanguages === 'boolean'
+            ? parsed.unlockBonusLanguages
+            : DEFAULT_SETTINGS.unlockBonusLanguages,
+        nativeLanguage: isValidNativeLanguageCode(parsed.nativeLanguage)
+          ? parsed.nativeLanguage
+          : DEFAULT_SETTINGS.nativeLanguage,
+        enabledLanguages: sanitizeEnabledLanguages(parsed.enabledLanguages),
+        ...(levelCheckedAt ? { levelCheckedAt } : { levelCheckedAt: undefined }),
+        activeLanguage:
+          typeof parsed.activeLanguage === 'string' &&
+          isSupportedLanguageCode(parsed.activeLanguage)
+            ? parsed.activeLanguage
+            : DEFAULT_SETTINGS.activeLanguage,
         levels: {
           ...DEFAULT_SETTINGS.levels,
           ...(parsed.levels ?? {}),
@@ -67,7 +175,17 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
     }
   }
 
-  return { settings, conversations, phrases };
+  let cardFamiliarityByLanguage: CardFamiliarityByLanguage = {};
+  if (rawCardFamiliarity) {
+    try {
+      const parsed = JSON.parse(rawCardFamiliarity);
+      cardFamiliarityByLanguage = sanitizeCardFamiliarityByLanguage(parsed);
+    } catch {
+      cardFamiliarityByLanguage = {};
+    }
+  }
+
+  return { settings, conversations, phrases, cardFamiliarityByLanguage };
 }
 
 export async function saveSettings(settings: AppSettings): Promise<void> {
@@ -80,4 +198,13 @@ export async function saveConversations(conversations: PenpalConversation[]): Pr
 
 export async function savePhrases(phrases: SavedPhrase[]): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEYS.phrases, JSON.stringify(phrases));
+}
+
+export async function saveCardFamiliarity(
+  cardFamiliarityByLanguage: CardFamiliarityByLanguage,
+): Promise<void> {
+  await AsyncStorage.setItem(
+    STORAGE_KEYS.cardFamiliarity,
+    JSON.stringify(cardFamiliarityByLanguage),
+  );
 }

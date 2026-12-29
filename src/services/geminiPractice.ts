@@ -1,18 +1,25 @@
+import {
+  buildEchoCoachPrompt,
+  buildLevelCheckPrompt,
+  buildReplySparksPrompt,
+  GEMINI_ECHO_COACH_SCHEMA,
+  GEMINI_LEVEL_CHECK_SCHEMA,
+  GEMINI_REPLY_SPARKS_SCHEMA,
+  type LevelCheckSampleInput,
+  parseEchoCoachResponse,
+  parseLevelCheckResponse,
+  parseReplySparksResponse,
+} from '@/services/practicePrompt';
 import type {
   EchoCoachResponse,
   LanguageCode,
+  LevelCheckAssessment,
+  LevelCheckPrompt,
+  NativeLanguageCode,
   ProficiencyLevel,
   ReplySpark,
   TurnMessage,
 } from '@/types/penpal';
-import {
-  buildEchoCoachPrompt,
-  buildReplySparksPrompt,
-  GEMINI_ECHO_COACH_SCHEMA,
-  GEMINI_REPLY_SPARKS_SCHEMA,
-  parseEchoCoachResponse,
-  parseReplySparksResponse,
-} from '@/services/practicePrompt';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -87,6 +94,7 @@ export interface EvaluateSpokenPracticeParams {
   mode: 'echo' | 'recall';
   audioBase64: string;
   audioMimeType: string;
+  nativeLanguage?: NativeLanguageCode;
 }
 
 export async function evaluateSpokenPracticeWithGemini(
@@ -97,6 +105,7 @@ export async function evaluateSpokenPracticeWithGemini(
     params.targetText,
     params.targetMeaning,
     params.mode,
+    params.nativeLanguage,
   );
 
   const response = await callGenerateContent(
@@ -144,6 +153,7 @@ export interface GenerateReplySparksParams {
   level: ProficiencyLevel;
   history: TurnMessage[];
   scenarioContext?: string;
+  nativeLanguage?: NativeLanguageCode;
 }
 
 export async function generateReplySparksWithGemini(
@@ -154,6 +164,7 @@ export async function generateReplySparksWithGemini(
     params.level,
     params.history,
     params.scenarioContext,
+    params.nativeLanguage,
   );
 
   const response = await callGenerateContent(
@@ -184,4 +195,76 @@ export async function generateReplySparksWithGemini(
   }
 
   return parseReplySparksResponse(textPart, params.language);
+}
+
+export interface AssessLevelCheckParams {
+  apiKey: string;
+  model: string;
+  language: LanguageCode;
+  prompts: LevelCheckPrompt[];
+  samples: LevelCheckSampleInput[];
+  nativeLanguage?: NativeLanguageCode;
+}
+
+/**
+ * Evaluates a learner's 1-minute organic voice check-in (1 to 3 escalating voice clips
+ * and/or text responses) with Gemini multimodal audio understanding to suggest the most
+ * comfortable starting conversation level.
+ */
+export async function assessLevelCheckWithGemini(
+  params: AssessLevelCheckParams,
+): Promise<LevelCheckAssessment> {
+  const instruction = buildLevelCheckPrompt(
+    params.language,
+    params.prompts,
+    params.nativeLanguage,
+  );
+
+  const parts: Record<string, unknown>[] = [{ text: instruction }];
+
+  params.samples.forEach((sample, index) => {
+    const header = `Response ${index + 1} (${sample.tier} prompt — "${sample.promptText}"):`;
+    if (sample.audioBase64 && sample.audioBase64.trim().length > 0) {
+      parts.push({ text: header });
+      parts.push({
+        inlineData: {
+          mimeType: sample.audioMimeType || 'audio/mp4',
+          data: sample.audioBase64.trim(),
+        },
+      });
+    } else if (sample.spokenText && sample.spokenText.trim().length > 0) {
+      parts.push({ text: `${header}\nLearner responded: "${sample.spokenText.trim()}"` });
+    } else {
+      parts.push({ text: `${header} (skipped)` });
+    }
+  });
+
+  const response = await callGenerateContent(
+    params.apiKey,
+    params.model,
+    'Add your Gemini API key in Settings for voice check-in assessment.',
+    {
+      contents: [
+        {
+          role: 'user',
+          parts,
+        },
+      ],
+      generationConfig: {
+        temperature: 0.4,
+        responseMimeType: 'application/json',
+        responseSchema: GEMINI_LEVEL_CHECK_SCHEMA,
+      },
+    },
+  );
+
+  const textPart = response.candidates?.[0]?.content?.parts?.find(
+    (part) => typeof part.text === 'string' && part.text.trim().length > 0,
+  )?.text;
+
+  if (!textPart) {
+    throw new Error('Gemini did not return an assessment for your voice check-in.');
+  }
+
+  return parseLevelCheckResponse(textPart);
 }

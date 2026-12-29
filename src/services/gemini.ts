@@ -1,4 +1,4 @@
-import { PENPALS } from '@/constants/penpals';
+import { getLanguagePack } from '@/languages/registry';
 import {
   buildConversationHistoryContext,
   buildPenpalSystemInstruction,
@@ -8,6 +8,7 @@ import {
 import type {
   GeminiTurnResponse,
   LanguageCode,
+  NativeLanguageCode,
   ProficiencyLevel,
   TurnMessage,
 } from '@/types/penpal';
@@ -93,6 +94,7 @@ export interface SendVoiceTurnParams {
   audioBase64: string;
   audioMimeType: string;
   scenarioContext?: string;
+  nativeLanguage?: NativeLanguageCode;
 }
 
 export async function sendVoiceTurnToGemini(
@@ -103,6 +105,7 @@ export async function sendVoiceTurnToGemini(
     params.language,
     params.level,
     params.scenarioContext,
+    params.nativeLanguage,
   );
 
   const response = await callGenerateContent(params.apiKey, params.model, {
@@ -114,7 +117,7 @@ export async function sendVoiceTurnToGemini(
         role: 'user',
         parts: [
           {
-            text: `Recent conversation so far:\n${historyText}\n\nNow listen closely to the learner's new voice message below. Write down faithfully what they said (preserving any mixed English), offer a gentle recast only if helpful, and reply warmly in character.`,
+            text: `Recent conversation so far:\n${historyText}\n\nNow listen closely to the learner's new voice message below. Write down faithfully what they said (preserving any mixed language), offer a gentle recast only if helpful, reflect their organic fluency vibe, and reply warmly in character.`,
           },
           {
             inlineData: {
@@ -151,6 +154,7 @@ export interface SendTextTurnParams {
   history: TurnMessage[];
   userText: string;
   scenarioContext?: string;
+  nativeLanguage?: NativeLanguageCode;
 }
 
 export async function sendTextTurnToGemini(
@@ -161,6 +165,7 @@ export async function sendTextTurnToGemini(
     params.language,
     params.level,
     params.scenarioContext,
+    params.nativeLanguage,
   );
 
   const response = await callGenerateContent(params.apiKey, params.model, {
@@ -172,7 +177,7 @@ export async function sendTextTurnToGemini(
         role: 'user',
         parts: [
           {
-            text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message in "heardText" (with segments/Furigana), offer a gentle natural recast only if helpful, and reply warmly in character.`,
+            text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message in "heardText" (with segments/readings), offer a gentle natural recast only if helpful, reflect their organic fluency vibe (leave "pronunciationCue" null since this was typed), and reply warmly in character.`,
           },
         ],
       },
@@ -209,13 +214,8 @@ export interface SynthesizeSpeechParams {
 export async function synthesizePenpalSpeech(
   params: SynthesizeSpeechParams,
 ): Promise<Uint8Array> {
-  const penpal = PENPALS[params.language];
-  const dialectCue =
-    params.language === 'zh-HEN'
-      ? 'authentic warm Henan dialect (河南话 / Luoyang-Zhengzhou accent)'
-      : params.language === 'zh-LM'
-        ? 'bold, expressive, cheeky northern urban street-slang Mandarin (流氓中文 / 江湖 street-banter tone with relaxed erhua 儿化音 and playful swagger)'
-        : `natural ${penpal.languageLabel}`;
+  const pack = getLanguagePack(params.language);
+  const dialectCue = pack.ttsDialectCue || `natural ${pack.profile.languageLabel}`;
   const pacePrompt = params.slow
     ? `Speak clearly and gently at a slightly slower, relaxed pace in ${dialectCue}:`
     : `Speak warmly and naturally like a friendly penpal in ${dialectCue}:`;
@@ -235,7 +235,7 @@ export async function synthesizePenpalSpeech(
       speechConfig: {
         voiceConfig: {
           prebuiltVoiceConfig: {
-            voiceName: penpal.geminiVoiceName,
+            voiceName: pack.profile.geminiVoiceName,
           },
         },
       },

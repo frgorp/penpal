@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { supportsRubyReadings } from '@/constants/penpals';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { getLanguagePack } from '@/languages/registry';
 import { speakWithDeviceVoice } from '@/services/speech';
 import type { LanguageCode, TextSegment } from '@/types/penpal';
 
@@ -33,8 +33,9 @@ export function FuriganaText({
 
   const textColor = color ?? colors.text;
   const readingColor = colors.textSecondary;
-  const supportsRuby = supportsRubyReadings(language);
-  const isPinyinLanguage = language === 'zh-TW' || language === 'zh-HEN' || language === 'zh-LM';
+  const { rubySystem } = getLanguagePack(language);
+  const supportsRuby = rubySystem !== 'none';
+  const usesSpacedRuby = rubySystem === 'pinyin' || rubySystem === 'jyutping';
   const hasAnyReading =
     supportsRuby && showFurigana && segments.some((seg) => Boolean(seg.reading));
 
@@ -93,7 +94,7 @@ export function FuriganaText({
             style={({ pressed }) => [
               styles.segmentColumn,
               styles.tappableSegment,
-              showRuby && isPinyinLanguage && styles.pinyinSegmentSpacing,
+              showRuby && usesSpacedRuby && styles.pinyinSegmentSpacing,
               (pressed || isHighlighted) && {
                 backgroundColor: accentColor ? `${accentColor}22` : colors.backgroundSelected,
               },

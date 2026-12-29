@@ -1,7 +1,10 @@
 import type {
   AppSettings,
+  DialectProgress,
   LanguageCode,
   PenpalConversation,
+  PhraseFamiliarity,
+  ProficiencyLevel,
   SavedPhrase,
   TurnMessage,
 } from '@/types/penpal';
@@ -9,6 +12,58 @@ import type {
 export type SyncableSettings = Omit<AppSettings, 'geminiApiKey'> & {
   updatedAt?: string;
 };
+
+const FAMILIARITY_RANK: Record<PhraseFamiliarity, number> = {
+  new: 0,
+  warming_up: 1,
+  natural: 2,
+};
+
+function isValidFamiliarity(value: unknown): value is PhraseFamiliarity {
+  return value === 'new' || value === 'warming_up' || value === 'natural';
+}
+
+function latestIso(...values: (string | undefined)[]): string | undefined {
+  let best: string | undefined;
+  for (const value of values) {
+    if (!value || typeof value !== 'string') continue;
+    if (!best || value.localeCompare(best) > 0) {
+      best = value;
+    }
+  }
+  return best;
+}
+
+function mergeLatestTimestampMap(
+  local?: Partial<Record<LanguageCode, string>>,
+  remote?: Partial<Record<LanguageCode, string>>,
+): Partial<Record<LanguageCode, string>> | undefined {
+  if (!local && !remote) return undefined;
+  const merged: Partial<Record<LanguageCode, string>> = {};
+  for (const source of [local, remote]) {
+    if (!source) continue;
+    for (const [lang, ts] of Object.entries(source) as [LanguageCode, string | undefined][]) {
+      if (!ts || typeof ts !== 'string') continue;
+      const existing = merged[lang];
+      if (!existing || ts.localeCompare(existing) > 0) {
+        merged[lang] = ts;
+      }
+    }
+  }
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+function dedupeLanguageCodes(codes: LanguageCode[]): LanguageCode[] {
+  const seen = new Set<LanguageCode>();
+  const result: LanguageCode[] = [];
+  for (const code of codes) {
+    if (typeof code === 'string' && code.length > 0 && !seen.has(code)) {
+      seen.add(code);
+      result.push(code);
+    }
+  }
+  return result;
+}
 
 /**
  * Extracts user preferences safe to sync to Firestore.
@@ -23,8 +78,16 @@ export function pickSyncableSettings(settings: AppSettings): SyncableSettings {
     showFurigana: settings.showFurigana,
     showMeaningByDefault: settings.showMeaningByDefault,
     showPronunciationTips: settings.showPronunciationTips,
+    echoBeforeReply: settings.echoBeforeReply,
     cameraLiveScanEnabled: settings.cameraLiveScanEnabled,
     unlockBonusLanguages: settings.unlockBonusLanguages,
+    nativeLanguage: settings.nativeLanguage ?? 'en',
+    enabledLanguages: Array.isArray(settings.enabledLanguages)
+      ? dedupeLanguageCodes(settings.enabledLanguages)
+      : [],
+    ...(settings.levelCheckedAt && Object.keys(settings.levelCheckedAt).length > 0
+      ? { levelCheckedAt: { ...settings.levelCheckedAt } }
+      : {}),
     levels: { ...settings.levels },
     activeLanguage: settings.activeLanguage,
     updatedAt: new Date().toISOString(),
@@ -42,10 +105,16 @@ export function applyRemoteSettings(
     return local;
   }
 
+  const remoteEnabled = Array.isArray(remote.enabledLanguages)
+    ? dedupeLanguageCodes(remote.enabledLanguages)
+    : [];
+
   return {
     ...local,
-    chatModel: typeof remote.chatModel === 'string' && remote.chatModel ? remote.chatModel : local.chatModel,
-    ttsModel: typeof remote.ttsModel === 'string' && remote.ttsModel ? remote.ttsModel : local.ttsModel,
+    chatModel:
+      typeof remote.chatModel === 'string' && remote.chatModel ? remote.chatModel : local.chatModel,
+    ttsModel:
+      typeof remote.ttsModel === 'string' && remote.ttsModel ? remote.ttsModel : local.ttsModel,
     useGeminiVoice:
       typeof remote.useGeminiVoice === 'boolean' ? remote.useGeminiVoice : local.useGeminiVoice,
     autoPlayReply:
@@ -60,6 +129,10 @@ export function applyRemoteSettings(
       typeof remote.showPronunciationTips === 'boolean'
         ? remote.showPronunciationTips
         : local.showPronunciationTips,
+    echoBeforeReply:
+      typeof remote.echoBeforeReply === 'boolean'
+        ? remote.echoBeforeReply
+        : local.echoBeforeReply,
     cameraLiveScanEnabled:
       typeof remote.cameraLiveScanEnabled === 'boolean'
         ? remote.cameraLiveScanEnabled
@@ -68,6 +141,12 @@ export function applyRemoteSettings(
       typeof remote.unlockBonusLanguages === 'boolean'
         ? remote.unlockBonusLanguages
         : local.unlockBonusLanguages,
+    nativeLanguage:
+      typeof remote.nativeLanguage === 'string' && remote.nativeLanguage.length > 0
+        ? remote.nativeLanguage
+        : local.nativeLanguage,
+    enabledLanguages: remoteEnabled.length > 0 ? remoteEnabled : local.enabledLanguages,
+    levelCheckedAt: mergeLatestTimestampMap(local.levelCheckedAt, remote.levelCheckedAt),
     activeLanguage: remote.activeLanguage ?? local.activeLanguage,
     levels: {
       ...local.levels,
@@ -265,4 +344,172 @@ export function mergePhrases(local: SavedPhrase[], remote: SavedPhrase[]): Saved
   for (const p of remote) upsert(p);
 
   return Array.from(byKey.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Merges per-dialect flashcard/conjugation familiarity maps.
+ * Ranks `'natural' > 'warming_up' > 'new'` so cloud merging never regresses learner mastery.
+ */
+export function mergeCardFamiliarity(
+  local?: Record<string, PhraseFamiliarity>,
+  remote?: Record<string, PhraseFamiliarity>,
+): Record<string, PhraseFamiliarity> {
+  const merged: Record<string, PhraseFamiliarity> = {};
+
+  const apply = (source?: Record<string, PhraseFamiliarity>) => {
+    if (!source) return;
+    for (const [cardId, familiarity] of Object.entries(source)) {
+      if (!isValidFamiliarity(familiarity)) continue;
+      const existing = merged[cardId];
+      if (!existing || FAMILIARITY_RANK[familiarity] > FAMILIARITY_RANK[existing]) {
+        merged[cardId] = familiarity;
+      }
+    }
+  };
+
+  apply(local);
+  apply(remote);
+
+  return merged;
+}
+
+/**
+ * Computes an isolated per-dialect progress summary suitable for display and Firestore persistence.
+ * Ignores untouched empty starter conversations so inactive dialects show `conversationCount: 0`.
+ */
+export function buildDialectProgressSummary(
+  language: LanguageCode,
+  params: {
+    level: ProficiencyLevel;
+    levelCheckedAt?: string;
+    conversations: PenpalConversation[];
+    phrases: SavedPhrase[];
+    cardFamiliarity?: Record<string, PhraseFamiliarity>;
+    existingUpdatedAt?: string;
+  },
+): DialectProgress {
+  const realConversations = params.conversations.filter(
+    (conv) => conv.language === language && !isEmptyStarterConversation(conv),
+  );
+  const dialectPhrases = params.phrases.filter((phrase) => phrase.language === language);
+  const naturalPhraseCount = dialectPhrases.filter(
+    (phrase) => phrase.familiarity === 'natural',
+  ).length;
+
+  const activityTimestamps: (string | undefined)[] = [
+    ...realConversations.map((conv) => conv.updatedAt),
+    ...dialectPhrases.map((phrase) => phrase.lastPracticedAt ?? phrase.createdAt),
+    params.levelCheckedAt,
+  ];
+  const lastPracticedAt = latestIso(...activityTimestamps);
+  const cleanedCards = mergeCardFamiliarity(params.cardFamiliarity);
+
+  const updatedAt =
+    params.existingUpdatedAt !== undefined
+      ? (latestIso(params.existingUpdatedAt, lastPracticedAt, params.levelCheckedAt) ??
+        params.existingUpdatedAt)
+      : (latestIso(lastPracticedAt, params.levelCheckedAt) ?? new Date().toISOString());
+
+  return stripUndefinedDeep({
+    language,
+    level: params.level,
+    ...(params.levelCheckedAt ? { levelCheckedAt: params.levelCheckedAt } : {}),
+    ...(lastPracticedAt ? { lastPracticedAt } : {}),
+    conversationCount: realConversations.length,
+    phraseCount: dialectPhrases.length,
+    naturalPhraseCount,
+    ...(Object.keys(cleanedCards).length > 0 ? { cardFamiliarity: cleanedCards } : {}),
+    updatedAt,
+  });
+}
+
+/**
+ * Deterministically merges local and remote `DialectProgress` documents for a single dialect:
+ * - Keeps `level` from the copy with the newer `updatedAt`
+ * - Keeps the latest `levelCheckedAt` and `lastPracticedAt`
+ * - Merges `cardFamiliarity` without regressing mastery
+ * - Keeps the max conversation, phrase, and natural-phrase counts
+ */
+export function mergeDialectProgress(
+  local?: DialectProgress,
+  remote?: DialectProgress,
+): DialectProgress | undefined {
+  if (!local && !remote) return undefined;
+
+  if (local && !remote) {
+    const cleanedCards = mergeCardFamiliarity(local.cardFamiliarity);
+    return stripUndefinedDeep({
+      ...local,
+      ...(Object.keys(cleanedCards).length > 0
+        ? { cardFamiliarity: cleanedCards }
+        : { cardFamiliarity: undefined }),
+    });
+  }
+
+  if (!local && remote) {
+    const cleanedCards = mergeCardFamiliarity(remote.cardFamiliarity);
+    return stripUndefinedDeep({
+      ...remote,
+      ...(Object.keys(cleanedCards).length > 0
+        ? { cardFamiliarity: cleanedCards }
+        : { cardFamiliarity: undefined }),
+    });
+  }
+
+  const l = local!;
+  const r = remote!;
+  const remoteIsNewer = (r.updatedAt ?? '').localeCompare(l.updatedAt ?? '') > 0;
+  const level = remoteIsNewer ? r.level : l.level;
+  const updatedAt = latestIso(l.updatedAt, r.updatedAt) ?? (remoteIsNewer ? r.updatedAt : l.updatedAt);
+  const levelCheckedAt = latestIso(l.levelCheckedAt, r.levelCheckedAt);
+  const lastPracticedAt = latestIso(l.lastPracticedAt, r.lastPracticedAt);
+  const mergedCards = mergeCardFamiliarity(l.cardFamiliarity, r.cardFamiliarity);
+
+  return stripUndefinedDeep({
+    language: l.language,
+    level,
+    ...(levelCheckedAt ? { levelCheckedAt } : {}),
+    ...(lastPracticedAt ? { lastPracticedAt } : {}),
+    conversationCount: Math.max(l.conversationCount ?? 0, r.conversationCount ?? 0),
+    phraseCount: Math.max(l.phraseCount ?? 0, r.phraseCount ?? 0),
+    naturalPhraseCount: Math.max(l.naturalPhraseCount ?? 0, r.naturalPhraseCount ?? 0),
+    ...(Object.keys(mergedCards).length > 0 ? { cardFamiliarity: mergedCards } : {}),
+    updatedAt,
+  });
+}
+
+/**
+ * Groups conversations by their `LanguageCode` without hardcoding any language list.
+ */
+export function groupConversationsByDialect(
+  conversations: PenpalConversation[],
+): Partial<Record<LanguageCode, PenpalConversation[]>> {
+  const grouped: Partial<Record<LanguageCode, PenpalConversation[]>> = {};
+  for (const conv of conversations) {
+    const existing = grouped[conv.language];
+    if (existing) {
+      existing.push(conv);
+    } else {
+      grouped[conv.language] = [conv];
+    }
+  }
+  return grouped;
+}
+
+/**
+ * Groups saved phrases by their `LanguageCode` without hardcoding any language list.
+ */
+export function groupPhrasesByDialect(
+  phrases: SavedPhrase[],
+): Partial<Record<LanguageCode, SavedPhrase[]>> {
+  const grouped: Partial<Record<LanguageCode, SavedPhrase[]>> = {};
+  for (const phrase of phrases) {
+    const existing = grouped[phrase.language];
+    if (existing) {
+      existing.push(phrase);
+    } else {
+      grouped[phrase.language] = [phrase];
+    }
+  }
+  return grouped;
 }

@@ -10,6 +10,20 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
 
+      // Per-dialect isolated progress, conversations, and phrasebooks.
+      match /dialects/{dialectId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+        match /conversations/{conversationId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+        }
+
+        match /phrases/{phraseId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+        }
+      }
+
+      // Legacy flat collections kept for seamless migration of pre-existing accounts.
       match /conversations/{conversationId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }

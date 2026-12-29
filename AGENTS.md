@@ -15,43 +15,45 @@ Penpal is an **organic, mobile-first voice language-learning app** designed to h
 - **Write down what the user actually said:** Always preserve the user's real spoken utterance in `heardText` — including English words when they code-switch mid-sentence. Never silently erase their effort.
 - **Gentle natural recasts only when helpful:** The sage *"Naturally:"* box (`recast`) appears **only** when the learner mixed in English, stumbled, or phrased something awkwardly. If what they said already sounds natural, `recast` must be `null`/omitted.
 - **Normalize mixed-language speaking:** When a learner slips in an English word because they got stuck, highlight it warmly with compact bridge pills (`mixedLanguageBridges`, e.g. `night market → 夜市`) and weave the target-language word naturally into the penpal's reply.
-- **Comprehension before translation:** English meanings (`meaning`) on penpal replies are hidden by default behind a subtle *"Peek meaning"* toggle (user-configurable in Settings).
-- **Every word is hearable:** All Japanese, French, Traditional Chinese, Henan dialect, and bonus Street Chinese segments in messages, recasts, and saved phrases are individually tappable to hear pronounced aloud, and full penpal replies support both normal (`1.0×`) and slow (`0.75×`) playback.
+- **Comprehension before translation in your native language:** Meanings (`meaning`) on penpal replies are hidden by default behind a subtle *"Peek meaning"* toggle (user-configurable in Settings), and all translations, gentle recasts, mouth-feel cues, concept/idiom notes, and level check-ins honor the user's chosen **Native / Explanation Language** (`settings.nativeLanguage`, 9 options: `en`, `zh-TW`, `zh-CN`, `ja`, `fr`, `ko`, `es`, `de`, `yue`).
+- **Every word is hearable:** All target-language segments in messages, recasts, concept notes, flashcards, and saved phrases are individually tappable to hear pronounced aloud, and full penpal replies support both normal (`1.0×`) and slow (`0.75×`) playback. An optional **Echo Before Reply** preference (`settings.echoBeforeReply`, default `false`) supports shadowing the penpal's sentence aloud before replying.
 - **Learner-produced replies first with 2-level collapsed hints:** Hint responses (`ReplySparksDrawer`) stay collapsed by default behind the dock lightbulb button so learners try speaking on their own first. **Level 1** (*"Ask in \<Language\>"*) encourages staying in-language by asking for clarification/meaning (`"What does X mean?"`, repeat, slower — dynamically populated with tappable word chips extracted from the penpal's latest message). **Level 2** (*"Still stuck? Show reply ideas"*) stays behind a second progressive toggle (auto-collapsing when the drawer closes or the conversation advances) for spoken inspiration only — **never** one-tap auto-send.
+- **4-step organic Fluency / Vibe Meter & Concept Notes:** Every user turn may carry a warm, persona-aware `fluency` reflection (`1=Finding words`, `2=Textbook/Formal`, `3=Conversational`, `4=Like a local` with an optional playful local-flavor `upgradeSuggestion` — never numeric scores or red X marks), and penpal replies surface tailored `expressionNotes` (`idiom`, `concept`, `dialect`, `slang`, `accent`) written in `settings.nativeLanguage`.
 - **Gentle articulation & mouth-feel speech coaching:** Using Gemini's native multimodal audio understanding, offer warm, concrete physical mouth/tongue/lip/breath/tone cues in Practice (`EchoStudio` & `RecallDeck` `soundSpotlights`) and optionally collapsed on Talk voice turns (`pronunciationCue`, governed by `settings.showPronunciationTips`) — strictly **voice-only** (never on typed text turns), never fabricated when audio already sounded natural, and never using numeric scores, red X marks, or IPA lectures.
 - **Real-world discovery via Camera Lens:** Onboard camera live instant text translation plus photo capture (and library picker) mode to freeze an image and effortlessly tap any specific word for Furigana/Pinyin, audio (`1.0×` / `0.75×`), phrasebook saving (`source: 'camera'`), and *"Ask [Penpal]"* Talk handoff (`pendingTalkPrompt`).
-- **Organic, non-gamified Practice Studio:** Four calm, zero-gamification modes — **Echo & Shadow** (side-by-side own voice vs native + mouth-feel coaching), **Everyday Moments** roleplays (4 per penpal, launching directly into Talk with a collapsible `MomentBanner` & Pocket Phrases), **Gentle Recall** (*Say It Your Way* with soft familiarity `new` → `warming_up` → `natural`), and ear-first **Listen & Catch** — complemented by **Letter Takeaways** (`LetterTakeawaysModal`) in Talk.
+- **Organic, non-gamified Practice Studio & 1-Minute Level Check-In:** Five calm, zero-gamification modes — **Echo & Shadow** (side-by-side own voice vs native + mouth-feel coaching), **Vocab Flashcards & Conjugation Muscle** (`cards` mode with per-pack `VocabFlashcard`s, spoken `ConjugationCard` patterns for inflected languages like French, and non-regressing `cardFamiliarity`), **Everyday Moments** roleplays (4 per penpal, launching directly into Talk with a collapsible `MomentBanner` & Pocket Phrases), **Gentle Recall** (*Say It Your Way* with soft familiarity `new` → `warming_up` → `natural`), and ear-first **Listen & Catch** — complemented by **Letter Takeaways** (`LetterTakeawaysModal`) in Talk and a **1-Minute Organic Voice Level Check-In** (`levelCheckPrompts` × 3 escalating prompts + Gemini/offline `LevelCheckAssessment`).
 
 ---
 
-## 2. Supported Languages & Personas
+## 2. Supported Languages & Personas (Modular `LanguagePack` Registry)
 
-Languages are defined by `LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN' | 'zh-LM'` in `src/types/penpal.ts` and `PENPALS` in `src/constants/penpals.ts`, split into `CORE_LANGUAGES` (`ja`, `fr`, `zh-TW`, `zh-HEN`) and hidden `BONUS_LANGUAGES` (`zh-LM`) gated via `getVisibleLanguages(settings.unlockBonusLanguages)`:
+Languages and dialects are powered by a **plug-and-play modular `LanguagePack` Registry** in `src/languages/` (`src/languages/types.ts`, `src/languages/registry.ts`, and one self-contained file per pack under `src/languages/packs/`). `src/constants/{penpals,cameraSamples,practiceData}.ts`, Gemini prompts, TTS dialect cues, `FuriganaText`, and `PenpalContext` all derive dynamically from `LANGUAGE_PACKS` — zero duplicated per-language switch tables.
 
-| Code | Language | Penpal | City | Locale | Gemini Voice | Accent | Reading Aid |
+`CORE_LANGUAGES` (`ja`, `fr`, `zh-TW`, `zh-HEN`) and hidden `BONUS_LANGUAGES` (`zh-LM`) are filtered via `getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages)`, and users can dynamically swap active dialects in/out via `toggleLanguageEnabled()` (always keeping at least 1 visible dialect active without deleting disabled dialects' local or cloud progress).
+
+| Code | Language | Penpal | City | Locale | Gemini Voice | Light / Dark Accent | Reading Aid |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ja` | Japanese (`日本語`) | Haru (`ハル`) | Kyoto | `ja-JP` | `Kore` | `#C85A32` (terracotta) | Hiragana **Furigana** above kanji |
-| `fr` | French (`Français`) | Camille | Lyon | `fr-FR` | `Aoede` | `#2E6185` (French blue) | Word-level tappable segments |
-| `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | Taipei | `zh-TW` | `Leda` | `#2F7A68` (jade teal) | Tone-marked **Pinyin** above characters |
-| `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | Luoyang | `zh-CN` | `Puck` | `#8C4266` (Luoyang peony) | Tone-marked **Pinyin** above characters |
-| `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | Back-Alley BBQ | `zh-CN` | `Fenrir` | `#4E4A6E` (midnight alley indigo) | Tone-marked **Pinyin** above characters |
+| `ja` | Japanese (`日本語`) | Haru (`ハル`) | Kyoto | `ja-JP` | `Kore` | `#C85A32` / `#E87A52` | Hiragana **Furigana** above kanji |
+| `fr` | French (`Français`) | Camille | Lyon | `fr-FR` | `Aoede` | `#2E6185` / `#5C96C2` | Word-level tappable segments + **Conjugation Muscle** |
+| `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | Taipei | `zh-TW` | `Leda` | `#2F7A68` / `#4DB39B` | Tone-marked **Pinyin** above characters |
+| `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | Luoyang | `zh-CN` | `Puck` | `#8C4266` / `#C9739D` | Tone-marked **Pinyin** above characters |
+| `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | Back-Alley BBQ | `zh-CN` | `Fenrir` | `#4E4A6E` / `#A69EE0` | Tone-marked **Pinyin** above characters |
 
 ### Language Invariants
 - **`zh-TW` must strictly use Traditional Chinese (繁體中文)** as used in Taiwan — **never Simplified Chinese** in prompts, sample data, or UI copy.
-- **`zh-HEN` must use authentic, warm Henan dialect (河南话 / 中原官话)** expressions (`中`, `俺`, `弄啥嘞`, `得劲`, etc.) written in everyday Simplified Chinese with Pinyin, and pass a Henan accent cue to Gemini TTS in `src/services/gemini.ts`.
-- **`zh-LM` (hidden bonus Street Chinese · 流氓中文)** stays hidden by default (`settings.unlockBonusLanguages: false`) until unlocked via the discreet **Settings** footer Easter egg (5 taps on the stationery footer stamp or tapping the tiny key button to reveal the **Back-Alley Bonus** card). Fei (`飞哥`, `#4E4A6E`, Gemini voice `Fenrir`) uses playful, cheeky, culturally authentic urban street/江湖 banter (`哥们儿`, `老铁`, `整两句`, `撸串`, `靠谱`, `别怂`, `摆烂`, `吃瓜`, `少来这套`, `咱俩谁跟谁`) in Simplified Chinese with tone-marked Pinyin (including northern erhua `儿化音`), stays 100% safe (zero slurs/hate speech), passes a bold street-banter cue to Gemini TTS in `src/services/gemini.ts`, and cleanly hides across Talk, Practice, Lens, Journal, and Settings when switched off (falling back `activeLanguage` to `'ja'` without deleting saved letters or phrases).
-- Each language has an independent comfort level (`seedling`, `growing`, `conversational`) stored in `settings.levels[language]`.
-- Keep the **offline sample conversations** (`createSampleConversations()` in `src/constants/penpals.ts`), **offline Camera Lens sample signs** (`CAMERA_SAMPLE_SIGNS` in `src/constants/cameraSamples.ts`), and **offline Practice data** (`EVERYDAY_MOMENTS`, `CURATED_ECHO_ITEMS`, `OFFLINE_REPLY_SPARKS`, `buildClarificationHints`, and `getOfflineEchoDemoCoach` in `src/constants/practiceData.ts`) up to date for every supported language so users can preview the full UI without an API key.
+- **`zh-HEN` must use authentic, warm Henan dialect (河南话 / 中原官话)** expressions (`中`, `俺`, `弄啥嘞`, `得劲`, etc.) written in everyday Simplified Chinese with Pinyin, driven by its pack's `ttsDialectCue` in Gemini TTS.
+- **`zh-LM` (hidden bonus Street Chinese · 流氓中文)** stays hidden by default (`settings.unlockBonusLanguages: false`) until unlocked via the discreet **Settings** footer Easter egg (5 taps on the stationery footer stamp or tapping the tiny key button to reveal the **Back-Alley Bonus** card). Fei (`飞哥`, light `#4E4A6E` / dark `#A69EE0` via `getPenpalAccent()`, Gemini voice `Fenrir`) uses playful, cheeky, culturally authentic urban street/江湖 banter (`哥们儿`, `老铁`, `整两句`, `撸串`, `靠谱`, `别怂`, `摆烂`, `吃瓜`, `少来这套`, `咱俩谁跟谁`) in Simplified Chinese with tone-marked Pinyin (including northern erhua `儿化音`), stays 100% safe (zero slurs/hate speech), and cleanly hides across Talk, Practice, Lens, Journal, and Settings when switched off (falling back `activeLanguage` safely without deleting saved letters or phrases).
+- **Dark-mode readable accents:** Every `LanguagePack` profile must provide a high-contrast `accentDark` alongside light `accent` (accessed via `getPenpalAccent(code, isDark)`).
+- **Native / Explanation Language (`settings.nativeLanguage`):** Configurable across 9 native languages in `src/languages/nativeLanguages.ts` (`en`, `zh-TW`, `zh-CN`, `ja`, `fr`, `ko`, `es`, `de`, `yue`, default `'en'`), propagated through Talk, Practice, Camera Lens, and Level Check-In prompts.
+- Each language has an independent comfort level (`seedling`, `growing`, `conversational`) in `settings.levels[language]` plus optional `settings.levelCheckedAt[language]` timestamps.
+- Every `LanguagePack` ships complete offline data (`sampleConversation` with `fluency` & `expressionNotes`, `samplePhrase`, 4 `everydayMoments`, 5 `curatedEchoItems`, 4 `offlineReplySparks`, 2 `cameraSampleSigns`, 3 escalating `levelCheckPrompts`, 6–8 `flashcards`, optional `conjugationCards`, and `offlineEchoDemoCoach`) so users can preview the full UI without an API key.
 
-### Checklist for Adding a New Language
-If asked to add another language later, update all of these together:
-1. `src/types/penpal.ts` (`LanguageCode`, `PenpalId`)
-2. `src/constants/penpals.ts` (`CORE_LANGUAGES`/`BONUS_LANGUAGES`/`ALL_LANGUAGES`, `supportsRubyReadings`, `PENPALS`, `DEFAULT_SETTINGS.levels`, `createSampleConversations`), `src/constants/cameraSamples.ts` (`CAMERA_SAMPLE_SIGNS`), and `src/constants/practiceData.ts` (`EVERYDAY_MOMENTS`, `CURATED_ECHO_ITEMS`, `OFFLINE_REPLY_SPARKS`, `buildClarificationHints`, `getOfflineEchoDemoCoach`)
-3. `src/services/penpalPrompt.ts` (`personaByLanguage`, `languageNameByCode`, `segmentationRulesByLanguage`, and `normalizeSegments` if ruby readings apply), `src/services/practicePrompt.ts` (`PERSONA_BY_LANGUAGE`, `LANGUAGE_NAME_BY_CODE`, `SEGMENTATION_RULES_BY_LANGUAGE`, `PRONUNCIATION_FOCUS_BY_LANGUAGE`), `src/services/cameraTranslation.ts` (`buildCameraTranslationPrompt`, `GEMINI_CAMERA_TRANSLATION_SCHEMA`), and `src/services/gemini.ts` (TTS dialect/tone cue if needed)
-4. `src/components/FuriganaText.tsx` (if the language displays ruby readings above characters)
-5. `src/context/PenpalContext.tsx` (starter conversations, `activeConversationIds`, `isDefaultTitle`, `loadSampleJournal`)
-6. `src/app/index.tsx`, `src/app/practice.tsx`, `src/app/camera.tsx`, `src/app/journal.tsx`, `src/app/settings.tsx` (`getVisibleLanguages`, `supportsRubyReadings`, compact 390px switcher & filter chips)
-7. `app.json` (microphone/camera usage strings) and `tests/penpal.test.ts` / `tests/camera.test.ts` / `tests/practice.test.ts`
+### Checklist for Adding a New Language (1-Pack-File Architecture)
+Adding a new language, dialect, or regional accent takes only 4 focused steps:
+1. **`src/types/penpal.ts`:** Add the new code to `LanguageCode` and penpal ID to `PenpalId` (and extend `LanguageFamily` / `RubySystem` only if introducing a brand-new family or ruby script).
+2. **`src/languages/packs/<code>.ts`:** Create one self-contained `LanguagePack` file containing the persona profile (`accent` + `accentDark`), `rubySystem`/`rubyLabel`, `ttsDialectCue`, prompt guidance (`personaPrompt`, `shortPersonaPrompt`, `segmentationRules`, `mouthFeelGuidance`, `fluencyVibeGuidance`, `expressionNoteGuidance`, `cameraPromptNote`), `clarificationTemplates`, offline sample conversation & phrase, 4 Everyday Moments, 5 curated Echo items, 4 offline reply sparks, 2 Camera Lens sample signs, 3 escalating Level Check prompts, 6–8 Vocab Flashcards, optional `conjugationCards`, and `offlineEchoDemoCoach`.
+3. **`src/languages/registry.ts`:** Register the pack in `LANGUAGE_PACKS`. Everything else — `PENPALS`, `DEFAULT_SETTINGS`, `FuriganaText`, `PenpalContext`, Gemini Talk/Practice/Lens/TTS prompts, and per-dialect Firestore sync (`users/{uid}/dialects/<code>/...`) — derives dynamically with **zero** edits required.
+4. **Tests:** Verify/add assertions in `tests/penpal.test.ts`, `tests/camera.test.ts`, and `tests/practice.test.ts`, then run `npm run typecheck && npm test`.
 
 ---
 
@@ -84,19 +86,33 @@ If asked to add another language later, update all of these together:
 
 ### Gemini AI Integration
 - **Client-direct BYOK:** The Gemini API key is stored locally via `AsyncStorage` (Settings) or pre-populated via `EXPO_PUBLIC_GEMINI_API_KEY` in `.env` (gitignored). Do **not** hardcode keys or introduce a mandatory backend server unless explicitly requested.
-- **Single-turn multimodal JSON contracts:**
-  - **Talk:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) + optional `scenarioContext` to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`. `pronunciationCue` is strictly voice-only (never attached to typed text turns).
-  - **Practice & Level 2 Hints:** `src/services/geminiPractice.ts` uses `GEMINI_ECHO_COACH_SCHEMA` (multimodal audio evaluation returning warm feedback, rhythm tip, optional recast, and physical `soundSpotlights`) and `GEMINI_REPLY_SPARKS_SCHEMA` (contextual Level 2 reply ideas fetched only when the user opens Level 2) from `src/services/practicePrompt.ts`.
-  - **Camera Lens:** `src/services/cameraTranslation.ts` uses the same REST endpoint pattern with `GEMINI_CAMERA_TRANSLATION_SCHEMA`.
-- **TTS with graceful fallback:** `synthesizePenpalSpeech` calls `settings.ttsModel` (default `gemini-2.5-flash-preview-tts`) with `responseModalities: ["AUDIO"]`, wraps raw PCM into WAV via `pcm16ToWavBytes`, and persists it via `src/services/audioFiles.ts`. If Gemini TTS is disabled, rate-limited, or errors, the app **must** fall back seamlessly to `expo-speech` without failing the conversation turn.
-- **Keep pure logic testable in Node (via `tests/ts-loader.mjs`):** All 9 pure-TS engine/data modules (`src/services/penpalPrompt.ts`, `src/services/practicePrompt.ts`, `src/services/cameraTranslation.ts`, `src/services/geminiPractice.ts`, `src/utils/cameraGeometry.ts`, `src/constants/cameraSamples.ts`, `src/constants/practiceData.ts`, `src/utils/audioWav.ts`, and `src/utils/syncMerge.ts`) must stay free of React Native / Expo / Firebase runtime imports so `npm test` can import and test them directly without mocks.
+- **Single-turn multimodal JSON contracts (all honoring `nativeLanguage`):**
+  - **Talk:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) + optional `scenarioContext` + `nativeLanguage` to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`, returning `fluency`, `expressionNotes`, recasts, bridges, and voice-only `pronunciationCue` (never attached to typed text turns).
+  - **Practice, Level 2 Hints & Level Check-In:** `src/services/geminiPractice.ts` uses `GEMINI_ECHO_COACH_SCHEMA` (multimodal audio evaluation returning warm feedback, rhythm tip, optional recast, and physical `soundSpotlights`), `GEMINI_REPLY_SPARKS_SCHEMA` (contextual Level 2 reply ideas fetched only when the user opens Level 2), and `GEMINI_LEVEL_CHECK_SCHEMA` (`assessLevelCheckWithGemini` + pure offline fallback `estimateLevelOffline`) from `src/services/practicePrompt.ts`.
+  - **Camera Lens:** `src/services/cameraTranslation.ts` uses the same REST endpoint pattern with `GEMINI_CAMERA_TRANSLATION_SCHEMA` and `nativeLanguage`.
+- **TTS with graceful fallback:** `synthesizePenpalSpeech` calls `settings.ttsModel` (default `gemini-2.5-flash-preview-tts`) with `responseModalities: ["AUDIO"]` and the pack's `ttsDialectCue`, wraps raw PCM into WAV via `pcm16ToWavBytes`, and persists it via `src/services/audioFiles.ts`. If Gemini TTS is disabled, rate-limited, or errors, the app **must** fall back seamlessly to `expo-speech` without failing the conversation turn.
+- **Keep pure logic testable in Node (via `tests/ts-loader.mjs`):** All pure-TS engine/registry/data modules (`src/languages/*`, `src/services/penpalPrompt.ts`, `src/services/practicePrompt.ts`, `src/services/cameraTranslation.ts`, `src/services/geminiPractice.ts`, `src/utils/cameraGeometry.ts`, `src/constants/penpals.ts`, `src/constants/cameraSamples.ts`, `src/constants/practiceData.ts`, `src/utils/audioWav.ts`, and `src/utils/syncMerge.ts`) must stay free of React Native / Expo / Firebase runtime imports so `npm test` can import and test them directly without mocks.
 - **Node 24 test loader invariant:** `npm test` runs `node --import ./tests/ts-loader.mjs --test tests/*.test.ts`. `tests/ts-loader.mjs` uses Node 24's built-in `registerHooks` from `node:module` to resolve `@/*` → `src/*` and extensionless relative imports → `.ts`, so all `src/` files MUST keep standard extensionless `@/` imports cleanly compatible with both Metro and `node --test` (do not add `.ts` extensions to `src/` imports).
 
-### Firebase Auth & Cloud Firestore Sync (Optional, Local-First)
+### Firebase Auth & Per-Dialect Cloud Firestore Sync (Optional, Local-First)
 - **Local-first invariant:** The app must remain 100% usable without Firebase configured or without signing in. `src/services/firebase.ts` returns `null` cleanly when `EXPO_PUBLIC_FIREBASE_*` vars are absent, and `src/context/AuthContext.tsx` only mounts `<NativeGoogleAuthBridge>` when native Google OAuth client IDs are present (avoiding `expo-auth-session` `invariantClientId` errors).
-- **Never sync `geminiApiKey` to Firestore:** `pickSyncableSettings()` in `src/utils/syncMerge.ts` intentionally strips `geminiApiKey` so user API keys stay private per-device, while syncing preferences including `unlockBonusLanguages`, `cameraLiveScanEnabled`, `showPronunciationTips`, `showFurigana`, `showMeaningByDefault`, models, and per-language `levels`.
-- **Synced metadata & sanitization:** `sanitizeConversationForCloud()` strips device-local `file://`, `blob:`, and `data:` `audioUri` values plus `undefined` fields before writing to Firestore while retaining Everyday Moment scenario metadata (`scenarioId`, `scenarioTitle`, `scenarioContext`, `scenarioPocketPhrases`) on `PenpalConversation`. `mergeConversations()` restores matching local `audioUri` entries so cloud sync never erases locally cached recordings. `SavedPhrase` syncs `familiarity` (`new` | `warming_up` | `natural`), `lastPracticedAt`, and `source` (`recast` | `penpal` | `spoken` | `camera` | `practice`), with `mergePhrases()` preferring the most recently practiced/created copy.
-- **Security rules:** Keep `firestore.rules` scoped strictly to `request.auth != null && request.auth.uid == userId` under `/users/{userId}/**`.
+- **Never sync `geminiApiKey` to Firestore:** `pickSyncableSettings()` in `src/utils/syncMerge.ts` intentionally strips `geminiApiKey` so user API keys stay private per-device, while syncing preferences including `nativeLanguage`, `enabledLanguages`, `levelCheckedAt`, `echoBeforeReply`, `unlockBonusLanguages`, `cameraLiveScanEnabled`, `showPronunciationTips`, `showFurigana`, `showMeaningByDefault`, models, and per-language `levels`.
+- **Per-dialect Firestore partitioning:** Each dialect's progress is stored and synced independently so users can freely swap dialects in/out via `toggleLanguageEnabled()` without losing history:
+  - `users/{uid}/meta/preferences` — `SyncableSettings` (non-secret app preferences)
+  - `users/{uid}/dialects/{dialectCode}` — `DialectProgress` (`language`, `level`, `levelCheckedAt`, `lastPracticedAt`, `conversationCount`, `phraseCount`, `naturalPhraseCount`, non-regressing `cardFamiliarity`, `updatedAt`)
+  - `users/{uid}/dialects/{dialectCode}/conversations/{conversationId}` — per-dialect letters
+  - `users/{uid}/dialects/{dialectCode}/phrases/{phraseId}` — per-dialect saved phrases
+- **Isolated single-dialect sync & legacy migration:** `syncDialectProgressWithCloud()` performs a fast single-dialect pull/merge/push when re-enabling a dialect while signed in. `syncFullProgressWithCloud()` merges all per-dialect subcollections AND reads legacy flat `users/{uid}/conversations` & `users/{uid}/phrases` (kept in `firestore.rules`) so pre-existing accounts migrate seamlessly into per-dialect subcollections.
+- **Synced metadata, non-regressing mastery & sanitization:** `sanitizeConversationForCloud()` strips device-local `file://`, `blob:`, and `data:` `audioUri` values plus `undefined` fields while retaining Everyday Moment scenario metadata (`scenarioId`, `scenarioTitle`, `scenarioContext`, `scenarioPocketPhrases`). `mergeConversations()` restores matching local `audioUri` entries. `cardFamiliarityByLanguage` persists locally under `'penpal.cardFamiliarity.v1'` and merges via `mergeCardFamiliarity()` (`natural > warming_up > new`) so mastery never regresses. `SavedPhrase` syncs `familiarity`, `lastPracticedAt`, and `source` (`recast` | `penpal` | `spoken` | `camera` | `practice`).
+- **Security rules:** Keep `firestore.rules` scoped strictly to `request.auth != null && request.auth.uid == userId` across `/users/{userId}/meta/**`, `/users/{userId}/dialects/{dialectId}/**` (plus nested `conversations` and `phrases`), and legacy flat `/conversations` & `/phrases`.
+
+### Android APK Build Workflow (`make apk`)
+- **Targets & scripts:** `Makefile`, `scripts/build-apk.sh`, `eas.json`, and `package.json` (`apk`, `apk:debug`, `apk:eas`) provide a repeatable sideloadable Android APK workflow:
+  - `make apk` — builds a standalone, sideloadable release APK (`./penpal.apk`) locally via Expo CNG (`npx expo prebuild --platform android --no-install`) + Gradle (`assembleRelease`), preserving `package.json` scripts and auto-detecting `$HOME/.local/bin`, `JAVA_HOME` (JDK 17+), and `ANDROID_HOME`.
+  - `make apk-debug` / `make apk-clean` — debug APK (connects to Metro) or clean CNG regeneration + release APK.
+  - `make apk-eas` — builds an internal sideloadable APK in the cloud via Expo EAS (`eas.json` `apk` profile) when no local Android SDK is installed.
+  - `make apk-check` / `make clean-native` — preflight environment check and cleanup of generated `android/`, `ios/`, and `./penpal.apk`.
+- **CNG & permission invariants:** Never commit generated `android/`, `ios/`, `*.apk`, or `dist/` (all gitignored). Keep `expo.android.package` & `expo.ios.bundleIdentifier` (`com.penpal.app`) in `app.json`, and keep a valid `microphonePermission` string on the `expo-image-picker` plugin (never `false`, which injects `tools:node="remove"` and strips `RECORD_AUDIO` from the generated Android manifest).
 
 ### Visual Design System
 - Warm stationery palette in `src/constants/theme.ts`: cream paper (`#FAF6F0`), paper cards (`#FFFFFF`), dark mode espresso (`#161412`), serif titles, sage (`#4F775A`) for natural recasts, amber (`#B97828`) for mixed-language bridges, and distinct accent colors per penpal.
@@ -129,33 +145,41 @@ If asked to add another language later, update all of these together:
 - `src/components/WordInspectorCard.tsx` — Stationery word inspector with Furigana/Pinyin, audio, cultural note, phrasebook save (`source: 'camera'`), and *"Ask [Penpal]"* handoff
 - `src/components/SampleSignCanvas.tsx` — Tactile offline chalkboard/menu sign renderer aligned 1:1 to normalized `0..1000` boxes
 
+### Modular Language Registry (`src/languages/`)
+- `src/languages/types.ts` — `LanguagePack`, `PenpalProfile` (with `accentDark`), `CameraSampleSign`, `ClarificationTemplates`, and offline Echo demo contracts
+- `src/languages/nativeLanguages.ts` — 9 selectable user `NativeLanguageCode` definitions (`NATIVE_LANGUAGES`, `getNativeLanguagePromptName`)
+- `src/languages/helpers.ts` — Shared pure-TS helpers for language packs
+- `src/languages/registry.ts` — Central `LANGUAGE_PACKS` registry (`ALL_LANGUAGES`, `CORE_LANGUAGES`, `BONUS_LANGUAGES`, `getLanguagePack`, `getVisibleLanguages`, `supportsRubyReadings`, `getRubyLabel`, `getPenpalAccent`, `buildDefaultLevels`)
+- `src/languages/packs/{ja,fr,zh-TW,zh-HEN,zh-LM}.ts` — Self-contained language & dialect packs (profiles, prompts, TTS cues, sample chats with `fluency` & `expressionNotes`, Everyday Moments, Echo items, Reply Sparks, Camera signs, Level Check prompts, Vocab Flashcards, and French Conjugation Cards)
+
 ### Constants, Context, Hooks & Types
-- `src/types/penpal.ts` — Core TypeScript contracts for turns, sound spotlights, conversations, phrases, settings, Camera Lens, and Practice Studio
-- `src/constants/penpals.ts` — Penpal profiles, starter greetings, default settings, comfort level descriptions, and sample conversations
-- `src/constants/cameraSamples.ts` — Pure-TS multi-language offline Camera Lens sample signs with aligned `0..1000` boxes
-- `src/constants/practiceData.ts` — Pure-TS 20 Everyday Moments (4 per penpal), 25 curated Echo phrases, clarification word extraction & hint builders, offline reply sparks, and offline mouth-feel coaching demos
+- `src/types/penpal.ts` — Core TypeScript contracts for turns, `FluencyAssessment`, `ExpressionNote`, `SoundSpotlight`, `LevelCheckPrompt`/`LevelCheckAssessment`, `DialectProgress`, `VocabFlashcard`, `ConjugationCard`, conversations, phrases, settings (`nativeLanguage`, `enabledLanguages`, `levelCheckedAt`, `echoBeforeReply`), Camera Lens, and Practice Studio
+- `src/constants/penpals.ts` — Dynamic `PENPALS`, `DEFAULT_SETTINGS`, starter/sample conversation builders derived from `src/languages/registry.ts`
+- `src/constants/cameraSamples.ts` — Dynamic offline Camera Lens sample signs derived from `LANGUAGE_PACKS`
+- `src/constants/practiceData.ts` — Dynamic Everyday Moments, curated Echo items, Level Check prompts, Vocab Flashcards, Conjugation Cards, clarification hint builders, offline reply sparks, and offline mouth-feel demos derived from `LANGUAGE_PACKS`
 - `src/constants/theme.ts` — Warm stationery color tokens, typography, radii, and spacing
 - `src/context/AuthContext.tsx` — Cross-platform Google Sign-In via Firebase Auth + `expo-auth-session`
-- `src/context/PenpalContext.tsx` — App state, `AsyncStorage` persistence, Practice/Lens cross-tab handoffs, familiarity updates, and automatic Firestore cloud sync
+- `src/context/PenpalContext.tsx` — Registry-driven app state, `AsyncStorage` persistence (including `cardFamiliarityByLanguage`), `toggleLanguageEnabled()`, `markLevelChecked()`, `getDialectProgress()`, Practice/Lens cross-tab handoffs, and per-dialect Firestore cloud sync
 - `src/hooks/use-color-scheme.ts` & `src/hooks/use-color-scheme.web.ts` — Platform color scheme hooks
 - `src/hooks/use-theme.ts` — Theme color & dark-mode accessor hook
 - `src/global.css` — Web base stylesheet
 
-### Services, Utilities, Security & Tests
-- `src/services/gemini.ts` — Gemini REST client for Talk multimodal audio/text turns, Gemini TTS synthesis, and connection testing
-- `src/services/geminiPractice.ts` — Pure-TS Gemini REST client for Echo/Recall spoken practice coaching and Level 2 reply sparks
-- `src/services/cameraTranslation.ts` — Pure-TS Gemini Vision camera translation schema, prompts, parser, and REST client
-- `src/services/penpalPrompt.ts` — Pure-TS Talk system instructions (including target-language clarification guidance), JSON schema, segment normalization, and parser
-- `src/services/practicePrompt.ts` — Pure-TS Echo/Recall mouth-feel coaching prompts/schemas, Level 2 sparks prompts/schemas, and `extractLetterTakeaways`
+### Services, Utilities, Security, Build & Tests
+- `src/services/gemini.ts` — Gemini REST client for Talk multimodal audio/text turns (`nativeLanguage`, `fluency`, `expressionNotes`), Gemini TTS synthesis with pack `ttsDialectCue`, and connection testing
+- `src/services/geminiPractice.ts` — Pure-TS Gemini REST client for Echo/Recall spoken practice coaching, Level 2 reply sparks, and 1-minute Level Check-In assessment (`assessLevelCheckWithGemini`)
+- `src/services/cameraTranslation.ts` — Pure-TS Gemini Vision camera translation schema, prompts (`nativeLanguage`), parser, and REST client
+- `src/services/penpalPrompt.ts` — Pure-TS Talk system instructions (registry-driven + `nativeLanguage`, fluency/vibe meter, expression notes, clarification guidance), JSON schema, segment normalization, and parser
+- `src/services/practicePrompt.ts` — Pure-TS Echo/Recall mouth-feel coaching prompts/schemas, Level 2 sparks prompts/schemas, Level Check prompts/schemas + `estimateLevelOffline`, and `extractLetterTakeaways`
 - `src/services/audioFiles.ts` — Cross-platform base64 reading & local audio persistence (`expo-file-system` v2)
 - `src/services/speech.ts` — Unified playback coordinator (`expo-audio` + Web `Audio` + `expo-speech`)
-- `src/services/storage.ts` — `AsyncStorage` load/save helpers
+- `src/services/storage.ts` — `AsyncStorage` load/save helpers (`settings`, `conversations`, `phrases`, `cardFamiliarityByLanguage` under `'penpal.cardFamiliarity.v1'`) with safe legacy settings backfill
 - `src/services/firebase.ts` — Lazy Firebase App, Auth (`AsyncStorage` persistence on native), and Firestore init
-- `src/services/firebaseSync.ts` — Cloud Firestore bidirectional sync (`users/{uid}/conversations`, `phrases`, `meta/preferences`)
+- `src/services/firebaseSync.ts` — Per-dialect Cloud Firestore bidirectional sync (`users/{uid}/dialects/{dialectCode}/...`, isolated `syncDialectProgressWithCloud`, full `syncFullProgressWithCloud` with legacy flat-collection migration)
 - `src/utils/audioWav.ts` — Pure-TS base64 & RIFF/WAVE PCM-to-WAV header wrapping
 - `src/utils/cameraGeometry.ts` — Pure-TS `0..1000` box clamping, `contain`/`cover` frame projection, and padded word hit-testing
-- `src/utils/syncMerge.ts` — Pure-TS conversation/phrase/settings merge, cloud sanitization, and `geminiApiKey` stripping helpers
-- `firestore.rules` — Per-user Cloud Firestore security rules
+- `src/utils/syncMerge.ts` — Pure-TS conversation/phrase/settings/dialect-progress merge, non-regressing `mergeCardFamiliarity`, dialect grouping, cloud sanitization, and `geminiApiKey` stripping helpers
+- `firestore.rules` — Per-user Cloud Firestore security rules for `/meta`, per-dialect `/dialects/{dialectId}` + nested `conversations`/`phrases`, and legacy flat collections
+- `Makefile`, `scripts/build-apk.sh`, & `eas.json` — Standalone local/EAS sideloadable Android APK build workflow (`make apk`, `make apk-eas`, `make apk-check`)
 - `tests/ts-loader.mjs` — Node 24 `module.registerHooks` loader resolving `@/*` and extensionless `.ts` imports for `npm test`
 - `tests/penpal.test.ts`, `tests/camera.test.ts`, & `tests/practice.test.ts` — Unit test suites run via `node --test`
 

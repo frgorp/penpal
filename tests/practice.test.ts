@@ -5,13 +5,18 @@ import { createSampleConversations, DEFAULT_SETTINGS, PENPALS } from '../src/con
 import {
   buildClarificationHints,
   buildPracticeDeck,
+  CONJUGATION_CARDS,
   CURATED_ECHO_ITEMS,
   EVERYDAY_MOMENTS,
   extractClarificationWords,
   getOfflineEchoDemoCoach,
+  LEVEL_CHECK_PROMPTS,
   OFFLINE_REPLY_SPARKS,
+  VOCAB_FLASHCARDS,
 } from '../src/constants/practiceData.ts';
+import { LANGUAGE_PACKS } from '../src/languages/registry.ts';
 import {
+  assessLevelCheckWithGemini,
   evaluateSpokenPracticeWithGemini,
   generateReplySparksWithGemini,
 } from '../src/services/geminiPractice.ts';
@@ -22,11 +27,15 @@ import {
 } from '../src/services/penpalPrompt.ts';
 import {
   buildEchoCoachPrompt,
+  buildLevelCheckPrompt,
   buildReplySparksPrompt,
+  estimateLevelOffline,
   extractLetterTakeaways,
   GEMINI_ECHO_COACH_SCHEMA,
+  GEMINI_LEVEL_CHECK_SCHEMA,
   GEMINI_REPLY_SPARKS_SCHEMA,
   parseEchoCoachResponse,
+  parseLevelCheckResponse,
   parseReplySparksResponse,
 } from '../src/services/practicePrompt.ts';
 import type { LanguageCode, SavedPhrase, TextSegment, TurnMessage } from '../src/types/penpal.ts';
@@ -1167,5 +1176,226 @@ test('buildPenpalSystemInstruction guides penpals to affirm and explain simply w
     assert.match(prompt, /warmly affirm/i);
     assert.match(prompt, /concrete everyday example/i);
     assert.match(prompt, /penpalReplyMeaning/);
+  }
+});
+
+test('LANGUAGE_PACKS flashcards (>= 6 per pack) and French conjugationCards (>= 6) are valid and authentic', () => {
+  const seenCardIds = new Set<string>();
+
+  for (const lang of LANGUAGES) {
+    const cards = LANGUAGE_PACKS[lang].flashcards;
+    assert.ok(cards.length >= 6, `${lang}: expected at least 6 flashcards, got ${cards.length}`);
+    assert.deepEqual(VOCAB_FLASHCARDS[lang], cards);
+
+    for (const card of cards) {
+      assert.equal(seenCardIds.has(card.id), false, `duplicate flashcard id ${card.id}`);
+      seenCardIds.add(card.id);
+      assert.equal(card.language, lang);
+      assert.ok(card.meaning.trim().length > 0);
+      assert.ok(card.exampleMeaning.trim().length > 0);
+      assertSegmentsValid(card.frontText, card.frontSegments, lang, `${card.id}.front`);
+      assertSegmentsValid(card.exampleText, card.exampleSegments, lang, `${card.id}.example`);
+    }
+
+    if (lang !== 'fr') {
+      assert.equal(LANGUAGE_PACKS[lang].conjugationCards, undefined);
+    }
+  }
+
+  const frConjugations = LANGUAGE_PACKS.fr.conjugationCards;
+  assert.ok(frConjugations && frConjugations.length >= 6, 'Expected at least 6 French conjugationCards');
+  assert.deepEqual(CONJUGATION_CARDS.fr, frConjugations);
+
+  const verbNames = frConjugations.map((c) => c.infinitive.toLowerCase()).join(' ');
+  for (const verb of ['être', 'avoir', 'aller', 'faire', 'pouvoir', 'prendre']) {
+    assert.ok(verbNames.includes(verb), `Expected French conjugation card for "${verb}"`);
+  }
+
+  for (const card of frConjugations) {
+    assert.equal(card.language, 'fr');
+    assert.ok(card.promptSentence.includes('___'), `${card.id} promptSentence must include ___`);
+    assert.ok(
+      card.fullSentence.toLowerCase().includes(card.answerForm.toLowerCase()),
+      `${card.id} fullSentence must include answerForm`,
+    );
+    assertSegmentsValid(card.fullSentence, card.fullSegments, 'fr', `${card.id}.full`);
+    assert.ok(card.miniPattern.length >= 3, `${card.id} should include 3+ spoken pattern forms`);
+  }
+});
+
+test('1-minute organic voice level check-in prompts, prompt builder, parser, offline estimator, and Gemini helper work cleanly', async () => {
+  assert.deepEqual(GEMINI_LEVEL_CHECK_SCHEMA.required, [
+    'recommendedLevel',
+    'summary',
+    'strengths',
+  ]);
+
+  const seenPromptIds = new Set<string>();
+  for (const lang of LANGUAGES) {
+    const prompts = LANGUAGE_PACKS[lang].levelCheckPrompts;
+    assert.deepEqual(LEVEL_CHECK_PROMPTS[lang], prompts);
+    assert.deepEqual(
+      prompts.map((p) => p.tier),
+      ['seedling', 'growing', 'conversational'],
+      `${lang} must have 3 escalating level check-in prompts`,
+    );
+    for (const p of prompts) {
+      assert.equal(seenPromptIds.has(p.id), false);
+      seenPromptIds.add(p.id);
+      assert.ok(p.meaning.trim().length > 0);
+      assert.ok(p.cue.trim().length > 0);
+      assertSegmentsValid(p.promptText, p.segments, lang, `${p.id}`);
+    }
+
+    const promptStr = buildLevelCheckPrompt(lang, prompts, 'zh-TW');
+    assert.match(promptStr, /Traditional Chinese \(繁體中文\)/);
+    assert.match(promptStr, /NEVER a graded placement test/i);
+  }
+
+  // nativeLanguage propagation in Echo Coach and Reply Sparks
+  const echoForJaUser = buildEchoCoachPrompt('fr', 'Bonjour !', 'Hello!', 'echo', 'ja');
+  assert.match(echoForJaUser, /Japanese \(日本語\)/);
+  const sparksForEsUser = buildReplySparksPrompt('ja', 'growing', [], undefined, 'es');
+  assert.match(sparksForEsUser, /Spanish \(Español\)/);
+
+  // parseLevelCheckResponse handles fenced JSON + graceful fallback
+  const parsedGrowing = parseLevelCheckResponse(`\`\`\`json
+  {
+    "recommendedLevel": "growing",
+    "summary": "Warm, easygoing cadence!",
+    "strengths": ["Clear greeting", "Clear greeting", "Relaxed everyday vocabulary"],
+    "nextFocus": "Try linking two short thoughts together."
+  }
+  \`\`\``);
+  assert.equal(parsedGrowing.recommendedLevel, 'growing');
+  assert.equal(parsedGrowing.strengths.length, 2);
+  assert.equal(parsedGrowing.nextFocus, 'Try linking two short thoughts together.');
+
+  const parsedFallback = parseLevelCheckResponse('{not json');
+  assert.equal(parsedFallback.recommendedLevel, 'seedling');
+  assert.ok(parsedFallback.strengths.length >= 1);
+
+  // Offline estimator covers seedling, growing, and conversational cleanly
+  const seedlingEst = estimateLevelOffline('ja', [
+    { promptId: 'level_ja_1', tier: 'seedling', promptText: 'p1', durationMs: 1800 },
+  ]);
+  assert.equal(seedlingEst.recommendedLevel, 'seedling');
+
+  const growingEst = estimateLevelOffline('fr', [
+    {
+      promptId: 'level_fr_1',
+      tier: 'seedling',
+      promptText: 'p1',
+      spokenText: 'Salut Camille, je préfère le café !',
+      durationMs: 3200,
+    },
+    {
+      promptId: 'level_fr_2',
+      tier: 'growing',
+      promptText: 'p2',
+      spokenText: 'Le week-end dernier je suis allé au parc.',
+      durationMs: 4200,
+    },
+  ]);
+  assert.equal(growingEst.recommendedLevel, 'growing');
+
+  const convEst = estimateLevelOffline('zh-TW', [
+    {
+      promptId: 'level_zh_tw_1',
+      tier: 'seedling',
+      promptText: 'p1',
+      spokenText: '嗨安安我今天很好我平常最喜歡喝烏龍茶',
+      durationMs: 4000,
+    },
+    {
+      promptId: 'level_zh_tw_2',
+      tier: 'growing',
+      promptText: 'p2',
+      spokenText: '上個週末我去逛夜市買了胡椒餅跟珍珠奶茶',
+      durationMs: 5500,
+    },
+    {
+      promptId: 'level_zh_tw_3',
+      tier: 'conversational',
+      promptText: 'p3',
+      spokenText: '如果有一天完全不用忙，我早上會去吃起司蛋餅，下午去貓空喝茶看風景，晚上再去夜市逛逛！',
+      durationMs: 8500,
+    },
+  ]);
+  assert.equal(convEst.recommendedLevel, 'conversational');
+  assert.ok(convEst.strengths.length >= 2);
+
+  // assessLevelCheckWithGemini validates key & sends multimodal parts
+  await assert.rejects(
+    () =>
+      assessLevelCheckWithGemini({
+        apiKey: '',
+        model: 'gemini-2.5-flash',
+        language: 'ja',
+        prompts: LEVEL_CHECK_PROMPTS.ja,
+        samples: [],
+      }),
+    /Gemini API key/i,
+  );
+
+  const originalFetch = globalThis.fetch;
+  let capturedParts: Record<string, unknown>[] = [];
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      contents: { parts: Record<string, unknown>[] }[];
+    };
+    capturedParts = body.contents[0].parts;
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    recommendedLevel: 'conversational',
+                    summary: 'Super lively and natural!',
+                    strengths: ['Expressive flow', 'Rich everyday phrasing'],
+                    nextFocus: 'Play with local Kyoto expressions!',
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const assessed = await assessLevelCheckWithGemini({
+      apiKey: 'test-key',
+      model: 'gemini-2.5-flash',
+      language: 'ja',
+      prompts: LEVEL_CHECK_PROMPTS.ja,
+      samples: [
+        {
+          promptId: 'level_ja_1',
+          tier: 'seedling',
+          promptText: LEVEL_CHECK_PROMPTS.ja[0].promptText,
+          audioBase64: 'ZmFrZWF1ZGlv',
+          audioMimeType: 'audio/mp4',
+        },
+        {
+          promptId: 'level_ja_2',
+          tier: 'growing',
+          promptText: LEVEL_CHECK_PROMPTS.ja[1].promptText,
+          spokenText: '週末はカフェに行ったよ',
+        },
+      ],
+      nativeLanguage: 'en',
+    });
+
+    assert.equal(assessed.recommendedLevel, 'conversational');
+    assert.ok(capturedParts.some((p) => 'inlineData' in p));
+    assert.ok(capturedParts.some((p) => typeof p.text === 'string' && p.text.includes('週末はカフェに行ったよ')));
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

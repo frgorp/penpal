@@ -1,0 +1,73 @@
+import { FR_PACK } from '@/languages/packs/fr';
+import { JA_PACK } from '@/languages/packs/ja';
+import { ZH_HEN_PACK } from '@/languages/packs/zh-HEN';
+import { ZH_LM_PACK } from '@/languages/packs/zh-LM';
+import { ZH_TW_PACK } from '@/languages/packs/zh-TW';
+import type { LanguagePack } from '@/languages/types';
+import type { LanguageCode, ProficiencyLevel } from '@/types/penpal';
+
+/**
+ * Plug-and-play Language & Dialect Registry.
+ * Adding a new language or dialect is a single self-contained pack file registered here.
+ */
+export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
+  ja: JA_PACK,
+  fr: FR_PACK,
+  'zh-TW': ZH_TW_PACK,
+  'zh-HEN': ZH_HEN_PACK,
+  'zh-LM': ZH_LM_PACK,
+};
+
+export const ALL_LANGUAGE_PACKS: LanguagePack[] = Object.values(LANGUAGE_PACKS);
+
+export const CORE_LANGUAGES: LanguageCode[] = ALL_LANGUAGE_PACKS.filter(
+  (pack) => !pack.hiddenByDefault,
+).map((pack) => pack.code);
+
+export const BONUS_LANGUAGES: LanguageCode[] = ALL_LANGUAGE_PACKS.filter((pack) =>
+  Boolean(pack.hiddenByDefault),
+).map((pack) => pack.code);
+
+export const ALL_LANGUAGES: LanguageCode[] = ALL_LANGUAGE_PACKS.map((pack) => pack.code);
+
+export function isSupportedLanguageCode(code: string): code is LanguageCode {
+  return Object.prototype.hasOwnProperty.call(LANGUAGE_PACKS, code);
+}
+
+export function getLanguagePack(code: LanguageCode): LanguagePack {
+  return LANGUAGE_PACKS[code] ?? LANGUAGE_PACKS.ja;
+}
+
+export function getVisibleLanguages(
+  unlockBonusLanguages: boolean,
+  enabledLanguages?: LanguageCode[],
+): LanguageCode[] {
+  const allowed = unlockBonusLanguages ? ALL_LANGUAGES : CORE_LANGUAGES;
+  if (!enabledLanguages || enabledLanguages.length === 0) {
+    return allowed;
+  }
+  const enabledSet = new Set<LanguageCode>(enabledLanguages);
+  const filtered = allowed.filter((code) => enabledSet.has(code));
+  return filtered.length > 0 ? filtered : allowed;
+}
+
+export function supportsRubyReadings(code: LanguageCode): boolean {
+  return getLanguagePack(code).rubySystem !== 'none';
+}
+
+export function getRubyLabel(code: LanguageCode): string | undefined {
+  return getLanguagePack(code).rubyLabel;
+}
+
+export function getPenpalAccent(code: LanguageCode, isDark: boolean): string {
+  const { profile } = getLanguagePack(code);
+  return isDark ? profile.accentDark : profile.accent;
+}
+
+export function buildDefaultLevels(): Record<LanguageCode, ProficiencyLevel> {
+  const levels = {} as Record<LanguageCode, ProficiencyLevel>;
+  for (const pack of ALL_LANGUAGE_PACKS) {
+    levels[pack.code] = 'seedling';
+  }
+  return levels;
+}

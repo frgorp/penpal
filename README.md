@@ -1,5 +1,7 @@
 # Penpal
 
+> **AI-Generated Project Disclaimer:** This project — including its source code, UI design, and sample language content — is **AI-generated**, guided by human product direction and review. At runtime, Penpal also relies on the **Google Gemini API** for speech transcription, organic recasts, pronunciation coaching, replies, camera sign translation, and voice synthesis, so translations, cultural notes, and dialect phrasing may occasionally contain inaccuracies and should be treated as an informal learning companion rather than an authoritative reference.
+
 An organic, mobile-first voice language-learning app for **Japanese (日本語)**, **French (Français)**, **Traditional Chinese (繁體中文)**, and **Henan Dialect (河南话)** built with **Expo (React Native + TypeScript)** and the **Gemini API**.
 
 Instead of grammar drills, streaks, or textbooks, Penpal lets you acquire languages the way a child does: **Talk** freely into your microphone with a friendly penpal (**Haru** in Kyoto, **Camille** in Lyon, **An / 安安** in Taipei, or **Lei / 小磊** in Luoyang), **Practice** speaking aloud with gentle physical mouth-feel coaching and everyday roleplays, point **Camera Lens** at real-world signs and menus to tap any word, and keep a searchable **Journal** of your letters and phrases.
@@ -143,6 +145,8 @@ npm test
 - `src/utils/audioWav.ts`, `src/utils/cameraGeometry.ts`, & `src/utils/syncMerge.ts` — Pure-TS base64/WAV wrapping, `0..1000` box projection & hit-testing, and cloud merge/sanitization utilities
 - `tests/ts-loader.mjs`, `tests/penpal.test.ts`, `tests/camera.test.ts`, & `tests/practice.test.ts` — Node 24 TypeScript test loader and unit test suites
 
-## AI Assistance
+## AI-Generated Project & Runtime AI Disclosure
 
-This repository was scaffolded, designed, and implemented with AI coding assistance (**Google Antigravity** / **Gemini**) guided by human product direction and review. At runtime, the app also uses the **Google Gemini API** for multimodal audio transcription, organic language recasts, mouth-feel speech coaching, conversational replies, vision sign translation, and text-to-speech synthesis.
+This project — including its source code, architecture, UI design, and offline sample language content — is **AI-generated**, guided by human product direction and review (**Google Antigravity** / **Gemini**).
+
+At runtime, Penpal uses the **Google Gemini API** for multimodal audio transcription, organic language recasts, fluency/vibe reflections, cultural/idiom notes, mouth-feel speech coaching, level check-ins, conversational replies, Camera Lens vision sign translation, and text-to-speech synthesis. Because both the project and its live conversational feedback are AI-generated, translations, readings, and dialect expressions may occasionally be imperfect — always verify critical translations independently.

@@ -8,6 +8,7 @@
     "scheme": "penpal",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.penpal.app",
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
       "infoPlist": {
@@ -17,6 +18,7 @@
       }
     },
     "android": {
+      "package": "com.penpal.app",
       "adaptiveIcon": {
         "backgroundColor": "#FAF6F0",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -65,7 +67,7 @@
         {
           "photosPermission": "Allow Penpal to read photos from your library so you can translate text and pick words.",
           "cameraPermission": "Allow Penpal to use your camera to capture signs and menus for translation.",
-          "microphonePermission": false
+          "microphonePermission": "Allow Penpal to use your microphone so you can talk with your Japanese, French, Traditional Chinese, and Henan dialect penpals."
         }
       ]
     ],

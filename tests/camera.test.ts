@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { CAMERA_SAMPLE_SIGNS } from '../src/constants/cameraSamples.ts';
+import { ALL_LANGUAGES } from '../src/languages/registry.ts';
 import {
   buildCameraTranslationPrompt,
   GEMINI_CAMERA_TRANSLATION_SCHEMA,
@@ -198,6 +199,18 @@ test('buildCameraTranslationPrompt covers all 5 languages and both live & captur
 
   // Confirm Penpal's anti-textbook principle is reinforced
   assert.match(jaCapture, /NEVER use textbook grammar jargon/i);
+
+  // Confirm nativeLanguage propagates into Camera Lens prompt
+  const jaForTwUser = buildCameraTranslationPrompt('ja', 'capture', 'zh-TW');
+  assert.match(jaForTwUser, /Traditional Chinese \(繁體中文\)/);
+  const frForKoUser = buildCameraTranslationPrompt('fr', 'live', 'ko');
+  assert.match(frForKoUser, /Korean \(한국어\)/);
+
+  // Confirm schema detectedLanguage enum dynamically tracks registry ALL_LANGUAGES
+  assert.deepEqual(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum, [
+    ...ALL_LANGUAGES,
+    'other',
+  ]);
 });
 
 test('GEMINI_CAMERA_TRANSLATION_SCHEMA defines expected structure', () => {

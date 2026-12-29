@@ -1,16 +1,23 @@
+import { getNativeLanguagePromptName } from '@/languages/nativeLanguages';
+import {
+  ALL_LANGUAGES,
+  getLanguagePack,
+  isSupportedLanguageCode,
+  supportsRubyReadings,
+} from '@/languages/registry';
 import { normalizeSegments } from '@/services/penpalPrompt';
 import type {
   CameraDetectedBlock,
   CameraDetectedWord,
   CameraTranslationResult,
   LanguageCode,
+  NativeLanguageCode,
   NormalizedBox,
 } from '@/types/penpal';
 import { clampNormalizedBox } from '@/utils/cameraGeometry';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
-const SUPPORTED_LANGUAGES = new Set<string>(['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM']);
 
 const NORMALIZED_BOX_SCHEMA = {
   type: 'OBJECT',
@@ -52,7 +59,7 @@ export const GEMINI_CAMERA_TRANSLATION_SCHEMA = {
   properties: {
     detectedLanguage: {
       type: 'STRING',
-      enum: ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM', 'other'],
+      enum: [...ALL_LANGUAGES, 'other'],
     },
     sceneSummary: { type: 'STRING' },
     fullTranslation: { type: 'STRING' },
@@ -87,49 +94,29 @@ export const GEMINI_CAMERA_TRANSLATION_SCHEMA = {
 export function buildCameraTranslationPrompt(
   preferredLanguage: LanguageCode,
   mode: 'live' | 'capture',
+  nativeLanguage: NativeLanguageCode = 'en',
 ): string {
-  const languageGuidanceByCode: Record<LanguageCode, string> = {
-    ja: `Preferred language: Japanese (日本語, code "ja").
-- Preserve Japanese text naturally (kanji, hiragana, katakana).
-- For EVERY segment in "segments" containing kanji and EVERY Japanese word in "words" containing kanji, include hiragana Furigana in "reading" (e.g. "本日" -> "ほんじつ", "抹茶" -> "まっちゃ").
-- Omit "reading" for pure hiragana, katakana, English words, numbers, or punctuation.`,
-    fr: `Preferred language: French (Français, code "fr").
-- Preserve French accents and natural spelling (é, è, ê, ç, œ, etc.).
-- Split French "segments" into individual words separated by space/punctuation tokens so each word can be tapped aloud.
-- Omit "reading" for French.`,
-    'zh-TW': `Preferred language: Traditional Chinese (繁體中文, code "zh-TW") as used in Taiwan.
-- STRICTLY use Traditional Chinese characters (繁體中文) everywhere — NEVER output Simplified Chinese characters.
-- Split "segments" into natural word chunks (e.g. "古早味", "紅茶", "珍珠奶茶").
-- For EVERY segment or word containing Chinese characters, include tone-marked Hanyu Pinyin in "reading" (e.g. "zhēnzhū nǎichá", "bàntáng wéibīng").
-- Omit "reading" for English words, numbers, or punctuation.`,
-    'zh-HEN': `Preferred language: Henan Dialect (河南话 / 中原官话, code "zh-HEN").
-- Preserve authentic, warm Henan dialect expressions (such as 中, 俺, 弄啥嘞, 得劲, 胡辣汤, 管饱, 咋样) in everyday Simplified Chinese characters.
-- Split "segments" into natural word/phrase chunks so each piece can be tapped to hear.
-- For EVERY segment or word containing Chinese characters, include clear tone-marked Pinyin in "reading" (e.g. "húlàtāng", "déjìn", "zhōng").
-- Omit "reading" for English words, numbers, or punctuation.
-- When a sign uses regional Henan expressions or local food names, share a warm everyday cultural note explaining the local flavor.`,
-    'zh-LM': `Preferred language: Street Chinese (流氓中文 / cheeky colloquial Mandarin, code "zh-LM").
-- Preserve cheeky urban street-slang expressions, night-stall BBQ menus, and playful posters (such as 撸串, 老铁, 哥们儿, 整两串, 别怂, 摆烂, 靠谱, 吃瓜, 别装蒜) in everyday Simplified Chinese characters.
-- Split "segments" into natural word/phrase chunks so each piece can be tapped to hear.
-- For EVERY segment or word containing Chinese characters, include clear tone-marked Pinyin in "reading" (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "lūchuàn").
-- Omit "reading" for English words, numbers, or punctuation.
-- Share a funny, culturally authentic street-slang "note" explaining the vibe and everyday usage (always playful and safe, zero slurs).`,
-  };
+  const pack = getLanguagePack(preferredLanguage);
+  const nativeName = getNativeLanguagePromptName(nativeLanguage);
+  const supportedList = [...ALL_LANGUAGES.map((c) => `"${c}"`), '"other"'].join(', ');
 
   const modeGuidance =
     mode === 'capture'
       ? `Mode: CAPTURE (frozen photo deep exploration).
 - Read ALL clearly visible text blocks in the photo (signs, menus, book pages, labels, boards, handwritten notes).
-- Inside each block's "words" array, extract granular word-by-word entries so the learner can tap ANY specific word on the frozen photo to hear it pronounced, inspect its meaning, and save it to their phrasebook.
-- Give each word a tight, accurate normalized bounding box ("box") matching where that word appears inside the image, plus a warm, friendly everyday "note" when helpful.`
+- Inside each block's "words" array, extract granular word-by-word entries so the learner can tap ANY specific word on the frozen photo to hear it pronounced, inspect its meaning in ${nativeName}, and save it to their phrasebook.
+- Give each word a tight, accurate normalized bounding box ("box") matching where that word appears inside the image, plus a warm, friendly everyday "note" in ${nativeName} when helpful.`
       : `Mode: LIVE (quick viewfinder scan).
 - Prioritize speed and clarity for a live camera overlay.
-- Detect the clearest, most prominent text blocks with clean bounding boxes and natural English translations.
+- Detect the clearest, most prominent text blocks with clean bounding boxes and natural ${nativeName} translations.
 - Inside each block's "words" array, include only the top 1 to 3 most useful or interesting words so the overlay stays light and fast.`;
 
   return `You are Penpal's warm, curious Camera Lens helper. You help learners pick up languages organically in the real world — like walking around town with a friendly local penpal pointing at signs, menus, book pages, and shop labels.
 
-${languageGuidanceByCode[preferredLanguage]}
+Learner's native / explanation language: ${nativeName}.
+Write ALL "sceneSummary", "fullTranslation", block "translation", word "meaning", and cultural "note" fields warmly in ${nativeName}.
+
+${pack.cameraPromptNote}
 
 ${modeGuidance}
 
@@ -139,13 +126,13 @@ Bounding box rules:
 - Place each block's "box" tightly around that line or group of text, and place each word's "box" tightly around that specific word.
 
 Tone & Penpal philosophy:
-- Keep "sceneSummary" short and cozy (e.g. "Kyoto café chalkboard menu" or "Taipei night market drink stall").
-- Keep translations natural and conversational — how a real friend would explain the sign, not stiff machine translation.
-- Keep "note" warm, playful, and cultural (e.g. "Locals say 半糖微冰 for half sugar, light ice!").
+- Keep "sceneSummary" short and cozy in ${nativeName} (e.g. "Kyoto café chalkboard menu" or "Taipei night market drink stall").
+- Keep translations natural and conversational in ${nativeName} — how a real friend would explain the sign, not stiff machine translation.
+- Keep "note" warm, playful, and cultural in ${nativeName} (e.g. "Locals say 半糖微冰 for half sugar, light ice!").
 - NEVER use textbook grammar jargon (no "particle", "conjugation", "grammar error", "nominalizer", etc.).
 - Put extracted words inside each block's "words" array (you may leave top-level "words" empty to avoid repetition).
-- Set "detectedLanguage" to "ja", "fr", "zh-TW", "zh-HEN", "zh-LM", or "other".
-- If there is NO readable text in the image (or it is too blurry/dark to read), return "blocks": [], "words": [], "fullTranslation": "", and a warm friendly "sceneSummary" like "No clear text spotted yet — try moving a little closer."
+- Set "detectedLanguage" to one of ${supportedList}.
+- If there is NO readable text in the image (or it is too blurry/dark to read), return "blocks": [], "words": [], "fullTranslation": "", and a warm friendly "sceneSummary" in ${nativeName} like "No clear text spotted yet — try moving a little closer."
 
 Return ONLY valid JSON matching the requested schema.`;
 }
@@ -242,9 +229,7 @@ function sanitizeWordReading(
   if (!reading || reading === text) {
     return undefined;
   }
-  const supportsReading =
-    language === 'ja' || language === 'zh-TW' || language === 'zh-HEN' || language === 'zh-LM';
-  if (!supportsReading || !CJK_IDEOGRAPH_REGEX.test(text)) {
+  if (!supportsRubyReadings(language) || !CJK_IDEOGRAPH_REGEX.test(text)) {
     return undefined;
   }
   return reading;
@@ -316,8 +301,8 @@ function resolveDetectedLanguage(
     if (trimmed === 'other') {
       return 'other';
     }
-    if (SUPPORTED_LANGUAGES.has(trimmed)) {
-      return trimmed as LanguageCode;
+    if (isSupportedLanguageCode(trimmed)) {
+      return trimmed;
     }
   }
   return fallbackLanguage;
@@ -476,6 +461,7 @@ export interface TranslateCameraImageParams {
   mimeType: string;
   preferredLanguage: LanguageCode;
   mode: 'live' | 'capture';
+  nativeLanguage?: NativeLanguageCode;
   signal?: AbortSignal;
 }
 
@@ -492,7 +478,11 @@ export async function translateCameraImageWithGemini(
     throw new Error('No camera image data was provided to translate.');
   }
 
-  const systemInstruction = buildCameraTranslationPrompt(params.preferredLanguage, params.mode);
+  const systemInstruction = buildCameraTranslationPrompt(
+    params.preferredLanguage,
+    params.mode,
+    params.nativeLanguage,
+  );
   const userInstruction =
     params.mode === 'capture'
       ? 'Examine this captured photo carefully. Detect all visible text blocks and break them into granular tappable words with tight 0..1000 bounding boxes, readings, natural translations, and friendly cultural notes.'

@@ -1,5 +1,29 @@
 export type LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN' | 'zh-LM';
 
+export type NativeLanguageCode =
+  | 'en'
+  | 'zh-TW'
+  | 'zh-CN'
+  | 'ja'
+  | 'fr'
+  | 'ko'
+  | 'es'
+  | 'de'
+  | 'yue';
+
+export type LanguageFamily =
+  | 'japanese'
+  | 'french'
+  | 'chinese'
+  | 'korean'
+  | 'spanish'
+  | 'german'
+  | 'english';
+
+export type LanguageCategory = 'core' | 'dialect' | 'accent' | 'classic' | 'bonus';
+
+export type RubySystem = 'furigana' | 'pinyin' | 'jyutping' | 'none';
+
 export type ProficiencyLevel = 'seedling' | 'growing' | 'conversational';
 
 export type PenpalId = 'haru' | 'camille' | 'an' | 'lei' | 'fei';
@@ -7,12 +31,12 @@ export type PenpalId = 'haru' | 'camille' | 'an' | 'lei' | 'fei';
 export interface TextSegment {
   /** Surface text to display (e.g. kanji "今日", kana "は", or French word "Bonjour"). */
   text: string;
-  /** Optional Japanese hiragana (Furigana) or Traditional Chinese Pinyin reading displayed above characters. */
+  /** Optional ruby reading (Japanese Furigana, Chinese Pinyin, or Cantonese Jyutping) displayed above characters. */
   reading?: string;
 }
 
 export interface LanguageBridge {
-  /** English word or phrase the learner slipped in when stuck. */
+  /** Native-language (or English) word or phrase the learner slipped in when stuck. */
   english: string;
   /** Natural expression in the target language. */
   target: string;
@@ -44,6 +68,55 @@ export interface SoundSpotlight {
   mouthFeelCue: string;
 }
 
+/** 1 = Finding words, 2 = Textbook/Formal, 3 = Conversational, 4 = Like a local. */
+export type FluencyTier = 1 | 2 | 3 | 4;
+
+export interface FluencyAssessment {
+  /** 1 = Finding words, 2 = Textbook/Formal, 3 = Conversational, 4 = Like a local (never a score or red X). */
+  tier: FluencyTier;
+  /** Warm, persona-aware label describing the spoken vibe. */
+  vibeLabel: string;
+  /** Optional playful phrasing upgrade toward warmer local or dialect flavor. */
+  upgradeSuggestion?: {
+    text: string;
+    segments: TextSegment[];
+    meaning: string;
+    note?: string;
+  };
+}
+
+export type ExpressionKind = 'idiom' | 'concept' | 'dialect' | 'slang' | 'accent';
+
+export interface ExpressionNote {
+  /** Highlighted idiom, cultural concept, dialect word, slang, or spoken accent expression. */
+  expression: string;
+  segments: TextSegment[];
+  kind: ExpressionKind;
+  /** Optional playful literal translation (e.g. "blow up a cow" for 吹牛). */
+  literalMeaning?: string;
+  /** Warm, non-textbook explanation written in the learner's nativeLanguage. */
+  explanation: string;
+  /** Optional standard or everyday equivalent phrasing. */
+  everydayEquivalent?: string;
+}
+
+export interface LevelCheckPrompt {
+  id: string;
+  tier: ProficiencyLevel;
+  promptText: string;
+  segments: TextSegment[];
+  meaning: string;
+  /** Warm cue guiding the learner on how to respond naturally. */
+  cue: string;
+}
+
+export interface LevelCheckAssessment {
+  recommendedLevel: ProficiencyLevel;
+  summary: string;
+  strengths: string[];
+  nextFocus?: string;
+}
+
 export interface TurnMessage {
   id: string;
   role: 'user' | 'penpal';
@@ -51,16 +124,20 @@ export interface TurnMessage {
   /** Exact written-down transcription of what the user said, or what the penpal replied. */
   text: string;
   segments: TextSegment[];
-  /** Natural English meaning (hidden behind "Peek meaning" by default for penpal replies). */
+  /** Natural meaning in the learner's native language (hidden behind "Peek meaning" by default for penpal replies). */
   meaning?: string;
-  /** Gentle recast for a user message when phrasing was awkward or mixed with English. */
+  /** Gentle recast for a user message when phrasing was awkward or mixed with native language. */
   recast?: GentleRecast;
-  /** Words where the learner fell back to English and how to say them organically. */
+  /** Words where the learner fell back to their native language and how to say them organically. */
   mixedLanguageBridges?: LanguageBridge[];
   /** Memorable phrases from the exchange that can be saved to the phrasebook. */
   keyPhrases?: KeyPhrase[];
   /** Gentle physical articulation/tone cue heard in a user voice recording (omitted when clear or typed). */
   pronunciationCue?: SoundSpotlight;
+  /** Warm 4-tier organic fluency/vibe reflection on a user turn (never numeric scores or red X marks). */
+  fluency?: FluencyAssessment;
+  /** Cultural concepts, idioms, dialect words, slang, or accent notes surfaced on penpal replies. */
+  expressionNotes?: ExpressionNote[];
   /** Local file URI (native) or data/blob URL (web) for replaying user or penpal audio. */
   audioUri?: string;
   durationMs?: number;
@@ -99,6 +176,19 @@ export interface SavedPhrase {
   lastPracticedAt?: string;
 }
 
+export interface DialectProgress {
+  language: LanguageCode;
+  level: ProficiencyLevel;
+  levelCheckedAt?: string;
+  lastPracticedAt?: string;
+  conversationCount: number;
+  phraseCount: number;
+  naturalPhraseCount: number;
+  /** Per-dialect flashcard / conjugation familiarity synced to Firestore. */
+  cardFamiliarity?: Record<string, PhraseFamiliarity>;
+  updatedAt: string;
+}
+
 export interface AppSettings {
   geminiApiKey: string;
   chatModel: string;
@@ -108,8 +198,12 @@ export interface AppSettings {
   showFurigana: boolean;
   showMeaningByDefault: boolean;
   showPronunciationTips: boolean;
+  echoBeforeReply: boolean;
   cameraLiveScanEnabled: boolean;
   unlockBonusLanguages: boolean;
+  nativeLanguage: NativeLanguageCode;
+  enabledLanguages: LanguageCode[];
+  levelCheckedAt?: Partial<Record<LanguageCode, string>>;
   levels: Record<LanguageCode, ProficiencyLevel>;
   activeLanguage: LanguageCode;
 }
@@ -125,6 +219,8 @@ export interface GeminiTurnResponse {
   penpalReplyMeaning: string;
   keyPhrases: KeyPhrase[];
   pronunciationCue?: SoundSpotlight;
+  fluency?: FluencyAssessment;
+  expressionNotes?: ExpressionNote[];
   letterTitle?: string;
 }
 
@@ -140,9 +236,9 @@ export interface CameraDetectedWord {
   id: string;
   /** Surface word or short phrase in the target language. */
   text: string;
-  /** Optional Japanese hiragana Furigana or Chinese tone-marked Pinyin. */
+  /** Optional Japanese hiragana Furigana, Chinese Pinyin, or Cantonese Jyutping. */
   reading?: string;
-  /** Natural English translation of this word/phrase. */
+  /** Natural translation of this word/phrase in the learner's native language. */
   meaning: string;
   /** Friendly contextual or cultural note (never textbook grammar jargon). */
   note?: string;
@@ -155,7 +251,7 @@ export interface CameraDetectedBlock {
   /** Full detected text in this region (e.g. one line of a sign or menu). */
   originalText: string;
   segments: TextSegment[];
-  /** Natural English translation of the text block. */
+  /** Natural translation of the text block. */
   translation: string;
   /** Normalized bounding box covering this text region (0..1000). */
   box: NormalizedBox;
@@ -167,14 +263,48 @@ export interface CameraTranslationResult {
   detectedLanguage: LanguageCode | 'other';
   /** Short cozy scene description (e.g. "Kyoto café chalkboard menu"). */
   sceneSummary: string;
-  /** Overall natural English translation of visible text. */
+  /** Overall natural translation of visible text. */
   fullTranslation: string;
   blocks: CameraDetectedBlock[];
   /** Flat deduplicated list of selectable words across all detected blocks. */
   words: CameraDetectedWord[];
 }
 
-export type PracticeMode = 'echo' | 'moments' | 'recall' | 'listen';
+export type PracticeMode = 'echo' | 'cards' | 'moments' | 'recall' | 'listen';
+
+export interface VocabFlashcard {
+  id: string;
+  language: LanguageCode;
+  frontText: string;
+  frontSegments: TextSegment[];
+  meaning: string;
+  /** Natural spoken example sentence showing the word in real life. */
+  exampleText: string;
+  exampleSegments: TextSegment[];
+  exampleMeaning: string;
+  note?: string;
+}
+
+export interface ConjugationCard {
+  id: string;
+  language: LanguageCode;
+  /** Infinitive verb + gloss, e.g. "aller (to go)". */
+  infinitive: string;
+  /** Friendly tense/vibe cue, e.g. "Right now (Present)" or "Yesterday (Past)". */
+  tenseLabel: string;
+  /** Everyday subject pronoun cue, e.g. "tu", "nous", "yo". */
+  pronoun: string;
+  /** Sentence with blank, e.g. "Tu ___ au marché ?". */
+  promptSentence: string;
+  /** Target conjugated form, e.g. "vas". */
+  answerForm: string;
+  /** Full completed natural sentence, e.g. "Tu vas au marché ?". */
+  fullSentence: string;
+  fullSegments: TextSegment[];
+  meaning: string;
+  /** 3–4 most-used spoken forms so the learner hears the live pattern (e.g. ["je vais", "tu vas", "on va", "ils vont"]). */
+  miniPattern: string[];
+}
 
 export interface EverydayMoment {
   id: string;

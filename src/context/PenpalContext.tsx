@@ -1,8 +1,14 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
-  ALL_LANGUAGES,
-  BONUS_LANGUAGES,
   createSampleConversations,
   createStarterConversation,
   DEFAULT_SETTINGS,
@@ -10,21 +16,32 @@ import {
 } from '@/constants/penpals';
 import { useAuth } from '@/context/AuthContext';
 import {
+  ALL_LANGUAGES,
+  BONUS_LANGUAGES,
+  CORE_LANGUAGES,
+  getVisibleLanguages,
+} from '@/languages/registry';
+import {
   deleteConversationFromCloud,
   deletePhraseFromCloud,
   pushConversationToCloud,
+  pushDialectProgressToCloud,
   pushPhraseToCloud,
   pushSettingsToCloud,
+  syncDialectProgressWithCloud,
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
 import {
   loadPersistedState,
+  saveCardFamiliarity,
   saveConversations,
   savePhrases,
   saveSettings,
+  type CardFamiliarityByLanguage,
 } from '@/services/storage';
 import type {
   AppSettings,
+  DialectProgress,
   EverydayMoment,
   LanguageCode,
   PendingTalkPrompt,
@@ -35,6 +52,12 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+import {
+  buildDialectProgressSummary,
+  mergeCardFamiliarity,
+  mergeConversations,
+  mergePhrases,
+} from '@/utils/syncMerge';
 
 export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -53,6 +76,7 @@ interface PenpalContextValue {
   settings: AppSettings;
   conversations: PenpalConversation[];
   phrases: SavedPhrase[];
+  cardFamiliarityByLanguage: CardFamiliarityByLanguage;
   activeLanguage: LanguageCode;
   activeConversation: PenpalConversation;
   cloudSyncStatus: CloudSyncStatus;
@@ -62,6 +86,14 @@ interface PenpalContextValue {
   setActiveLanguage: (language: LanguageCode) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   setLanguageLevel: (language: LanguageCode, level: ProficiencyLevel) => void;
+  markLevelChecked: (language: LanguageCode, level: ProficiencyLevel) => void;
+  toggleLanguageEnabled: (language: LanguageCode, enabled?: boolean) => void;
+  getDialectProgress: (language: LanguageCode) => DialectProgress;
+  updateCardFamiliarity: (
+    language: LanguageCode,
+    cardId: string,
+    familiarity: PhraseFamiliarity,
+  ) => void;
   startNewConversation: (language?: LanguageCode) => PenpalConversation;
   startScenarioConversation: (moment: EverydayMoment) => PenpalConversation;
   openConversation: (conversationId: string) => void;
@@ -109,6 +141,32 @@ function buildActiveIdsMap(
   return result;
 }
 
+function buildEmptyActiveIdsMap(): Record<LanguageCode, string> {
+  const result = {} as Record<LanguageCode, string>;
+  for (const lang of ALL_LANGUAGES) {
+    result[lang] = '';
+  }
+  return result;
+}
+
+function resolveSafeActiveLanguage(nextSettings: AppSettings): LanguageCode {
+  const visible = getVisibleLanguages(
+    nextSettings.unlockBonusLanguages,
+    nextSettings.enabledLanguages,
+  );
+  if (visible.includes(nextSettings.activeLanguage)) {
+    return nextSettings.activeLanguage;
+  }
+  return visible[0] ?? ALL_LANGUAGES[0];
+}
+
+function sanitizeSettingsWithVisibility(candidate: AppSettings): AppSettings {
+  return {
+    ...candidate,
+    activeLanguage: resolveSafeActiveLanguage(candidate),
+  };
+}
+
 export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const { user, firebaseConfigured } = useAuth();
 
@@ -118,13 +176,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     ALL_LANGUAGES.map((lang) => createStarterConversation(lang)),
   );
   const [phrases, setPhrases] = useState<SavedPhrase[]>([]);
-  const [activeConversationIds, setActiveConversationIds] = useState<Record<LanguageCode, string>>({
-    ja: '',
-    fr: '',
-    'zh-TW': '',
-    'zh-HEN': '',
-    'zh-LM': '',
-  });
+  const [cardFamiliarityByLanguage, setCardFamiliarityByLanguage] =
+    useState<CardFamiliarityByLanguage>({});
+  const [activeConversationIds, setActiveConversationIds] = useState<Record<LanguageCode, string>>(
+    () => buildEmptyActiveIdsMap(),
+  );
 
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
@@ -132,8 +188,18 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [pendingTalkPrompt, setPendingTalkPrompt] = useState<PendingTalkPrompt | null>(null);
   const [focusedPracticePhraseId, setFocusedPracticePhraseId] = useState<string | null>(null);
 
-  const latestStateRef = useRef({ conversations, phrases, settings });
-  latestStateRef.current = { conversations, phrases, settings };
+  const latestStateRef = useRef({
+    conversations,
+    phrases,
+    settings,
+    cardFamiliarityByLanguage,
+  });
+  latestStateRef.current = {
+    conversations,
+    phrases,
+    settings,
+    cardFamiliarityByLanguage,
+  };
   const lastSyncedUidRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -143,14 +209,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
 
         const loadedConversations = ensureAllLanguageStarters(persisted.conversations);
-        const sanitizedSettings: AppSettings =
-          !persisted.settings.unlockBonusLanguages &&
-          BONUS_LANGUAGES.includes(persisted.settings.activeLanguage)
-            ? { ...persisted.settings, activeLanguage: 'ja' }
-            : persisted.settings;
+        const sanitizedSettings = sanitizeSettingsWithVisibility(persisted.settings);
         setSettings(sanitizedSettings);
         setConversations(loadedConversations);
         setPhrases(persisted.phrases);
+        setCardFamiliarityByLanguage(persisted.cardFamiliarityByLanguage);
         setActiveConversationIds(buildActiveIdsMap(loadedConversations));
         setHydrated(true);
       })
@@ -180,6 +243,62 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     savePhrases(phrases).catch(() => {});
   }, [hydrated, phrases]);
 
+  useEffect(() => {
+    if (!hydrated) return;
+    saveCardFamiliarity(cardFamiliarityByLanguage).catch(() => {});
+  }, [hydrated, cardFamiliarityByLanguage]);
+
+  const syncSettingsIfSignedIn = useCallback(
+    (nextSettings: AppSettings) => {
+      if (!firebaseConfigured || !user?.uid) return;
+      pushSettingsToCloud(user.uid, nextSettings)
+        .then(() => {
+          setLastSyncedAt(new Date().toISOString());
+          setCloudSyncStatus('synced');
+        })
+        .catch(() => {});
+    },
+    [firebaseConfigured, user?.uid],
+  );
+
+  const pushDialectProgressSnapshot = useCallback(
+    (
+      language: LanguageCode,
+      overrides?: {
+        conversations?: PenpalConversation[];
+        phrases?: SavedPhrase[];
+        settings?: AppSettings;
+        cardFamiliarityByLanguage?: CardFamiliarityByLanguage;
+        updatedAt?: string;
+      },
+    ) => {
+      if (!firebaseConfigured || !user?.uid) return;
+      const snapshot = latestStateRef.current;
+      const nextSettings = overrides?.settings ?? snapshot.settings;
+      const nextConversations = overrides?.conversations ?? snapshot.conversations;
+      const nextPhrases = overrides?.phrases ?? snapshot.phrases;
+      const nextCardFamiliarity =
+        overrides?.cardFamiliarityByLanguage ?? snapshot.cardFamiliarityByLanguage;
+
+      const progress = buildDialectProgressSummary(language, {
+        level: nextSettings.levels[language] ?? 'seedling',
+        levelCheckedAt: nextSettings.levelCheckedAt?.[language],
+        conversations: nextConversations,
+        phrases: nextPhrases,
+        cardFamiliarity: nextCardFamiliarity[language],
+        existingUpdatedAt: overrides?.updatedAt,
+      });
+
+      pushDialectProgressToCloud(user.uid, progress)
+        .then(() => {
+          setLastSyncedAt(new Date().toISOString());
+          setCloudSyncStatus('synced');
+        })
+        .catch(() => {});
+    },
+    [firebaseConfigured, user?.uid],
+  );
+
   const syncNow = useCallback(async () => {
     if (!firebaseConfigured || !user?.uid) return;
 
@@ -193,17 +312,15 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         localConversations: snapshot.conversations,
         localPhrases: snapshot.phrases,
         localSettings: snapshot.settings,
+        localCardFamiliarityByLanguage: snapshot.cardFamiliarityByLanguage,
       });
 
       const withStarters = ensureAllLanguageStarters(result.conversations);
-      const nextSettings: AppSettings =
-        !result.settings.unlockBonusLanguages &&
-        BONUS_LANGUAGES.includes(result.settings.activeLanguage)
-          ? { ...result.settings, activeLanguage: 'ja' }
-          : result.settings;
+      const nextSettings = sanitizeSettingsWithVisibility(result.settings);
       setConversations(withStarters);
       setPhrases(result.phrases);
       setSettings(nextSettings);
+      setCardFamiliarityByLanguage(result.cardFamiliarityByLanguage);
       setActiveConversationIds((prev) => buildActiveIdsMap(withStarters, prev));
       setLastSyncedAt(result.syncedAt);
       setCloudSyncStatus('synced');
@@ -241,64 +358,250 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     return found ?? createStarterConversation(activeLanguage);
   }, [activeConversationIds, activeLanguage, conversations]);
 
-  const syncSettingsIfSignedIn = useCallback(
-    (nextSettings: AppSettings) => {
-      if (!firebaseConfigured || !user?.uid) return;
-      pushSettingsToCloud(user.uid, nextSettings)
-        .then(() => {
-          setLastSyncedAt(new Date().toISOString());
-          setCloudSyncStatus('synced');
-        })
-        .catch(() => {});
-    },
-    [firebaseConfigured, user?.uid],
-  );
-
   const setActiveLanguage = (language: LanguageCode) => {
-    setSettings((prev) => {
-      const next = { ...prev, activeLanguage: language };
-      syncSettingsIfSignedIn(next);
-      return next;
-    });
+    const snapshot = latestStateRef.current;
+    const next: AppSettings = { ...snapshot.settings, activeLanguage: language };
+    latestStateRef.current = { ...snapshot, settings: next };
+    setSettings(next);
+    syncSettingsIfSignedIn(next);
   };
 
   const updateSettings = (patch: Partial<AppSettings>) => {
-    setSettings((prev) => {
-      const nextUnlockBonus =
-        typeof patch.unlockBonusLanguages === 'boolean'
-          ? patch.unlockBonusLanguages
-          : prev.unlockBonusLanguages;
-      const candidateLanguage = patch.activeLanguage ?? prev.activeLanguage;
-      const nextActiveLanguage: LanguageCode =
-        !nextUnlockBonus && BONUS_LANGUAGES.includes(candidateLanguage)
-          ? 'ja'
-          : candidateLanguage;
-      const next: AppSettings = {
-        ...prev,
-        ...patch,
-        activeLanguage: nextActiveLanguage,
-        levels: patch.levels ? { ...prev.levels, ...patch.levels } : prev.levels,
-      };
-      // Only push to cloud if non-secret preferences changed (never push geminiApiKey).
-      const hasSyncableChange = Object.keys(patch).some((k) => k !== 'geminiApiKey');
-      if (hasSyncableChange) {
-        syncSettingsIfSignedIn(next);
-      }
-      return next;
-    });
+    const snapshot = latestStateRef.current;
+    const prev = snapshot.settings;
+
+    const nextUnlockBonus =
+      typeof patch.unlockBonusLanguages === 'boolean'
+        ? patch.unlockBonusLanguages
+        : prev.unlockBonusLanguages;
+
+    let nextEnabledLanguages = patch.enabledLanguages ?? prev.enabledLanguages;
+    // When unlocking bonus languages via Settings without specifying enabledLanguages,
+    // automatically make bonus dialects visible in the active roster.
+    if (patch.unlockBonusLanguages === true && !patch.enabledLanguages) {
+      const enabledSet = new Set<LanguageCode>([...nextEnabledLanguages, ...BONUS_LANGUAGES]);
+      nextEnabledLanguages = ALL_LANGUAGES.filter((code) => enabledSet.has(code));
+    }
+
+    const mergedCandidate: AppSettings = {
+      ...prev,
+      ...patch,
+      unlockBonusLanguages: nextUnlockBonus,
+      enabledLanguages: nextEnabledLanguages,
+      levels: patch.levels ? { ...prev.levels, ...patch.levels } : prev.levels,
+      levelCheckedAt: patch.levelCheckedAt
+        ? { ...(prev.levelCheckedAt ?? {}), ...patch.levelCheckedAt }
+        : prev.levelCheckedAt,
+    };
+
+    const next = sanitizeSettingsWithVisibility(mergedCandidate);
+    latestStateRef.current = { ...snapshot, settings: next };
+    setSettings(next);
+
+    // Only push to cloud if non-secret preferences changed (never push geminiApiKey).
+    const hasSyncableChange = Object.keys(patch).some((k) => k !== 'geminiApiKey');
+    if (hasSyncableChange) {
+      syncSettingsIfSignedIn(next);
+    }
   };
 
   const setLanguageLevel = (language: LanguageCode, level: ProficiencyLevel) => {
-    setSettings((prev) => {
+    const now = new Date().toISOString();
+    const snapshot = latestStateRef.current;
+    const next: AppSettings = {
+      ...snapshot.settings,
+      levels: {
+        ...snapshot.settings.levels,
+        [language]: level,
+      },
+    };
+    latestStateRef.current = { ...snapshot, settings: next };
+    setSettings(next);
+    syncSettingsIfSignedIn(next);
+    pushDialectProgressSnapshot(language, { settings: next, updatedAt: now });
+  };
+
+  const markLevelChecked = (language: LanguageCode, level: ProficiencyLevel) => {
+    const now = new Date().toISOString();
+    const snapshot = latestStateRef.current;
+    const next: AppSettings = {
+      ...snapshot.settings,
+      levels: {
+        ...snapshot.settings.levels,
+        [language]: level,
+      },
+      levelCheckedAt: {
+        ...(snapshot.settings.levelCheckedAt ?? {}),
+        [language]: now,
+      },
+    };
+    latestStateRef.current = { ...snapshot, settings: next };
+    setSettings(next);
+    syncSettingsIfSignedIn(next);
+    pushDialectProgressSnapshot(language, { settings: next, updatedAt: now });
+  };
+
+  const toggleLanguageEnabled = (language: LanguageCode, enabled?: boolean) => {
+    const snapshot = latestStateRef.current;
+    const prev = snapshot.settings;
+    const currentEnabled =
+      prev.enabledLanguages.length > 0 ? prev.enabledLanguages : [...CORE_LANGUAGES];
+    const currentlyEnabled = currentEnabled.includes(language);
+    const shouldEnable = typeof enabled === 'boolean' ? enabled : !currentlyEnabled;
+
+    if (shouldEnable === currentlyEnabled) {
+      return;
+    }
+
+    if (!shouldEnable) {
+      const remaining = currentEnabled.filter((code) => code !== language);
+      const allowed = prev.unlockBonusLanguages ? ALL_LANGUAGES : CORE_LANGUAGES;
+      const remainingVisible = remaining.filter((code) => allowed.includes(code));
+      if (remaining.length === 0 || remainingVisible.length === 0) {
+        return;
+      }
+
+      const nextActiveLanguage: LanguageCode =
+        prev.activeLanguage === language ? remainingVisible[0] : prev.activeLanguage;
+
       const next: AppSettings = {
         ...prev,
-        levels: {
-          ...prev.levels,
-          [language]: level,
-        },
+        enabledLanguages: remaining,
+        activeLanguage: nextActiveLanguage,
       };
+      latestStateRef.current = { ...snapshot, settings: next };
+      setSettings(next);
       syncSettingsIfSignedIn(next);
-      return next;
+      return;
+    }
+
+    const nextSet = new Set<LanguageCode>([...currentEnabled, language]);
+    const nextEnabled = ALL_LANGUAGES.filter((code) => nextSet.has(code));
+    const nextUnlockBonus = BONUS_LANGUAGES.includes(language) ? true : prev.unlockBonusLanguages;
+
+    const next: AppSettings = {
+      ...prev,
+      unlockBonusLanguages: nextUnlockBonus,
+      enabledLanguages: nextEnabled,
+    };
+    latestStateRef.current = { ...snapshot, settings: next };
+    setSettings(next);
+    syncSettingsIfSignedIn(next);
+
+    // When re-enabling a dialect while signed in, pull & merge any remote progress for it.
+    if (firebaseConfigured && user?.uid) {
+      setCloudSyncStatus('syncing');
+      setCloudSyncError(null);
+      syncDialectProgressWithCloud({
+        uid: user.uid,
+        language,
+        localConversations: snapshot.conversations,
+        localPhrases: snapshot.phrases,
+        localLevel: next.levels[language] ?? 'seedling',
+        localLevelCheckedAt: next.levelCheckedAt?.[language],
+        localCardFamiliarity: snapshot.cardFamiliarityByLanguage[language],
+      })
+        .then((result) => {
+          const latest = latestStateRef.current;
+
+          const otherConvs = latest.conversations.filter((c) => c.language !== language);
+          const currentLangConvs = latest.conversations.filter((c) => c.language === language);
+          const mergedLangConvs = mergeConversations(currentLangConvs, result.conversations);
+          const nextConversations = ensureAllLanguageStarters([
+            ...otherConvs,
+            ...mergedLangConvs,
+          ]).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+          const otherPhrases = latest.phrases.filter((p) => p.language !== language);
+          const currentLangPhrases = latest.phrases.filter((p) => p.language === language);
+          const mergedLangPhrases = mergePhrases(currentLangPhrases, result.phrases);
+          const nextPhrases = [...otherPhrases, ...mergedLangPhrases].sort((a, b) =>
+            b.createdAt.localeCompare(a.createdAt),
+          );
+
+          const mergedLangCards = mergeCardFamiliarity(
+            latest.cardFamiliarityByLanguage[language],
+            result.progress.cardFamiliarity,
+          );
+          const nextCardFam: CardFamiliarityByLanguage =
+            Object.keys(mergedLangCards).length > 0
+              ? { ...latest.cardFamiliarityByLanguage, [language]: mergedLangCards }
+              : latest.cardFamiliarityByLanguage;
+
+          const nextSyncedSettings: AppSettings = {
+            ...latest.settings,
+            levels: {
+              ...latest.settings.levels,
+              [language]: result.progress.level,
+            },
+            ...(result.progress.levelCheckedAt
+              ? {
+                  levelCheckedAt: {
+                    ...(latest.settings.levelCheckedAt ?? {}),
+                    [language]: result.progress.levelCheckedAt,
+                  },
+                }
+              : {}),
+          };
+
+          latestStateRef.current = {
+            conversations: nextConversations,
+            phrases: nextPhrases,
+            settings: nextSyncedSettings,
+            cardFamiliarityByLanguage: nextCardFam,
+          };
+
+          setConversations(nextConversations);
+          setActiveConversationIds((ids) => buildActiveIdsMap(nextConversations, ids));
+          setPhrases(nextPhrases);
+          setCardFamiliarityByLanguage(nextCardFam);
+          setSettings(nextSyncedSettings);
+          setLastSyncedAt(result.syncedAt);
+          setCloudSyncStatus('synced');
+        })
+        .catch((err) => {
+          setCloudSyncStatus('error');
+          setCloudSyncError(
+            err instanceof Error
+              ? err.message
+              : 'Dialect sync failed. Local progress is safe.',
+          );
+        });
+    }
+  };
+
+  const getDialectProgress = useCallback(
+    (language: LanguageCode): DialectProgress =>
+      buildDialectProgressSummary(language, {
+        level: settings.levels[language] ?? 'seedling',
+        levelCheckedAt: settings.levelCheckedAt?.[language],
+        conversations,
+        phrases,
+        cardFamiliarity: cardFamiliarityByLanguage[language],
+      }),
+    [cardFamiliarityByLanguage, conversations, phrases, settings.levelCheckedAt, settings.levels],
+  );
+
+  const updateCardFamiliarity = (
+    language: LanguageCode,
+    cardId: string,
+    familiarity: PhraseFamiliarity,
+  ) => {
+    const now = new Date().toISOString();
+    const snapshot = latestStateRef.current;
+    const nextForLang: Record<string, PhraseFamiliarity> = {
+      ...(snapshot.cardFamiliarityByLanguage[language] ?? {}),
+      [cardId]: familiarity,
+    };
+    const nextAll: CardFamiliarityByLanguage = {
+      ...snapshot.cardFamiliarityByLanguage,
+      [language]: nextForLang,
+    };
+    latestStateRef.current = { ...snapshot, cardFamiliarityByLanguage: nextAll };
+    setCardFamiliarityByLanguage(nextAll);
+    pushDialectProgressSnapshot(language, {
+      cardFamiliarityByLanguage: nextAll,
+      updatedAt: now,
     });
   };
 
@@ -347,27 +650,35 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteConversation = (conversationId: string) => {
-    setConversations((prev) => {
-      const target = prev.find((c) => c.id === conversationId);
-      const remaining = prev.filter((c) => c.id !== conversationId);
-      if (!target) return remaining;
+    const snapshot = latestStateRef.current;
+    const target = snapshot.conversations.find((c) => c.id === conversationId);
+    if (!target) return;
 
-      const stillHasLanguage = remaining.some((c) => c.language === target.language);
-      if (!stillHasLanguage) {
-        const replacement = createStarterConversation(target.language);
-        setActiveConversationIds((ids) => ({ ...ids, [target.language]: replacement.id }));
-        return [replacement, ...remaining];
-      }
+    const remaining = snapshot.conversations.filter((c) => c.id !== conversationId);
+    const stillHasLanguage = remaining.some((c) => c.language === target.language);
 
+    let nextConversations: PenpalConversation[];
+    if (!stillHasLanguage) {
+      const replacement = createStarterConversation(target.language);
+      nextConversations = [replacement, ...remaining];
+      setActiveConversationIds((ids) => ({ ...ids, [target.language]: replacement.id }));
+    } else {
+      nextConversations = remaining;
       const nextForLanguage = remaining.find((c) => c.language === target.language);
       if (activeConversationIds[target.language] === conversationId && nextForLanguage) {
         setActiveConversationIds((ids) => ({ ...ids, [target.language]: nextForLanguage.id }));
       }
-      return remaining;
-    });
+    }
+
+    latestStateRef.current = { ...snapshot, conversations: nextConversations };
+    setConversations(nextConversations);
 
     if (firebaseConfigured && user?.uid) {
-      deleteConversationFromCloud(user.uid, conversationId).catch(() => {});
+      deleteConversationFromCloud(user.uid, conversationId, target.language).catch(() => {});
+      pushDialectProgressSnapshot(target.language, {
+        conversations: nextConversations,
+        updatedAt: new Date().toISOString(),
+      });
     }
   };
 
@@ -377,17 +688,15 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     penpalTurn: TurnMessage,
     suggestedTitle?: string,
   ) => {
+    const snapshot = latestStateRef.current;
     let updatedConversation: PenpalConversation | null = null;
 
-    setConversations((prev) => {
-      const updated = prev.map((conv) => {
+    const nextConversations = snapshot.conversations
+      .map((conv) => {
         if (conv.id !== conversationId) return conv;
-        const isDefaultTitle =
-          conv.title === 'New chat with Haru' ||
-          conv.title === 'New chat with Camille' ||
-          conv.title === 'New chat with An' ||
-          conv.title === 'New chat with Lei' ||
-          conv.title === 'New chat with Fei';
+        const isDefaultTitle = Object.values(PENPALS).some(
+          (profile) => conv.title === `New chat with ${profile.name}`,
+        );
         updatedConversation = {
           ...conv,
           title: isDefaultTitle && suggestedTitle ? suggestedTitle : conv.title,
@@ -395,12 +704,14 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
           messages: [...conv.messages, userTurn, penpalTurn],
         };
         return updatedConversation;
-      });
-      return updated.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    });
+      })
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    latestStateRef.current = { ...snapshot, conversations: nextConversations };
+    setConversations(nextConversations);
 
     if (firebaseConfigured && user?.uid && updatedConversation) {
-      const toPush = updatedConversation;
+      const toPush: PenpalConversation = updatedConversation;
       pushConversationToCloud(user.uid, toPush)
         .then(() => {
           setLastSyncedAt(new Date().toISOString());
@@ -409,6 +720,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {
           setCloudSyncStatus('error');
         });
+      pushDialectProgressSnapshot(toPush.language, {
+        conversations: nextConversations,
+        updatedAt: toPush.updatedAt,
+      });
     }
   };
 
@@ -418,18 +733,26 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleSavedPhrase = (input: AddPhraseInput): boolean => {
+    const snapshot = latestStateRef.current;
     const normalized = input.text.trim();
-    const existing = phrases.find(
+    const existing = snapshot.phrases.find(
       (p) => p.language === input.language && p.text.trim() === normalized,
     );
     if (existing) {
-      setPhrases((prev) => prev.filter((p) => p.id !== existing.id));
+      const nextPhrases = snapshot.phrases.filter((p) => p.id !== existing.id);
+      latestStateRef.current = { ...snapshot, phrases: nextPhrases };
+      setPhrases(nextPhrases);
       if (firebaseConfigured && user?.uid) {
-        deletePhraseFromCloud(user.uid, existing.id).catch(() => {});
+        deletePhraseFromCloud(user.uid, existing.id, existing.language).catch(() => {});
+        pushDialectProgressSnapshot(existing.language, {
+          phrases: nextPhrases,
+          updatedAt: new Date().toISOString(),
+        });
       }
       return false;
     }
 
+    const now = new Date().toISOString();
     const newPhrase: SavedPhrase = {
       id: `phrase_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       language: input.language,
@@ -439,9 +762,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       note: input.note,
       source: input.source,
       conversationId: input.conversationId,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     };
-    setPhrases((prev) => [newPhrase, ...prev]);
+    const nextPhrases = [newPhrase, ...snapshot.phrases];
+    latestStateRef.current = { ...snapshot, phrases: nextPhrases };
+    setPhrases(nextPhrases);
 
     if (firebaseConfigured && user?.uid) {
       pushPhraseToCloud(user.uid, newPhrase)
@@ -450,68 +775,110 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
           setCloudSyncStatus('synced');
         })
         .catch(() => {});
+      pushDialectProgressSnapshot(newPhrase.language, {
+        phrases: nextPhrases,
+        updatedAt: now,
+      });
     }
     return true;
   };
 
   const removeSavedPhrase = (phraseId: string) => {
-    setPhrases((prev) => prev.filter((p) => p.id !== phraseId));
+    const snapshot = latestStateRef.current;
+    const target = snapshot.phrases.find((p) => p.id === phraseId);
+    const nextPhrases = snapshot.phrases.filter((p) => p.id !== phraseId);
+    latestStateRef.current = { ...snapshot, phrases: nextPhrases };
+    setPhrases(nextPhrases);
+
     if (firebaseConfigured && user?.uid) {
-      deletePhraseFromCloud(user.uid, phraseId).catch(() => {});
+      deletePhraseFromCloud(user.uid, phraseId, target?.language).catch(() => {});
+      if (target) {
+        pushDialectProgressSnapshot(target.language, {
+          phrases: nextPhrases,
+          updatedAt: new Date().toISOString(),
+        });
+      }
     }
   };
 
   const updatePhraseFamiliarity = (phraseId: string, familiarity: PhraseFamiliarity) => {
+    const snapshot = latestStateRef.current;
     let updatedPhrase: SavedPhrase | null = null;
     const now = new Date().toISOString();
-    setPhrases((prev) =>
-      prev.map((phrase) => {
-        if (phrase.id !== phraseId) return phrase;
-        updatedPhrase = {
-          ...phrase,
-          familiarity,
-          lastPracticedAt: now,
-        };
-        return updatedPhrase;
-      }),
-    );
+    const nextPhrases = snapshot.phrases.map((phrase) => {
+      if (phrase.id !== phraseId) return phrase;
+      updatedPhrase = {
+        ...phrase,
+        familiarity,
+        lastPracticedAt: now,
+      };
+      return updatedPhrase;
+    });
+    latestStateRef.current = { ...snapshot, phrases: nextPhrases };
+    setPhrases(nextPhrases);
 
     if (firebaseConfigured && user?.uid && updatedPhrase) {
-      pushPhraseToCloud(user.uid, updatedPhrase)
+      const toPush: SavedPhrase = updatedPhrase;
+      pushPhraseToCloud(user.uid, toPush)
         .then(() => {
           setLastSyncedAt(new Date().toISOString());
           setCloudSyncStatus('synced');
         })
         .catch(() => {});
+      pushDialectProgressSnapshot(toPush.language, {
+        phrases: nextPhrases,
+        updatedAt: now,
+      });
     }
   };
 
   const loadSampleJournal = () => {
+    const snapshot = latestStateRef.current;
     const sample = createSampleConversations();
-    setConversations((prev) => {
-      const existingIds = new Set(prev.map((c) => c.id));
-      const newOnes = sample.conversations.filter((c) => !existingIds.has(c.id));
-      return [...newOnes, ...prev];
-    });
-    setPhrases((prev) => {
-      const existingKeys = new Set(prev.map((p) => `${p.language}:${p.text}`));
-      const newPhrases = sample.phrases.filter((p) => !existingKeys.has(`${p.language}:${p.text}`));
-      return [...newPhrases, ...prev];
-    });
-    setActiveConversationIds({
-      ja: sample.conversations[0].id,
-      fr: sample.conversations[1].id,
-      'zh-TW': sample.conversations[2].id,
-      'zh-HEN': sample.conversations[3].id,
-      'zh-LM': sample.conversations[4].id,
+
+    const existingConvIds = new Set(snapshot.conversations.map((c) => c.id));
+    const newConversations = sample.conversations.filter((c) => !existingConvIds.has(c.id));
+    const nextConversations = [...newConversations, ...snapshot.conversations];
+
+    const existingPhraseKeys = new Set(snapshot.phrases.map((p) => `${p.language}:${p.text}`));
+    const newPhrases = sample.phrases.filter(
+      (p) => !existingPhraseKeys.has(`${p.language}:${p.text}`),
+    );
+    const nextPhrases = [...newPhrases, ...snapshot.phrases];
+
+    latestStateRef.current = {
+      ...snapshot,
+      conversations: nextConversations,
+      phrases: nextPhrases,
+    };
+
+    setConversations(nextConversations);
+    setPhrases(nextPhrases);
+    setActiveConversationIds((prev) => {
+      const next = { ...prev };
+      for (const conv of sample.conversations) {
+        next[conv.language] = conv.id;
+      }
+      return next;
     });
 
     if (firebaseConfigured && user?.uid) {
+      const now = new Date().toISOString();
+      const touchedDialects = new Set<LanguageCode>();
       for (const conv of sample.conversations) {
+        touchedDialects.add(conv.language);
         pushConversationToCloud(user.uid, conv).catch(() => {});
       }
       for (const phrase of sample.phrases) {
+        touchedDialects.add(phrase.language);
         pushPhraseToCloud(user.uid, phrase).catch(() => {});
+      }
+      for (const lang of touchedDialects) {
+        pushDialectProgressSnapshot(lang, {
+          conversations: nextConversations,
+          phrases: nextPhrases,
+          updatedAt: now,
+        });
       }
     }
   };
@@ -523,6 +890,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         settings,
         conversations,
         phrases,
+        cardFamiliarityByLanguage,
         activeLanguage,
         activeConversation,
         cloudSyncStatus,
@@ -532,6 +900,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         setActiveLanguage,
         updateSettings,
         setLanguageLevel,
+        markLevelChecked,
+        toggleLanguageEnabled,
+        getDialectProgress,
+        updateCardFamiliarity,
         startNewConversation,
         startScenarioConversation,
         openConversation,
