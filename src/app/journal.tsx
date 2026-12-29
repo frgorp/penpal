@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { AnimatedExpand, AnimatedSection } from '@/components/Motion';
 import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -420,7 +421,7 @@ export default function JournalScreen() {
 
           {/* Familiarity Filter Row (Phrasebook only) */}
           {section === 'phrases' ? (
-            <View style={styles.familiarityFilterRow}>
+            <AnimatedExpand style={styles.familiarityFilterRow}>
               {FAMILIARITY_FILTERS.map((item) => {
                 const active = familiarityFilter === item.key;
                 const dotColor =
@@ -483,10 +484,11 @@ export default function JournalScreen() {
                   </Pressable>
                 );
               })}
-            </View>
+            </AnimatedExpand>
           ) : null}
         </View>
 
+        <AnimatedSection key={section} style={styles.listSection} slideOffset={8}>
         {section === 'letters' ? (
           <FlatList<PenpalConversation>
             data={filteredConversations}
@@ -806,6 +808,7 @@ export default function JournalScreen() {
             }}
           />
         )}
+        </AnimatedSection>
       </View>
     </SafeAreaView>
   );
@@ -813,6 +816,9 @@ export default function JournalScreen() {
 
 const styles = StyleSheet.create({
   safeArea: {
+    flex: 1,
+  },
+  listSection: {
     flex: 1,
   },
   pageShell: {

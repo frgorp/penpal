@@ -10,8 +10,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { EXPAND_ENTERING, EXPAND_EXITING } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -327,6 +329,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   const isMountedRef = useRef(true);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flipAnim = useRef(new Animated.Value(1)).current;
+  const flipRotateAnim = useRef(new Animated.Value(0)).current;
+  const isFlippingRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -457,24 +461,71 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   };
 
   const triggerFlipAnimation = () => {
-    flipAnim.setValue(0.96);
+    flipRotateAnim.setValue(0);
+    flipAnim.setValue(0.95);
     Animated.spring(flipAnim, {
       toValue: 1,
-      friction: 7,
-      tension: 120,
+      friction: 8,
+      tension: 130,
       useNativeDriver: true,
     }).start();
+  };
+
+  const flipCardAnimatedStyle = {
+    transform: [
+      { perspective: 1100 },
+      {
+        rotateY: flipRotateAnim.interpolate({
+          inputRange: [-1, 0, 1],
+          outputRange: ['-82deg', '0deg', '82deg'],
+        }),
+      },
+      { scale: flipAnim },
+    ],
   };
 
   const handleToggleFlip = (event?: GestureResponderEvent) => {
     if (event && isNestedButtonPressOnWeb(event)) {
       return;
     }
+    if (isFlippingRef.current) return;
+    isFlippingRef.current = true;
     if (Platform.OS !== 'web') {
       void Haptics.selectionAsync().catch(() => {});
     }
-    setIsFlipped((prev) => !prev);
-    triggerFlipAnimation();
+
+    Animated.parallel([
+      Animated.timing(flipRotateAnim, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+      Animated.timing(flipAnim, {
+        toValue: 0.96,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      if (!isMountedRef.current) return;
+      setIsFlipped((prev) => !prev);
+      flipRotateAnim.setValue(-1);
+      Animated.parallel([
+        Animated.spring(flipRotateAnim, {
+          toValue: 0,
+          friction: 9,
+          tension: 110,
+          useNativeDriver: true,
+        }),
+        Animated.spring(flipAnim, {
+          toValue: 1,
+          friction: 8,
+          tension: 120,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        isFlippingRef.current = false;
+      });
+    });
   };
 
   const handleSpeak = async (text: string, key: string, rate = 0.94) => {
@@ -799,7 +850,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
       {/* Tactile Paper Flip Card */}
       {activeSubDeck === 'vocab' && currentVocabCard ? (
-        <Animated.View style={{ transform: [{ scale: flipAnim }] }}>
+        <Animated.View style={flipCardAnimatedStyle}>
           <Pressable
             onPress={handleToggleFlip}
             accessibilityRole="button"
@@ -1256,7 +1307,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         </Animated.View>
       ) : activeSubDeck === 'conjugation' && currentConjCard ? (
         /* Conjugation Muscle Flip Card */
-        <Animated.View style={{ transform: [{ scale: flipAnim }] }}>
+        <Animated.View style={flipCardAnimatedStyle}>
           <Pressable
             onPress={handleToggleFlip}
             accessibilityRole="button"
@@ -1517,10 +1568,13 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
       {/* Gentle Toast Feedback */}
       {sessionToast ? (
-        <View style={[styles.toastPill, { backgroundColor: colors.backgroundElement }]}>
+        <Reanimated.View
+          entering={EXPAND_ENTERING}
+          exiting={EXPAND_EXITING}
+          style={[styles.toastPill, { backgroundColor: colors.backgroundElement }]}>
           <Ionicons name="sparkles-outline" size={13} color={accent} />
           <Text style={[styles.toastText, { color: colors.textSecondary }]}>{sessionToast}</Text>
-        </View>
+        </Reanimated.View>
       ) : null}
 
       {/* Organic Confidence Actions */}

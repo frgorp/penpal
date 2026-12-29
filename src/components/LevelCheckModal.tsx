@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { AnimatedSheet } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { LEVEL_DESCRIPTIONS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -572,7 +573,7 @@ export function LevelCheckModal({
           accessibilityLabel="Close voice level check-in"
         />
 
-        <View
+        <AnimatedSheet
           style={[
             styles.sheet,
             {
@@ -1184,7 +1185,7 @@ export function LevelCheckModal({
               </View>
             ) : null}
           </ScrollView>
-        </View>
+        </AnimatedSheet>
       </View>
     </Modal>
   );

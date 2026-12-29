@@ -8,8 +8,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import {
+  DRAWER_ENTERING,
+  DRAWER_EXITING,
+  LAYOUT_TRANSITION,
+} from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import {
   buildClarificationHints,
@@ -277,7 +283,10 @@ export function ReplySparksDrawer({
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
 
   return (
-    <View
+    <Animated.View
+      entering={DRAWER_ENTERING}
+      exiting={DRAWER_EXITING}
+      layout={LAYOUT_TRANSITION}
       style={[
         styles.drawer,
         {
@@ -641,7 +650,7 @@ export function ReplySparksDrawer({
           </View>
         ) : null}
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 

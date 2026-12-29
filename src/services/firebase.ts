@@ -12,12 +12,30 @@ export interface GoogleOAuthClientIds {
 }
 
 function readFirebaseOptions(): FirebaseOptions | null {
-  const apiKey = process.env.EXPO_PUBLIC_FIREBASE_API_KEY?.trim();
+  // Static `process.env.EXPO_PUBLIC_*` reads are required so Expo/Metro inlines them at build time.
+  const sharedApiKey = process.env.EXPO_PUBLIC_FIREBASE_API_KEY?.trim();
+  const sharedAppId = process.env.EXPO_PUBLIC_FIREBASE_APP_ID?.trim();
+
+  const platformApiKey =
+    Platform.OS === 'android'
+      ? process.env.EXPO_PUBLIC_FIREBASE_ANDROID_API_KEY?.trim()
+      : Platform.OS === 'ios'
+        ? process.env.EXPO_PUBLIC_FIREBASE_IOS_API_KEY?.trim()
+        : process.env.EXPO_PUBLIC_FIREBASE_WEB_API_KEY?.trim();
+
+  const platformAppId =
+    Platform.OS === 'android'
+      ? process.env.EXPO_PUBLIC_FIREBASE_ANDROID_APP_ID?.trim()
+      : Platform.OS === 'ios'
+        ? process.env.EXPO_PUBLIC_FIREBASE_IOS_APP_ID?.trim()
+        : process.env.EXPO_PUBLIC_FIREBASE_WEB_APP_ID?.trim();
+
+  const apiKey = platformApiKey || sharedApiKey;
   const authDomain = process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim();
   const projectId = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID?.trim();
   const storageBucket = process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim();
   const messagingSenderId = process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim();
-  const appId = process.env.EXPO_PUBLIC_FIREBASE_APP_ID?.trim();
+  const appId = platformAppId || sharedAppId;
 
   if (!apiKey || !projectId || !appId) {
     return null;

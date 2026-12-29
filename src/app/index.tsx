@@ -10,12 +10,19 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { LetterTakeawaysModal } from '@/components/LetterTakeawaysModal';
 import { LevelCheckModal } from '@/components/LevelCheckModal';
 import { MomentBanner } from '@/components/MomentBanner';
+import {
+  AnimatedSection,
+  DRAWER_ENTERING,
+  DRAWER_EXITING,
+  LAYOUT_TRANSITION,
+} from '@/components/Motion';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
 import { ReplySparksDrawer } from '@/components/ReplySparksDrawer';
@@ -876,9 +883,13 @@ export default function TalkScreen() {
           ) : null}
 
           {/* Conversation Canvas */}
-          <FlatList
-            ref={listRef}
-            data={activeConversation.messages}
+          <AnimatedSection
+            key={activeConversation.id}
+            style={styles.flex}
+            slideOffset={6}>
+            <FlatList
+              ref={listRef}
+              data={activeConversation.messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messagesList}
             onScrollToIndexFailed={({ averageItemLength, index }) => {
@@ -955,6 +966,7 @@ export default function TalkScreen() {
               />
             )}
           />
+          </AnimatedSection>
 
           {/* Collapsible Hint Responses Drawer above Mic Dock */}
           <ReplySparksDrawer
@@ -974,7 +986,10 @@ export default function TalkScreen() {
 
           {/* Compact Echo-First Step 1 / Step 2 Strip (no duplicated passage text) */}
           {needsEchoStep && latestPenpalMessage ? (
-            <View
+            <Animated.View
+              entering={DRAWER_ENTERING}
+              exiting={DRAWER_EXITING}
+              layout={LAYOUT_TRANSITION}
               style={[
                 styles.echoStrip,
                 {
@@ -1006,9 +1021,12 @@ export default function TalkScreen() {
                   </Text>
                 </Pressable>
               </View>
-            </View>
+            </Animated.View>
           ) : echoBanner ? (
-            <View
+            <Animated.View
+              entering={DRAWER_ENTERING}
+              exiting={DRAWER_EXITING}
+              layout={LAYOUT_TRANSITION}
               style={[
                 styles.echoStrip,
                 {
@@ -1084,7 +1102,7 @@ export default function TalkScreen() {
                   </Text>
                 </View>
               ) : null}
-            </View>
+            </Animated.View>
           ) : null}
 
           {/* Bottom Push-to-Talk Mic Dock */}

@@ -207,10 +207,12 @@ print_env_config_status() {
   fi
 
   if [[ -n "${EXPO_PUBLIC_FIREBASE_PROJECT_ID:-}" ]]; then
-    if [[ -n "${EXPO_PUBLIC_FIREBASE_API_KEY:-}" && -n "${EXPO_PUBLIC_FIREBASE_APP_ID:-}" ]]; then
+    local resolved_android_api_key="${EXPO_PUBLIC_FIREBASE_ANDROID_API_KEY:-${EXPO_PUBLIC_FIREBASE_API_KEY:-}}"
+    local resolved_android_app_id="${EXPO_PUBLIC_FIREBASE_ANDROID_APP_ID:-${EXPO_PUBLIC_FIREBASE_APP_ID:-}}"
+    if [[ -n "$resolved_android_api_key" && -n "$resolved_android_app_id" ]]; then
       echo "${prefix}[OK]      Firebase:     configured (project ID set, source: ${FIREBASE_PROJECT_SOURCE:-env})"
     else
-      echo "${prefix}[WARN]    Firebase:     project ID set (source: ${FIREBASE_PROJECT_SOURCE:-env}), but EXPO_PUBLIC_FIREBASE_API_KEY or EXPO_PUBLIC_FIREBASE_APP_ID is missing"
+      echo "${prefix}[WARN]    Firebase:     project ID set (source: ${FIREBASE_PROJECT_SOURCE:-env}), but EXPO_PUBLIC_FIREBASE[_ANDROID]_API_KEY or EXPO_PUBLIC_FIREBASE[_ANDROID]_APP_ID is missing"
     fi
   else
     echo "${prefix}[INFO]    Firebase:     not set in .env (optional — cloud sync stays disabled)"

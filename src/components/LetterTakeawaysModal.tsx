@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { AnimatedSheet } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -162,7 +163,7 @@ export function LetterTakeawaysModal({
           accessibilityLabel="Close letter takeaways"
         />
 
-        <View
+        <AnimatedSheet
           style={[
             styles.sheet,
             {
@@ -503,7 +504,7 @@ export function LetterTakeawaysModal({
               </Text>
             </Pressable>
           </View>
-        </View>
+        </AnimatedSheet>
       </View>
     </Modal>
   );

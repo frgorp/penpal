@@ -18,7 +18,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
 
+import {
+  EXPAND_ENTERING,
+  EXPAND_EXITING,
+  LAYOUT_TRANSITION,
+  RecordingWaveform,
+} from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
@@ -80,6 +87,7 @@ export function PushToTalkDock({
   const recorderDurationRef = useRef<number>(0);
   recorderDurationRef.current = recorderState.durationMillis ?? 0;
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const rippleAnim = useRef(new Animated.Value(0)).current;
 
   const isRecording = isRecordingLocal || recorderState.isRecording;
 
@@ -92,6 +100,7 @@ export function PushToTalkDock({
       recordingStartRef.current = 0;
       setElapsedMs(0);
       pulseAnim.setValue(1);
+      rippleAnim.setValue(0);
       return;
     }
 
@@ -120,13 +129,29 @@ export function PushToTalkDock({
         }),
       ]),
     );
+    const rippleLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(rippleAnim, {
+          toValue: 1,
+          duration: 1300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(rippleAnim, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
     pulseLoop.start();
+    rippleLoop.start();
 
     return () => {
       clearInterval(interval);
       pulseLoop.stop();
+      rippleLoop.stop();
     };
-  }, [isRecording, pulseAnim]);
+  }, [isRecording, pulseAnim, rippleAnim]);
 
   const startRecording = async () => {
     if (disabled || isProcessing || isRecording) return;
@@ -250,7 +275,8 @@ export function PushToTalkDock({
   };
 
   return (
-    <View
+    <Reanimated.View
+      layout={LAYOUT_TRANSITION}
       style={[
         styles.dockContainer,
         {
@@ -259,17 +285,20 @@ export function PushToTalkDock({
         },
       ]}>
       {isProcessing ? (
-        <View style={styles.processingBanner}>
+        <Reanimated.View
+          entering={EXPAND_ENTERING}
+          exiting={EXPAND_EXITING}
+          style={styles.processingBanner}>
           <PenpalAvatar language={language} expression="listening" size={24} />
           <ActivityIndicator size="small" color={accent} />
           <Text style={[styles.processingText, { color: colors.textSecondary }]}>
             {statusMessage || `${penpal.name} is listening & writing down what you said...`}
           </Text>
-        </View>
+        </Reanimated.View>
       ) : null}
 
       {showKeyboard ? (
-        <View style={styles.textInputRow}>
+        <Reanimated.View entering={FadeIn.duration(180)} style={styles.textInputRow}>
           <Pressable
             onPress={() => setShowKeyboard(false)}
             style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
@@ -310,9 +339,9 @@ export function PushToTalkDock({
               color={draftText.trim() && !isProcessing && !disabled ? onAccentText : '#FFFFFF'}
             />
           </Pressable>
-        </View>
+        </Reanimated.View>
       ) : (
-        <View style={styles.voiceDockContent}>
+        <Reanimated.View entering={FadeIn.duration(180)} style={styles.voiceDockContent}>
           <View style={styles.sideSlot}>
             {isRecording ? (
               <Pressable
@@ -335,15 +364,39 @@ export function PushToTalkDock({
           <View style={styles.micCenterColumn}>
             <View style={styles.micHaloWrapper}>
               {isRecording ? (
-                <Animated.View
-                  style={[
-                    styles.pulseRing,
-                    {
-                      backgroundColor: `${accent}28`,
-                      transform: [{ scale: pulseAnim }],
-                    },
-                  ]}
-                />
+                <>
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.pulseRing,
+                      {
+                        backgroundColor: `${colors.danger}22`,
+                        opacity: rippleAnim.interpolate({
+                          inputRange: [0, 0.7, 1],
+                          outputRange: [0.55, 0.18, 0],
+                        }),
+                        transform: [
+                          {
+                            scale: rippleAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.92, 1.48],
+                            }),
+                          },
+                        ],
+                      },
+                    ]}
+                  />
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.pulseRing,
+                      {
+                        backgroundColor: `${colors.danger}2A`,
+                        transform: [{ scale: pulseAnim }],
+                      },
+                    ]}
+                  />
+                </>
               ) : null}
 
               <Pressable
@@ -373,19 +426,32 @@ export function PushToTalkDock({
               </Pressable>
             </View>
 
-            <Text
-              style={[
-                styles.micHint,
-                {
-                  color: isRecording ? colors.danger : colors.textSecondary,
-                },
-              ]}>
-              {isRecording
-                ? `Listening · ${formatTimer(elapsedMs)} · Tap or release to send`
-                : isProcessing
+            {isRecording ? (
+              <View style={styles.recordingHintRow}>
+                <RecordingWaveform color={colors.danger} />
+                <Text
+                  style={[
+                    styles.micHint,
+                    {
+                      color: colors.danger,
+                    },
+                  ]}>
+                  {formatTimer(elapsedMs)} · Tap or release to send
+                </Text>
+              </View>
+            ) : (
+              <Text
+                style={[
+                  styles.micHint,
+                  {
+                    color: colors.textSecondary,
+                  },
+                ]}>
+                {isProcessing
                   ? 'Writing down what you said...'
                   : customMicHint || `Hold or tap to talk to ${penpal.name}`}
-            </Text>
+              </Text>
+            )}
           </View>
 
           <View style={styles.sideSlot}>
@@ -418,9 +484,9 @@ export function PushToTalkDock({
               </Pressable>
             ) : null}
           </View>
-        </View>
+        </Reanimated.View>
       )}
-    </View>
+    </Reanimated.View>
   );
 }
 
@@ -493,6 +559,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     textAlign: 'center',
+  },
+  recordingHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   textInputRow: {
     flexDirection: 'row',

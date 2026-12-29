@@ -9,6 +9,7 @@ import { FlashcardsStudio } from '@/components/FlashcardsStudio';
 import { LevelCheckModal } from '@/components/LevelCheckModal';
 import { ListenCatchCard } from '@/components/ListenCatchCard';
 import { MomentsGrid } from '@/components/MomentsGrid';
+import { AnimatedSection } from '@/components/Motion';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { RecallDeck } from '@/components/RecallDeck';
 import {
@@ -217,21 +218,23 @@ export default function PracticeScreen() {
           style={styles.flex}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
-          {mode === 'echo' ? (
-            <EchoStudio
-              initialPhraseId={targetEchoPhraseId}
-              onConsumedInitialPhrase={handleConsumedInitialPhrase}
-              nativeLanguage={settings.nativeLanguage}
-            />
-          ) : mode === 'cards' ? (
-            <FlashcardsStudio />
-          ) : mode === 'moments' ? (
-            <MomentsGrid />
-          ) : mode === 'recall' ? (
-            <RecallDeck nativeLanguage={settings.nativeLanguage} />
-          ) : (
-            <ListenCatchCard />
-          )}
+          <AnimatedSection key={`${activeLanguage}:${mode}`} slideOffset={10}>
+            {mode === 'echo' ? (
+              <EchoStudio
+                initialPhraseId={targetEchoPhraseId}
+                onConsumedInitialPhrase={handleConsumedInitialPhrase}
+                nativeLanguage={settings.nativeLanguage}
+              />
+            ) : mode === 'cards' ? (
+              <FlashcardsStudio />
+            ) : mode === 'moments' ? (
+              <MomentsGrid />
+            ) : mode === 'recall' ? (
+              <RecallDeck nativeLanguage={settings.nativeLanguage} />
+            ) : (
+              <ListenCatchCard />
+            )}
+          </AnimatedSection>
         </ScrollView>
       </View>
 

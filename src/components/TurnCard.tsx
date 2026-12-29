@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { AnimatedExpand, CARD_ENTERING, LAYOUT_TRANSITION } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -195,7 +197,10 @@ export function TurnCard({
     };
 
     return (
-      <View style={styles.userWrapper}>
+      <Animated.View
+        entering={CARD_ENTERING}
+        layout={LAYOUT_TRANSITION}
+        style={styles.userWrapper}>
         <View
           style={[
             styles.userCard,
@@ -481,7 +486,7 @@ export function TurnCard({
 
           {pronunciationCue ? (
             pronunciationExpanded ? (
-              <View
+              <AnimatedExpand
                 style={[
                   styles.pronunciationCard,
                   {
@@ -554,7 +559,7 @@ export function TurnCard({
                     {pronunciationCue.mouthFeelCue}
                   </Text>
                 </View>
-              </View>
+              </AnimatedExpand>
             ) : (
               <Pressable
                 onPress={() => setPronunciationExpanded(true)}
@@ -579,7 +584,7 @@ export function TurnCard({
             )
           ) : null}
         </View>
-      </View>
+      </Animated.View>
     );
   }
 
@@ -607,7 +612,10 @@ export function TurnCard({
   };
 
   return (
-    <View style={styles.penpalWrapper}>
+    <Animated.View
+      entering={CARD_ENTERING}
+      layout={LAYOUT_TRANSITION}
+      style={styles.penpalWrapper}>
       <View
         style={[
           styles.penpalCard,
@@ -715,9 +723,11 @@ export function TurnCard({
               </Text>
             </Pressable>
             {meaningVisible ? (
-              <Text style={[styles.meaningText, { color: colors.textSecondary }]}>
-                {message.meaning}
-              </Text>
+              <AnimatedExpand>
+                <Text style={[styles.meaningText, { color: colors.textSecondary }]}>
+                  {message.meaning}
+                </Text>
+              </AnimatedExpand>
             ) : null}
           </View>
         ) : null}
@@ -784,7 +794,7 @@ export function TurnCard({
               const isPlaying = playingNoteIndex === idx;
 
               return (
-                <View
+                <AnimatedExpand
                   key={`expanded-${note.expression}-${idx}`}
                   style={[
                     styles.expressionCard,
@@ -898,7 +908,7 @@ export function TurnCard({
                       </Text>
                     </View>
                   ) : null}
-                </View>
+                </AnimatedExpand>
               );
             })}
           </View>
@@ -957,7 +967,7 @@ export function TurnCard({
           </View>
         ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { AnimatedSheet } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { LEVEL_DESCRIPTIONS, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -177,7 +178,7 @@ export function PenpalDropdown({
             accessibilityLabel="Close penpal selector"
           />
 
-          <View
+          <AnimatedSheet
             style={[
               styles.sheet,
               {
@@ -508,7 +509,7 @@ export function PenpalDropdown({
                 </Pressable>
               </View>
             ) : null}
-          </View>
+          </AnimatedSheet>
         </View>
       </Modal>
     </>

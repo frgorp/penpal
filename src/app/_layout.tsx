@@ -3,16 +3,77 @@ import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Easing, Platform, StyleSheet } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SpeechStatusBanner } from '@/components/SpeechStatusBanner';
-import { getPenpalAccent } from '@/languages/registry';
 import { AuthProvider } from '@/context/AuthContext';
 import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
+import { getPenpalAccent } from '@/languages/registry';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function AnimatedTabIcon({
+  focused,
+  activeName,
+  inactiveName,
+  size,
+  activeColor,
+  inactiveColor,
+}: {
+  focused: boolean;
+  activeName: keyof typeof Ionicons.glyphMap;
+  inactiveName: keyof typeof Ionicons.glyphMap;
+  size: number;
+  activeColor: string;
+  inactiveColor: string;
+}) {
+  const scale = useSharedValue(focused ? 1.08 : 1);
+  const pillOpacity = useSharedValue(focused ? 1 : 0);
+
+  useEffect(() => {
+    scale.value = withSpring(focused ? 1.08 : 1, {
+      damping: 14,
+      stiffness: 260,
+      mass: 0.6,
+    });
+    pillOpacity.value = withTiming(focused ? 1 : 0, { duration: 180 });
+  }, [focused, pillOpacity, scale]);
+
+  const iconStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: pillOpacity.value,
+    transform: [{ scaleX: 0.75 + 0.25 * pillOpacity.value }],
+  }));
+
+  return (
+    <Animated.View style={[styles.tabIconWrap, iconStyle]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.tabActivePill,
+          { backgroundColor: `${activeColor}1C` },
+          pillStyle,
+        ]}
+      />
+      <Ionicons
+        name={focused ? activeName : inactiveName}
+        size={size}
+        color={focused ? activeColor : inactiveColor}
+      />
+    </Animated.View>
+  );
+}
 
 function PenpalTabsNavigator() {
   const { colors, isDark } = useTheme();
@@ -32,6 +93,14 @@ function PenpalTabsNavigator() {
       <Tabs
         screenOptions={{
           headerShown: false,
+          animation: 'shift',
+          transitionSpec: {
+            animation: 'timing',
+            config: {
+              duration: 210,
+              easing: Easing.out(Easing.cubic),
+            },
+          },
           tabBarActiveTintColor: activeAccent,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarStyle: {
@@ -77,10 +146,13 @@ function PenpalTabsNavigator() {
           options={{
             title: 'Talk',
             tabBarIcon: ({ focused, size }) => (
-              <Ionicons
-                name={focused ? 'mic' : 'mic-outline'}
+              <AnimatedTabIcon
+                focused={focused}
+                activeName="mic"
+                inactiveName="mic-outline"
                 size={size}
-                color={focused ? activeAccent : colors.textMuted}
+                activeColor={activeAccent}
+                inactiveColor={colors.textMuted}
               />
             ),
           }}
@@ -90,10 +162,13 @@ function PenpalTabsNavigator() {
           options={{
             title: 'Practice',
             tabBarIcon: ({ focused, size }) => (
-              <Ionicons
-                name={focused ? 'sparkles' : 'sparkles-outline'}
+              <AnimatedTabIcon
+                focused={focused}
+                activeName="sparkles"
+                inactiveName="sparkles-outline"
                 size={size}
-                color={focused ? activeAccent : colors.textMuted}
+                activeColor={activeAccent}
+                inactiveColor={colors.textMuted}
               />
             ),
           }}
@@ -103,10 +178,13 @@ function PenpalTabsNavigator() {
           options={{
             title: 'Lens',
             tabBarIcon: ({ focused, size }) => (
-              <Ionicons
-                name={focused ? 'scan' : 'scan-outline'}
+              <AnimatedTabIcon
+                focused={focused}
+                activeName="scan"
+                inactiveName="scan-outline"
                 size={size}
-                color={focused ? activeAccent : colors.textMuted}
+                activeColor={activeAccent}
+                inactiveColor={colors.textMuted}
               />
             ),
           }}
@@ -116,10 +194,13 @@ function PenpalTabsNavigator() {
           options={{
             title: 'Journal',
             tabBarIcon: ({ focused, size }) => (
-              <Ionicons
-                name={focused ? 'book' : 'book-outline'}
+              <AnimatedTabIcon
+                focused={focused}
+                activeName="book"
+                inactiveName="book-outline"
                 size={size}
-                color={focused ? activeAccent : colors.textMuted}
+                activeColor={activeAccent}
+                inactiveColor={colors.textMuted}
               />
             ),
           }}
@@ -129,10 +210,13 @@ function PenpalTabsNavigator() {
           options={{
             title: 'Settings',
             tabBarIcon: ({ focused, size }) => (
-              <Ionicons
-                name={focused ? 'options' : 'options-outline'}
+              <AnimatedTabIcon
+                focused={focused}
+                activeName="options"
+                inactiveName="options-outline"
                 size={size}
-                color={focused ? activeAccent : colors.textMuted}
+                activeColor={activeAccent}
+                inactiveColor={colors.textMuted}
               />
             ),
           }}
@@ -153,3 +237,18 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  tabIconWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 42,
+    height: 28,
+  },
+  tabActivePill: {
+    position: 'absolute',
+    width: 42,
+    height: 28,
+    borderRadius: 14,
+  },
+});
