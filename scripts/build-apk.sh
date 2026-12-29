@@ -78,6 +78,146 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ---------------------------------------------------------------------------
+# Gitignored .env loader (never echoes secret values)
+# Precedence (highest to lowest):
+#   1. Already-exported non-empty shell environment variables
+#   2. .env (single unified local config file)
+# ---------------------------------------------------------------------------
+
+SHELL_SET_EXPO_VARS=""
+GEMINI_KEY_SOURCE=""
+FIREBASE_PROJECT_SOURCE=""
+
+trim_whitespace() {
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
+
+is_shell_set_expo_var() {
+  local key="$1"
+  case " $SHELL_SET_EXPO_VARS " in
+    *" $key "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+apply_expo_public_var() {
+  local key="$1"
+  local val="$2"
+  local source_label="$3"
+
+  [[ -z "$val" ]] && return 0
+  if is_shell_set_expo_var "$key"; then
+    return 0
+  fi
+
+  export "$key=$val"
+  if [[ "$key" == "EXPO_PUBLIC_GEMINI_API_KEY" ]]; then
+    GEMINI_KEY_SOURCE="$source_label"
+  elif [[ "$key" == "EXPO_PUBLIC_FIREBASE_PROJECT_ID" ]]; then
+    FIREBASE_PROJECT_SOURCE="$source_label"
+  fi
+}
+
+load_dotenv_file() {
+  local file_path="$1"
+  local source_label="$2"
+  [[ -f "$file_path" ]] || return 0
+
+  local key_re='^EXPO_PUBLIC_[A-Za-z0-9_]+$'
+  local dq_re='^"([^"]*)"[[:space:]]*(#.*)?$'
+  local sq_re="^'([^']*)'[[:space:]]*(#.*)?$"
+  local comment_re='^([^#]*[^[:space:]])[[:space:]]+#.*$'
+
+  local line raw_key key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    line="$(trim_whitespace "$line")"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+
+    if [[ "$line" == export[[:space:]]* ]]; then
+      line="${line#export}"
+      line="$(trim_whitespace "$line")"
+    fi
+
+    [[ "$line" == *=* ]] || continue
+    raw_key="${line%%=*}"
+    val="${line#*=}"
+
+    key="$(trim_whitespace "$raw_key")"
+    [[ "$key" =~ $key_re ]] || continue
+
+    val="$(trim_whitespace "$val")"
+    if [[ "$val" =~ $dq_re ]]; then
+      val="${BASH_REMATCH[1]}"
+    elif [[ "$val" =~ $sq_re ]]; then
+      val="${BASH_REMATCH[1]}"
+    elif [[ "$val" == \"*\" && ${#val} -ge 2 ]]; then
+      val="${val:1:${#val}-2}"
+    elif [[ "$val" == \'*\' && ${#val} -ge 2 ]]; then
+      val="${val:1:${#val}-2}"
+    else
+      if [[ "$val" == \#* ]]; then
+        val=""
+      elif [[ "$val" =~ $comment_re ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      val="$(trim_whitespace "$val")"
+    fi
+
+    apply_expo_public_var "$key" "$val" "$source_label"
+  done < "$file_path"
+}
+
+load_local_env_file() {
+  SHELL_SET_EXPO_VARS=""
+  GEMINI_KEY_SOURCE=""
+  FIREBASE_PROJECT_SOURCE=""
+
+  local existing_vars var_name
+  existing_vars="$(compgen -e EXPO_PUBLIC_ 2>/dev/null || true)"
+  while IFS= read -r var_name; do
+    [[ -z "$var_name" ]] && continue
+    if [[ -n "${!var_name:-}" ]]; then
+      SHELL_SET_EXPO_VARS="${SHELL_SET_EXPO_VARS}${var_name} "
+      if [[ "$var_name" == "EXPO_PUBLIC_GEMINI_API_KEY" ]]; then
+        GEMINI_KEY_SOURCE="shell env"
+      elif [[ "$var_name" == "EXPO_PUBLIC_FIREBASE_PROJECT_ID" ]]; then
+        FIREBASE_PROJECT_SOURCE="shell env"
+      fi
+    fi
+  done <<< "$existing_vars"
+
+  load_dotenv_file "$ROOT_DIR/.env" ".env"
+}
+
+print_env_config_status() {
+  local mode="${1:-check}"
+  local prefix=""
+  if [[ "$mode" == "build" ]]; then
+    prefix="    "
+  fi
+
+  if [[ -n "${EXPO_PUBLIC_GEMINI_API_KEY:-}" ]]; then
+    echo "${prefix}[OK]      Gemini key:   configured (source: ${GEMINI_KEY_SOURCE:-env})"
+  else
+    echo "${prefix}[INFO]    Gemini key:   not set in .env (can still be entered in Settings; run 'make env-init')"
+  fi
+
+  if [[ -n "${EXPO_PUBLIC_FIREBASE_PROJECT_ID:-}" ]]; then
+    if [[ -n "${EXPO_PUBLIC_FIREBASE_API_KEY:-}" && -n "${EXPO_PUBLIC_FIREBASE_APP_ID:-}" ]]; then
+      echo "${prefix}[OK]      Firebase:     configured (project ID set, source: ${FIREBASE_PROJECT_SOURCE:-env})"
+    else
+      echo "${prefix}[WARN]    Firebase:     project ID set (source: ${FIREBASE_PROJECT_SOURCE:-env}), but EXPO_PUBLIC_FIREBASE_API_KEY or EXPO_PUBLIC_FIREBASE_APP_ID is missing"
+    fi
+  else
+    echo "${prefix}[INFO]    Firebase:     not set in .env (optional — cloud sync stays disabled)"
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # Environment detection helpers
 # ---------------------------------------------------------------------------
 
@@ -321,8 +461,13 @@ if [[ "$USE_EAS" == true ]]; then
     echo "Error: npx not found. Install Node.js (v20+) or add it to PATH." >&2
     exit 1
   fi
+  load_local_env_file
   echo "Starting Expo EAS cloud APK build (profile: apk)..."
+  print_env_config_status "build"
   echo "Tip: Log in first with 'npx eas-cli@latest login' if prompted."
+  echo "Tip: Gitignored .env files are not uploaded to EAS automatically."
+  echo "     Sync your .env values to EAS cloud builds with:"
+  echo "       npx eas-cli@latest env:push --path .env"
   exec npx eas-cli@latest build --platform android --profile apk
 fi
 
@@ -331,6 +476,7 @@ fi
 # ---------------------------------------------------------------------------
 
 if [[ "$CHECK_ONLY" == true ]]; then
+  load_local_env_file
   echo "Penpal Android APK Preflight Check"
   echo "=================================="
 
@@ -375,6 +521,9 @@ if [[ "$CHECK_ONLY" == true ]]; then
   else
     echo "[WARN]    eas.json:     not found"
   fi
+
+  # Local env / secrets status (redacted — never prints raw key values)
+  print_env_config_status "check"
 
   # JDK
   if detect_java; then
@@ -458,10 +607,13 @@ if ! detect_android_sdk; then
   exit 1
 fi
 
+load_local_env_file
+
 echo "==> Building Penpal Android APK ($BUILD_VARIANT)"
-echo "    Package:     $ANDROID_PKG"
-echo "    JAVA_HOME:   $JAVA_HOME (Java $JAVA_DETECTED_VERSION)"
+echo "    Package:      $ANDROID_PKG"
+echo "    JAVA_HOME:    $JAVA_HOME (Java $JAVA_DETECTED_VERSION)"
 echo "    ANDROID_HOME: $ANDROID_HOME"
+print_env_config_status "build"
 
 if (( JAVA_DETECTED_MAJOR > 21 )); then
   echo "Warning: Detected JDK $JAVA_DETECTED_MAJOR. If Gradle reports JVM incompatibility, point JAVA_HOME to JDK 17 or 21." >&2

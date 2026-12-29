@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import {
   buildClarificationHints,
   extractClarificationWords,
@@ -22,6 +22,7 @@ import { generateReplySparksWithGemini } from '@/services/geminiPractice';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type {
   LanguageCode,
+  NativeLanguageCode,
   ProficiencyLevel,
   ReplySpark,
   TurnMessage,
@@ -34,6 +35,7 @@ interface ReplySparksDrawerProps {
   level: ProficiencyLevel;
   messages: TurnMessage[];
   scenarioContext?: string;
+  nativeLanguage?: NativeLanguageCode;
   apiKey: string;
   chatModel: string;
   showFurigana: boolean;
@@ -61,6 +63,7 @@ export function ReplySparksDrawer({
   level,
   messages,
   scenarioContext,
+  nativeLanguage,
   apiKey,
   chatModel,
   showFurigana,
@@ -69,9 +72,11 @@ export function ReplySparksDrawer({
 }: ReplySparksDrawerProps) {
   const { colors, isDark } = useTheme();
   const penpal = PENPALS[language];
+  const accent = getPenpalAccent(language, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = apiKey.trim().length > 0;
 
-  const cacheKey = `${conversationId}::${language}::${messages.length}::${scenarioContext ?? ''}::${hasApiKey ? 'live' : 'offline'}`;
+  const cacheKey = `${conversationId}::${language}::${nativeLanguage ?? 'en'}::${messages.length}::${scenarioContext ?? ''}::${hasApiKey ? 'live' : 'offline'}`;
 
   const lastPenpalMessage = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -171,6 +176,7 @@ export function ReplySparksDrawer({
         level,
         history: messages,
         scenarioContext,
+        nativeLanguage,
       });
 
       if (!mountedRef.current || requestCounterRef.current !== requestId) {
@@ -200,7 +206,17 @@ export function ReplySparksDrawer({
         }
       }
     }
-  }, [apiKey, cacheKey, chatModel, hasApiKey, language, level, messages, scenarioContext]);
+  }, [
+    apiKey,
+    cacheKey,
+    chatModel,
+    hasApiKey,
+    language,
+    level,
+    messages,
+    nativeLanguage,
+    scenarioContext,
+  ]);
 
   // Only fetch Level 2 Gemini reply inspiration when BOTH the drawer AND Level 2 are open.
   useEffect(() => {
@@ -273,7 +289,7 @@ export function ReplySparksDrawer({
       <View style={styles.headerRow}>
         <View style={styles.headerTitleGroup}>
           <View style={[styles.sparkIconBadge, { backgroundColor: softAccentBg }]}>
-            <Ionicons name="help-buoy-outline" size={14} color={penpal.accent} />
+            <Ionicons name="help-buoy-outline" size={14} color={accent} />
           </View>
           <View style={styles.headerTextWrap}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
@@ -323,8 +339,8 @@ export function ReplySparksDrawer({
                     style={[
                       styles.wordChip,
                       {
-                        backgroundColor: isSelected ? penpal.accent : colors.backgroundPaper,
-                        borderColor: isSelected ? penpal.accent : colors.border,
+                        backgroundColor: isSelected ? accent : colors.backgroundPaper,
+                        borderColor: isSelected ? accent : colors.border,
                       },
                     ]}
                     accessibilityRole="button"
@@ -333,7 +349,7 @@ export function ReplySparksDrawer({
                     <Text
                       style={[
                         styles.wordChipText,
-                        { color: isSelected ? '#FFFFFF' : colors.text },
+                        { color: isSelected ? onAccentText : colors.text },
                       ]}
                       numberOfLines={1}>
                       {word.text}
@@ -360,13 +376,13 @@ export function ReplySparksDrawer({
                   {
                     backgroundColor: colors.backgroundPaper,
                     borderColor:
-                      hint.kind === 'meaning' ? `${penpal.accent}42` : colors.border,
+                      hint.kind === 'meaning' ? `${accent}42` : colors.border,
                   },
                 ]}>
                 <View style={styles.cardTopRow}>
                   <View style={[styles.vibePill, { backgroundColor: softAccentBg }]}>
                     <Text
-                      style={[styles.vibePillText, { color: penpal.accent }]}
+                      style={[styles.vibePillText, { color: accent }]}
                       numberOfLines={1}>
                       {hint.label}
                     </Text>
@@ -377,7 +393,7 @@ export function ReplySparksDrawer({
                     style={[
                       styles.actionPill,
                       {
-                        backgroundColor: isPlaying ? penpal.accent : softAccentBg,
+                        backgroundColor: isPlaying ? accent : softAccentBg,
                       },
                     ]}
                     accessibilityRole="button"
@@ -387,12 +403,12 @@ export function ReplySparksDrawer({
                     <Ionicons
                       name={isPlaying ? 'stop' : 'volume-high-outline'}
                       size={13}
-                      color={isPlaying ? '#FFFFFF' : penpal.accent}
+                      color={isPlaying ? onAccentText : accent}
                     />
                     <Text
                       style={[
                         styles.actionPillText,
-                        { color: isPlaying ? '#FFFFFF' : penpal.accent },
+                        { color: isPlaying ? onAccentText : accent },
                       ]}>
                       {isPlaying ? 'Stop' : 'Listen'}
                     </Text>
@@ -404,7 +420,7 @@ export function ReplySparksDrawer({
                   language={language}
                   showFurigana={showFurigana}
                   fontSize={15}
-                  accentColor={penpal.accent}
+                  accentColor={accent}
                 />
 
                 <View style={styles.meaningWrap}>
@@ -449,7 +465,7 @@ export function ReplySparksDrawer({
             styles.level2ToggleBtn,
             {
               backgroundColor: level2Open ? softAccentBg : colors.backgroundElement,
-              borderColor: level2Open ? `${penpal.accent}45` : colors.border,
+              borderColor: level2Open ? `${accent}45` : colors.border,
             },
           ]}
           accessibilityRole="button"
@@ -461,12 +477,12 @@ export function ReplySparksDrawer({
             <Ionicons
               name={level2Open ? 'bulb' : 'bulb-outline'}
               size={14}
-              color={level2Open ? penpal.accent : colors.textSecondary}
+              color={level2Open ? accent : colors.textSecondary}
             />
             <Text
               style={[
                 styles.level2ToggleText,
-                { color: level2Open ? penpal.accent : colors.textSecondary },
+                { color: level2Open ? accent : colors.textSecondary },
               ]}>
               {level2Open ? 'Hide reply ideas' : 'Still stuck? Show reply ideas'}
             </Text>
@@ -474,7 +490,7 @@ export function ReplySparksDrawer({
           <Ionicons
             name={level2Open ? 'chevron-up' : 'chevron-down'}
             size={15}
-            color={level2Open ? penpal.accent : colors.textMuted}
+            color={level2Open ? accent : colors.textMuted}
           />
         </Pressable>
 
@@ -527,7 +543,7 @@ export function ReplySparksDrawer({
                     borderColor: colors.border,
                   },
                 ]}>
-                <ActivityIndicator size="small" color={penpal.accent} />
+                <ActivityIndicator size="small" color={accent} />
                 <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
                   Gathering natural ways to reply to {penpal.name}...
                 </Text>
@@ -553,7 +569,7 @@ export function ReplySparksDrawer({
                         {spark.vibe ? (
                           <View style={[styles.vibePill, { backgroundColor: softAccentBg }]}>
                             <Text
-                              style={[styles.vibePillText, { color: penpal.accent }]}
+                              style={[styles.vibePillText, { color: accent }]}
                               numberOfLines={1}>
                               {spark.vibe}
                             </Text>
@@ -567,7 +583,7 @@ export function ReplySparksDrawer({
                           style={[
                             styles.actionPill,
                             {
-                              backgroundColor: isPlaying ? penpal.accent : softAccentBg,
+                              backgroundColor: isPlaying ? accent : softAccentBg,
                             },
                           ]}
                           accessibilityRole="button"
@@ -577,12 +593,12 @@ export function ReplySparksDrawer({
                           <Ionicons
                             name={isPlaying ? 'stop' : 'volume-high-outline'}
                             size={13}
-                            color={isPlaying ? '#FFFFFF' : penpal.accent}
+                            color={isPlaying ? onAccentText : accent}
                           />
                           <Text
                             style={[
                               styles.actionPillText,
-                              { color: isPlaying ? '#FFFFFF' : penpal.accent },
+                              { color: isPlaying ? onAccentText : accent },
                             ]}>
                             {isPlaying ? 'Stop' : 'Listen'}
                           </Text>
@@ -594,7 +610,7 @@ export function ReplySparksDrawer({
                         language={language}
                         showFurigana={showFurigana}
                         fontSize={15}
-                        accentColor={penpal.accent}
+                        accentColor={accent}
                       />
 
                       <View style={styles.meaningWrap}>

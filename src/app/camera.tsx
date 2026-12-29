@@ -23,13 +23,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CameraWordOverlay } from '@/components/CameraWordOverlay';
+import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { SampleSignCanvas } from '@/components/SampleSignCanvas';
 import { WordInspectorCard } from '@/components/WordInspectorCard';
 import { CAMERA_SAMPLE_SIGNS } from '@/constants/cameraSamples';
-import { getVisibleLanguages, PENPALS, supportsRubyReadings } from '@/constants/penpals';
+import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  getPenpalAccent,
+  getRubyLabel,
+  supportsRubyReadings,
+} from '@/languages/registry';
 import { translateCameraImageWithGemini } from '@/services/cameraTranslation';
 import { stopAllAudioPlayback } from '@/services/speech';
 import type {
@@ -142,8 +148,9 @@ export default function CameraLensScreen() {
   activeLanguageRef.current = activeLanguage;
 
   const penpal = PENPALS[activeLanguage];
-  const visibleLanguages = getVisibleLanguages(settings.unlockBonusLanguages);
-  const isCompactSwitcher = visibleLanguages.length >= 5;
+  const activeAccent = getPenpalAccent(activeLanguage, isDark);
+  const primaryTextOnAccent = isDark ? '#161412' : '#FFFFFF';
+  const rubyLabel = getRubyLabel(activeLanguage);
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
   const languageSamples = CAMERA_SAMPLE_SIGNS[activeLanguage];
   const currentSample = languageSamples[sampleIndex % languageSamples.length] ?? languageSamples[0];
@@ -234,6 +241,7 @@ export default function CameraLensScreen() {
           mimeType: photo.mimeType,
           preferredLanguage: targetLanguage,
           mode: 'capture',
+          nativeLanguage: settings.nativeLanguage,
           signal: controller.signal,
         });
 
@@ -268,7 +276,7 @@ export default function CameraLensScreen() {
         }
       }
     },
-    [settings.chatModel, settings.geminiApiKey],
+    [settings.chatModel, settings.geminiApiKey, settings.nativeLanguage],
   );
 
   // Serialized Live Scan loop: captures a lightweight frame ~3.5s after the previous scan finishes.
@@ -350,6 +358,7 @@ export default function CameraLensScreen() {
           mimeType: 'image/jpeg',
           preferredLanguage: activeLanguage,
           mode: 'live',
+          nativeLanguage: settings.nativeLanguage,
           signal: controller.signal,
         });
 
@@ -411,6 +420,7 @@ export default function CameraLensScreen() {
     settings.cameraLiveScanEnabled,
     settings.chatModel,
     settings.geminiApiKey,
+    settings.nativeLanguage,
     shouldMountCamera,
     viewMode,
   ]);
@@ -669,7 +679,7 @@ export default function CameraLensScreen() {
       edges={['top']}
       style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.pageShell}>
-        {/* Top Penpal Switcher (matches Talk screen proportions for 390px) */}
+        {/* Top Penpal Dropdown Header & Ruby Toggle */}
         <View
           style={[
             styles.header,
@@ -678,75 +688,13 @@ export default function CameraLensScreen() {
               backgroundColor: colors.background,
             },
           ]}>
-          <View
-            style={[
-              styles.languageSwitcher,
-              { backgroundColor: colors.backgroundElement },
-            ]}>
-            {visibleLanguages.map((lang) => {
-              const profile = PENPALS[lang];
-              const selected = lang === activeLanguage;
-              return (
-                <Pressable
-                  key={lang}
-                  onPress={() => handleSelectLanguage(lang)}
-                  style={[
-                    styles.languageTab,
-                    isCompactSwitcher && styles.languageTabCompact,
-                    selected && {
-                      backgroundColor: colors.backgroundPaper,
-                      shadowColor: colors.shadow,
-                      shadowOpacity: 0.08,
-                      shadowRadius: 4,
-                      shadowOffset: { width: 0, height: 1 },
-                      elevation: 2,
-                    },
-                  ]}>
-                  <View
-                    style={[
-                      styles.languageTabTop,
-                      isCompactSwitcher && styles.languageTabTopCompact,
-                    ]}>
-                    <View
-                      style={[
-                        styles.langDot,
-                        isCompactSwitcher && styles.langDotCompact,
-                        { backgroundColor: profile.accent, opacity: selected ? 1 : 0.45 },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.languageTabText,
-                        isCompactSwitcher && styles.languageTabTextCompact,
-                        { color: selected ? colors.text : colors.textSecondary },
-                      ]}
-                      numberOfLines={1}>
-                      {profile.name}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      styles.languageTabSubtext,
-                      isCompactSwitcher && styles.languageTabSubtextCompact,
-                      { color: selected ? profile.accent : colors.textMuted },
-                    ]}
-                    numberOfLines={1}>
-                    {profile.nativeLanguageLabel}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Sub-header with Lens title & Ruby toggle */}
-        <View style={styles.subHeader}>
-          <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
-            {subHeaderTitle}
-          </Text>
+          <PenpalDropdown
+            activeLanguage={activeLanguage}
+            onSelectLanguage={handleSelectLanguage}
+          />
 
           <View style={styles.headerActions}>
-            {supportsRuby ? (
+            {supportsRuby && rubyLabel ? (
               <Pressable
                 onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                 style={[
@@ -757,25 +705,30 @@ export default function CameraLensScreen() {
                         ? penpal.accentSoftDark
                         : penpal.accentSoft
                       : colors.backgroundElement,
+                    borderColor: settings.showFurigana ? `${activeAccent}45` : 'transparent',
                   },
                 ]}
-                accessibilityLabel={
-                  activeLanguage === 'ja'
-                    ? 'Toggle Japanese Furigana'
-                    : 'Toggle Chinese Pinyin'
-                }>
+                accessibilityRole="button"
+                accessibilityLabel={`Toggle ${rubyLabel}`}>
                 <Text
                   style={[
                     styles.furiganaPillText,
                     {
-                      color: settings.showFurigana ? penpal.accent : colors.textSecondary,
+                      color: settings.showFurigana ? activeAccent : colors.textSecondary,
                     },
                   ]}>
-                  {activeLanguage === 'ja' ? 'ふり' : '拼音'}
+                  {rubyLabel}
                 </Text>
               </Pressable>
             ) : null}
           </View>
+        </View>
+
+        {/* Sub-header with Lens context title */}
+        <View style={styles.subHeader}>
+          <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
+            {subHeaderTitle}
+          </Text>
         </View>
 
         {errorBanner ? (
@@ -861,12 +814,12 @@ export default function CameraLensScreen() {
                             ? 'rgba(24, 21, 18, 0.78)'
                             : 'rgba(24, 21, 18, 0.56)',
                           borderColor: settings.cameraLiveScanEnabled
-                            ? `${penpal.accent}CC`
+                            ? `${activeAccent}CC`
                             : 'rgba(255, 255, 255, 0.25)',
                         },
                       ]}>
                       {liveScanning ? (
-                        <ActivityIndicator size="small" color={penpal.accent} />
+                        <ActivityIndicator size="small" color={activeAccent} />
                       ) : (
                         <View
                           style={[
@@ -874,7 +827,7 @@ export default function CameraLensScreen() {
                             {
                               backgroundColor:
                                 settings.cameraLiveScanEnabled && hasApiKey
-                                  ? penpal.accent
+                                  ? activeAccent
                                   : 'rgba(255,255,255,0.45)',
                             },
                           ]}
@@ -899,12 +852,12 @@ export default function CameraLensScreen() {
                           accessibilityLabel={torchEnabled ? 'Turn torch off' : 'Turn torch on'}
                           style={[
                             styles.viewfinderIconBtn,
-                            torchEnabled && { backgroundColor: penpal.accent },
+                            torchEnabled && { backgroundColor: activeAccent },
                           ]}>
                           <Ionicons
                             name={torchEnabled ? 'flash' : 'flash-off-outline'}
                             size={18}
-                            color="#FFFFFF"
+                            color={torchEnabled ? primaryTextOnAccent : '#FFFFFF'}
                           />
                         </Pressable>
                       ) : null}
@@ -939,8 +892,11 @@ export default function CameraLensScreen() {
                         </View>
                         <Pressable
                           onPress={() => router.push('/settings')}
-                          style={[styles.liveCaptionCta, { backgroundColor: penpal.accent }]}>
-                          <Text style={styles.liveCaptionCtaText}>Settings</Text>
+                          style={[styles.liveCaptionCta, { backgroundColor: activeAccent }]}>
+                          <Text
+                            style={[styles.liveCaptionCtaText, { color: primaryTextOnAccent }]}>
+                            Settings
+                          </Text>
                         </Pressable>
                       </View>
                     ) : liveResult && liveResult.fullTranslation ? (
@@ -955,9 +911,16 @@ export default function CameraLensScreen() {
                         </View>
                         <Pressable
                           onPress={() => handleFreezeFromLive()}
-                          style={[styles.liveCaptionCta, { backgroundColor: penpal.accent }]}>
-                          <Ionicons name="hand-left-outline" size={14} color="#FFFFFF" />
-                          <Text style={styles.liveCaptionCtaText}>Freeze & pick words</Text>
+                          style={[styles.liveCaptionCta, { backgroundColor: activeAccent }]}>
+                          <Ionicons
+                            name="hand-left-outline"
+                            size={14}
+                            color={primaryTextOnAccent}
+                          />
+                          <Text
+                            style={[styles.liveCaptionCtaText, { color: primaryTextOnAccent }]}>
+                            Freeze & pick words
+                          </Text>
                         </Pressable>
                       </View>
                     ) : (
@@ -982,7 +945,7 @@ export default function CameraLensScreen() {
                         backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
                       },
                     ]}>
-                    <Ionicons name="scan-outline" size={28} color={penpal.accent} />
+                    <Ionicons name="scan-outline" size={28} color={activeAccent} />
                   </View>
 
                   <Text style={[styles.fallbackTitle, { color: colors.text }]}>
@@ -1003,9 +966,17 @@ export default function CameraLensScreen() {
                     {cameraAvailable && !cameraMountError && !permission?.granted ? (
                       <Pressable
                         onPress={() => void handleRequestCameraPermission()}
-                        style={[styles.primaryPillBtn, { backgroundColor: penpal.accent }]}>
-                        <Ionicons name="camera-outline" size={16} color="#FFFFFF" />
-                        <Text style={styles.primaryPillBtnText}>
+                        style={[styles.primaryPillBtn, { backgroundColor: activeAccent }]}>
+                        <Ionicons
+                          name="camera-outline"
+                          size={16}
+                          color={primaryTextOnAccent}
+                        />
+                        <Text
+                          style={[
+                            styles.primaryPillBtnText,
+                            { color: primaryTextOnAccent },
+                          ]}>
                           {permission && !permission.canAskAgain && Platform.OS !== 'web'
                             ? 'Open Settings'
                             : 'Enable Camera'}
@@ -1043,7 +1014,7 @@ export default function CameraLensScreen() {
                             styles.samplePreviewItem,
                             {
                               backgroundColor: colors.backgroundElement,
-                              borderColor: pressed ? penpal.accent : colors.border,
+                              borderColor: pressed ? activeAccent : colors.border,
                             },
                           ]}>
                           <View
@@ -1133,7 +1104,7 @@ export default function CameraLensScreen() {
                   style={({ pressed }) => [
                     styles.shutterOuterRing,
                     {
-                      borderColor: shouldMountCamera ? penpal.accent : colors.borderStrong,
+                      borderColor: shouldMountCamera ? activeAccent : colors.borderStrong,
                       opacity:
                         (shouldMountCamera && !cameraReady) ||
                         (!shouldMountCamera && (!cameraAvailable || Boolean(cameraMountError)))
@@ -1149,14 +1120,14 @@ export default function CameraLensScreen() {
                       styles.shutterInnerDisc,
                       {
                         backgroundColor: shouldMountCamera
-                          ? penpal.accent
+                          ? activeAccent
                           : colors.backgroundSelected,
                       },
                     ]}>
                     <Ionicons
                       name="camera"
                       size={24}
-                      color={shouldMountCamera ? '#FFFFFF' : colors.textSecondary}
+                      color={shouldMountCamera ? primaryTextOnAccent : colors.textSecondary}
                     />
                   </View>
                 </Pressable>
@@ -1184,9 +1155,9 @@ export default function CameraLensScreen() {
                       backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
                     },
                   ]}>
-                  <Ionicons name="sparkles-outline" size={20} color={penpal.accent} />
+                  <Ionicons name="sparkles-outline" size={20} color={activeAccent} />
                 </View>
-                <Text style={[styles.dockSideLabel, { color: penpal.accent }]}>
+                <Text style={[styles.dockSideLabel, { color: activeAccent }]}>
                   Samples
                 </Text>
               </Pressable>
@@ -1241,11 +1212,11 @@ export default function CameraLensScreen() {
                       styles.barPill,
                       {
                         backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                        borderColor: `${penpal.accent}55`,
+                        borderColor: `${activeAccent}55`,
                       },
                     ]}>
-                    <Ionicons name="swap-horizontal-outline" size={15} color={penpal.accent} />
-                    <Text style={[styles.barPillText, { color: penpal.accent }]}>
+                    <Ionicons name="swap-horizontal-outline" size={15} color={activeAccent} />
+                    <Text style={[styles.barPillText, { color: activeAccent }]}>
                       Next sample
                     </Text>
                   </Pressable>
@@ -1263,12 +1234,12 @@ export default function CameraLensScreen() {
                       styles.barPill,
                       {
                         backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                        borderColor: `${penpal.accent}55`,
+                        borderColor: `${activeAccent}55`,
                         opacity: !hasApiKey || isAnalyzingCapture ? 0.5 : 1,
                       },
                     ]}>
-                    <Ionicons name="refresh-outline" size={15} color={penpal.accent} />
-                    <Text style={[styles.barPillText, { color: penpal.accent }]}>Re-scan</Text>
+                    <Ionicons name="refresh-outline" size={15} color={activeAccent} />
+                    <Text style={[styles.barPillText, { color: activeAccent }]}>Re-scan</Text>
                   </Pressable>
                 )}
               </View>
@@ -1339,7 +1310,7 @@ export default function CameraLensScreen() {
                       borderColor: colors.border,
                     },
                   ]}>
-                  <Ionicons name="hand-left-outline" size={13} color={penpal.accent} />
+                  <Ionicons name="hand-left-outline" size={13} color={activeAccent} />
                   <Text style={[styles.tapHintText, { color: colors.textSecondary }]}>
                     Tap any word on the image
                   </Text>
@@ -1359,7 +1330,7 @@ export default function CameraLensScreen() {
                   styles.apiPromptCard,
                   {
                     backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                    borderColor: `${penpal.accent}45`,
+                    borderColor: `${activeAccent}45`,
                   },
                 ]}>
                 <Text style={[styles.apiPromptTitle, { color: colors.text }]}>
@@ -1372,8 +1343,14 @@ export default function CameraLensScreen() {
                 <View style={styles.apiPromptBtns}>
                   <Pressable
                     onPress={() => router.push('/settings')}
-                    style={[styles.primaryMiniBtn, { backgroundColor: penpal.accent }]}>
-                    <Text style={styles.primaryMiniBtnText}>Add API Key</Text>
+                    style={[styles.primaryMiniBtn, { backgroundColor: activeAccent }]}>
+                    <Text
+                      style={[
+                        styles.primaryMiniBtnText,
+                        { color: primaryTextOnAccent },
+                      ]}>
+                      Add API Key
+                    </Text>
                   </Pressable>
                   <Pressable
                     onPress={() => handleOpenSample(0)}
@@ -1402,7 +1379,7 @@ export default function CameraLensScreen() {
                     borderColor: colors.border,
                   },
                 ]}>
-                <ActivityIndicator size="small" color={penpal.accent} />
+                <ActivityIndicator size="small" color={activeAccent} />
                 <View style={styles.analyzingCopy}>
                   <Text style={[styles.analyzingTitle, { color: colors.text }]}>
                     {penpal.name} is looking closely at your photo...
@@ -1453,56 +1430,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Spacing.sm,
   },
-  languageSwitcher: {
-    flex: 1,
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: Radius.md,
-  },
-  languageTab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: Radius.sm + 2,
-  },
-  languageTabCompact: {
-    paddingHorizontal: 3,
-    paddingVertical: 5,
-  },
-  languageTabTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  languageTabTopCompact: {
-    gap: 3,
-  },
-  langDot: {
-    width: 6,
-    height: 6,
-    borderRadius: Radius.pill,
-  },
-  langDotCompact: {
-    width: 5,
-    height: 5,
-  },
-  languageTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  languageTabTextCompact: {
-    fontSize: 11,
-  },
-  languageTabSubtext: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  languageTabSubtextCompact: {
-    fontSize: 9.5,
-  },
   subHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1526,8 +1453,9 @@ const styles = StyleSheet.create({
   iconPill: {
     height: 30,
     minWidth: 30,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     borderRadius: Radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -19,7 +19,7 @@ import {
   View,
 } from 'react-native';
 
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { stopAllAudioPlayback } from '@/services/speech';
@@ -29,6 +29,8 @@ interface PushToTalkDockProps {
   language: LanguageCode;
   isProcessing: boolean;
   statusMessage?: string | null;
+  customMicHint?: string;
+  accentOverride?: string;
   disabled?: boolean;
   sparksOpen?: boolean;
   onToggleSparks?: () => void;
@@ -48,6 +50,8 @@ export function PushToTalkDock({
   language,
   isProcessing,
   statusMessage,
+  customMicHint,
+  accentOverride,
   disabled,
   sparksOpen,
   onToggleSparks,
@@ -57,6 +61,8 @@ export function PushToTalkDock({
 }: PushToTalkDockProps) {
   const { colors, isDark } = useTheme();
   const penpal = PENPALS[language];
+  const accent = accentOverride ?? getPenpalAccent(language, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
 
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder, 120);
@@ -137,6 +143,12 @@ export function PushToTalkDock({
       setIsRecordingLocal(true);
     } catch (err) {
       setIsRecordingLocal(false);
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        }).catch(() => {});
+      }
       const msg = err instanceof Error ? err.message : 'Could not start microphone recording.';
       onError(msg);
     }
@@ -182,6 +194,12 @@ export function PushToTalkDock({
 
       onAudioRecorded({ uri, durationMs: measuredDuration });
     } catch (err) {
+      if (Platform.OS !== 'web') {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        }).catch(() => {});
+      }
       const msg = err instanceof Error ? err.message : 'Could not finish audio recording.';
       onError(msg);
     }
@@ -230,7 +248,7 @@ export function PushToTalkDock({
       ]}>
       {isProcessing ? (
         <View style={styles.processingBanner}>
-          <ActivityIndicator size="small" color={penpal.accent} />
+          <ActivityIndicator size="small" color={accent} />
           <Text style={[styles.processingText, { color: colors.textSecondary }]}>
             {statusMessage || `${penpal.name} is listening & writing down what you said...`}
           </Text>
@@ -269,11 +287,15 @@ export function PushToTalkDock({
               {
                 backgroundColor:
                   draftText.trim() && !isProcessing && !disabled
-                    ? penpal.accent
+                    ? accent
                     : colors.backgroundSelected,
               },
             ]}>
-            <Ionicons name="arrow-up" size={18} color="#FFFFFF" />
+            <Ionicons
+              name="arrow-up"
+              size={18}
+              color={draftText.trim() && !isProcessing && !disabled ? onAccentText : '#FFFFFF'}
+            />
           </Pressable>
         </View>
       ) : (
@@ -304,7 +326,7 @@ export function PushToTalkDock({
                   style={[
                     styles.pulseRing,
                     {
-                      backgroundColor: `${penpal.accent}28`,
+                      backgroundColor: `${accent}28`,
                       transform: [{ scale: pulseAnim }],
                     },
                   ]}
@@ -326,14 +348,14 @@ export function PushToTalkDock({
                       ? colors.danger
                       : isProcessing || disabled
                         ? colors.backgroundSelected
-                        : penpal.accent,
+                        : accent,
                     transform: [{ scale: pressed ? 0.95 : 1 }],
                   },
                 ]}>
                 <Ionicons
                   name={isRecording ? 'stop' : 'mic'}
                   size={28}
-                  color="#FFFFFF"
+                  color={isRecording || isProcessing || disabled ? '#FFFFFF' : onAccentText}
                 />
               </Pressable>
             </View>
@@ -342,18 +364,14 @@ export function PushToTalkDock({
               style={[
                 styles.micHint,
                 {
-                  color: isRecording
-                    ? colors.danger
-                    : isDark
-                      ? colors.textSecondary
-                      : colors.textSecondary,
+                  color: isRecording ? colors.danger : colors.textSecondary,
                 },
               ]}>
               {isRecording
                 ? `Listening · ${formatTimer(elapsedMs)} · Tap or release to send`
                 : isProcessing
                   ? 'Writing down what you said...'
-                  : `Hold or tap to talk to ${penpal.name}`}
+                  : customMicHint || `Hold or tap to talk to ${penpal.name}`}
             </Text>
           </View>
 
@@ -371,7 +389,7 @@ export function PushToTalkDock({
                         : penpal.accentSoft
                       : colors.backgroundElement,
                     borderWidth: sparksOpen ? 1 : 0,
-                    borderColor: sparksOpen ? `${penpal.accent}55` : 'transparent',
+                    borderColor: sparksOpen ? `${accent}55` : 'transparent',
                   },
                 ]}
                 accessibilityRole="button"
@@ -382,7 +400,7 @@ export function PushToTalkDock({
                 <Ionicons
                   name={sparksOpen ? 'bulb' : 'bulb-outline'}
                   size={19}
-                  color={sparksOpen ? penpal.accent : colors.textSecondary}
+                  color={sparksOpen ? accent : colors.textSecondary}
                 />
               </Pressable>
             ) : null}

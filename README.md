@@ -60,28 +60,10 @@ Instead of grammar drills, streaks, or textbooks, Penpal lets you acquire langua
 
 ```bash
 npm install
+make env-init   # Creates your single gitignored .env file from .env.example
 ```
 
-Optionally configure your Gemini API key (and Firebase project for Google Sign-In + cloud sync) via `.env` (you can also paste your Gemini key directly in **Settings**):
-
-```bash
-cp .env.example .env
-# Set EXPO_PUBLIC_GEMINI_API_KEY=your_key_here
-# Optional: set EXPO_PUBLIC_FIREBASE_* (and EXPO_PUBLIC_GOOGLE_*_CLIENT_ID for native mobile)
-```
-
-### Setting Up Firebase Google Sign-In & Cloud Sync (Optional)
-
-Penpal works 100% offline/locally out of the box. To retain your letters, phrasebook familiarity, and per-language comfort levels across devices with your Google account:
-
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/) and register a Web app.
-2. Enable **Authentication → Sign-in method → Google**.
-3. Create a **Cloud Firestore** database and deploy [firestore.rules](firestore.rules) so each user can only access their own `users/{uid}/**` documents.
-4. Copy the Firebase config values into `.env` (`EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID`, etc. — see `.env.example`).
-5. For **iOS / Android**, also add your Google OAuth Client IDs (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) in `.env`. On **Web**, Firebase Auth handles Google Sign-In directly with no extra OAuth client ID needed.
-6. Open **Settings → Account & Cloud Sync** and tap **Continue with Google**. Your Gemini API key is intentionally kept local on each device and never uploaded to Firestore.
-
-Start the Expo dev server:
+Edit `.env` to add your Gemini API key (and optional Firebase / Google OAuth config), then start the Expo dev server:
 
 ```bash
 npm start
@@ -96,6 +78,72 @@ npm run web
 ```
 
 > **Tip for testing without an API key yet:** Tap **Load sample chat** on the Talk screen (or in Settings), open **Samples** in Camera Lens, or try **Preview mouth-feel coaching** and **Moments** in Practice to explore Furigana, Pinyin, 2-level clarification hints, interactive word overlays, recasts, and the Journal immediately offline.
+
+## Configuration & Local Secrets
+
+All Penpal runtime and build-time configuration lives in **one single gitignored `.env` file** at the repository root (bootstrapped from [`.env.example`](.env.example)).
+
+### Quick Setup
+
+```bash
+make env-init   # Copies .env.example -> .env if .env does not already exist
+```
+
+Open `.env` and fill in the keys you need. `.env` (along with `.env*.local`, and native Firebase config files `google-services.json` and `GoogleService-Info.plist` if you ever place them in the repo) is listed in [`.gitignore`](.gitignore) so local credentials are never accidentally committed.
+
+- **Dev server & Web export (`npm start`, `npx expo export`)**: Expo reads `.env` automatically.
+- **Standalone APK builds (`make apk`, `make apk-debug`, `make apk-clean`)**: `scripts/build-apk.sh` automatically loads non-empty `EXPO_PUBLIC_*` variables from `.env` (without overwriting any variables already exported in your shell) and prints **redacted** status lines — raw API keys are never echoed.
+
+### Environment Variables Reference (`.env`)
+
+| Variable | Category | Required? | What It Enables |
+| --- | --- | --- | --- |
+| `EXPO_PUBLIC_GEMINI_API_KEY` | Gemini API (BYOK) | Optional *(can also be entered in Settings)* | Pre-populates your Gemini API key for Talk voice/text turns, organic recasts, Fluency/Vibe Meter, Concept Notes, mouth-feel speech coaching, Level Check-In, Camera Lens translation, and Gemini TTS voice replies. Stays local on-device and is never uploaded to Firestore. |
+| `EXPO_PUBLIC_FIREBASE_API_KEY` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase project Web API key used to initialize Firebase Auth & Cloud Firestore. |
+| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase Web SDK | Optional *(defaults to `<projectId>.firebaseapp.com`)* | Firebase Auth domain used during Google Sign-In OAuth redirects. |
+| `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase project ID targeting your Auth and per-dialect Cloud Firestore database. |
+| `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase Web SDK | Optional | Firebase storage bucket from your Firebase Web app configuration. |
+| `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase Web SDK | Optional | Firebase messaging sender ID from your Firebase Web app configuration. |
+| `EXPO_PUBLIC_FIREBASE_APP_ID` | Firebase Web SDK | Optional *(needed for Cloud Sync)* | Firebase Web app ID. Required together with `EXPO_PUBLIC_FIREBASE_API_KEY` and `EXPO_PUBLIC_FIREBASE_PROJECT_ID` to enable Google Sign-In & Cloud Firestore sync. |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Native Google OAuth | Optional *(iOS/Android Google Sign-In)* | Google OAuth Web Client ID used by `expo-auth-session` on iOS/Android (also acts as fallback if platform-specific IDs are unset; Web uses Firebase Auth directly). |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Native Google OAuth | Optional *(iOS Google Sign-In)* | Google OAuth iOS Client ID for native iOS Google Sign-In. |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | Native Google OAuth | Optional *(Android / APK Google Sign-In)* | Google OAuth Android Client ID for native Android & sideloaded APK Google Sign-In. |
+
+### Setting Up Firebase Google Sign-In & Cloud Sync (Optional)
+
+Penpal works 100% offline/locally out of the box. To retain your letters, phrasebook familiarity, flashcard progress, and per-dialect comfort levels across devices with your Google account:
+
+1. Create a project in the [Firebase Console](https://console.firebase.google.com/) and register a Web app.
+2. Enable **Authentication → Sign-in method → Google**.
+3. Create a **Cloud Firestore** database and deploy [firestore.rules](firestore.rules) so each user can only access their own `users/{uid}/**` documents.
+4. Paste the Firebase Web SDK values (`EXPO_PUBLIC_FIREBASE_*`) into your single `.env` file.
+5. For **iOS / Android**, also add your Google OAuth Client IDs (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`) to `.env`. On **Web**, Firebase Auth handles Google Sign-In directly with no extra OAuth client ID needed.
+6. Open **Settings → Account & Cloud Sync** and tap **Continue with Google**. Your Gemini API key is intentionally kept local on each device and never uploaded to Firestore.
+
+### Building a Standalone Android APK
+
+All APK build commands automatically read your gitignored `.env` file via `scripts/build-apk.sh`:
+
+```bash
+# 1. Create your single gitignored .env (if not already created) and fill in your keys
+make env-init
+
+# 2. Verify Node, JDK 17+, Android SDK, app.json, and redacted .env detection
+make apk-check
+
+# 3. Build a standalone, sideloadable release APK (./penpal.apk) with .env auto-injected
+make apk
+
+# Optional: build a debug APK that connects to Metro (./penpal.apk)
+make apk-debug
+
+# Optional: clean-regenerate android/ via Expo CNG and rebuild standalone release APK
+make apk-clean
+
+# Optional: build an internal sideloadable APK in the cloud via Expo EAS (no local Android SDK needed)
+npx eas-cli@latest env:push --path .env   # Sync your gitignored .env values to EAS once
+make apk-eas
+```
 
 ## Development & Verification
 

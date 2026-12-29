@@ -6,7 +6,7 @@ import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent } from '@/languages/registry';
 import { AuthProvider } from '@/context/AuthContext';
 import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -16,7 +16,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function PenpalTabsNavigator() {
   const { colors, isDark } = useTheme();
   const { hydrated, activeLanguage } = usePenpal();
-  const activeAccent = PENPALS[activeLanguage].accent;
+  const activeAccent = getPenpalAccent(activeLanguage, isDark);
 
   useEffect(() => {
     if (hydrated) {

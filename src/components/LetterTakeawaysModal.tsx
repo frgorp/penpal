@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fallbackSegmentText } from '@/services/penpalPrompt';
@@ -51,7 +51,9 @@ export function LetterTakeawaysModal({
 }: LetterTakeawaysModalProps) {
   const { colors, isDark } = useTheme();
   const penpal = PENPALS[language];
+  const accent = getPenpalAccent(language, isDark);
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
 
   const [playingKey, setPlayingKey] = useState<string | null>(null);
 
@@ -173,8 +175,8 @@ export function LetterTakeawaysModal({
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <View style={styles.headerText}>
               <View style={[styles.kickerBadge, { backgroundColor: softAccentBg }]}>
-                <Ionicons name="bookmarks-outline" size={11} color={penpal.accent} />
-                <Text style={[styles.kickerText, { color: penpal.accent }]}>
+                <Ionicons name="bookmarks-outline" size={11} color={accent} />
+                <Text style={[styles.kickerText, { color: accent }]}>
                   Letter Takeaways
                 </Text>
               </View>
@@ -378,8 +380,8 @@ export function LetterTakeawaysModal({
             {takeaways.keyPhrases.length > 0 ? (
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <Ionicons name="bookmark-outline" size={14} color={penpal.accent} />
-                  <Text style={[styles.sectionTitle, { color: penpal.accent }]}>
+                  <Ionicons name="bookmark-outline" size={14} color={accent} />
+                  <Text style={[styles.sectionTitle, { color: accent }]}>
                     Memorable phrases
                   </Text>
                 </View>
@@ -397,7 +399,7 @@ export function LetterTakeawaysModal({
                           styles.itemCard,
                           {
                             backgroundColor: colors.backgroundElement,
-                            borderColor: saved ? `${penpal.accent}50` : colors.border,
+                            borderColor: saved ? `${accent}50` : colors.border,
                           },
                         ]}>
                         <View style={styles.itemBody}>
@@ -406,7 +408,7 @@ export function LetterTakeawaysModal({
                             language={language}
                             showFurigana={showFurigana}
                             fontSize={16}
-                            accentColor={penpal.accent}
+                            accentColor={accent}
                           />
                           <Text style={[styles.itemMeaning, { color: colors.textSecondary }]}>
                             {phrase.meaning}
@@ -421,7 +423,7 @@ export function LetterTakeawaysModal({
                             <Ionicons
                               name={isPlaying ? 'stop-circle' : 'volume-high-outline'}
                               size={18}
-                              color={penpal.accent}
+                              color={accent}
                             />
                           </Pressable>
                           <Pressable
@@ -440,7 +442,7 @@ export function LetterTakeawaysModal({
                             <Ionicons
                               name={saved ? 'bookmark' : 'bookmark-outline'}
                               size={17}
-                              color={saved ? penpal.accent : colors.textSecondary}
+                              color={saved ? accent : colors.textSecondary}
                             />
                           </Pressable>
                         </View>
@@ -492,11 +494,11 @@ export function LetterTakeawaysModal({
 
             <Pressable
               onPress={handlePractice}
-              style={[styles.primaryBtn, { backgroundColor: penpal.accent }]}
+              style={[styles.primaryBtn, { backgroundColor: accent }]}
               accessibilityRole="button"
               accessibilityLabel="Practice these phrases aloud">
-              <Ionicons name="mic-outline" size={15} color="#FFFFFF" />
-              <Text style={styles.primaryBtnText} numberOfLines={1}>
+              <Ionicons name="mic-outline" size={15} color={onAccentText} />
+              <Text style={[styles.primaryBtnText, { color: onAccentText }]} numberOfLines={1}>
                 Practice aloud
               </Text>
             </Pressable>

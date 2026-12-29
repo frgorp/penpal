@@ -20,7 +20,7 @@ import {
 
 import { PracticeCoachingCard } from '@/components/EchoStudio';
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -32,6 +32,7 @@ import type {
   EchoCoachResponse,
   EchoPracticeItem,
   LanguageCode,
+  NativeLanguageCode,
   PhraseFamiliarity,
   TextSegment,
 } from '@/types/penpal';
@@ -83,7 +84,11 @@ const RECALL_FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] 
   { value: 'natural', label: 'Feels natural' },
 ];
 
-export function RecallDeck() {
+interface RecallDeckProps {
+  nativeLanguage?: NativeLanguageCode;
+}
+
+export function RecallDeck({ nativeLanguage }: RecallDeckProps = {}) {
   const { colors, isDark } = useTheme();
   const {
     settings,
@@ -95,6 +100,8 @@ export function RecallDeck() {
   } = usePenpal();
 
   const penpal = PENPALS[activeLanguage];
+  const accent = getPenpalAccent(activeLanguage, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
 
   const liveDeck = useMemo(
@@ -418,6 +425,7 @@ export function RecallDeck() {
           mode: 'recall',
           audioBase64: encoded.base64,
           audioMimeType: encoded.mimeType,
+          nativeLanguage: nativeLanguage ?? settings.nativeLanguage,
         });
 
         if (!isMountedRef.current || requestSeqRef.current !== seq) return;
@@ -483,8 +491,8 @@ export function RecallDeck() {
             styles.eyebrowPill,
             { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
           ]}>
-          <Ionicons name="bulb-outline" size={12} color={penpal.accent} />
-          <Text style={[styles.eyebrowPillText, { color: penpal.accent }]}>
+          <Ionicons name="bulb-outline" size={12} color={accent} />
+          <Text style={[styles.eyebrowPillText, { color: accent }]}>
             Say it your way
           </Text>
         </View>
@@ -500,7 +508,7 @@ export function RecallDeck() {
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: colors.border,
-            borderLeftColor: penpal.accent,
+            borderLeftColor: accent,
           },
         ]}>
         <Text style={[styles.cueHeading, { color: colors.textMuted }]}>
@@ -525,7 +533,7 @@ export function RecallDeck() {
                   ? colors.background
                   : colors.backgroundElement,
               borderColor:
-                revealStage === 'revealed' ? `${penpal.accent}40` : colors.border,
+                revealStage === 'revealed' ? `${accent}40` : colors.border,
             },
           ]}>
           {revealStage === 'hidden' ? (
@@ -538,7 +546,7 @@ export function RecallDeck() {
             </View>
           ) : revealStage === 'hint' ? (
             <View style={styles.hintContent}>
-              <Text style={[styles.hintEyebrow, { color: penpal.accent }]}>
+              <Text style={[styles.hintEyebrow, { color: accent }]}>
                 OPENING HINT
               </Text>
               <View style={styles.hintPhraseRow}>
@@ -547,7 +555,7 @@ export function RecallDeck() {
                   language={activeLanguage}
                   showFurigana={settings.showFurigana}
                   fontSize={19}
-                  accentColor={penpal.accent}
+                  accentColor={accent}
                 />
                 <Text style={[styles.hintEllipsis, { color: colors.textMuted }]}>…</Text>
               </View>
@@ -555,7 +563,7 @@ export function RecallDeck() {
           ) : (
             <View style={styles.revealedContent}>
               <View style={styles.revealedHeaderRow}>
-                <Text style={[styles.hintEyebrow, { color: penpal.accent }]}>
+                <Text style={[styles.hintEyebrow, { color: accent }]}>
                   ONE NATURAL WAY · TAP WORDS
                 </Text>
                 {!matchedSavedPhrase ? (
@@ -587,7 +595,7 @@ export function RecallDeck() {
                 language={activeLanguage}
                 showFurigana={settings.showFurigana}
                 fontSize={20}
-                accentColor={penpal.accent}
+                accentColor={accent}
               />
 
               <View style={styles.revealedAudioRow}>
@@ -598,7 +606,7 @@ export function RecallDeck() {
                     {
                       backgroundColor:
                         playingMode === 'penpal'
-                          ? penpal.accent
+                          ? accent
                           : isDark
                             ? penpal.accentSoftDark
                             : penpal.accentSoft,
@@ -607,12 +615,12 @@ export function RecallDeck() {
                   <Ionicons
                     name={playingMode === 'penpal' ? 'stop' : 'volume-high'}
                     size={14}
-                    color={playingMode === 'penpal' ? '#FFFFFF' : penpal.accent}
+                    color={playingMode === 'penpal' ? onAccentText : accent}
                   />
                   <Text
                     style={[
                       styles.audioChipText,
-                      { color: playingMode === 'penpal' ? '#FFFFFF' : penpal.accent },
+                      { color: playingMode === 'penpal' ? onAccentText : accent },
                     ]}>
                     {playingMode === 'penpal' ? 'Stop' : '1.0× Listen'}
                   </Text>
@@ -624,13 +632,13 @@ export function RecallDeck() {
                     styles.audioChip,
                     {
                       backgroundColor:
-                        playingMode === 'slow' ? penpal.accent : colors.backgroundElement,
+                        playingMode === 'slow' ? accent : colors.backgroundElement,
                     },
                   ]}>
                   <Text
                     style={[
                       styles.audioChipText,
-                      { color: playingMode === 'slow' ? '#FFFFFF' : colors.textSecondary },
+                      { color: playingMode === 'slow' ? onAccentText : colors.textSecondary },
                     ]}>
                     {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
                   </Text>
@@ -664,11 +672,11 @@ export function RecallDeck() {
                 styles.revealBtn,
                 {
                   backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                  borderColor: `${penpal.accent}40`,
+                  borderColor: `${accent}40`,
                 },
               ]}>
-              <Ionicons name="eye-outline" size={15} color={penpal.accent} />
-              <Text style={[styles.revealBtnText, { color: penpal.accent }]}>
+              <Ionicons name="eye-outline" size={15} color={accent} />
+              <Text style={[styles.revealBtnText, { color: accent }]}>
                 Reveal & hear
               </Text>
             </Pressable>
@@ -722,7 +730,7 @@ export function RecallDeck() {
                   style={[
                     styles.pulseRing,
                     {
-                      backgroundColor: `${penpal.accent}28`,
+                      backgroundColor: `${accent}28`,
                       transform: [{ scale: pulseAnim }],
                     },
                   ]}
@@ -747,14 +755,18 @@ export function RecallDeck() {
                       ? colors.danger
                       : isEvaluating
                         ? colors.backgroundSelected
-                        : penpal.accent,
+                        : accent,
                     transform: [{ scale: pressed ? 0.95 : 1 }],
                   },
                 ]}>
                 {isEvaluating ? (
-                  <ActivityIndicator size="small" color={penpal.accent} />
+                  <ActivityIndicator size="small" color={accent} />
                 ) : (
-                  <Ionicons name={isRecording ? 'stop' : 'mic'} size={24} color="#FFFFFF" />
+                  <Ionicons
+                    name={isRecording ? 'stop' : 'mic'}
+                    size={24}
+                    color={isRecording ? '#FFFFFF' : onAccentText}
+                  />
                 )}
               </Pressable>
             </View>
@@ -783,18 +795,18 @@ export function RecallDeck() {
                 styles.replayBtn,
                 {
                   backgroundColor:
-                    playingMode === 'user' ? penpal.accent : colors.backgroundElement,
+                    playingMode === 'user' ? accent : colors.backgroundElement,
                 },
               ]}>
               <Ionicons
                 name={playingMode === 'user' ? 'stop' : 'play'}
                 size={14}
-                color={playingMode === 'user' ? '#FFFFFF' : colors.text}
+                color={playingMode === 'user' ? onAccentText : colors.text}
               />
               <Text
                 style={[
                   styles.replayBtnText,
-                  { color: playingMode === 'user' ? '#FFFFFF' : colors.text },
+                  { color: playingMode === 'user' ? onAccentText : colors.text },
                 ]}>
                 {playingMode === 'user'
                   ? 'Stop your recording'
@@ -816,11 +828,11 @@ export function RecallDeck() {
                 styles.offlinePreviewBtn,
                 {
                   backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                  borderColor: `${penpal.accent}35`,
+                  borderColor: `${accent}35`,
                 },
               ]}>
-              <Ionicons name="sparkles-outline" size={14} color={penpal.accent} />
-              <Text style={[styles.offlinePreviewText, { color: penpal.accent }]}>
+              <Ionicons name="sparkles-outline" size={14} color={accent} />
+              <Text style={[styles.offlinePreviewText, { color: accent }]}>
                 Preview mouth-feel coaching
               </Text>
             </Pressable>
@@ -880,7 +892,7 @@ export function RecallDeck() {
                 ? colors.sage
                 : opt.value === 'warming_up'
                   ? colors.amber
-                  : penpal.accent;
+                  : accent;
 
             return (
               <Pressable

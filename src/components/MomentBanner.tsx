@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
@@ -26,6 +26,8 @@ export function MomentBanner({
 }: MomentBannerProps) {
   const { colors, isDark } = useTheme();
   const penpal = PENPALS[language];
+  const accent = getPenpalAccent(language, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const [expanded, setExpanded] = useState(false);
   const [playingIndex, setPlayingIndex] = useState<number | null>(null);
 
@@ -64,7 +66,7 @@ export function MomentBanner({
         styles.postcard,
         {
           backgroundColor: colors.backgroundPaper,
-          borderColor: `${penpal.accent}42`,
+          borderColor: `${accent}42`,
         },
       ]}>
       <View style={styles.topRow}>
@@ -78,8 +80,8 @@ export function MomentBanner({
               : scenarioTitle
           }>
           <View style={[styles.sceneBadge, { backgroundColor: softAccentBg }]}>
-            <Ionicons name="compass-outline" size={11} color={penpal.accent} />
-            <Text style={[styles.sceneBadgeText, { color: penpal.accent }]}>
+            <Ionicons name="compass-outline" size={11} color={accent} />
+            <Text style={[styles.sceneBadgeText, { color: accent }]}>
               Everyday Moment
             </Text>
           </View>
@@ -120,7 +122,7 @@ export function MomentBanner({
             accessibilityRole="button"
             accessibilityState={{ expanded }}>
             <View style={styles.pocketToggleLeft}>
-              <Ionicons name="sparkles-outline" size={13} color={penpal.accent} />
+              <Ionicons name="sparkles-outline" size={13} color={accent} />
               <Text style={[styles.pocketToggleLabel, { color: colors.textSecondary }]}>
                 Pocket phrases ({phrases.length})
               </Text>
@@ -156,7 +158,7 @@ export function MomentBanner({
                         language={language}
                         showFurigana={showFurigana}
                         fontSize={14}
-                        accentColor={penpal.accent}
+                        accentColor={accent}
                       />
                       <Text style={[styles.phraseMeaning, { color: colors.textSecondary }]}>
                         {phrase.meaning}
@@ -168,7 +170,7 @@ export function MomentBanner({
                       style={[
                         styles.hearBtn,
                         {
-                          backgroundColor: isPlaying ? penpal.accent : softAccentBg,
+                          backgroundColor: isPlaying ? accent : softAccentBg,
                         },
                       ]}
                       accessibilityRole="button"
@@ -176,7 +178,7 @@ export function MomentBanner({
                       <Ionicons
                         name={isPlaying ? 'stop' : 'volume-high-outline'}
                         size={15}
-                        color={isPlaying ? '#FFFFFF' : penpal.accent}
+                        color={isPlaying ? onAccentText : accent}
                       />
                     </Pressable>
                   </View>

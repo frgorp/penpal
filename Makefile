@@ -2,15 +2,19 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help apk apk-debug apk-clean apk-eas apk-check check web-export clean-native
+.PHONY: help env-init apk apk-debug apk-clean apk-eas apk-check check web-export clean-native
 
 help: ## Show available Penpal targets
 	@echo "Penpal — Available Make Targets"
 	@echo ""
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo ""
-	@echo "Tip: Run 'make apk-check' first to verify your local Android SDK / JDK setup,"
-	@echo "     or run 'make apk-eas' to build a sideloadable APK in the cloud via Expo EAS."
+	@echo "Tip: Run 'make env-init' to create a gitignored .env from .env.example,"
+	@echo "     'make apk-check' to verify your local Android SDK / JDK & env setup,"
+	@echo "     or 'make apk-eas' to build a sideloadable APK in the cloud via Expo EAS."
+
+env-init: ## Create gitignored .env from .env.example (if missing)
+	@if [ ! -f .env ]; then cp .env.example .env && echo "Created gitignored .env from .env.example"; else echo ".env already exists"; fi
 
 apk: ## Build standalone sideloadable release APK (./penpal.apk)
 	@bash scripts/build-apk.sh

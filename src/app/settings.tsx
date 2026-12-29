@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,10 +13,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LevelCheckModal } from '@/components/LevelCheckModal';
 import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_TTS_MODEL,
-  getVisibleLanguages,
   LEVEL_DESCRIPTIONS,
   PENPALS,
 } from '@/constants/penpals';
@@ -24,10 +24,26 @@ import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  getNativeLanguageOption,
+  NATIVE_LANGUAGES,
+} from '@/languages/nativeLanguages';
+import {
+  ALL_LANGUAGE_PACKS,
+  getPenpalAccent,
+  getVisibleLanguages,
+} from '@/languages/registry';
 import { testGeminiConnection } from '@/services/gemini';
-import type { ProficiencyLevel } from '@/types/penpal';
+import type { LanguageCode, ProficiencyLevel } from '@/types/penpal';
 
 const LEVELS: ProficiencyLevel[] = ['seedling', 'growing', 'conversational'];
+
+function formatShortCheckedDate(iso?: string): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -45,6 +61,8 @@ export default function SettingsScreen() {
     setActiveLanguage,
     updateSettings,
     setLanguageLevel,
+    toggleLanguageEnabled,
+    getDialectProgress,
     loadSampleJournal,
     cloudSyncStatus,
     cloudSyncError,
@@ -58,6 +76,7 @@ export default function SettingsScreen() {
   const [sampleLoadedNotice, setSampleLoadedNotice] = useState(false);
   const [footerTaps, setFooterTaps] = useState(0);
   const [bonusCardRevealed, setBonusCardRevealed] = useState(settings.unlockBonusLanguages);
+  const [levelCheckOpen, setLevelCheckOpen] = useState(false);
 
   useEffect(() => {
     if (settings.unlockBonusLanguages) {
@@ -65,10 +84,33 @@ export default function SettingsScreen() {
     }
   }, [settings.unlockBonusLanguages]);
 
-  const visibleLanguages = getVisibleLanguages(settings.unlockBonusLanguages);
+  const visibleLanguages = useMemo(
+    () => getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages),
+    [settings.enabledLanguages, settings.unlockBonusLanguages],
+  );
+  const manageablePacks = useMemo(
+    () =>
+      ALL_LANGUAGE_PACKS.filter(
+        (pack) => !pack.hiddenByDefault || settings.unlockBonusLanguages,
+      ),
+    [settings.unlockBonusLanguages],
+  );
+  const enabledLanguageSet = useMemo(
+    () => new Set<LanguageCode>(visibleLanguages),
+    [visibleLanguages],
+  );
+
   const showBonusCard = bonusCardRevealed || settings.unlockBonusLanguages;
-  const activeAccent = PENPALS[settings.activeLanguage].accent;
+  const activePenpal = PENPALS[settings.activeLanguage];
+  const activeAccent = getPenpalAccent(settings.activeLanguage, isDark);
+  const activeSoftBg = isDark ? activePenpal.accentSoftDark : activePenpal.accentSoft;
+  const primaryTextOnAccent = isDark ? '#161412' : '#FFFFFF';
+  const selectedNativeOption = getNativeLanguageOption(settings.nativeLanguage);
+  const checkedDateLabel = formatShortCheckedDate(
+    settings.levelCheckedAt?.[settings.activeLanguage],
+  );
   const fei = PENPALS['zh-LM'];
+  const feiAccent = getPenpalAccent('zh-LM', isDark);
 
   const handleFooterStampPress = () => {
     if (showBonusCard) return;
@@ -227,9 +269,11 @@ export default function SettingsScreen() {
                     disabled={cloudSyncStatus === 'syncing'}
                     style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
                     {cloudSyncStatus === 'syncing' ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <ActivityIndicator size="small" color={primaryTextOnAccent} />
                     ) : (
-                      <Text style={styles.primaryBtnText}>Sync Now</Text>
+                      <Text style={[styles.primaryBtnText, { color: primaryTextOnAccent }]}>
+                        Sync Now
+                      </Text>
                     )}
                   </Pressable>
                   <Pressable
@@ -369,9 +413,20 @@ export default function SettingsScreen() {
                   },
                 ]}>
                 {testingKey ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={primaryTextOnAccent} />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Test Connection</Text>
+                  <Text
+                    style={[
+                      styles.primaryBtnText,
+                      {
+                        color:
+                          settings.geminiApiKey.trim() && !testingKey
+                            ? primaryTextOnAccent
+                            : colors.textMuted,
+                      },
+                    ]}>
+                    Test Connection
+                  </Text>
                 )}
               </Pressable>
 
@@ -387,7 +442,73 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          {/* Organic Comfort Level per Language */}
+          {/* Native / Explanation Language */}
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Native / Explanation Language
+              </Text>
+              <View style={[styles.nativeBadge, { backgroundColor: activeSoftBg }]}>
+                <Text style={[styles.nativeBadgeText, { color: activeAccent }]}>
+                  {selectedNativeOption.nativeLabel}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+              Meanings, gentle recasts, concept & idiom notes, fluency notes, mouth-feel cues,
+              level check-ins, and Camera Lens translations write in this language.
+            </Text>
+
+            <View style={styles.nativeChipsWrap}>
+              {NATIVE_LANGUAGES.map((option) => {
+                const selected = option.code === settings.nativeLanguage;
+                return (
+                  <Pressable
+                    key={option.code}
+                    onPress={() => updateSettings({ nativeLanguage: option.code })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`Set explanation language to ${option.label}`}
+                    style={({ pressed }) => [
+                      styles.nativeChip,
+                      {
+                        backgroundColor: selected
+                          ? activeSoftBg
+                          : colors.backgroundElement,
+                        borderColor: selected ? activeAccent : 'transparent',
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.nativeChipText,
+                        { color: selected ? activeAccent : colors.text },
+                      ]}>
+                      {option.nativeLabel}
+                    </Text>
+                    {option.nativeLabel !== option.label ? (
+                      <Text
+                        style={[
+                          styles.nativeChipSub,
+                          { color: selected ? activeAccent : colors.textMuted },
+                        ]}>
+                        {option.label}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Organic Comfort Level (Active Penpal Expanded + Compact Dialect Swap List) */}
           <View
             style={[
               styles.card,
@@ -403,55 +524,206 @@ export default function SettingsScreen() {
               Each penpal adapts sentence length, vocabulary, and speaking pace organically.
             </Text>
 
-            {visibleLanguages.map((lang) => {
-              const penpal = PENPALS[lang];
-              const current = settings.levels[lang];
-              return (
-                <View key={lang} style={styles.languageLevelBlock}>
-                  <Text style={[styles.langHeading, { color: penpal.accent }]}>
-                    {penpal.name} · {penpal.languageLabel} ({penpal.nativeLanguageLabel})
-                  </Text>
-                  <View style={styles.levelOptions}>
-                    {LEVELS.map((level) => {
-                      const info = LEVEL_DESCRIPTIONS[level];
-                      const selected = current === level;
-                      return (
-                        <Pressable
-                          key={level}
-                          onPress={() => setLanguageLevel(lang, level)}
-                          style={[
-                            styles.levelOptionCard,
-                            {
-                              backgroundColor: selected
-                                ? isDark
-                                  ? penpal.accentSoftDark
-                                  : penpal.accentSoft
-                                : colors.backgroundElement,
-                              borderColor: selected ? penpal.accent : 'transparent',
-                            },
-                          ]}>
-                          <View style={styles.levelOptionHeader}>
-                            <Text style={[styles.levelOptionTitle, { color: colors.text }]}>
-                              {info.label}
-                            </Text>
-                            {selected ? (
-                              <Ionicons
-                                name="checkmark-circle"
-                                size={18}
-                                color={penpal.accent}
-                              />
-                            ) : null}
-                          </View>
-                          <Text style={[styles.levelOptionDesc, { color: colors.textSecondary }]}>
-                            {info.description}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+            {/* Active Penpal Expanded Level Picker + 1-Min Voice Check-In */}
+            <View style={styles.languageLevelBlock}>
+              <View style={styles.activeLangHeaderRow}>
+                <View style={styles.activeLangIdentity}>
+                  <View
+                    style={[
+                      styles.dialectAvatarSmall,
+                      { backgroundColor: activeSoftBg },
+                    ]}>
+                    <Text style={[styles.dialectMonogramSmall, { color: activeAccent }]}>
+                      {activePenpal.monogram}
+                    </Text>
+                  </View>
+                  <View style={styles.activeLangCopy}>
+                    <Text style={[styles.langHeading, { color: activeAccent }]}>
+                      {activePenpal.name} · {activePenpal.languageLabel} (
+                      {activePenpal.nativeLanguageLabel})
+                    </Text>
+                    {checkedDateLabel ? (
+                      <Text style={[styles.checkedDateText, { color: colors.textMuted }]}>
+                        Voice check-in · {checkedDateLabel}
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
-              );
-            })}
+              </View>
+
+              <Pressable
+                onPress={() => setLevelCheckOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Take 1-minute voice level check with ${activePenpal.name}`}
+                style={({ pressed }) => [
+                  styles.levelCheckBtn,
+                  {
+                    backgroundColor: activeSoftBg,
+                    borderColor: `${activeAccent}50`,
+                    opacity: pressed ? 0.86 : 1,
+                  },
+                ]}>
+                <Ionicons name="mic-outline" size={16} color={activeAccent} />
+                <Text style={[styles.levelCheckBtnText, { color: activeAccent }]}>
+                  Take 1-min voice level check
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={activeAccent} />
+              </Pressable>
+
+              <View style={styles.levelOptions}>
+                {LEVELS.map((level) => {
+                  const info = LEVEL_DESCRIPTIONS[level];
+                  const selected = settings.levels[settings.activeLanguage] === level;
+                  return (
+                    <Pressable
+                      key={level}
+                      onPress={() => setLanguageLevel(settings.activeLanguage, level)}
+                      style={[
+                        styles.levelOptionCard,
+                        {
+                          backgroundColor: selected
+                            ? activeSoftBg
+                            : colors.backgroundElement,
+                          borderColor: selected ? activeAccent : 'transparent',
+                        },
+                      ]}>
+                      <View style={styles.levelOptionHeader}>
+                        <Text style={[styles.levelOptionTitle, { color: colors.text }]}>
+                          {info.label}
+                        </Text>
+                        {selected ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={18}
+                            color={activeAccent}
+                          />
+                        ) : null}
+                      </View>
+                      <Text style={[styles.levelOptionDesc, { color: colors.textSecondary }]}>
+                        {info.description}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            {/* Compact Languages & Dialects Swap List (scales to 12+ languages) */}
+            <View style={styles.dialectsSection}>
+              <Text style={[styles.subsectionTitle, { color: colors.text }]}>
+                Languages & Dialects (Swap in/out)
+              </Text>
+              <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                Tap a penpal to focus their level above, or toggle dialects in/out of your
+                dropdown without losing saved letters or phrases.
+              </Text>
+
+              <View style={styles.dialectList}>
+                {manageablePacks.map((pack) => {
+                  const packAccent = getPenpalAccent(pack.code, isDark);
+                  const packSoftBg = isDark
+                    ? pack.profile.accentSoftDark
+                    : pack.profile.accentSoft;
+                  const isEnabled = enabledLanguageSet.has(pack.code);
+                  const isFocused = pack.code === settings.activeLanguage;
+                  const isLastActive = isEnabled && visibleLanguages.length <= 1;
+                  const progress = getDialectProgress(pack.code);
+                  const levelInfo = LEVEL_DESCRIPTIONS[progress.level];
+
+                  return (
+                    <View
+                      key={pack.code}
+                      style={[
+                        styles.dialectRow,
+                        {
+                          backgroundColor: isFocused
+                            ? packSoftBg
+                            : colors.backgroundElement,
+                          borderColor: isFocused ? packAccent : 'transparent',
+                          opacity: isEnabled ? 1 : 0.72,
+                        },
+                      ]}>
+                      <Pressable
+                        onPress={() => {
+                          if (!isEnabled) {
+                            toggleLanguageEnabled(pack.code, true);
+                          }
+                          setActiveLanguage(pack.code);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Focus ${pack.profile.name} (${pack.profile.languageLabel})`}
+                        style={styles.dialectRowMain}>
+                        <View
+                          style={[
+                            styles.dialectAvatarSmall,
+                            {
+                              backgroundColor: isFocused
+                                ? colors.backgroundPaper
+                                : packSoftBg,
+                            },
+                          ]}>
+                          <Text
+                            style={[styles.dialectMonogramSmall, { color: packAccent }]}>
+                            {pack.profile.monogram}
+                          </Text>
+                        </View>
+
+                        <View style={styles.dialectRowMeta}>
+                          <View style={styles.dialectTitleRow}>
+                            <Text
+                              style={[styles.dialectName, { color: colors.text }]}
+                              numberOfLines={1}>
+                              {pack.profile.name} · {pack.profile.nativeLanguageLabel}
+                            </Text>
+                            <View
+                              style={[
+                                styles.dialectLevelPill,
+                                {
+                                  backgroundColor: colors.backgroundPaper,
+                                  borderColor: colors.border,
+                                },
+                              ]}>
+                              <Text
+                                style={[
+                                  styles.dialectLevelPillText,
+                                  { color: packAccent },
+                                ]}>
+                                {levelInfo.shortLabel}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <Text
+                            style={[
+                              styles.dialectProgressText,
+                              { color: colors.textSecondary },
+                            ]}
+                            numberOfLines={1}>
+                            {progress.conversationCount}{' '}
+                            {progress.conversationCount === 1 ? 'letter' : 'letters'} ·{' '}
+                            {progress.phraseCount}{' '}
+                            {progress.phraseCount === 1 ? 'phrase' : 'phrases'}
+                            {progress.naturalPhraseCount > 0
+                              ? ` · ${progress.naturalPhraseCount} natural`
+                              : ''}
+                          </Text>
+                        </View>
+                      </Pressable>
+
+                      <Switch
+                        value={isEnabled}
+                        disabled={isLastActive}
+                        onValueChange={(val) => toggleLanguageEnabled(pack.code, val)}
+                        trackColor={{ true: packAccent }}
+                        accessibilityLabel={`Toggle ${pack.profile.name} (${pack.profile.languageLabel})`}
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
           </View>
 
           {/* Organic Reading & Audio Aids */}
@@ -506,6 +778,24 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  Echo before replying
+                </Text>
+                <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
+                  Speak your penpal&apos;s sentence aloud before recording your own reply
+                </Text>
+              </View>
+              <Switch
+                value={settings.echoBeforeReply}
+                onValueChange={(val) => updateSettings({ echoBeforeReply: val })}
+                trackColor={{ true: activeAccent }}
+              />
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
                   Gemini natural voice (TTS)
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
@@ -524,7 +814,7 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Always show English meaning
+                  Always show {selectedNativeOption.label} meaning
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                   Off by default so you absorb meaning naturally before peeking
@@ -647,6 +937,29 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          {/* About Penpal · AI-Generated Project */}
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <View style={styles.aboutHeaderRow}>
+              <Ionicons name="sparkles-outline" size={16} color={activeAccent} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                About Penpal · AI-Generated Project
+              </Text>
+            </View>
+            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+              Penpal&apos;s codebase, user interface, and offline sample conversations &amp; signs
+              are AI-generated under human direction. Live voice conversation, gentle recasts,
+              pronunciation coaching, level check-ins, and Camera Lens translations are powered by
+              the Google Gemini API at runtime using your own API key.
+            </Text>
+          </View>
+
           {/* Hidden Back-Alley Bonus Card (revealed via 5 footer taps or discreet key icon) */}
           {showBonusCard ? (
             <View
@@ -655,12 +968,12 @@ export default function SettingsScreen() {
                 styles.bonusCard,
                 {
                   backgroundColor: isDark ? fei.accentSoftDark : fei.accentSoft,
-                  borderColor: `${fei.accent}66`,
+                  borderColor: `${feiAccent}66`,
                 },
               ]}>
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.bonusTitleRow}>
-                  <Ionicons name="sparkles-outline" size={16} color={fei.accent} />
+                  <Ionicons name="sparkles-outline" size={16} color={feiAccent} />
                   <Text style={[styles.sectionTitle, { color: colors.text }]}>
                     Back-Alley Bonus
                   </Text>
@@ -670,15 +983,19 @@ export default function SettingsScreen() {
                     styles.bonusBadge,
                     {
                       backgroundColor: settings.unlockBonusLanguages
-                        ? fei.accent
+                        ? feiAccent
                         : colors.backgroundPaper,
-                      borderColor: `${fei.accent}45`,
+                      borderColor: `${feiAccent}45`,
                     },
                   ]}>
                   <Text
                     style={[
                       styles.bonusBadgeText,
-                      { color: settings.unlockBonusLanguages ? '#FFFFFF' : fei.accent },
+                      {
+                        color: settings.unlockBonusLanguages
+                          ? primaryTextOnAccent
+                          : feiAccent,
+                      },
                     ]}>
                     {settings.unlockBonusLanguages ? 'Unlocked' : 'Hidden'}
                   </Text>
@@ -698,7 +1015,7 @@ export default function SettingsScreen() {
                 <Switch
                   value={settings.unlockBonusLanguages}
                   onValueChange={(val) => updateSettings({ unlockBonusLanguages: val })}
-                  trackColor={{ true: fei.accent }}
+                  trackColor={{ true: feiAccent }}
                   accessibilityLabel="Unlock Street Chinese with Fei"
                 />
               </View>
@@ -715,11 +1032,17 @@ export default function SettingsScreen() {
                     style={({ pressed }) => [
                       styles.bonusChatBtn,
                       {
-                        backgroundColor: fei.accent,
+                        backgroundColor: feiAccent,
                         opacity: pressed ? 0.88 : 1,
                       },
                     ]}>
-                    <Text style={styles.bonusChatBtnText}>Chat with Fei →</Text>
+                    <Text
+                      style={[
+                        styles.bonusChatBtnText,
+                        { color: primaryTextOnAccent },
+                      ]}>
+                      Chat with Fei →
+                    </Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -758,19 +1081,25 @@ export default function SettingsScreen() {
                 <Ionicons
                   name={showBonusCard ? 'sparkles-outline' : 'key-outline'}
                   size={13}
-                  color={showBonusCard ? fei.accent : colors.textMuted}
+                  color={showBonusCard ? feiAccent : colors.textMuted}
                 />
               </Pressable>
             </View>
 
             {footerWhisper ? (
-              <Text style={[styles.footerWhisperText, { color: fei.accent }]}>
+              <Text style={[styles.footerWhisperText, { color: feiAccent }]}>
                 {footerWhisper}
               </Text>
             ) : null}
           </View>
         </View>
       </ScrollView>
+
+      <LevelCheckModal
+        visible={levelCheckOpen}
+        language={settings.activeLanguage}
+        onClose={() => setLevelCheckOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -959,6 +1288,147 @@ const styles = StyleSheet.create({
   },
   languageLevelBlock: {
     gap: Spacing.sm,
+  },
+  nativeBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  nativeBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  nativeChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs + 2,
+  },
+  nativeChip: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+    borderWidth: 1.25,
+  },
+  nativeChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  nativeChipSub: {
+    fontSize: 10.5,
+    fontWeight: '500',
+  },
+  activeLangHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  activeLangIdentity: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  activeLangCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  checkedDateText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  levelCheckBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  levelCheckBtnText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  dialectsSection: {
+    gap: Spacing.sm,
+  },
+  subsectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  dialectList: {
+    gap: Spacing.sm,
+  },
+  dialectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    borderWidth: 1.25,
+  },
+  dialectRowMain: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 2,
+  },
+  dialectAvatarSmall: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  dialectMonogramSmall: {
+    fontSize: 15,
+    fontWeight: '700',
+    fontFamily: Fonts?.serif,
+  },
+  dialectRowMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  dialectTitleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dialectName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  dialectLevelPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  dialectLevelPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  dialectProgressText: {
+    fontSize: 11.5,
+  },
+  aboutHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   langHeading: {
     fontSize: 13,

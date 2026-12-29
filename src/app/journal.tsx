@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,11 +13,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { getVisibleLanguages, PENPALS } from '@/constants/penpals';
+import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
+import { getPenpalAccent, getVisibleLanguages } from '@/languages/registry';
 import { speakWithDeviceVoice } from '@/services/speech';
 import type {
   LanguageCode,
@@ -134,13 +136,20 @@ export default function JournalScreen() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const visibleLanguages = useMemo(
-    () => getVisibleLanguages(settings.unlockBonusLanguages),
-    [settings.unlockBonusLanguages],
+    () => getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages),
+    [settings.enabledLanguages, settings.unlockBonusLanguages],
   );
   const visibleLanguageSet = useMemo(
     () => new Set<LanguageCode>(visibleLanguages),
     [visibleLanguages],
   );
+  const penpalNamesList = useMemo(() => {
+    const names = visibleLanguages.map((code) => PENPALS[code].name);
+    if (names.length === 0) return 'your penpal';
+    if (names.length === 1) return names[0];
+    if (names.length === 2) return `${names[0]} or ${names[1]}`;
+    return `${names.slice(0, -1).join(', ')}, or ${names[names.length - 1]}`;
+  }, [visibleLanguages]);
 
   useEffect(() => {
     if (filter !== 'all' && !visibleLanguageSet.has(filter)) {
@@ -208,6 +217,8 @@ export default function JournalScreen() {
 
   const activeNewTargetLanguage: LanguageCode =
     filter === 'all' || !visibleLanguageSet.has(filter) ? settings.activeLanguage : filter;
+  const newLetterAccent = getPenpalAccent(activeNewTargetLanguage, isDark);
+  const primaryTextOnAccent = isDark ? '#161412' : '#FFFFFF';
 
   const handleOpenLetter = (conversation: PenpalConversation) => {
     openConversation(conversation.id);
@@ -268,11 +279,13 @@ export default function JournalScreen() {
             style={[
               styles.newLetterBtn,
               {
-                backgroundColor: PENPALS[activeNewTargetLanguage].accent,
+                backgroundColor: newLetterAccent,
               },
             ]}>
-            <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={styles.newLetterBtnText}>New</Text>
+            <Ionicons name="add" size={16} color={primaryTextOnAccent} />
+            <Text style={[styles.newLetterBtnText, { color: primaryTextOnAccent }]}>
+              New
+            </Text>
           </Pressable>
         </View>
 
@@ -346,31 +359,64 @@ export default function JournalScreen() {
             ) : null}
           </View>
 
-          {/* Language Filter Chips */}
-          <View style={styles.filterRow}>
+          {/* Horizontal Language Filter Strip (scales smoothly to 10+ languages at 390px) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filterRow}>
             {languageFilterChips.map((item) => {
               const active = filter === item.key;
+              const langAccent =
+                item.key === 'all'
+                  ? colors.text
+                  : getPenpalAccent(item.key, isDark);
+              const activeBg =
+                item.key === 'all'
+                  ? colors.text
+                  : isDark
+                    ? PENPALS[item.key].accentSoftDark
+                    : PENPALS[item.key].accentSoft;
+
               return (
                 <Pressable
                   key={item.key}
                   onPress={() => setFilter(item.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   style={[
                     styles.filterChip,
                     {
-                      backgroundColor: active ? colors.text : colors.backgroundElement,
+                      backgroundColor: active ? activeBg : colors.backgroundElement,
+                      borderColor: active ? langAccent : 'transparent',
                     },
                   ]}>
+                  {item.key !== 'all' ? (
+                    <View
+                      style={[
+                        styles.filterChipDot,
+                        { backgroundColor: langAccent, opacity: active ? 1 : 0.72 },
+                      ]}
+                    />
+                  ) : null}
                   <Text
                     style={[
                       styles.filterChipText,
-                      { color: active ? colors.background : colors.textSecondary },
-                    ]}>
+                      {
+                        color: active
+                          ? item.key === 'all'
+                            ? colors.background
+                            : langAccent
+                          : colors.textSecondary,
+                      },
+                    ]}
+                    numberOfLines={1}>
                     {item.label}
                   </Text>
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
 
           {/* Familiarity Filter Row (Phrasebook only) */}
           {section === 'phrases' ? (
@@ -477,6 +523,7 @@ export default function JournalScreen() {
             }
             renderItem={({ item }) => {
               const penpal = PENPALS[item.language];
+              const accent = getPenpalAccent(item.language, isDark);
               const lastMessage = item.messages[item.messages.length - 1];
               const userTurns = item.messages.filter((m) => m.role === 'user').length;
 
@@ -502,7 +549,7 @@ export default function JournalScreen() {
                               : penpal.accentSoft,
                           },
                         ]}>
-                        <Text style={[styles.badgeText, { color: penpal.accent }]}>
+                        <Text style={[styles.badgeText, { color: accent }]}>
                           {penpal.name} · {penpal.nativeLanguageLabel}
                         </Text>
                       </View>
@@ -548,10 +595,10 @@ export default function JournalScreen() {
                         : `${userTurns} spoken ${userTurns === 1 ? 'turn' : 'turns'}`}
                     </Text>
                     <View style={styles.openLinkRow}>
-                      <Text style={[styles.openLinkText, { color: penpal.accent }]}>
+                      <Text style={[styles.openLinkText, { color: accent }]}>
                         Open letter
                       </Text>
-                      <Ionicons name="chevron-forward" size={14} color={penpal.accent} />
+                      <Ionicons name="chevron-forward" size={14} color={accent} />
                     </View>
                   </View>
                 </Pressable>
@@ -609,10 +656,7 @@ export default function JournalScreen() {
                   </Text>
                   <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
                     Bookmark any natural recast, camera sign, or phrase while talking with{' '}
-                    {settings.unlockBonusLanguages
-                      ? 'Haru, Camille, An, Lei, or Fei'
-                      : 'Haru, Camille, An, or Lei'}{' '}
-                    to build your personal voice phrasebook.
+                    {penpalNamesList} to build your personal voice phrasebook.
                   </Text>
                   <Pressable
                     onPress={loadSampleJournal}
@@ -626,6 +670,7 @@ export default function JournalScreen() {
             }
             renderItem={({ item }) => {
               const penpal = PENPALS[item.language];
+              const accent = getPenpalAccent(item.language, isDark);
               const sourceMeta = getSourceMeta(item.source);
               const familiarity: PhraseFamiliarity = item.familiarity ?? 'new';
               const famDisplay = getFamiliarityDisplay(familiarity, colors);
@@ -650,7 +695,7 @@ export default function JournalScreen() {
                               : penpal.accentSoft,
                           },
                         ]}>
-                        <Text style={[styles.badgeText, { color: penpal.accent }]}>
+                        <Text style={[styles.badgeText, { color: accent }]}>
                           {penpal.nativeLanguageLabel}
                         </Text>
                       </View>
@@ -682,7 +727,7 @@ export default function JournalScreen() {
                           },
                         ]}
                         accessibilityLabel={`Hear ${item.text}`}>
-                        <Ionicons name="volume-high-outline" size={16} color={penpal.accent} />
+                        <Ionicons name="volume-high-outline" size={16} color={accent} />
                       </Pressable>
                       <Pressable
                         onPress={() => removeSavedPhrase(item.id)}
@@ -698,7 +743,7 @@ export default function JournalScreen() {
                     language={item.language}
                     showFurigana={settings.showFurigana}
                     fontSize={18}
-                    accentColor={penpal.accent}
+                    accentColor={accent}
                   />
 
                   <Text style={[styles.phraseMeaning, { color: colors.textSecondary }]}>
@@ -750,8 +795,8 @@ export default function JournalScreen() {
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel={`Practice ${item.text} aloud`}>
-                      <Ionicons name="mic-outline" size={14} color={penpal.accent} />
-                      <Text style={[styles.practiceAloudText, { color: penpal.accent }]}>
+                      <Ionicons name="mic-outline" size={14} color={accent} />
+                      <Text style={[styles.practiceAloudText, { color: accent }]}>
                         Practice aloud
                       </Text>
                     </Pressable>
@@ -871,19 +916,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  filterScroll: {
+    flexGrow: 0,
+  },
   filterRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    alignItems: 'center',
+    gap: Spacing.xs + 2,
+    paddingRight: Spacing.sm,
   },
   filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
+    borderRadius: Radius.pill,
+    borderWidth: 1.25,
+  },
+  filterChipDot: {
+    width: 6,
+    height: 6,
     borderRadius: Radius.pill,
   },
   filterChipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   familiarityFilterRow: {
     flexDirection: 'row',

@@ -5,10 +5,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EchoStudio } from '@/components/EchoStudio';
+import { FlashcardsStudio } from '@/components/FlashcardsStudio';
+import { LevelCheckModal } from '@/components/LevelCheckModal';
 import { ListenCatchCard } from '@/components/ListenCatchCard';
 import { MomentsGrid } from '@/components/MomentsGrid';
+import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { RecallDeck } from '@/components/RecallDeck';
-import { getVisibleLanguages, PENPALS, supportsRubyReadings } from '@/constants/penpals';
+import {
+  getPenpalAccent,
+  getRubyLabel,
+  PENPALS,
+  supportsRubyReadings,
+} from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,6 +30,7 @@ const PRACTICE_MODES: {
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
   { key: 'echo', label: 'Echo', icon: 'mic-outline', activeIcon: 'mic' },
+  { key: 'cards', label: 'Cards', icon: 'layers-outline', activeIcon: 'layers' },
   { key: 'moments', label: 'Moments', icon: 'compass-outline', activeIcon: 'compass' },
   { key: 'recall', label: 'Recall', icon: 'bulb-outline', activeIcon: 'bulb' },
   { key: 'listen', label: 'Listen', icon: 'ear-outline', activeIcon: 'ear' },
@@ -42,11 +51,12 @@ export default function PracticeScreen() {
 
   const [mode, setMode] = useState<PracticeMode>('echo');
   const [targetEchoPhraseId, setTargetEchoPhraseId] = useState<string | null>(null);
+  const [levelCheckOpen, setLevelCheckOpen] = useState(false);
 
   const penpal = PENPALS[activeLanguage];
-  const visibleLanguages = getVisibleLanguages(settings.unlockBonusLanguages);
-  const isCompactSwitcher = visibleLanguages.length >= 5;
+  const accent = getPenpalAccent(activeLanguage, isDark);
   const supportsRuby = supportsRubyReadings(activeLanguage);
+  const rubyLabel = getRubyLabel(activeLanguage);
 
   // Route handoff from Journal phrasebook -> focus that saved phrase in Echo studio.
   useEffect(() => {
@@ -100,7 +110,7 @@ export default function PracticeScreen() {
       edges={['top']}
       style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.pageShell}>
-        {/* Top Penpal Switcher (matching Talk & Lens proportions for 390px) */}
+        {/* Top Penpal Dropdown Header + Ruby Reading Pill */}
         <View
           style={[
             styles.header,
@@ -109,107 +119,55 @@ export default function PracticeScreen() {
               backgroundColor: colors.background,
             },
           ]}>
-          <View
-            style={[
-              styles.languageSwitcher,
-              { backgroundColor: colors.backgroundElement },
-            ]}>
-            {visibleLanguages.map((lang) => {
-              const profile = PENPALS[lang];
-              const selected = lang === activeLanguage;
-              return (
-                <Pressable
-                  key={lang}
-                  onPress={() => handleSelectLanguage(lang)}
-                  style={[
-                    styles.languageTab,
-                    isCompactSwitcher && styles.languageTabCompact,
-                    selected && {
-                      backgroundColor: colors.backgroundPaper,
-                      shadowColor: colors.shadow,
-                      shadowOpacity: 0.08,
-                      shadowRadius: 4,
-                      shadowOffset: { width: 0, height: 1 },
-                      elevation: 2,
-                    },
-                  ]}>
-                  <View
-                    style={[
-                      styles.languageTabTop,
-                      isCompactSwitcher && styles.languageTabTopCompact,
-                    ]}>
-                    <View
-                      style={[
-                        styles.langDot,
-                        isCompactSwitcher && styles.langDotCompact,
-                        { backgroundColor: profile.accent, opacity: selected ? 1 : 0.45 },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.languageTabText,
-                        isCompactSwitcher && styles.languageTabTextCompact,
-                        { color: selected ? colors.text : colors.textSecondary },
-                      ]}
-                      numberOfLines={1}>
-                      {profile.name}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      styles.languageTabSubtext,
-                      isCompactSwitcher && styles.languageTabSubtextCompact,
-                      { color: selected ? profile.accent : colors.textMuted },
-                    ]}
-                    numberOfLines={1}>
-                    {profile.nativeLanguageLabel}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <View style={styles.dropdownSlot}>
+            <PenpalDropdown
+              activeLanguage={activeLanguage}
+              onSelectLanguage={handleSelectLanguage}
+              onOpenLevelCheck={() => {
+                void stopAllAudioPlayback();
+                setLevelCheckOpen(true);
+              }}
+            />
           </View>
+
+          {supportsRuby && rubyLabel ? (
+            <Pressable
+              onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
+              style={[
+                styles.rubyPill,
+                {
+                  backgroundColor: settings.showFurigana
+                    ? isDark
+                      ? penpal.accentSoftDark
+                      : penpal.accentSoft
+                    : colors.backgroundElement,
+                  borderColor: settings.showFurigana ? `${accent}45` : 'transparent',
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Toggle ${rubyLabel}`}>
+              <Text
+                style={[
+                  styles.rubyPillText,
+                  {
+                    color: settings.showFurigana ? accent : colors.textSecondary,
+                  },
+                ]}
+                numberOfLines={1}>
+                {rubyLabel}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
 
-        {/* Sub-header with Practice title & Ruby toggle */}
+        {/* Sub-header with Practice title */}
         <View style={styles.subHeader}>
           <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
             Practice with {penpal.name}
           </Text>
-
-          <View style={styles.headerActions}>
-            {supportsRuby ? (
-              <Pressable
-                onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
-                style={[
-                  styles.iconPill,
-                  {
-                    backgroundColor: settings.showFurigana
-                      ? isDark
-                        ? penpal.accentSoftDark
-                        : penpal.accentSoft
-                      : colors.backgroundElement,
-                  },
-                ]}
-                accessibilityLabel={
-                  activeLanguage === 'ja'
-                    ? 'Toggle Japanese Furigana'
-                    : 'Toggle Chinese Pinyin'
-                }>
-                <Text
-                  style={[
-                    styles.furiganaPillText,
-                    {
-                      color: settings.showFurigana ? penpal.accent : colors.textSecondary,
-                    },
-                  ]}>
-                  {activeLanguage === 'ja' ? 'ふり' : '拼音'}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
         </View>
 
-        {/* 4-Pill Mode Switcher: Echo · Moments · Recall · Listen */}
+        {/* 5-Pill Mode Switcher: Echo · Cards · Moments · Recall · Listen (390px-safe stacked layout) */}
         <View style={styles.modeBarWrap}>
           <View
             style={[
@@ -237,8 +195,8 @@ export default function PracticeScreen() {
                   ]}>
                   <Ionicons
                     name={selected ? item.activeIcon : item.icon}
-                    size={14}
-                    color={selected ? penpal.accent : colors.textSecondary}
+                    size={15}
+                    color={selected ? accent : colors.textSecondary}
                   />
                   <Text
                     style={[
@@ -263,16 +221,25 @@ export default function PracticeScreen() {
             <EchoStudio
               initialPhraseId={targetEchoPhraseId}
               onConsumedInitialPhrase={handleConsumedInitialPhrase}
+              nativeLanguage={settings.nativeLanguage}
             />
+          ) : mode === 'cards' ? (
+            <FlashcardsStudio />
           ) : mode === 'moments' ? (
             <MomentsGrid />
           ) : mode === 'recall' ? (
-            <RecallDeck />
+            <RecallDeck nativeLanguage={settings.nativeLanguage} />
           ) : (
             <ListenCatchCard />
           )}
         </ScrollView>
       </View>
+
+      <LevelCheckModal
+        visible={levelCheckOpen}
+        language={activeLanguage}
+        onClose={() => setLevelCheckOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -299,55 +266,23 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Spacing.sm,
   },
-  languageSwitcher: {
+  dropdownSlot: {
     flex: 1,
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: Radius.md,
+    minWidth: 0,
+    alignItems: 'flex-start',
   },
-  languageTab: {
-    flex: 1,
+  rubyPill: {
+    height: 32,
+    paddingHorizontal: 11,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 1,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: Radius.sm + 2,
+    flexShrink: 0,
   },
-  languageTabCompact: {
-    paddingHorizontal: 3,
-    paddingVertical: 5,
-  },
-  languageTabTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  languageTabTopCompact: {
-    gap: 3,
-  },
-  langDot: {
-    width: 6,
-    height: 6,
-    borderRadius: Radius.pill,
-  },
-  langDotCompact: {
-    width: 5,
-    height: 5,
-  },
-  languageTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  languageTabTextCompact: {
+  rubyPillText: {
     fontSize: 11,
-  },
-  languageTabSubtext: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  languageTabSubtextCompact: {
-    fontSize: 9.5,
+    fontWeight: '700',
   },
   subHeader: {
     flexDirection: 'row',
@@ -364,23 +299,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: Fonts?.serif,
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  iconPill: {
-    height: 30,
-    minWidth: 30,
-    paddingHorizontal: 9,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  furiganaPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
   modeBarWrap: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xs,
@@ -394,16 +312,17 @@ const styles = StyleSheet.create({
   },
   modePill: {
     flex: 1,
-    flexDirection: 'row',
+    minWidth: 0,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    gap: 2,
+    paddingVertical: 7,
+    paddingHorizontal: 2,
     borderRadius: Radius.sm + 2,
   },
   modePillText: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '700',
   },
   scrollContent: {

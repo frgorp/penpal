@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -32,6 +32,7 @@ import type {
   EchoCoachResponse,
   EchoPracticeItem,
   LanguageCode,
+  NativeLanguageCode,
   PhraseFamiliarity,
 } from '@/types/penpal';
 
@@ -65,6 +66,8 @@ export function PracticeCoachingCard({
 }: PracticeCoachingCardProps) {
   const { colors, isDark } = useTheme();
   const penpal = PENPALS[language];
+  const accent = getPenpalAccent(language, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const [speakingSpotlightKey, setSpeakingSpotlightKey] = useState<string | null>(null);
   const [speakingRecast, setSpeakingRecast] = useState(false);
 
@@ -110,7 +113,7 @@ export function PracticeCoachingCard({
         {
           backgroundColor: colors.backgroundPaper,
           borderColor: colors.border,
-          borderLeftColor: penpal.accent,
+          borderLeftColor: accent,
         },
       ]}>
       <View style={coachingStyles.headerRow}>
@@ -120,7 +123,7 @@ export function PracticeCoachingCard({
               coachingStyles.avatarBadge,
               { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
             ]}>
-            <Text style={[coachingStyles.avatarText, { color: penpal.accent }]}>
+            <Text style={[coachingStyles.avatarText, { color: accent }]}>
               {penpal.monogram}
             </Text>
           </View>
@@ -157,7 +160,7 @@ export function PracticeCoachingCard({
           language={language}
           showFurigana={showFurigana}
           fontSize={16}
-          accentColor={penpal.accent}
+          accentColor={accent}
         />
       </View>
 
@@ -187,8 +190,8 @@ export function PracticeCoachingCard({
       {coach.soundSpotlights && coach.soundSpotlights.length > 0 ? (
         <View style={coachingStyles.spotlightsSection}>
           <View style={coachingStyles.sectionHeadingRow}>
-            <Ionicons name="ear-outline" size={14} color={penpal.accent} />
-            <Text style={[coachingStyles.sectionHeading, { color: penpal.accent }]}>
+            <Ionicons name="ear-outline" size={14} color={accent} />
+            <Text style={[coachingStyles.sectionHeading, { color: accent }]}>
               Mouth-feel sound spotlight
             </Text>
           </View>
@@ -203,7 +206,7 @@ export function PracticeCoachingCard({
                   coachingStyles.spotlightCard,
                   {
                     backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                    borderColor: `${penpal.accent}35`,
+                    borderColor: `${accent}35`,
                   },
                 ]}>
                 <View style={coachingStyles.spotlightTopRow}>
@@ -213,7 +216,7 @@ export function PracticeCoachingCard({
                       { backgroundColor: colors.backgroundPaper },
                     ]}>
                     <Text
-                      style={[coachingStyles.soundLabelText, { color: penpal.accent }]}
+                      style={[coachingStyles.soundLabelText, { color: accent }]}
                       numberOfLines={2}>
                       {spotlight.soundLabel}
                     </Text>
@@ -224,8 +227,8 @@ export function PracticeCoachingCard({
                     style={[
                       coachingStyles.hearWordButton,
                       {
-                        backgroundColor: isSpeaking ? penpal.accent : colors.backgroundPaper,
-                        borderColor: `${penpal.accent}45`,
+                        backgroundColor: isSpeaking ? accent : colors.backgroundPaper,
+                        borderColor: `${accent}45`,
                       },
                     ]}
                     accessibilityRole="button"
@@ -233,12 +236,12 @@ export function PracticeCoachingCard({
                     <Ionicons
                       name={isSpeaking ? 'stop' : 'volume-high-outline'}
                       size={14}
-                      color={isSpeaking ? '#FFFFFF' : penpal.accent}
+                      color={isSpeaking ? onAccentText : accent}
                     />
                     <Text
                       style={[
                         coachingStyles.hearWordText,
-                        { color: isSpeaking ? '#FFFFFF' : penpal.accent },
+                        { color: isSpeaking ? onAccentText : accent },
                       ]}
                       numberOfLines={1}>
                       {isSpeaking ? 'Stop' : `Hear ${spotlight.targetWord}`}
@@ -255,7 +258,7 @@ export function PracticeCoachingCard({
                     coachingStyles.mouthCueBox,
                     { backgroundColor: colors.backgroundPaper },
                   ]}>
-                  <Text style={[coachingStyles.mouthCueLabel, { color: penpal.accent }]}>
+                  <Text style={[coachingStyles.mouthCueLabel, { color: accent }]}>
                     Feel it
                   </Text>
                   <Text style={[coachingStyles.mouthCueText, { color: colors.text }]}>
@@ -341,6 +344,7 @@ export function PracticeCoachingCard({
 interface EchoStudioProps {
   initialPhraseId?: string | null;
   onConsumedInitialPhrase?: () => void;
+  nativeLanguage?: NativeLanguageCode;
 }
 
 const FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] = [
@@ -352,6 +356,7 @@ const FAMILIARITY_OPTIONS: { value: PhraseFamiliarity; label: string }[] = [
 export function EchoStudio({
   initialPhraseId,
   onConsumedInitialPhrase,
+  nativeLanguage,
 }: EchoStudioProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
@@ -365,6 +370,8 @@ export function EchoStudio({
   } = usePenpal();
 
   const penpal = PENPALS[activeLanguage];
+  const accent = getPenpalAccent(activeLanguage, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
 
   const liveDeck = useMemo(
@@ -684,6 +691,7 @@ export function EchoStudio({
           mode: 'echo',
           audioBase64: encoded.base64,
           audioMimeType: encoded.mimeType,
+          nativeLanguage: nativeLanguage ?? settings.nativeLanguage,
         });
 
         if (!isMountedRef.current || requestSeqRef.current !== seq) return;
@@ -764,13 +772,13 @@ export function EchoStudio({
           <Ionicons
             name={currentItem.source === 'phrasebook' ? 'bookmark' : 'leaf-outline'}
             size={12}
-            color={currentItem.source === 'phrasebook' ? penpal.accent : colors.textSecondary}
+            color={currentItem.source === 'phrasebook' ? accent : colors.textSecondary}
           />
           <Text
             style={[
               styles.sourcePillText,
               {
-                color: currentItem.source === 'phrasebook' ? penpal.accent : colors.textSecondary,
+                color: currentItem.source === 'phrasebook' ? accent : colors.textSecondary,
               },
             ]}>
             {currentItem.source === 'phrasebook' ? 'From your phrasebook' : 'Everyday expression'}
@@ -789,7 +797,7 @@ export function EchoStudio({
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: colors.border,
-            borderLeftColor: penpal.accent,
+            borderLeftColor: accent,
           },
         ]}>
         <View style={styles.phraseCardHeader}>
@@ -827,7 +835,7 @@ export function EchoStudio({
             language={activeLanguage}
             showFurigana={settings.showFurigana}
             fontSize={21}
-            accentColor={penpal.accent}
+            accentColor={accent}
           />
         </View>
 
@@ -866,7 +874,7 @@ export function EchoStudio({
               {
                 backgroundColor:
                   playingMode === 'penpal'
-                    ? penpal.accent
+                    ? accent
                     : isDark
                       ? penpal.accentSoftDark
                       : penpal.accentSoft,
@@ -875,12 +883,12 @@ export function EchoStudio({
             <Ionicons
               name={playingMode === 'penpal' ? 'stop' : 'volume-high'}
               size={16}
-              color={playingMode === 'penpal' ? '#FFFFFF' : penpal.accent}
+              color={playingMode === 'penpal' ? onAccentText : accent}
             />
             <Text
               style={[
                 styles.listenPrimaryText,
-                { color: playingMode === 'penpal' ? '#FFFFFF' : penpal.accent },
+                { color: playingMode === 'penpal' ? onAccentText : accent },
               ]}>
               {playingMode === 'penpal' ? 'Stop' : '1.0× Listen'}
             </Text>
@@ -892,18 +900,18 @@ export function EchoStudio({
               styles.listenSecondaryBtn,
               {
                 backgroundColor:
-                  playingMode === 'slow' ? penpal.accent : colors.backgroundElement,
+                  playingMode === 'slow' ? accent : colors.backgroundElement,
               },
             ]}>
             <Ionicons
               name={playingMode === 'slow' ? 'stop' : 'ear-outline'}
               size={15}
-              color={playingMode === 'slow' ? '#FFFFFF' : colors.textSecondary}
+              color={playingMode === 'slow' ? onAccentText : colors.textSecondary}
             />
             <Text
               style={[
                 styles.listenSecondaryText,
-                { color: playingMode === 'slow' ? '#FFFFFF' : colors.textSecondary },
+                { color: playingMode === 'slow' ? onAccentText : colors.textSecondary },
               ]}>
               {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
             </Text>
@@ -957,7 +965,7 @@ export function EchoStudio({
                   style={[
                     styles.pulseRing,
                     {
-                      backgroundColor: `${penpal.accent}28`,
+                      backgroundColor: `${accent}28`,
                       transform: [{ scale: pulseAnim }],
                     },
                   ]}
@@ -975,14 +983,18 @@ export function EchoStudio({
                       ? colors.danger
                       : isEvaluating
                         ? colors.backgroundSelected
-                        : penpal.accent,
+                        : accent,
                     transform: [{ scale: pressed ? 0.95 : 1 }],
                   },
                 ]}>
                 {isEvaluating ? (
-                  <ActivityIndicator size="small" color={penpal.accent} />
+                  <ActivityIndicator size="small" color={accent} />
                 ) : (
-                  <Ionicons name={isRecording ? 'stop' : 'mic'} size={26} color="#FFFFFF" />
+                  <Ionicons
+                    name={isRecording ? 'stop' : 'mic'}
+                    size={26}
+                    color={isRecording ? '#FFFFFF' : onAccentText}
+                  />
                 )}
               </Pressable>
             </View>
@@ -1018,20 +1030,20 @@ export function EchoStudio({
                   styles.compareBtn,
                   {
                     backgroundColor:
-                      playingMode === 'user' ? penpal.accent : colors.backgroundElement,
+                      playingMode === 'user' ? accent : colors.backgroundElement,
                     borderColor:
-                      playingMode === 'user' ? penpal.accent : colors.borderStrong,
+                      playingMode === 'user' ? accent : colors.borderStrong,
                   },
                 ]}>
                 <Ionicons
                   name={playingMode === 'user' ? 'stop' : 'play'}
                   size={15}
-                  color={playingMode === 'user' ? '#FFFFFF' : colors.text}
+                  color={playingMode === 'user' ? onAccentText : colors.text}
                 />
                 <Text
                   style={[
                     styles.compareBtnText,
-                    { color: playingMode === 'user' ? '#FFFFFF' : colors.text },
+                    { color: playingMode === 'user' ? onAccentText : colors.text },
                   ]}
                   numberOfLines={1}>
                   {playingMode === 'user'
@@ -1047,22 +1059,22 @@ export function EchoStudio({
                   {
                     backgroundColor:
                       playingMode === 'penpal'
-                        ? penpal.accent
+                        ? accent
                         : isDark
                           ? penpal.accentSoftDark
                           : penpal.accentSoft,
-                    borderColor: `${penpal.accent}40`,
+                    borderColor: `${accent}40`,
                   },
                 ]}>
                 <Ionicons
                   name={playingMode === 'penpal' ? 'stop' : 'volume-high'}
                   size={15}
-                  color={playingMode === 'penpal' ? '#FFFFFF' : penpal.accent}
+                  color={playingMode === 'penpal' ? onAccentText : accent}
                 />
                 <Text
                   style={[
                     styles.compareBtnText,
-                    { color: playingMode === 'penpal' ? '#FFFFFF' : penpal.accent },
+                    { color: playingMode === 'penpal' ? onAccentText : accent },
                   ]}
                   numberOfLines={1}>
                   {playingMode === 'penpal' ? 'Stop' : `${penpal.name}’s voice`}
@@ -1086,11 +1098,11 @@ export function EchoStudio({
                   styles.previewCoachBtn,
                   {
                     backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                    borderColor: `${penpal.accent}40`,
+                    borderColor: `${accent}40`,
                   },
                 ]}>
-                <Ionicons name="sparkles-outline" size={15} color={penpal.accent} />
-                <Text style={[styles.previewCoachBtnText, { color: penpal.accent }]}>
+                <Ionicons name="sparkles-outline" size={15} color={accent} />
+                <Text style={[styles.previewCoachBtnText, { color: accent }]}>
                   Preview mouth-feel coaching
                 </Text>
               </Pressable>
@@ -1162,7 +1174,7 @@ export function EchoStudio({
                   ? colors.sage
                   : opt.value === 'warming_up'
                     ? colors.amber
-                    : penpal.accent;
+                    : accent;
 
               return (
                 <Pressable

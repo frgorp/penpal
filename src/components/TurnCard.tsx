@@ -3,11 +3,19 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
-import type { KeyPhrase, LanguageCode, TextSegment, TurnMessage } from '@/types/penpal';
+import type {
+  ExpressionKind,
+  ExpressionNote,
+  FluencyTier,
+  KeyPhrase,
+  LanguageCode,
+  TextSegment,
+  TurnMessage,
+} from '@/types/penpal';
 
 interface TurnCardProps {
   message: TurnMessage;
@@ -33,6 +41,32 @@ function formatDuration(durationMs?: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
+const EXPRESSION_KIND_META: Record<
+  ExpressionKind,
+  { label: string; icon: keyof typeof Ionicons.glyphMap }
+> = {
+  idiom: { label: 'Idiom & Lore', icon: 'book-outline' },
+  concept: { label: 'Cultural Concept', icon: 'compass-outline' },
+  dialect: { label: 'Local Expression', icon: 'location-outline' },
+  slang: { label: 'Street Slang', icon: 'flame-outline' },
+  accent: { label: 'Accent & Phrasing', icon: 'musical-notes-outline' },
+};
+
+const FLUENCY_TIERS: FluencyTier[] = [1, 2, 3, 4];
+
+function getFluencyTierColor(tier: FluencyTier, accent: string, isDark: boolean): string {
+  switch (tier) {
+    case 1:
+      return isDark ? '#E4B166' : '#C98C3E';
+    case 2:
+      return isDark ? '#E3A14B' : '#B57424';
+    case 3:
+      return isDark ? '#68BFA7' : '#3F826F';
+    case 4:
+      return accent;
+  }
+}
+
 export function TurnCard({
   message,
   language,
@@ -44,10 +78,16 @@ export function TurnCard({
 }: TurnCardProps) {
   const { colors, isDark } = useTheme();
   const penpal = PENPALS[language];
+  const accent = getPenpalAccent(language, isDark);
+  const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const [meaningVisible, setMeaningVisible] = useState(showMeaningByDefault);
   const [playingMode, setPlayingMode] = useState<'none' | 'normal' | 'slow'>('none');
   const [pronunciationExpanded, setPronunciationExpanded] = useState(false);
   const [playingCueWord, setPlayingCueWord] = useState(false);
+  const [playingUpgrade, setPlayingUpgrade] = useState(false);
+  const [expandedNotes, setExpandedNotes] = useState<Record<number, boolean>>({});
+  const [playingNoteIndex, setPlayingNoteIndex] = useState<number | null>(null);
 
   useEffect(() => {
     setMeaningVisible(showMeaningByDefault);
@@ -56,6 +96,9 @@ export function TurnCard({
   useEffect(() => {
     setPronunciationExpanded(false);
     setPlayingCueWord(false);
+    setPlayingUpgrade(false);
+    setExpandedNotes({});
+    setPlayingNoteIndex(null);
   }, [message.id]);
 
   const handlePlayMessage = async (slow = false) => {
@@ -91,6 +134,14 @@ export function TurnCard({
 
   if (message.role === 'user') {
     const recastSaved = message.recast ? isPhraseSaved(message.recast.text) : false;
+    const fluency = message.fluency;
+    const upgradeSuggestion =
+      fluency?.upgradeSuggestion &&
+      fluency.upgradeSuggestion.text.trim().length > 0 &&
+      fluency.upgradeSuggestion.text.trim() !== message.recast?.text.trim()
+        ? fluency.upgradeSuggestion
+        : undefined;
+    const upgradeSaved = upgradeSuggestion ? isPhraseSaved(upgradeSuggestion.text) : false;
     const pronunciationCue =
       showPronunciationTips && message.inputMode === 'voice'
         ? message.pronunciationCue
@@ -114,6 +165,23 @@ export function TurnCard({
         });
       } catch {
         setPlayingCueWord(false);
+      }
+    };
+
+    const handleSpeakUpgrade = async (text: string) => {
+      if (playingUpgrade) {
+        await stopAllAudioPlayback();
+        setPlayingUpgrade(false);
+        return;
+      }
+      setPlayingUpgrade(true);
+      try {
+        await speakWithDeviceVoice(text, language, {
+          rate: 0.88,
+          onFinish: () => setPlayingUpgrade(false),
+        });
+      } catch {
+        setPlayingUpgrade(false);
       }
     };
 
@@ -147,22 +215,18 @@ export function TurnCard({
                   styles.smallPillButton,
                   {
                     backgroundColor:
-                      playingMode !== 'none'
-                        ? isDark
-                          ? penpal.accentSoftDark
-                          : penpal.accentSoft
-                        : colors.backgroundElement,
+                      playingMode !== 'none' ? softAccentBg : colors.backgroundElement,
                   },
                 ]}>
                 <Ionicons
                   name={playingMode !== 'none' ? 'stop' : 'play'}
                   size={12}
-                  color={playingMode !== 'none' ? penpal.accent : colors.textSecondary}
+                  color={playingMode !== 'none' ? accent : colors.textSecondary}
                 />
                 <Text
                   style={[
                     styles.smallPillLabel,
-                    { color: playingMode !== 'none' ? penpal.accent : colors.textSecondary },
+                    { color: playingMode !== 'none' ? accent : colors.textSecondary },
                   ]}>
                   {playingMode !== 'none' ? 'Stop' : 'Replay'}
                 </Text>
@@ -175,8 +239,46 @@ export function TurnCard({
             language={language}
             showFurigana={showFurigana}
             fontSize={16}
-            accentColor={penpal.accent}
+            accentColor={accent}
           />
+
+          {fluency ? (
+            <View
+              style={[
+                styles.fluencyRow,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.border,
+                },
+              ]}
+              accessibilityLabel={`Speaking vibe: ${fluency.vibeLabel}`}>
+              <View style={styles.fluencyBars}>
+                {FLUENCY_TIERS.map((step) => {
+                  const lit = step <= fluency.tier;
+                  return (
+                    <View
+                      key={step}
+                      style={[
+                        styles.fluencyBar,
+                        {
+                          backgroundColor: lit
+                            ? getFluencyTierColor(step, accent, isDark)
+                            : colors.backgroundSelected,
+                        },
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+              <Text
+                style={[
+                  styles.fluencyVibeLabel,
+                  { color: getFluencyTierColor(fluency.tier, accent, isDark) },
+                ]}>
+                {fluency.vibeLabel}
+              </Text>
+            </View>
+          ) : null}
 
           {message.mixedLanguageBridges && message.mixedLanguageBridges.length > 0 ? (
             <View style={styles.bridgesRow}>
@@ -262,6 +364,107 @@ export function TurnCard({
               {message.recast.note ? (
                 <Text style={[styles.recastNote, { color: colors.textSecondary }]}>
                   {message.recast.note}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {upgradeSuggestion ? (
+            <View
+              style={[
+                styles.upgradeBox,
+                {
+                  backgroundColor: softAccentBg,
+                  borderColor: `${accent}38`,
+                },
+              ]}>
+              <View style={styles.recastHeader}>
+                <View style={styles.roleBadgeRow}>
+                  <Ionicons name="flame-outline" size={14} color={accent} />
+                  <Text style={[styles.recastLabel, { color: accent }]}>
+                    Sound more local
+                  </Text>
+                </View>
+
+                <View style={styles.recastActions}>
+                  <Pressable
+                    onPress={() => void handleSpeakUpgrade(upgradeSuggestion.text)}
+                    style={[
+                      styles.upgradeListenPill,
+                      {
+                        backgroundColor: playingUpgrade ? accent : colors.backgroundPaper,
+                        borderColor: `${accent}40`,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      playingUpgrade
+                        ? 'Stop listening to local phrasing'
+                        : 'Listen to local phrasing'
+                    }>
+                    <Ionicons
+                      name={playingUpgrade ? 'stop' : 'volume-high-outline'}
+                      size={12}
+                      color={playingUpgrade ? onAccentText : accent}
+                    />
+                    <Text
+                      style={[
+                        styles.upgradeListenText,
+                        { color: playingUpgrade ? onAccentText : accent },
+                      ]}>
+                      {playingUpgrade ? 'Stop' : 'Listen'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() =>
+                      onToggleSavePhrase({
+                        text: upgradeSuggestion.text,
+                        segments:
+                          upgradeSuggestion.segments.length > 0
+                            ? upgradeSuggestion.segments
+                            : [{ text: upgradeSuggestion.text }],
+                        meaning: upgradeSuggestion.meaning || message.meaning || '',
+                        note: upgradeSuggestion.note,
+                        source: 'recast',
+                      })
+                    }
+                    style={styles.iconActionBtn}
+                    accessibilityLabel={
+                      upgradeSaved
+                        ? 'Remove local phrase from journal'
+                        : 'Save local phrase to journal'
+                    }>
+                    <Ionicons
+                      name={upgradeSaved ? 'bookmark' : 'bookmark-outline'}
+                      size={16}
+                      color={accent}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+
+              <FuriganaText
+                segments={
+                  upgradeSuggestion.segments.length > 0
+                    ? upgradeSuggestion.segments
+                    : [{ text: upgradeSuggestion.text }]
+                }
+                language={language}
+                showFurigana={showFurigana}
+                fontSize={16}
+                accentColor={accent}
+              />
+
+              {upgradeSuggestion.meaning ? (
+                <Text style={[styles.upgradeMeaning, { color: colors.textSecondary }]}>
+                  {upgradeSuggestion.meaning}
+                </Text>
+              ) : null}
+
+              {upgradeSuggestion.note ? (
+                <Text style={[styles.recastNote, { color: colors.textSecondary }]}>
+                  {upgradeSuggestion.note}
                 </Text>
               ) : null}
             </View>
@@ -371,6 +574,29 @@ export function TurnCard({
     );
   }
 
+  const handleSpeakNote = async (index: number, expression: string) => {
+    if (playingNoteIndex === index) {
+      await stopAllAudioPlayback();
+      setPlayingNoteIndex(null);
+      return;
+    }
+    setPlayingNoteIndex(index);
+    try {
+      await speakWithDeviceVoice(expression, language, {
+        rate: 0.85,
+        onFinish: () => {
+          setPlayingNoteIndex((prev) => (prev === index ? null : prev));
+        },
+      });
+    } catch {
+      setPlayingNoteIndex((prev) => (prev === index ? null : prev));
+    }
+  };
+
+  const toggleNoteExpanded = (index: number) => {
+    setExpandedNotes((prev) => ({ ...prev, [index]: !prev[index] }));
+  };
+
   return (
     <View style={styles.penpalWrapper}>
       <View
@@ -379,7 +605,7 @@ export function TurnCard({
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: colors.border,
-            borderLeftColor: penpal.accent,
+            borderLeftColor: accent,
           },
         ]}>
         <View style={styles.cardHeader}>
@@ -387,9 +613,9 @@ export function TurnCard({
             <View
               style={[
                 styles.avatarCircle,
-                { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+                { backgroundColor: softAccentBg },
               ]}>
-              <Text style={[styles.avatarText, { color: penpal.accent }]}>{penpal.monogram}</Text>
+              <Text style={[styles.avatarText, { color: accent }]}>{penpal.monogram}</Text>
             </View>
             <View style={styles.penpalIdentityText}>
               <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
@@ -408,22 +634,18 @@ export function TurnCard({
                 styles.smallPillButton,
                 {
                   backgroundColor:
-                    playingMode === 'normal'
-                      ? penpal.accent
-                      : isDark
-                        ? penpal.accentSoftDark
-                        : penpal.accentSoft,
+                    playingMode === 'normal' ? accent : softAccentBg,
                 },
               ]}>
               <Ionicons
                 name={playingMode === 'normal' ? 'stop' : 'volume-high'}
                 size={13}
-                color={playingMode === 'normal' ? '#FFFFFF' : penpal.accent}
+                color={playingMode === 'normal' ? onAccentText : accent}
               />
               <Text
                 style={[
                   styles.smallPillLabel,
-                  { color: playingMode === 'normal' ? '#FFFFFF' : penpal.accent },
+                  { color: playingMode === 'normal' ? onAccentText : accent },
                 ]}>
                 {playingMode === 'normal' ? 'Stop' : 'Listen'}
               </Text>
@@ -435,13 +657,13 @@ export function TurnCard({
                 styles.smallPillButton,
                 {
                   backgroundColor:
-                    playingMode === 'slow' ? penpal.accent : colors.backgroundElement,
+                    playingMode === 'slow' ? accent : colors.backgroundElement,
                 },
               ]}>
               <Text
                 style={[
                   styles.smallPillLabel,
-                  { color: playingMode === 'slow' ? '#FFFFFF' : colors.textSecondary },
+                  { color: playingMode === 'slow' ? onAccentText : colors.textSecondary },
                 ]}>
                 0.75×
               </Text>
@@ -455,7 +677,7 @@ export function TurnCard({
             language={language}
             showFurigana={showFurigana}
             fontSize={18}
-            accentColor={penpal.accent}
+            accentColor={accent}
           />
         </View>
 
@@ -482,6 +704,183 @@ export function TurnCard({
           </View>
         ) : null}
 
+        {message.expressionNotes && message.expressionNotes.length > 0 ? (
+          <View style={[styles.expressionNotesSection, { borderTopColor: colors.border }]}>
+            <View style={styles.expressionPillsRow}>
+              {message.expressionNotes.map((note: ExpressionNote, idx: number) => {
+                const meta = EXPRESSION_KIND_META[note.kind] ?? EXPRESSION_KIND_META.concept;
+                const isOpen = Boolean(expandedNotes[idx]);
+                return (
+                  <Pressable
+                    key={`${note.expression}-${idx}`}
+                    onPress={() => toggleNoteExpanded(idx)}
+                    style={[
+                      styles.expressionPill,
+                      {
+                        backgroundColor: isOpen ? softAccentBg : colors.backgroundElement,
+                        borderColor: isOpen ? `${accent}50` : colors.border,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
+                    accessibilityLabel={`${isOpen ? 'Hide' : 'Show'} ${meta.label} note for ${note.expression}`}>
+                    <Ionicons
+                      name={meta.icon}
+                      size={12}
+                      color={isOpen ? accent : colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.expressionPillWord,
+                        { color: isOpen ? accent : colors.text },
+                      ]}
+                      numberOfLines={1}>
+                      {note.expression}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.expressionPillKind,
+                        { color: isOpen ? accent : colors.textMuted },
+                      ]}
+                      numberOfLines={1}>
+                      · {meta.label}
+                    </Text>
+                    <Ionicons
+                      name={isOpen ? 'chevron-up' : 'chevron-down'}
+                      size={12}
+                      color={isOpen ? accent : colors.textMuted}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {message.expressionNotes.map((note: ExpressionNote, idx: number) => {
+              if (!expandedNotes[idx]) return null;
+              const meta = EXPRESSION_KIND_META[note.kind] ?? EXPRESSION_KIND_META.concept;
+              const noteSegments =
+                note.segments && note.segments.length > 0
+                  ? note.segments
+                  : [{ text: note.expression }];
+              const saved = isPhraseSaved(note.expression);
+              const isPlaying = playingNoteIndex === idx;
+
+              return (
+                <View
+                  key={`expanded-${note.expression}-${idx}`}
+                  style={[
+                    styles.expressionCard,
+                    {
+                      backgroundColor: colors.backgroundElement,
+                      borderColor: `${accent}38`,
+                    },
+                  ]}>
+                  <View style={styles.expressionCardHeader}>
+                    <View style={[styles.expressionKindBadge, { backgroundColor: softAccentBg }]}>
+                      <Ionicons name={meta.icon} size={11} color={accent} />
+                      <Text style={[styles.expressionKindBadgeText, { color: accent }]}>
+                        {meta.label}
+                      </Text>
+                    </View>
+
+                    <View style={styles.recastActions}>
+                      <Pressable
+                        onPress={() => void handleSpeakNote(idx, note.expression)}
+                        style={[
+                          styles.upgradeListenPill,
+                          {
+                            backgroundColor: isPlaying ? accent : colors.backgroundPaper,
+                            borderColor: `${accent}38`,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          isPlaying ? 'Stop listening' : `Listen to ${note.expression}`
+                        }>
+                        <Ionicons
+                          name={isPlaying ? 'stop' : 'volume-high-outline'}
+                          size={12}
+                          color={isPlaying ? onAccentText : accent}
+                        />
+                        <Text
+                          style={[
+                            styles.upgradeListenText,
+                            { color: isPlaying ? onAccentText : accent },
+                          ]}>
+                          {isPlaying ? 'Stop' : 'Listen'}
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() =>
+                          onToggleSavePhrase({
+                            text: note.expression,
+                            segments: noteSegments,
+                            meaning:
+                              note.everydayEquivalent ||
+                              note.literalMeaning ||
+                              note.explanation,
+                            note: note.explanation,
+                            source: 'penpal',
+                          })
+                        }
+                        style={styles.iconActionBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          saved
+                            ? `Remove ${note.expression} from phrasebook`
+                            : `Save ${note.expression} to phrasebook`
+                        }>
+                        <Ionicons
+                          name={saved ? 'bookmark' : 'bookmark-outline'}
+                          size={16}
+                          color={saved ? accent : colors.textSecondary}
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  <FuriganaText
+                    segments={noteSegments}
+                    language={language}
+                    showFurigana={showFurigana}
+                    fontSize={16}
+                    accentColor={accent}
+                  />
+
+                  {note.literalMeaning ? (
+                    <Text style={[styles.expressionLiteral, { color: colors.textMuted }]}>
+                      Literally “{note.literalMeaning}”
+                    </Text>
+                  ) : null}
+
+                  <Text style={[styles.expressionExplanation, { color: colors.textSecondary }]}>
+                    {note.explanation}
+                  </Text>
+
+                  {note.everydayEquivalent ? (
+                    <View
+                      style={[
+                        styles.expressionEquivBox,
+                        {
+                          backgroundColor: colors.backgroundPaper,
+                          borderColor: colors.border,
+                        },
+                      ]}>
+                      <Text style={[styles.expressionEquivLabel, { color: colors.textMuted }]}>
+                        Everyday equivalent
+                      </Text>
+                      <Text style={[styles.expressionEquivText, { color: colors.text }]}>
+                        {note.everydayEquivalent}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
         {message.keyPhrases && message.keyPhrases.length > 0 ? (
           <View style={[styles.keyPhrasesSection, { borderTopColor: colors.border }]}>
             <Text style={[styles.keyPhrasesHeading, { color: colors.textMuted }]}>
@@ -497,7 +896,7 @@ export function TurnCard({
                       styles.phraseChip,
                       {
                         backgroundColor: colors.backgroundElement,
-                        borderColor: saved ? `${penpal.accent}55` : 'transparent',
+                        borderColor: saved ? `${accent}55` : 'transparent',
                       },
                     ]}>
                     <Pressable
@@ -525,7 +924,7 @@ export function TurnCard({
                       <Ionicons
                         name={saved ? 'bookmark' : 'bookmark-outline'}
                         size={16}
-                        color={saved ? penpal.accent : colors.textSecondary}
+                        color={saved ? accent : colors.textSecondary}
                       />
                     </Pressable>
                   </View>
@@ -823,5 +1222,141 @@ const styles = StyleSheet.create({
   },
   phraseSaveBtn: {
     padding: 4,
+  },
+  fluencyRow: {
+    marginTop: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  fluencyBars: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 0,
+  },
+  fluencyBar: {
+    width: 15,
+    height: 5,
+    borderRadius: Radius.pill,
+  },
+  fluencyVibeLabel: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
+  },
+  upgradeBox: {
+    marginTop: Spacing.xs,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.md,
+    gap: 6,
+  },
+  upgradeListenPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  upgradeListenText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  upgradeMeaning: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontStyle: 'italic',
+  },
+  expressionNotesSection: {
+    marginTop: Spacing.xs,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  expressionPillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  expressionPill: {
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  expressionPillWord: {
+    fontSize: 12,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  expressionPillKind: {
+    fontSize: 11,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+  expressionCard: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.md,
+    gap: 6,
+  },
+  expressionCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  expressionKindBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  expressionKindBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.25,
+    textTransform: 'uppercase',
+  },
+  expressionLiteral: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    lineHeight: 17,
+  },
+  expressionExplanation: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  expressionEquivBox: {
+    marginTop: 2,
+    borderRadius: Radius.sm + 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 2,
+  },
+  expressionEquivLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.35,
+  },
+  expressionEquivText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -26,6 +26,9 @@ export function ListenCatchCard() {
   } = usePenpal();
 
   const penpal = PENPALS[activeLanguage];
+  const accent = getPenpalAccent(activeLanguage, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
+  const onAccentSubText = isDark ? 'rgba(22,20,18,0.75)' : 'rgba(255,255,255,0.85)';
 
   const liveDeck = useMemo(
     () => buildPracticeDeck(activeLanguage, phrases),
@@ -142,8 +145,8 @@ export function ListenCatchCard() {
             styles.eyebrowPill,
             { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
           ]}>
-          <Ionicons name="ear-outline" size={12} color={penpal.accent} />
-          <Text style={[styles.eyebrowPillText, { color: penpal.accent }]}>
+          <Ionicons name="ear-outline" size={12} color={accent} />
+          <Text style={[styles.eyebrowPillText, { color: accent }]}>
             Ear first · listen before reading
           </Text>
         </View>
@@ -167,7 +170,7 @@ export function ListenCatchCard() {
               styles.avatarCircle,
               { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
             ]}>
-            <Text style={[styles.avatarText, { color: penpal.accent }]}>{penpal.monogram}</Text>
+            <Text style={[styles.avatarText, { color: accent }]}>{penpal.monogram}</Text>
           </View>
           <View style={styles.penpalCopy}>
             <Text style={[styles.audioTitle, { color: colors.text }]}>
@@ -187,20 +190,22 @@ export function ListenCatchCard() {
             style={({ pressed }) => [
               styles.bigListenBtn,
               {
-                backgroundColor: penpal.accent,
+                backgroundColor: accent,
                 opacity: pressed ? 0.9 : 1,
               },
             ]}>
             <Ionicons
               name={playingMode === 'normal' ? 'stop' : 'volume-high'}
               size={22}
-              color="#FFFFFF"
+              color={onAccentText}
             />
             <View>
-              <Text style={styles.bigListenTitle}>
+              <Text style={[styles.bigListenTitle, { color: onAccentText }]}>
                 {playingMode === 'normal' ? 'Stop' : 'Listen'}
               </Text>
-              <Text style={styles.bigListenSub}>1.0× natural</Text>
+              <Text style={[styles.bigListenSub, { color: onAccentSubText }]}>
+                1.0× natural
+              </Text>
             </View>
           </Pressable>
 
@@ -213,24 +218,24 @@ export function ListenCatchCard() {
               {
                 backgroundColor:
                   playingMode === 'slow'
-                    ? penpal.accent
+                    ? accent
                     : isDark
                       ? penpal.accentSoftDark
                       : penpal.accentSoft,
-                borderColor: `${penpal.accent}40`,
+                borderColor: `${accent}40`,
                 opacity: pressed ? 0.9 : 1,
               },
             ]}>
             <Ionicons
               name={playingMode === 'slow' ? 'stop' : 'ear-outline'}
               size={20}
-              color={playingMode === 'slow' ? '#FFFFFF' : penpal.accent}
+              color={playingMode === 'slow' ? onAccentText : accent}
             />
             <View>
               <Text
                 style={[
                   styles.bigSlowTitle,
-                  { color: playingMode === 'slow' ? '#FFFFFF' : penpal.accent },
+                  { color: playingMode === 'slow' ? onAccentText : accent },
                 ]}>
                 {playingMode === 'slow' ? 'Stop' : '0.75× Slow'}
               </Text>
@@ -239,7 +244,7 @@ export function ListenCatchCard() {
                   styles.bigSlowSub,
                   {
                     color:
-                      playingMode === 'slow' ? 'rgba(255,255,255,0.85)' : colors.textSecondary,
+                      playingMode === 'slow' ? onAccentSubText : colors.textSecondary,
                   },
                 ]}>
                 Gentle pace
@@ -255,8 +260,8 @@ export function ListenCatchCard() {
           styles.paperCard,
           {
             backgroundColor: colors.backgroundPaper,
-            borderColor: revealed ? `${penpal.accent}45` : colors.border,
-            borderLeftColor: revealed ? penpal.accent : colors.borderStrong,
+            borderColor: revealed ? `${accent}45` : colors.border,
+            borderLeftColor: revealed ? accent : colors.borderStrong,
           },
         ]}>
         {!revealed ? (
@@ -266,7 +271,7 @@ export function ListenCatchCard() {
                 styles.veilIconWrap,
                 { backgroundColor: colors.backgroundElement },
               ]}>
-              <Ionicons name="ear-outline" size={24} color={penpal.accent} />
+              <Ionicons name="ear-outline" size={24} color={accent} />
             </View>
             <Text style={[styles.veiledTitle, { color: colors.text }]}>
               Words gently hidden
@@ -280,12 +285,12 @@ export function ListenCatchCard() {
                 styles.revealBtn,
                 {
                   backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                  borderColor: `${penpal.accent}45`,
+                  borderColor: `${accent}45`,
                   opacity: pressed ? 0.88 : 1,
                 },
               ]}>
-              <Ionicons name="eye-outline" size={16} color={penpal.accent} />
-              <Text style={[styles.revealBtnText, { color: penpal.accent }]}>
+              <Ionicons name="eye-outline" size={16} color={accent} />
+              <Text style={[styles.revealBtnText, { color: accent }]}>
                 Reveal words
               </Text>
             </Pressable>
@@ -310,7 +315,7 @@ export function ListenCatchCard() {
               language={activeLanguage}
               showFurigana={settings.showFurigana}
               fontSize={21}
-              accentColor={penpal.accent}
+              accentColor={accent}
             />
 
             <Text style={[styles.contextHint, { color: colors.textSecondary }]}>
@@ -360,18 +365,18 @@ export function ListenCatchCard() {
                         ? penpal.accentSoftDark
                         : penpal.accentSoft
                       : colors.backgroundElement,
-                    borderColor: saved ? `${penpal.accent}50` : 'transparent',
+                    borderColor: saved ? `${accent}50` : 'transparent',
                   },
                 ]}>
                 <Ionicons
                   name={saved ? 'bookmark' : 'bookmark-outline'}
                   size={15}
-                  color={saved ? penpal.accent : colors.textSecondary}
+                  color={saved ? accent : colors.textSecondary}
                 />
                 <Text
                   style={[
                     styles.bookmarkBtnText,
-                    { color: saved ? penpal.accent : colors.textSecondary },
+                    { color: saved ? accent : colors.textSecondary },
                   ]}>
                   {saved ? 'Saved in phrasebook' : 'Save phrase to phrasebook'}
                 </Text>

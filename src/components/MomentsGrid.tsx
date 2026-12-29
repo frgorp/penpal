@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { EVERYDAY_MOMENTS } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -19,6 +19,8 @@ export function MomentsGrid() {
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
 
   const penpal = PENPALS[activeLanguage];
+  const accent = getPenpalAccent(activeLanguage, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const moments = EVERYDAY_MOMENTS[activeLanguage] ?? [];
 
   useEffect(() => {
@@ -69,7 +71,7 @@ export function MomentsGrid() {
             {
               backgroundColor: colors.backgroundPaper,
               borderColor: colors.border,
-              borderTopColor: penpal.accent,
+              borderTopColor: accent,
             },
           ]}>
           {/* Location Pill */}
@@ -80,8 +82,8 @@ export function MomentsGrid() {
                 backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
               },
             ]}>
-            <Ionicons name="location-outline" size={13} color={penpal.accent} />
-            <Text style={[styles.locationText, { color: penpal.accent }]} numberOfLines={1}>
+            <Ionicons name="location-outline" size={13} color={accent} />
+            <Text style={[styles.locationText, { color: accent }]} numberOfLines={1}>
               {moment.location}
             </Text>
           </View>
@@ -114,7 +116,7 @@ export function MomentsGrid() {
                             ? penpal.accentSoftDark
                             : penpal.accentSoft
                           : colors.backgroundElement,
-                        borderColor: isSpeaking ? `${penpal.accent}55` : 'transparent',
+                        borderColor: isSpeaking ? `${accent}55` : 'transparent',
                       },
                     ]}>
                     <View style={styles.pocketChipBody}>
@@ -123,8 +125,8 @@ export function MomentsGrid() {
                         language={activeLanguage}
                         showFurigana={settings.showFurigana}
                         fontSize={15}
-                        color={isSpeaking ? penpal.accent : colors.text}
-                        accentColor={penpal.accent}
+                        color={isSpeaking ? accent : colors.text}
+                        accentColor={accent}
                       />
                       <Text style={[styles.pocketMeaning, { color: colors.textSecondary }]}>
                         {phrase.meaning}
@@ -138,7 +140,7 @@ export function MomentsGrid() {
                         styles.speakerBadge,
                         {
                           backgroundColor: isSpeaking
-                            ? penpal.accent
+                            ? accent
                             : colors.backgroundPaper,
                           opacity: pressed ? 0.85 : 1,
                         },
@@ -146,7 +148,7 @@ export function MomentsGrid() {
                       <Ionicons
                         name={isSpeaking ? 'stop' : 'volume-high-outline'}
                         size={15}
-                        color={isSpeaking ? '#FFFFFF' : penpal.accent}
+                        color={isSpeaking ? onAccentText : accent}
                       />
                     </Pressable>
                   </View>
@@ -163,13 +165,15 @@ export function MomentsGrid() {
             style={({ pressed }) => [
               styles.stepButton,
               {
-                backgroundColor: penpal.accent,
+                backgroundColor: accent,
                 opacity: pressed ? 0.9 : 1,
               },
             ]}>
-            <Ionicons name="chatbubbles-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.stepButtonText}>Step into this moment</Text>
-            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+            <Ionicons name="chatbubbles-outline" size={16} color={onAccentText} />
+            <Text style={[styles.stepButtonText, { color: onAccentText }]}>
+              Step into this moment
+            </Text>
+            <Ionicons name="arrow-forward" size={16} color={onAccentText} />
           </Pressable>
         </View>
       ))}
