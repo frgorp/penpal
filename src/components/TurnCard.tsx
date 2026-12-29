@@ -7,6 +7,7 @@ import { AnimatedExpand } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import {
   playAudioUri,
@@ -84,6 +85,7 @@ export function TurnCard({
   onToggleSavePhrase,
 }: TurnCardProps) {
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
@@ -213,7 +215,7 @@ export function TurnCard({
                 color={colors.textSecondary}
               />
               <Text style={[styles.roleLabel, { color: colors.textSecondary }]}>
-                You said
+                {ui.journal.sourceSpoken}
                 {message.durationMs ? ` · ${formatDuration(message.durationMs)}` : ''}
               </Text>
             </View>
@@ -238,7 +240,7 @@ export function TurnCard({
                     styles.smallPillLabel,
                     { color: playingMode !== 'none' ? accent : colors.textSecondary },
                   ]}>
-                  {playingMode !== 'none' ? 'Stop' : 'Replay'}
+                  {playingMode !== 'none' ? ui.common.stop : ui.common.listen}
                 </Text>
               </Pressable>
             ) : null}
@@ -329,7 +331,7 @@ export function TurnCard({
                 <View style={styles.roleBadgeRow}>
                   <Ionicons name="sparkles-outline" size={14} color={colors.sage} />
                   <Text style={[styles.recastLabel, { color: colors.sage }]}>
-                    Naturally
+                    {ui.turnCard.naturally}
                   </Text>
                 </View>
 
@@ -392,7 +394,7 @@ export function TurnCard({
                 <View style={styles.roleBadgeRow}>
                   <Ionicons name="bulb-outline" size={14} color={colors.amber} />
                   <Text style={[styles.recastLabel, { color: colors.amber }]}>
-                    Tiny grammar nudge
+                    {ui.feedback.grammarNudge}
                   </Text>
                 </View>
 
@@ -462,7 +464,7 @@ export function TurnCard({
                 <View style={styles.roleBadgeRow}>
                   <Ionicons name="flame-outline" size={14} color={accent} />
                   <Text style={[styles.recastLabel, { color: accent }]}>
-                    Sound more local
+                    {ui.turnCard.soundMoreLocal}
                   </Text>
                 </View>
 
@@ -492,7 +494,7 @@ export function TurnCard({
                         styles.upgradeListenText,
                         { color: playingUpgrade ? onAccentText : accent },
                       ]}>
-                      {playingUpgrade ? 'Stop' : 'Listen'}
+                      {playingUpgrade ? ui.common.stop : ui.common.listen}
                     </Text>
                   </Pressable>
 
@@ -571,7 +573,7 @@ export function TurnCard({
                     <Text
                       style={[styles.pronunciationTitle, { color: cueAccent }]}
                       numberOfLines={1}>
-                      Accent hint · {pronunciationCue.soundLabel}
+                      {ui.feedback.accentHint} · {pronunciationCue.soundLabel}
                     </Text>
                   </View>
                   <Ionicons name="chevron-up" size={15} color={cueAccent} />
@@ -619,7 +621,7 @@ export function TurnCard({
                     },
                   ]}>
                   <Text style={[styles.mouthFeelLabel, { color: cueAccent }]}>
-                    Try feeling
+                    {ui.turnCard.tryFeeling}
                   </Text>
                   <Text style={[styles.mouthFeelText, { color: colors.text }]}>
                     {pronunciationCue.mouthFeelCue}
@@ -643,7 +645,7 @@ export function TurnCard({
                 <Text
                   style={[styles.pronunciationPillLabel, { color: cueAccent }]}
                   numberOfLines={1}>
-                  Accent hint · {pronunciationCue.soundLabel}
+                  {ui.feedback.accentHint} · {pronunciationCue.soundLabel}
                 </Text>
                 <Ionicons name="chevron-down" size={13} color={cueAccent} />
               </Pressable>
@@ -732,8 +734,8 @@ export function TurnCard({
                 {playingMode === 'normal'
                   ? isGeneratingSpeech
                     ? 'Gemini...'
-                    : 'Stop'
-                  : 'Listen'}
+                    : ui.common.stop
+                  : ui.common.listen}
               </Text>
             </Pressable>
 
@@ -782,7 +784,7 @@ export function TurnCard({
                 color={colors.textMuted}
               />
               <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
-                {meaningVisible ? 'Hide meaning' : 'Peek meaning'}
+                {meaningVisible ? ui.turnCard.hideMeaning : ui.turnCard.peekMeaning}
               </Text>
             </Pressable>
             {meaningVisible ? (

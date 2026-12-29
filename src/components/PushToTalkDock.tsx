@@ -24,6 +24,7 @@ import { EXPAND_ENTERING, RecordingWaveform } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode } from '@/types/penpal';
@@ -65,6 +66,7 @@ export function PushToTalkDock({
   onError,
 }: PushToTalkDockProps) {
   const { colors, isDark } = useTheme();
+  const { ui, fmt } = useI18n();
   const penpal = PENPALS[language];
   const accent = accentOverride ?? getPenpalAccent(language, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
@@ -285,7 +287,7 @@ export function PushToTalkDock({
           <PenpalAvatar language={language} expression="listening" size={24} />
           <ActivityIndicator size="small" color={accent} />
           <Text style={[styles.processingText, { color: colors.textSecondary }]}>
-            {statusMessage || `${penpal.name} is listening & writing down what you said...`}
+            {statusMessage || fmt(ui.talk.listeningStatus, { name: penpal.name })}
           </Text>
         </Reanimated.View>
       ) : null}
@@ -301,7 +303,7 @@ export function PushToTalkDock({
           <TextInput
             value={draftText}
             onChangeText={setDraftText}
-            placeholder={`Write to ${penpal.name} (mix English anytime)...`}
+            placeholder={ui.talk.typeMessagePlaceholder}
             placeholderTextColor={colors.textMuted}
             editable={!isProcessing && !disabled}
             onSubmitEditing={handleSubmitText}
@@ -429,7 +431,7 @@ export function PushToTalkDock({
                       color: colors.danger,
                     },
                   ]}>
-                  {formatTimer(elapsedMs)} · Tap or release to send
+                  {formatTimer(elapsedMs)} · {ui.talk.tapToStop}
                 </Text>
               </View>
             ) : (
@@ -441,8 +443,8 @@ export function PushToTalkDock({
                   },
                 ]}>
                 {isProcessing
-                  ? 'Writing down what you said...'
-                  : customMicHint || `Hold or tap to talk to ${penpal.name}`}
+                  ? fmt(ui.talk.listeningStatus, { name: penpal.name })
+                  : customMicHint || ui.talk.holdOrTapToSpeak}
               </Text>
             )}
           </View>

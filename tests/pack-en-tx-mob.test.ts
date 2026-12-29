@@ -164,7 +164,7 @@ test('EN_MOB_PACK (Sal · Little Italy, NY) registers cleanly as a hidden bonus 
   assert.equal(parsed.heardText, 'Ey Sal, do me a solid!');
 });
 
-test('EN_STR_PACK (Trey · Southside LA) registers cleanly as a hidden bonus pack with full Gangsta English content & pure-TS hygiene', () => {
+test('EN_STR_PACK (Trey · Southside LA) registers cleanly as a hidden bonus pack with full Southside English content & pure-TS hygiene', () => {
   assert.equal(isSupportedLanguageCode('en-STR'), true);
   assert.equal(LANGUAGE_PACKS['en-STR'], EN_STR_PACK);
   assert.equal(getLanguagePack('en-STR'), EN_STR_PACK);
@@ -179,7 +179,7 @@ test('EN_STR_PACK (Trey · Southside LA) registers cleanly as a hidden bonus pac
   const trey = PENPALS['en-STR'];
   assert.equal(trey.id, 'trey');
   assert.equal(trey.name, 'Trey');
-  assert.equal(trey.languageLabel, 'Gangsta English');
+  assert.equal(trey.languageLabel, 'Southside English');
   assert.equal(trey.city, 'Southside LA');
   assert.equal(trey.gender, 'male');
   assert.equal(getPenpalAccent('en-STR', false), '#3F5E5A');
@@ -207,7 +207,7 @@ test('EN_STR_PACK (Trey · Southside LA) registers cleanly as a hidden bonus pac
   assert.match(buildPenpalSystemInstruction('en-STR', 'growing'), /Trey/);
   assert.match(
     buildEchoCoachPrompt('en-STR', CURATED_ECHO_ITEMS['en-STR'][0].text, 'Yo what is good', 'echo'),
-    /Gangsta English/,
+    /Southside English/,
   );
   assert.match(buildCameraTranslationPrompt('en-STR', 'capture', 'en'), /en-STR/);
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum.includes('en-STR'));

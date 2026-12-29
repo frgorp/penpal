@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SpeechStatusBanner } from '@/components/SpeechStatusBanner';
 import { AuthProvider } from '@/context/AuthContext';
 import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getPenpalAccent } from '@/languages/registry';
 
@@ -78,6 +79,7 @@ function AnimatedTabIcon({
 
 function PenpalTabsNavigator() {
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const { hydrated, activeLanguage } = usePenpal();
   const activeAccent = getPenpalAccent(activeLanguage, isDark);
 
@@ -170,7 +172,7 @@ function PenpalTabsNavigator() {
         <Tabs.Screen
           name="index"
           options={{
-            title: 'Talk',
+            title: ui.tabs.talk,
             tabBarIcon: ({ focused, size }) => (
               <AnimatedTabIcon
                 focused={focused}
@@ -186,7 +188,7 @@ function PenpalTabsNavigator() {
         <Tabs.Screen
           name="practice"
           options={{
-            title: 'Practice',
+            title: ui.tabs.practice,
             tabBarIcon: ({ focused, size }) => (
               <AnimatedTabIcon
                 focused={focused}
@@ -202,7 +204,7 @@ function PenpalTabsNavigator() {
         <Tabs.Screen
           name="camera"
           options={{
-            title: 'Lens',
+            title: ui.tabs.lens,
             tabBarIcon: ({ focused, size }) => (
               <AnimatedTabIcon
                 focused={focused}
@@ -218,7 +220,7 @@ function PenpalTabsNavigator() {
         <Tabs.Screen
           name="journal"
           options={{
-            title: 'Journal',
+            title: ui.tabs.journal,
             tabBarIcon: ({ focused, size }) => (
               <AnimatedTabIcon
                 focused={focused}
@@ -234,7 +236,7 @@ function PenpalTabsNavigator() {
         <Tabs.Screen
           name="settings"
           options={{
-            title: 'Settings',
+            title: ui.tabs.settings,
             tabBarIcon: ({ focused, size }) => (
               <AnimatedTabIcon
                 focused={focused}

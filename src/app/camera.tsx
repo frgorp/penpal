@@ -31,6 +31,7 @@ import { CAMERA_SAMPLE_SIGNS } from '@/constants/cameraSamples';
 import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import {
   getPenpalAccent,
@@ -105,6 +106,7 @@ export default function CameraLensScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -728,7 +730,7 @@ export default function CameraLensScreen() {
         {/* Sub-header with Lens context title */}
         <View style={styles.subHeader}>
           <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
-            {subHeaderTitle}
+            {ui.camera.title} · {penpal.name}
           </Text>
         </View>
 

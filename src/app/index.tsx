@@ -36,6 +36,7 @@ import {
 } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getLanguagePack } from '@/languages/registry';
 import {
@@ -96,6 +97,7 @@ function getCompactRubyBadge(language: LanguageCode): string {
 export default function TalkScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { ui, fmt } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -528,7 +530,7 @@ export default function TalkScreen() {
 
     setPendingVoiceReview(null);
     setIsProcessing(true);
-    setStatusMessage(`${penpal.name} is listening & writing down what you said...`);
+    setStatusMessage(fmt(ui.talk.listeningStatus, { name: penpal.name }));
 
     try {
       const [encoded, persistedUserUri] = await Promise.all([
@@ -576,7 +578,7 @@ export default function TalkScreen() {
 
     setIsCommittingReview(true);
     setIsProcessing(true);
-    setStatusMessage(`Generating ${profile.languageLabel} voice with Gemini...`);
+    setStatusMessage(fmt(ui.talk.generatingVoiceStatus, { language: profile.languageLabel }));
 
     try {
       const userTurnId = `msg_user_${review.turnStamp}`;
@@ -671,7 +673,7 @@ export default function TalkScreen() {
       pendingTalkPrompt && pendingTalkPrompt.language === language ? pendingTalkPrompt : null;
 
     setIsProcessing(true);
-    setStatusMessage(`${penpal.name} is writing back...`);
+    setStatusMessage(fmt(ui.talk.writingBackStatus, { name: penpal.name }));
 
     try {
       const geminiResult = await sendTextTurnToGemini({
@@ -786,7 +788,7 @@ export default function TalkScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Comfort level ${LEVEL_DESCRIPTIONS[currentLevel].shortLabel}. Open 1-minute level check-in.`}>
                 <Text style={[styles.levelPillText, { color: colors.textSecondary }]}>
-                  {LEVEL_DESCRIPTIONS[currentLevel].shortLabel}
+                  {ui.levels[currentLevel]}
                 </Text>
               </Pressable>
 
@@ -843,7 +845,7 @@ export default function TalkScreen() {
                     styles.echoToggleText,
                     { color: settings.echoBeforeReply ? accent : colors.textSecondary },
                   ]}>
-                  Echo 1st
+                  {ui.talk.echoFirst}
                 </Text>
               </Pressable>
 
@@ -871,7 +873,7 @@ export default function TalkScreen() {
                     styles.echoToggleText,
                     { color: accentGuideOpen ? accent : colors.textSecondary },
                   ]}>
-                  Accent
+                  {ui.talk.accent}
                 </Text>
               </Pressable>
 
@@ -938,7 +940,10 @@ export default function TalkScreen() {
                 <View style={styles.accentGuideTitleRow}>
                   <Ionicons name="ear-outline" size={14} color={accent} />
                   <Text style={[styles.accentGuideTitle, { color: accent }]} numberOfLines={1}>
-                    {penpal.city} · {penpal.languageLabel} accent cues
+                    {fmt(ui.talk.accentGuideTitle, {
+                      city: penpal.city,
+                      language: penpal.languageLabel,
+                    })}
                   </Text>
                 </View>
                 <Pressable
@@ -963,7 +968,7 @@ export default function TalkScreen() {
                   },
                 ]}>
                 <Text style={[styles.accentGuideMouthLabel, { color: accent }]}>
-                  Mouth-feel &amp; melody to aim for
+                  {ui.talk.accentGuideAimFor}
                 </Text>
                 <Text style={[styles.accentGuideMouthText, { color: colors.textSecondary }]}>
                   {activePack.mouthFeelGuidance.charAt(0).toUpperCase() +
@@ -971,8 +976,7 @@ export default function TalkScreen() {
                 </Text>
               </View>
               <Text style={[styles.accentGuideFoot, { color: colors.textMuted }]}>
-                Speak or echo any phrase — {penpal.name} listens for these cues and gives live
-                accent hints you can A/B compare.
+                {fmt(ui.talk.accentGuideFoot, { name: penpal.name })}
               </Text>
             </View>
           ) : null}
@@ -1064,7 +1068,7 @@ export default function TalkScreen() {
                   accessibilityLabel={`Ask ${penpal.name} about this`}>
                   <Ionicons name="chatbubble-ellipses-outline" size={13} color={onAccentText} />
                   <Text style={[styles.lensAskBtnText, { color: onAccentText }]}>
-                    Ask {penpal.name}
+                    {fmt(ui.talk.askPenpal, { name: penpal.name })}
                   </Text>
                 </Pressable>
               </View>
@@ -1357,7 +1361,7 @@ export default function TalkScreen() {
                 <View style={[styles.echoStepBadge, { backgroundColor: softAccentBg }]}>
                   <Ionicons name="repeat-outline" size={12} color={accent} />
                   <Text style={[styles.echoStepBadgeText, { color: accent }]} numberOfLines={1}>
-                    Step 1 of 2 · Echo {penpal.name}’s line above
+                    {fmt(ui.talk.step1EchoLine, { name: penpal.name })}
                   </Text>
                 </View>
 
@@ -1374,7 +1378,7 @@ export default function TalkScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Skip echo step and go straight to reply">
                   <Text style={[styles.echoSkipText, { color: colors.textSecondary }]}>
-                    Skip to reply
+                    {ui.talk.skipToReply}
                   </Text>
                 </Pressable>
               </View>

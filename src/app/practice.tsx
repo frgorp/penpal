@@ -20,6 +20,7 @@ import {
 } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode, PracticeMode } from '@/types/penpal';
@@ -40,6 +41,7 @@ const PRACTICE_MODES: {
 export default function PracticeScreen() {
   const isFocused = useIsFocused();
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const {
     settings,
     activeLanguage,
@@ -164,7 +166,7 @@ export default function PracticeScreen() {
         {/* Sub-header with Practice title */}
         <View style={styles.subHeader}>
           <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
-            Practice with {penpal.name}
+            {ui.tabs.practice} · {penpal.name}
           </Text>
         </View>
 
@@ -205,7 +207,7 @@ export default function PracticeScreen() {
                       { color: selected ? colors.text : colors.textSecondary },
                     ]}
                     numberOfLines={1}>
-                    {item.label}
+                    {ui.practice[item.key]}
                   </Text>
                 </Pressable>
               );

@@ -14,6 +14,7 @@ import { FuriganaText } from '@/components/FuriganaText';
 import { DRAWER_ENTERING } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { fallbackSegmentText } from '@/services/penpalPrompt';
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
@@ -107,6 +108,7 @@ export function VoiceFeedbackCard({
   onContinue,
 }: VoiceFeedbackCardProps) {
   const { colors, isDark } = useTheme();
+  const { ui, fmt } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
@@ -259,18 +261,20 @@ export function VoiceFeedbackCard({
   };
 
   const badgeLabel = focusedDrill
-    ? `Drilling · ${focusedDrill.label}`
+    ? fmt(ui.feedback.drillingBadge, { label: focusedDrill.label })
     : mode === 'echo'
-      ? 'Step 1 of 2 · Echo feedback'
-      : 'Feedback on your reply';
+      ? ui.feedback.echoBadge
+      : ui.feedback.replyBadge;
 
   const retryLabel = focusedDrill
-    ? 'Back to full reply'
+    ? ui.feedback.backToFullReply
     : mode === 'echo'
-      ? 'Retry echo'
-      : 'Retry reply';
+      ? ui.feedback.retryEcho
+      : ui.feedback.retryReply;
   const continueLabel =
-    mode === 'echo' ? 'Continue to reply' : `Send to ${penpal.name}`;
+    mode === 'echo'
+      ? ui.feedback.continueToReply
+      : fmt(ui.feedback.sendToPenpal, { name: penpal.name });
 
   const drillSegments =
     focusedDrill?.segments && focusedDrill.segments.length > 0
@@ -359,7 +363,7 @@ export function VoiceFeedbackCard({
                 { color: playingKey === 'user' ? onAccentText : colors.text },
               ]}
               numberOfLines={1}>
-              {playingKey === 'user' ? 'Stop' : 'Yours'}
+              {playingKey === 'user' ? ui.common.stop : ui.feedback.yours}
             </Text>
           </Pressable>
 
@@ -388,7 +392,7 @@ export function VoiceFeedbackCard({
                 { color: playingKey === 'target' ? onAccentText : accent },
               ]}
               numberOfLines={1}>
-              {playingKey === 'target' ? 'Stop' : 'Target'}
+              {playingKey === 'target' ? ui.common.stop : ui.feedback.target}
             </Text>
           </Pressable>
 
@@ -416,7 +420,7 @@ export function VoiceFeedbackCard({
                 { color: playingKey === 'ab' ? onAccentText : accent },
               ]}
               numberOfLines={1}>
-              {playingKey === 'ab' ? 'Comparing...' : 'Compare A → B'}
+              {playingKey === 'ab' ? ui.feedback.comparing : ui.feedback.compareAB}
             </Text>
           </Pressable>
         </View>
@@ -444,7 +448,7 @@ export function VoiceFeedbackCard({
                 styles.comparePillText,
                 { color: playingKey === 'user' ? onAccentText : colors.text },
               ]}>
-              {playingKey === 'user' ? 'Stop' : 'Replay yours'}
+              {playingKey === 'user' ? ui.common.stop : ui.feedback.replayYours}
             </Text>
           </Pressable>
         </View>
@@ -468,7 +472,9 @@ export function VoiceFeedbackCard({
                 },
               ]}>
               <Text style={[styles.sectionLabel, { color: accent }]}>
-                Say just this {focusedDrill.kind === 'sound' ? 'word' : 'phrase'}
+                {focusedDrill.kind === 'sound'
+                  ? ui.feedback.sayJustWord
+                  : ui.feedback.sayJustPhrase}
               </Text>
               {drillSegments ? (
                 <FuriganaText
@@ -498,7 +504,7 @@ export function VoiceFeedbackCard({
                 {drillAttemptSegments ? (
                   <View style={styles.heardBlock}>
                     <Text style={[styles.sectionLabel, { color: colors.sage }]}>
-                      Latest attempt heard
+                      {ui.feedback.latestAttemptHeard}
                     </Text>
                     <FuriganaText
                       segments={drillAttemptSegments}
@@ -531,7 +537,7 @@ export function VoiceFeedbackCard({
             {displaySegments ? (
               <View style={styles.heardBlock}>
                 <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-                  {mode === 'echo' ? 'Heard your echo' : 'Heard you say'}
+                  {mode === 'echo' ? ui.feedback.heardEcho : ui.feedback.heardYouSay}
                 </Text>
                 <FuriganaText
                   segments={displaySegments}
@@ -562,7 +568,7 @@ export function VoiceFeedbackCard({
                   <View style={styles.tipTitleRow}>
                     <Ionicons name="sparkles-outline" size={12} color={colors.sage} />
                     <Text style={[styles.tipTitle, { color: colors.sage }]}>
-                      More natural phrasing
+                      {ui.feedback.moreNatural}
                     </Text>
                   </View>
                   <View style={styles.tipActionRow}>
@@ -587,7 +593,7 @@ export function VoiceFeedbackCard({
                           styles.tipListenText,
                           { color: playingKey === 'recast' ? '#FFFFFF' : colors.sage },
                         ]}>
-                        {playingKey === 'recast' ? 'Stop' : 'Hear'}
+                        {playingKey === 'recast' ? ui.common.stop : ui.common.hear}
                       </Text>
                     </Pressable>
 
@@ -600,7 +606,7 @@ export function VoiceFeedbackCard({
                             text: effectiveRecast.text,
                             segments: effectiveRecast.segments,
                             meaning: effectiveRecast.meaning,
-                            label: 'Natural phrase',
+                            label: ui.feedback.moreNatural,
                             cue: effectiveRecast.note,
                           });
                         }}
@@ -612,7 +618,7 @@ export function VoiceFeedbackCard({
                         accessibilityLabel="Practice just this phrase">
                         <Ionicons name="mic-outline" size={11} color={colors.sage} />
                         <Text style={[styles.tipListenText, { color: colors.sage }]}>
-                          Practice
+                          {ui.common.practice}
                         </Text>
                       </Pressable>
                     ) : null}
@@ -646,7 +652,7 @@ export function VoiceFeedbackCard({
                   <View style={styles.tipTitleRow}>
                     <Ionicons name="bulb-outline" size={12} color={colors.amber} />
                     <Text style={[styles.tipTitle, { color: colors.amber }]} numberOfLines={1}>
-                      Tiny grammar nudge
+                      {ui.feedback.grammarNudge}
                     </Text>
                   </View>
 
@@ -675,7 +681,7 @@ export function VoiceFeedbackCard({
                             styles.tipListenText,
                             { color: playingKey === 'grammar' ? '#FFFFFF' : colors.amber },
                           ]}>
-                          {playingKey === 'grammar' ? 'Stop' : 'Hear'}
+                          {playingKey === 'grammar' ? ui.common.stop : ui.common.hear}
                         </Text>
                       </Pressable>
 
@@ -686,7 +692,7 @@ export function VoiceFeedbackCard({
                             onStartFocusedDrill({
                               kind: 'phrase',
                               text: grammarTip.naturalSnippet!,
-                              label: 'Grammar tweak',
+                              label: ui.feedback.grammarNudge,
                               cue: grammarTip.tip,
                             });
                           }}
@@ -698,7 +704,7 @@ export function VoiceFeedbackCard({
                           accessibilityLabel={`Practice saying ${grammarTip.naturalSnippet}`}>
                           <Ionicons name="mic-outline" size={11} color={colors.amber} />
                           <Text style={[styles.tipListenText, { color: colors.amber }]}>
-                            Practice
+                            {ui.common.practice}
                           </Text>
                         </Pressable>
                       ) : null}
@@ -757,8 +763,8 @@ export function VoiceFeedbackCard({
                     <Ionicons name="ear-outline" size={12} color={cueAccent} />
                     <Text style={[styles.tipTitle, { color: cueAccent }]} numberOfLines={1}>
                       {pronunciationCue?.soundLabel
-                        ? `Accent hint · ${pronunciationCue.soundLabel}`
-                        : 'Accent hint'}
+                        ? `${ui.feedback.accentHint} · ${pronunciationCue.soundLabel}`
+                        : ui.feedback.accentHint}
                     </Text>
                   </View>
 
@@ -822,7 +828,7 @@ export function VoiceFeedbackCard({
                           accessibilityLabel={`Practice saying ${cueWord}`}>
                           <Ionicons name="mic-outline" size={11} color={cueAccent} />
                           <Text style={[styles.tipListenText, { color: cueAccent }]}>
-                            Practice
+                            {ui.common.practice}
                           </Text>
                         </Pressable>
                       ) : null}

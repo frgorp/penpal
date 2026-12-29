@@ -24,6 +24,7 @@ import {
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import {
   getNativeLanguageOption,
@@ -49,6 +50,7 @@ function formatShortCheckedDate(iso?: string): string | null {
 export default function SettingsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const {
     firebaseConfigured,
     signingIn,
@@ -172,9 +174,9 @@ export default function SettingsScreen() {
         keyboardShouldPersistTaps="handled">
         <View style={styles.pageShell}>
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
+            <Text style={[styles.title, { color: colors.text }]}>{ui.settings.title}</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Configure Google cloud sync, Gemini voice, and reading aids
+              {ui.settings.subtitle}
             </Text>
           </View>
 
@@ -189,7 +191,7 @@ export default function SettingsScreen() {
             ]}>
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Account & Cloud Sync
+                {ui.settings.cloudSyncTitle}
               </Text>
               {user ? (
                 <View
@@ -318,7 +320,7 @@ export default function SettingsScreen() {
                       <>
                         <Ionicons name="logo-google" size={16} color={colors.background} />
                         <Text style={[styles.googleBtnText, { color: colors.background }]}>
-                          Continue with Google
+                          {ui.settings.signInGoogle}
                         </Text>
                       </>
                     )}
@@ -365,7 +367,9 @@ export default function SettingsScreen() {
                 borderColor: colors.border,
               },
             ]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Gemini API</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {ui.settings.geminiApiTitle}
+            </Text>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>
               Your key stays stored locally on this device (or set{' '}
               <Text style={styles.mono}>EXPO_PUBLIC_GEMINI_API_KEY</Text> in{' '}
@@ -458,7 +462,7 @@ export default function SettingsScreen() {
             ]}>
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Native / Explanation Language
+                {ui.settings.myLanguageTitle}
               </Text>
               <View style={[styles.nativeBadge, { backgroundColor: activeSoftBg }]}>
                 <Text style={[styles.nativeBadgeText, { color: activeAccent }]}>
@@ -467,8 +471,7 @@ export default function SettingsScreen() {
               </View>
             </View>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-              Meanings, gentle recasts, concept & idiom notes, fluency notes, mouth-feel cues,
-              level check-ins, and Camera Lens translations write in this language.
+              {ui.settings.myLanguageDesc}
             </Text>
 
             <View style={styles.nativeChipsWrap}>
@@ -523,7 +526,7 @@ export default function SettingsScreen() {
               },
             ]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Penpal Comfort Level
+              {ui.settings.levelTitle}
             </Text>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>
               Each penpal adapts sentence length, vocabulary, and speaking pace organically.
@@ -562,7 +565,7 @@ export default function SettingsScreen() {
                 ]}>
                 <Ionicons name="mic-outline" size={16} color={activeAccent} />
                 <Text style={[styles.levelCheckBtnText, { color: activeAccent }]}>
-                  Take 1-min voice level check
+                  {ui.settings.checkLevelBtn}
                 </Text>
                 <Ionicons name="chevron-forward" size={15} color={activeAccent} />
               </Pressable>
@@ -720,13 +723,13 @@ export default function SettingsScreen() {
               },
             ]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Reading & Voice Aids
+              {ui.settings.learningAidsTitle}
             </Text>
 
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Furigana, Pinyin & Jyutping
+                  {ui.settings.showRuby}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                   Show hiragana above Japanese kanji, Pinyin above Chinese, and Jyutping above Cantonese
@@ -744,7 +747,7 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Auto-play penpal replies
+                  {ui.settings.autoPlayReply}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                   Hear your penpal speak as soon as they answer
@@ -762,7 +765,7 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Echo before replying
+                  {ui.settings.echoBeforeReply}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                   Speak your penpal&apos;s sentence aloud before recording your own reply
@@ -802,7 +805,7 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Always show {selectedNativeOption.label} meaning
+                  {ui.settings.showMeaningByDefault}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                   Off by default so you absorb meaning naturally before peeking
@@ -820,7 +823,7 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Sound & mouth-feel tips
+                  {ui.settings.showAccentHints}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                   Show gentle tongue, lip, and tone cues on voice turns when helpful
@@ -963,7 +966,7 @@ export default function SettingsScreen() {
                 <View style={styles.bonusTitleRow}>
                   <Ionicons name="sparkles-outline" size={16} color={feiAccent} />
                   <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                    Back-Alley Bonus
+                    {ui.settings.backAlleyBonus}
                   </Text>
                 </View>
                 <View
@@ -985,7 +988,9 @@ export default function SettingsScreen() {
                           : feiAccent,
                       },
                     ]}>
-                    {settings.unlockBonusLanguages ? 'Unlocked' : 'Hidden'}
+                    {settings.unlockBonusLanguages
+                      ? ui.settings.unlocked
+                      : ui.settings.hidden}
                   </Text>
                 </View>
               </View>
@@ -1001,7 +1006,7 @@ export default function SettingsScreen() {
                     {fei.name} · {trey.name} · {sal.name}
                   </Text>
                   <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                    Street Chinese ({fei.nativeLanguageLabel}), Gangsta English (Southside LA),
+                    Street Chinese ({fei.nativeLanguageLabel}), Southside English (LA),
                     &amp; Italian Mobster (Little Italy) — switch off anytime to hide all three
                   </Text>
                 </View>
@@ -1067,7 +1072,7 @@ export default function SettingsScreen() {
                         styles.bonusChatBtnText,
                         { color: primaryTextOnAccent },
                       ]}>
-                      Trey (Gangsta) →
+                      Trey (Southside) →
                     </Text>
                   </Pressable>
 

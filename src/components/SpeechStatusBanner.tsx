@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BANNER_ENTERING, BANNER_EXITING, LAYOUT_TRANSITION } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { stopAllAudioPlayback, useSpeechStatus } from '@/services/speech';
 
@@ -17,6 +18,7 @@ import { stopAllAudioPlayback, useSpeechStatus } from '@/services/speech';
 export function SpeechStatusBanner() {
   const status = useSpeechStatus();
   const { colors, isDark } = useTheme();
+  const { ui, fmt } = useI18n();
   const insets = useSafeAreaInsets();
 
   const visible =
@@ -31,8 +33,8 @@ export function SpeechStatusBanner() {
   const label = isError
     ? status.errorMessage || 'Could not reach Gemini voice right now. Tap Listen again.'
     : status.phase === 'designing_voice'
-      ? `Designing ${profile?.languageLabel ?? 'dialect'} voice with Gemini (first time)...`
-      : `Generating ${profile?.languageLabel ?? ''} voice with Gemini...`;
+      ? fmt(ui.speechBanner.designingVoice, { name: profile?.name ?? 'Penpal' })
+      : fmt(ui.speechBanner.generatingVoice, { name: profile?.name ?? 'Penpal' });
 
   return (
     <View

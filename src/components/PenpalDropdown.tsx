@@ -16,6 +16,7 @@ import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { LEVEL_DESCRIPTIONS, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import {
   ALL_LANGUAGE_PACKS,
@@ -67,6 +68,7 @@ export function PenpalDropdown({
   onOpenLevelCheck,
 }: PenpalDropdownProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const { settings, toggleLanguageEnabled, getDialectProgress } = usePenpal();
 
   const [open, setOpen] = useState(false);
@@ -192,7 +194,7 @@ export function PenpalDropdown({
               <View style={styles.headerTopRow}>
                 <View style={styles.headerTitleBlock}>
                   <Text style={[styles.sheetTitle, { color: colors.text }]}>
-                    {view === 'choose' ? 'Your Penpals' : 'Swap Dialects'}
+                    {view === 'choose' ? ui.dropdown.yourPenpals : ui.dropdown.managePenpals}
                   </Text>
                   <Text style={[styles.sheetSubtitle, { color: colors.textSecondary }]}>
                     {view === 'choose'
@@ -241,7 +243,7 @@ export function PenpalDropdown({
                       styles.modeToggleText,
                       { color: view === 'choose' ? colors.text : colors.textSecondary },
                     ]}>
-                    Choose penpal
+                    {ui.dropdown.yourPenpals}
                   </Text>
                 </Pressable>
 
@@ -270,7 +272,7 @@ export function PenpalDropdown({
                       styles.modeToggleText,
                       { color: view === 'swap' ? colors.text : colors.textSecondary },
                     ]}>
-                    Swap dialects
+                    {ui.dropdown.managePenpals}
                   </Text>
                 </Pressable>
               </View>

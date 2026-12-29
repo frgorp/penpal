@@ -18,6 +18,7 @@ import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getPenpalAccent, getVisibleLanguages } from '@/languages/registry';
 import { speakWithDeviceVoice } from '@/services/speech';
@@ -115,6 +116,7 @@ function getFamiliarityDisplay(
 export default function JournalScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { ui } = useI18n();
   const { user } = useAuth();
   const {
     settings,
@@ -243,7 +245,7 @@ export default function JournalScreen() {
         <View style={styles.header}>
           <View style={styles.headerTitleBlock}>
             <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: colors.text }]}>Journal</Text>
+              <Text style={[styles.title, { color: colors.text }]}>{ui.journal.title}</Text>
               {user ? (
                 <View style={[styles.cloudPill, { backgroundColor: colors.sageSoft }]}>
                   <Ionicons
@@ -262,7 +264,7 @@ export default function JournalScreen() {
               ) : null}
             </View>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Past penpal letters & phrases you’ve spoken
+              {ui.journal.subtitle}
             </Text>
             <Text style={[styles.summaryCaption, { color: colors.textMuted }]}>
               {visibleConversations.length}{' '}
@@ -285,7 +287,7 @@ export default function JournalScreen() {
             ]}>
             <Ionicons name="add" size={16} color={primaryTextOnAccent} />
             <Text style={[styles.newLetterBtnText, { color: primaryTextOnAccent }]}>
-              New
+              {ui.talk.newLetter}
             </Text>
           </Pressable>
         </View>
@@ -304,7 +306,7 @@ export default function JournalScreen() {
                   styles.segmentBtnText,
                   { color: section === 'letters' ? colors.text : colors.textSecondary },
                 ]}>
-                Letters ({filteredConversations.length})
+                {ui.journal.letters} ({filteredConversations.length})
               </Text>
             </Pressable>
             <Pressable
@@ -318,7 +320,7 @@ export default function JournalScreen() {
                   styles.segmentBtnText,
                   { color: section === 'phrases' ? colors.text : colors.textSecondary },
                 ]}>
-                Phrasebook ({filteredPhrases.length})
+                {ui.journal.phrasebook} ({filteredPhrases.length})
               </Text>
             </Pressable>
           </View>
@@ -338,8 +340,8 @@ export default function JournalScreen() {
               onChangeText={setSearchQuery}
               placeholder={
                 section === 'letters'
-                  ? 'Search letters, moments, or messages...'
-                  : 'Search phrases, meanings, or readings...'
+                  ? ui.journal.searchLetters
+                  : ui.journal.searchPhrases
               }
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
