@@ -1,15 +1,48 @@
 import type { CameraDetectedWord, CameraTranslationResult, TextSegment } from '@/types/penpal';
 
+const WORD_CHAR_REGEX = /[\p{L}\p{N}]/u;
+const TRAILING_PUNCT_ONLY_REGEX = /^[?!.,;:…]+$/;
+const FRENCH_SPACED_TRAILING_PUNCT_REGEX = /^[?!;:…]+$/;
+
 /**
- * Splits space-delimited Latin/alphabetical text (e.g. French, Spanish, German, English)
- * into individually tappable words while preserving exact spaces and punctuation.
+ * Splits space-delimited Latin/alphabetical/Hangul text (e.g. French, Spanish, German, Korean,
+ * English) into individually tappable words while keeping trailing punctuation (`?`, `!`, `.`,
+ * `,`, `;`, `:`, `…`, plus French spaced ` ?`/` !`/` ;`/` :`) attached to its preceding word
+ * so wrapping flex lines never leave an orphaned punctuation mark on a new line.
  */
 export function wordTokenSegments(text: string): TextSegment[] {
-  const tokens = text.match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu);
-  if (!tokens) {
+  if (!text) {
+    return [];
+  }
+  const rawTokens = text.match(/[\p{L}\p{N}’'-]+|[?!.,;:…]+|\s+|[^\s\p{L}\p{N}’'?!.,;:…-]+/gu);
+  if (!rawTokens) {
     return [{ text }];
   }
-  return tokens.map((token) => ({ text: token }));
+
+  const merged: TextSegment[] = [];
+  for (const token of rawTokens) {
+    if (TRAILING_PUNCT_ONLY_REGEX.test(token)) {
+      const prev = merged[merged.length - 1];
+      if (prev && WORD_CHAR_REGEX.test(prev.text)) {
+        prev.text += token;
+        continue;
+      }
+      if (
+        FRENCH_SPACED_TRAILING_PUNCT_REGEX.test(token) &&
+        prev &&
+        /^[ \u00a0]$/.test(prev.text) &&
+        merged.length >= 2 &&
+        WORD_CHAR_REGEX.test(merged[merged.length - 2].text)
+      ) {
+        merged.pop();
+        merged[merged.length - 1].text += prev.text + token;
+        continue;
+      }
+    }
+    merged.push({ text: token });
+  }
+
+  return merged;
 }
 
 /**

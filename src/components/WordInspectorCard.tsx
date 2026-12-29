@@ -13,7 +13,7 @@ import {
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
-import { PENPALS, supportsRubyReadings } from '@/constants/penpals';
+import { getPenpalAccent, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -67,6 +67,9 @@ export function WordInspectorCard({
   } = usePenpal();
 
   const penpal = PENPALS[language];
+  const accent = getPenpalAccent(language, isDark);
+  const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const [playingMode, setPlayingMode] = useState<'none' | 'normal' | 'slow'>('none');
   const [fullExpanded, setFullExpanded] = useState(result.words.length === 0);
 
@@ -167,9 +170,9 @@ export function WordInspectorCard({
           <View
             style={[
               styles.countBadge,
-              { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+              { backgroundColor: softAccentBg },
             ]}>
-            <Text style={[styles.countBadgeText, { color: penpal.accent }]}>
+            <Text style={[styles.countBadgeText, { color: accent }]}>
               {result.words.length} {result.words.length === 1 ? 'word' : 'words'}
             </Text>
           </View>
@@ -193,14 +196,14 @@ export function WordInspectorCard({
                 style={[
                   styles.wordChip,
                   {
-                    backgroundColor: active ? penpal.accent : colors.backgroundPaper,
-                    borderColor: active ? penpal.accent : colors.border,
+                    backgroundColor: active ? accent : colors.backgroundPaper,
+                    borderColor: active ? accent : colors.border,
                   },
                 ]}>
                 <Text
                   style={[
                     styles.wordChipText,
-                    { color: active ? '#FFFFFF' : colors.text },
+                    { color: active ? onAccentText : colors.text },
                   ]}>
                   {word.text}
                 </Text>
@@ -218,7 +221,7 @@ export function WordInspectorCard({
             {
               backgroundColor: colors.backgroundPaper,
               borderColor: colors.border,
-              borderLeftColor: penpal.accent,
+              borderLeftColor: accent,
             },
           ]}>
           <View style={styles.wordTopRow}>
@@ -228,7 +231,7 @@ export function WordInspectorCard({
                 language={language}
                 showFurigana={showFurigana}
                 fontSize={25}
-                accentColor={penpal.accent}
+                accentColor={accent}
               />
             </View>
 
@@ -241,22 +244,18 @@ export function WordInspectorCard({
                   styles.audioPill,
                   {
                     backgroundColor:
-                      playingMode === 'normal'
-                        ? penpal.accent
-                        : isDark
-                          ? penpal.accentSoftDark
-                          : penpal.accentSoft,
+                      playingMode === 'normal' ? accent : softAccentBg,
                   },
                 ]}>
                 <Ionicons
                   name={playingMode === 'normal' ? 'stop' : 'volume-high'}
                   size={14}
-                  color={playingMode === 'normal' ? '#FFFFFF' : penpal.accent}
+                  color={playingMode === 'normal' ? onAccentText : accent}
                 />
                 <Text
                   style={[
                     styles.audioPillText,
-                    { color: playingMode === 'normal' ? '#FFFFFF' : penpal.accent },
+                    { color: playingMode === 'normal' ? onAccentText : accent },
                   ]}>
                   {playingMode === 'normal' ? 'Stop' : 'Listen'}
                 </Text>
@@ -270,13 +269,13 @@ export function WordInspectorCard({
                   styles.audioPill,
                   {
                     backgroundColor:
-                      playingMode === 'slow' ? penpal.accent : colors.backgroundElement,
+                      playingMode === 'slow' ? accent : colors.backgroundElement,
                   },
                 ]}>
                 <Text
                   style={[
                     styles.audioPillText,
-                    { color: playingMode === 'slow' ? '#FFFFFF' : colors.textSecondary },
+                    { color: playingMode === 'slow' ? onAccentText : colors.textSecondary },
                   ]}>
                   0.75×
                 </Text>
@@ -321,24 +320,20 @@ export function WordInspectorCard({
               style={({ pressed }) => [
                 styles.actionBtn,
                 {
-                  backgroundColor: saved
-                    ? isDark
-                      ? penpal.accentSoftDark
-                      : penpal.accentSoft
-                    : colors.backgroundElement,
-                  borderColor: saved ? `${penpal.accent}66` : colors.border,
+                  backgroundColor: saved ? softAccentBg : colors.backgroundElement,
+                  borderColor: saved ? `${accent}66` : colors.border,
                   opacity: pressed ? 0.85 : 1,
                 },
               ]}>
               <Ionicons
                 name={saved ? 'bookmark' : 'bookmark-outline'}
                 size={15}
-                color={saved ? penpal.accent : colors.text}
+                color={saved ? accent : colors.text}
               />
               <Text
                 style={[
                   styles.actionBtnText,
-                  { color: saved ? penpal.accent : colors.text },
+                  { color: saved ? accent : colors.text },
                 ]}
                 numberOfLines={1}>
                 {saved ? 'Saved' : 'Save phrase'}
@@ -353,13 +348,15 @@ export function WordInspectorCard({
                 styles.actionBtn,
                 styles.askPenpalBtn,
                 {
-                  backgroundColor: penpal.accent,
-                  borderColor: penpal.accent,
+                  backgroundColor: accent,
+                  borderColor: accent,
                   opacity: pressed ? 0.88 : 1,
                 },
               ]}>
-              <Ionicons name="chatbubble-ellipses-outline" size={15} color="#FFFFFF" />
-              <Text style={[styles.actionBtnText, styles.askPenpalText]} numberOfLines={1}>
+              <Ionicons name="chatbubble-ellipses-outline" size={15} color={onAccentText} />
+              <Text
+                style={[styles.actionBtnText, { color: onAccentText }]}
+                numberOfLines={1}>
                 Ask {penpal.name} about this
               </Text>
             </Pressable>
@@ -400,7 +397,7 @@ export function WordInspectorCard({
             accessibilityState={{ expanded: fullExpanded }}
             style={styles.fullHeader}>
             <View style={styles.fullHeaderLeft}>
-              <Ionicons name="document-text-outline" size={16} color={penpal.accent} />
+              <Ionicons name="document-text-outline" size={16} color={accent} />
               <Text style={[styles.fullHeaderTitle, { color: colors.text }]}>
                 Full sign translation
               </Text>
@@ -444,7 +441,7 @@ export function WordInspectorCard({
                         language={language}
                         showFurigana={showFurigana}
                         fontSize={16}
-                        accentColor={penpal.accent}
+                        accentColor={accent}
                       />
                     </View>
                     <Pressable
@@ -457,7 +454,7 @@ export function WordInspectorCard({
                         styles.lineSpeakBtn,
                         { backgroundColor: colors.backgroundPaper },
                       ]}>
-                      <Ionicons name="volume-medium-outline" size={15} color={penpal.accent} />
+                      <Ionicons name="volume-medium-outline" size={15} color={accent} />
                     </Pressable>
                   </View>
                   {block.translation ? (
@@ -601,9 +598,6 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  askPenpalText: {
-    color: '#FFFFFF',
   },
   emptyCard: {
     borderRadius: Radius.lg,

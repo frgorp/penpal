@@ -86,7 +86,12 @@ test('EN_TX_PACK (Wyatt · Austin, TX) registers cleanly with full Texan content
   assert.match(buildLevelCheckPrompt('en-TX', LEVEL_CHECK_PROMPTS['en-TX'], 'en'), /Wyatt/);
   assert.ok(
     estimateLevelOffline('en-TX', [
-      { promptId: 'level_en_tx_1', promptText: 'Howdy!', transcript: 'Howdy Wyatt, doing great!' },
+      {
+        promptId: 'level_en_tx_1',
+        tier: 'seedling',
+        promptText: 'Howdy!',
+        spokenText: 'Howdy Wyatt, doing great!',
+      },
     ]).recommendedLevel,
   );
   assert.ok(getOfflineEchoDemoCoach(CURATED_ECHO_ITEMS['en-TX'][0]).warmFeedback.length > 0);
@@ -142,7 +147,12 @@ test('EN_MOB_PACK (Sal · Little Italy, NY) registers cleanly as a hidden bonus 
   assert.match(buildLevelCheckPrompt('en-MOB', LEVEL_CHECK_PROMPTS['en-MOB'], 'en'), /Sal/);
   assert.ok(
     estimateLevelOffline('en-MOB', [
-      { promptId: 'level_en_mob_1', promptText: 'Ey!', transcript: 'Ey Sal, fuhgeddaboudit!' },
+      {
+        promptId: 'level_en_mob_1',
+        tier: 'seedling',
+        promptText: 'Ey!',
+        spokenText: 'Ey Sal, fuhgeddaboudit!',
+      },
     ]).recommendedLevel,
   );
   assert.ok(
@@ -214,7 +224,12 @@ test('EN_STR_PACK (Trey · Southside LA) registers cleanly as a hidden bonus pac
   assert.match(buildLevelCheckPrompt('en-STR', LEVEL_CHECK_PROMPTS['en-STR'], 'en'), /Trey/);
   assert.ok(
     estimateLevelOffline('en-STR', [
-      { promptId: 'level_en_str_1', promptText: 'Yo!', transcript: 'Bet Trey, finna slide through!' },
+      {
+        promptId: 'level_en_str_1',
+        tier: 'seedling',
+        promptText: 'Yo!',
+        spokenText: 'Bet Trey, finna slide through!',
+      },
     ]).recommendedLevel,
   );
   assert.ok(

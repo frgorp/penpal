@@ -1,10 +1,41 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import type { LanguageCode, PenpalGender } from '@/types/penpal';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const VOICE_CACHE_STORAGE_KEY = 'penpal.designedVoices.v1';
 const VOICE_DESIGN_MODEL = 'gemini-3.8-flash-tts';
+
+/** Cooldown after a failed Prompted Voice Design (`POST /v1beta/voices`) call before retrying. */
+export const VOICE_DESIGN_FAILURE_COOLDOWN_MS = 5 * 60 * 1000;
+
+interface VoiceCacheStorage {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+}
+
+let voiceCacheStoragePromise: Promise<VoiceCacheStorage | null> | null = null;
+
+/**
+ * Lazily loads AsyncStorage so this module stays cleanly importable in pure Node (`npm test`)
+ * while still persisting designed voices on iOS, Android, and Web.
+ */
+async function getVoiceCacheStorage(): Promise<VoiceCacheStorage | null> {
+  if (!voiceCacheStoragePromise) {
+    voiceCacheStoragePromise = import('@react-native-async-storage/async-storage')
+      .then((mod) => {
+        const candidate = (mod?.default ?? mod) as Partial<VoiceCacheStorage> | undefined;
+        if (
+          candidate &&
+          typeof candidate.getItem === 'function' &&
+          typeof candidate.setItem === 'function'
+        ) {
+          return candidate as VoiceCacheStorage;
+        }
+        return null;
+      })
+      .catch(() => null);
+  }
+  return voiceCacheStoragePromise;
+}
 
 export interface DialectVoiceSpec {
   /** BCP-47 language code passed to Gemini TTS speechConfig / Voice Design. */
@@ -36,16 +67,16 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   fr: {
     languageCode: 'fr-FR',
-    regionalVoiceId: 'fr-fr-advisor-12', // Paris French female, engaging and empathic
+    regionalVoiceId: 'fr-fr-advisor-12', // French female, engaging and empathic
     deliveryStyle:
-      'warm, lively, expressive Parisian French woman speaking natural everyday French with smooth liaisons',
+      'warm, lively, expressive modern French woman from Lyon speaking natural everyday French with smooth liaisons',
     slowDeliveryStyle:
-      'warm, clear, gentle Parisian French woman speaking at an unhurried native pace',
+      'warm, clear, gentle modern French woman from Lyon speaking natural everyday French at an unhurried native pace',
     gender: 'female',
   },
   'zh-TW': {
     languageCode: 'zh-TW',
-    regionalVoiceId: 'zh-cn-techagent-1',
+    regionalVoiceId: 'zh-cn-techagent-1', // Mandarin female extended voice
     voiceDesignPrompt:
       'A warm, expressive 28-year-old Taiwanese woman from Taipei with a gentle, clear feminine voice, speaking with an unmistakable Taipei Taiwanese Mandarin accent, soft non-retroflex consonants, gentle rising sentence-final particles, and melodic Taipei cadence.',
     deliveryStyle:
@@ -56,7 +87,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'zh-HEN': {
     languageCode: 'zh-CN',
-    regionalVoiceId: 'zh-cn-concierge-1',
+    regionalVoiceId: 'zh-cn-concierge-1', // Mandarin male extended voice
     voiceDesignPrompt:
       'A warm, cheerful 38-year-old male storyteller from Luoyang in Henan province, speaking Mandarin with a clear Henan regional accent, distinctive Central Plains rising-falling tone contours, and friendly conversational warmth.',
     deliveryStyle:
@@ -76,7 +107,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'zh-LM': {
     languageCode: 'zh-CN',
-    regionalVoiceId: 'zh-cn-concierge-1',
+    regionalVoiceId: 'Fenrir', // Lively, energetic multilingual Gemini 3.8 male studio voice (distinct from zh-HEN/zh-CL)
     voiceDesignPrompt:
       'A lively, expressive 32-year-old Chinese man from Beijing with a crisp, playful masculine voice, speaking with a strong, unmistakable Beijing northern Mandarin accent, prominent erhua r-colored endings, brisk street-casual cadence, and warm humor.',
     deliveryStyle:
@@ -87,7 +118,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'zh-CL': {
     languageCode: 'zh-CN',
-    regionalVoiceId: 'zh-cn-concierge-1',
+    regionalVoiceId: 'Orus', // Firm, resonant multilingual Gemini 3.8 male studio voice (distinct from zh-HEN/zh-LM)
     voiceDesignPrompt:
       'A poised, deeply resonant 45-year-old male classical Chinese storyteller with a rich, deep masculine voice, speaking Mandarin with dramatic historical recitation cadence, deliberate poetic pauses, and warm scholarly gravitas.',
     deliveryStyle:
@@ -118,9 +149,9 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
     languageCode: 'de-DE',
     regionalVoiceId: 'de-de-advisor-6', // German male, warm and engaging
     deliveryStyle:
-      'warm, friendly Berlin German man having a natural everyday chat',
+      'warm, friendly Berlin German man having a natural, casual everyday chat',
     slowDeliveryStyle:
-      'clear, warm German man speaking unhurried, crisp German pronunciation',
+      'warm, relaxed Berlin German man keeping a casual friendly neighborhood tone while speaking slowly and clearly',
     gender: 'male',
   },
   'en-US': {
@@ -143,7 +174,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'en-CAJ': {
     languageCode: 'en-US',
-    regionalVoiceId: 'en-us-advisor-4', // Gulf Coast male
+    regionalVoiceId: 'en-us-advisor-4', // Louisiana / Gulf Coast male, relaxed
     voiceDesignPrompt:
       'A warm, cheerful 40-year-old Louisiana man from Lafayette with a rich, friendly masculine baritone voice, speaking with a thick, unmistakable Cajun southern Louisiana accent, melodic French-inflected consonants, relaxed bayou drawl, and lively storytelling cadence.',
     deliveryStyle:
@@ -154,7 +185,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'en-TX': {
     languageCode: 'en-US',
-    regionalVoiceId: 'en-us-advisor-4',
+    regionalVoiceId: 'en-us-advisor-5', // Dallas / Inland Southern male, warm and engaging
     voiceDesignPrompt:
       'A warm, easygoing 36-year-old Texas man from Austin with a friendly masculine baritone voice, speaking with a thick, unmistakable Texas southern drawl, relaxed stretched diphthongs, warm Hill Country cadence, and neighborly hospitality.',
     deliveryStyle:
@@ -165,7 +196,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'en-STR': {
     languageCode: 'en-US',
-    regionalVoiceId: 'en-us-advisor-4',
+    regionalVoiceId: 'en-us-training-5', // California / West Coast male, deep, velvety, and unhurried
     voiceDesignPrompt:
       'A cool, laid-back 30-year-old man from Los Angeles with a smooth, friendly masculine voice, speaking with a relaxed West Coast urban street cadence, easy rhythmic groove, natural blended contractions, and warm neighborhood charm.',
     deliveryStyle:
@@ -176,7 +207,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
   },
   'en-MOB': {
     languageCode: 'en-US',
-    regionalVoiceId: 'en-us-advisor-4',
+    regionalVoiceId: 'en-us-storyteller-13', // New York / East Coast male, low intimate storyteller
     voiceDesignPrompt:
       'A charismatic, gravelly-warm 44-year-old Italian-American man from Brooklyn, New York with a bold masculine voice, speaking with a thick, unmistakable old-school New York outer-borough accent, non-rhotic dropped r endings, rounded aw vowels in coffee and talk, brisk punchy street cadence, and playful classic cinema storyteller charm.',
     deliveryStyle:
@@ -196,8 +227,14 @@ interface CachedDesignedVoice {
 
 type DesignedVoiceCacheMap = Partial<Record<LanguageCode, CachedDesignedVoice>>;
 
+interface FailedVoiceDesignEntry {
+  failedAt: number;
+  apiKeyHash: string;
+}
+
 let memoryCache: DesignedVoiceCacheMap | null = null;
 const inflightCreations = new Map<string, Promise<string | null>>();
+const failedVoiceDesignByLanguage = new Map<LanguageCode, FailedVoiceDesignEntry>();
 
 export function simpleStringHash(input: string): string {
   let hash = 5381;
@@ -205,6 +242,30 @@ export function simpleStringHash(input: string): string {
     hash = ((hash << 5) + hash + input.charCodeAt(i)) >>> 0;
   }
   return hash.toString(36);
+}
+
+export function isVoiceDesignInCooldown(
+  language: LanguageCode,
+  apiKey?: string,
+  nowMs: number = Date.now(),
+): boolean {
+  const entry = failedVoiceDesignByLanguage.get(language);
+  if (!entry) return false;
+  if (nowMs - entry.failedAt >= VOICE_DESIGN_FAILURE_COOLDOWN_MS) {
+    return false;
+  }
+  if (apiKey !== undefined && entry.apiKeyHash !== simpleStringHash(apiKey.trim())) {
+    return false;
+  }
+  return true;
+}
+
+export function clearVoiceDesignCooldown(language?: LanguageCode): void {
+  if (language) {
+    failedVoiceDesignByLanguage.delete(language);
+  } else {
+    failedVoiceDesignByLanguage.clear();
+  }
 }
 
 export function computeVoiceSeed(language: LanguageCode): number {
@@ -248,7 +309,8 @@ function isCacheEntryValid(
 async function loadCache(): Promise<DesignedVoiceCacheMap> {
   if (memoryCache) return memoryCache;
   try {
-    const raw = await AsyncStorage.getItem(VOICE_CACHE_STORAGE_KEY);
+    const storage = await getVoiceCacheStorage();
+    const raw = storage ? await storage.getItem(VOICE_CACHE_STORAGE_KEY) : null;
     if (raw) {
       memoryCache = JSON.parse(raw) as DesignedVoiceCacheMap;
       return memoryCache;
@@ -263,7 +325,10 @@ async function loadCache(): Promise<DesignedVoiceCacheMap> {
 async function persistCache(cache: DesignedVoiceCacheMap): Promise<void> {
   memoryCache = cache;
   try {
-    await AsyncStorage.setItem(VOICE_CACHE_STORAGE_KEY, JSON.stringify(cache));
+    const storage = await getVoiceCacheStorage();
+    if (storage) {
+      await storage.setItem(VOICE_CACHE_STORAGE_KEY, JSON.stringify(cache));
+    }
   } catch {
     // Ignore cache write failures.
   }
@@ -295,23 +360,27 @@ async function createPromptedVoice(params: {
     if (attempt > 0) {
       await new Promise((resolve) => setTimeout(resolve, 900));
     }
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        store: true,
-        voice: {
-          model: voiceCreationModel,
-          type: 'prompted',
-          display_name: `Penpal ${params.language}`,
-          gender: params.spec.gender,
-          language_code: params.spec.languageCode,
-          prompted: {
-            input: params.spec.voiceDesignPrompt,
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          store: true,
+          voice: {
+            model: voiceCreationModel,
+            type: 'prompted',
+            display_name: `Penpal ${params.language}`,
+            gender: params.spec.gender,
+            language_code: params.spec.languageCode,
+            prompted: {
+              input: params.spec.voiceDesignPrompt,
+            },
           },
-        },
-      }),
-    });
+        }),
+      });
+    } catch {
+      return null;
+    }
     if (response.ok || (response.status !== 429 && response.status < 500)) {
       break;
     }
@@ -339,6 +408,102 @@ async function createPromptedVoice(params: {
   };
 }
 
+/**
+ * Shared cached + deduplicated Prompted Voice Design lookup/creation helper with a 5-minute
+ * negative-cache cooldown on failed calls so repeat taps never burn failing retries.
+ */
+async function getOrCreateDesignedVoiceId(params: {
+  apiKey: string;
+  ttsModel: string;
+  language: LanguageCode;
+  spec: DialectVoiceSpec;
+  onDesigningVoice?: () => void;
+}): Promise<string | null> {
+  const prompt = params.spec.voiceDesignPrompt;
+  const trimmedKey = params.apiKey.trim();
+  if (!prompt || !trimmedKey) return null;
+
+  const promptHash = simpleStringHash(prompt);
+  const cache = await loadCache();
+  const cached = cache[params.language];
+
+  if (isCacheEntryValid(cached, params.ttsModel, promptHash) && cached) {
+    return cached.voiceId;
+  }
+
+  if (isVoiceDesignInCooldown(params.language, trimmedKey)) {
+    return null;
+  }
+
+  params.onDesigningVoice?.();
+  const apiKeyHash = simpleStringHash(trimmedKey);
+  const dedupeKey = `${params.language}:${VOICE_DESIGN_MODEL}:${promptHash}:${apiKeyHash}`;
+  let pending = inflightCreations.get(dedupeKey);
+  if (!pending) {
+    pending = createPromptedVoice({
+      apiKey: trimmedKey,
+      ttsModel: VOICE_DESIGN_MODEL,
+      language: params.language,
+      spec: params.spec,
+    })
+      .then(async (created) => {
+        if (created) {
+          failedVoiceDesignByLanguage.delete(params.language);
+          const latest = await loadCache();
+          await persistCache({ ...latest, [params.language]: created });
+          return created.voiceId;
+        }
+        failedVoiceDesignByLanguage.set(params.language, {
+          failedAt: Date.now(),
+          apiKeyHash,
+        });
+        return null;
+      })
+      .catch(() => {
+        failedVoiceDesignByLanguage.set(params.language, {
+          failedAt: Date.now(),
+          apiKeyHash,
+        });
+        return null;
+      })
+      .finally(() => {
+        inflightCreations.delete(dedupeKey);
+      });
+    inflightCreations.set(dedupeKey, pending);
+  }
+
+  return pending;
+}
+
+/**
+ * Silently pre-warms and caches a Prompted Voice Design ID in the background when a learner
+ * switches to a designed-voice dialect, eliminating the cold-start wait on the first Listen tap.
+ * Deduplicated with active Listen taps, respects the 5-minute failure cooldown, and never throws.
+ */
+export async function prewarmDesignedVoiceForLanguage(
+  apiKey: string,
+  language: LanguageCode,
+  ttsModel: string = VOICE_DESIGN_MODEL,
+): Promise<void> {
+  try {
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey) return;
+    const effectiveModel = ttsModel.trim() || VOICE_DESIGN_MODEL;
+    if (!isGemini38TtsModel(effectiveModel)) return;
+    const spec = getDialectVoiceSpec(language);
+    if (!spec?.voiceDesignPrompt) return;
+
+    await getOrCreateDesignedVoiceId({
+      apiKey: trimmedKey,
+      ttsModel: effectiveModel,
+      language,
+      spec,
+    });
+  } catch {
+    // Silent background pre-warm must never throw unhandled errors.
+  }
+}
+
 export interface ResolvedGeminiVoice {
   voiceName: string;
   regionalVoiceId: string;
@@ -352,8 +517,8 @@ export interface ResolvedGeminiVoice {
 /**
  * Resolves the best authentic dialect voice for a Penpal language:
  * - On Gemini 3.8 TTS: uses cached Prompted Voice Design for regional dialects (Henan, Taiwan,
- *   Street/Classical Chinese, Cajun) and Google's Extended Regional Library voices for Cantonese,
- *   Kansai Japanese, British English, French, Korean, Mexican Spanish, and German.
+ *   Street/Classical Chinese, Cajun, Texas, Southside, Brooklyn) and Google's Extended Regional
+ *   Library voices for Cantonese, Kansai Japanese, British English, French, Korean, Mexican Spanish, and German.
  * - On legacy TTS models or if Voice Design is unavailable: falls back smoothly to regional/prebuilt voices.
  */
 export async function resolveGeminiVoiceForLanguage(params: {
@@ -387,48 +552,13 @@ export async function resolveGeminiVoiceForLanguage(params: {
   const regionalFallback = spec.regionalVoiceId || params.fallbackVoiceName;
 
   if (spec.voiceDesignPrompt && params.apiKey.trim()) {
-    const promptHash = simpleStringHash(spec.voiceDesignPrompt);
-    const cache = await loadCache();
-    const cached = cache[params.language];
-
-    if (isCacheEntryValid(cached, ttsModel, promptHash) && cached) {
-      return {
-        voiceName: cached.voiceId,
-        regionalVoiceId: regionalFallback,
-        languageCode: spec.languageCode,
-        deliveryStyle,
-        voiceSeed,
-        isDesignedVoice: true,
-        isGemini38: true,
-      };
-    }
-
-    params.onDesigningVoice?.();
-    const dedupeKey = `${params.language}:${VOICE_DESIGN_MODEL}:${promptHash}`;
-    let pending = inflightCreations.get(dedupeKey);
-    if (!pending) {
-      pending = createPromptedVoice({
-        apiKey: params.apiKey,
-        ttsModel: VOICE_DESIGN_MODEL,
-        language: params.language,
-        spec,
-      })
-        .then(async (created) => {
-          if (created) {
-            const latest = await loadCache();
-            await persistCache({ ...latest, [params.language]: created });
-            return created.voiceId;
-          }
-          return null;
-        })
-        .catch(() => null)
-        .finally(() => {
-          inflightCreations.delete(dedupeKey);
-        });
-      inflightCreations.set(dedupeKey, pending);
-    }
-
-    const designedVoiceId = await pending;
+    const designedVoiceId = await getOrCreateDesignedVoiceId({
+      apiKey: params.apiKey,
+      ttsModel,
+      language: params.language,
+      spec,
+      onDesigningVoice: params.onDesigningVoice,
+    });
     if (designedVoiceId) {
       return {
         voiceName: designedVoiceId,

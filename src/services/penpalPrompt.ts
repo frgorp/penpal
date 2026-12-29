@@ -20,6 +20,11 @@ import type {
 } from '@/types/penpal';
 
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u;
+const WORD_CHAR_REGEX = /[\p{L}\p{N}]/u;
+const PURE_PUNCT_OR_SPACE_REGEX = /^[\s.,!?;:¿¡()«»「」『』“”"'、。！？…—–-]+$/;
+const TRAILING_PUNCT_ONLY_REGEX = /^[?!.,;:…]+$/;
+const FRENCH_SPACED_TRAILING_PUNCT_REGEX = /^[?!;:…]+$/;
+const SPACED_TRAILING_PUNCT_TOKEN_REGEX = /^[ \u00a0][?!;:…]+$/;
 const VALID_EXPRESSION_KINDS = new Set<ExpressionKind>([
   'idiom',
   'concept',
@@ -36,8 +41,49 @@ const VALID_PENPAL_MOODS = new Set<PenpalExpression>([
 ]);
 
 /**
+ * Splits space-delimited Latin/Hangul text into individually tappable words while keeping
+ * trailing punctuation (`?`, `!`, `.`, `,`, `;`, `:`, `…`) attached to its preceding word
+ * so wrapping flex lines never leave an orphaned punctuation mark on a new line.
+ */
+export function wordTokenSegments(text: string): TextSegment[] {
+  if (!text) {
+    return [];
+  }
+  const rawTokens = text.match(/[\p{L}\p{N}’'-]+|[?!.,;:…]+|\s+|[^\s\p{L}\p{N}’'?!.,;:…-]+/gu);
+  if (!rawTokens) {
+    return [{ text }];
+  }
+
+  const merged: TextSegment[] = [];
+  for (const token of rawTokens) {
+    if (TRAILING_PUNCT_ONLY_REGEX.test(token)) {
+      const prev = merged[merged.length - 1];
+      if (prev && WORD_CHAR_REGEX.test(prev.text)) {
+        prev.text += token;
+        continue;
+      }
+      if (
+        FRENCH_SPACED_TRAILING_PUNCT_REGEX.test(token) &&
+        prev &&
+        /^[ \u00a0]$/.test(prev.text) &&
+        merged.length >= 2 &&
+        WORD_CHAR_REGEX.test(merged[merged.length - 2].text)
+      ) {
+        merged.pop();
+        merged[merged.length - 1].text += prev.text + token;
+        continue;
+      }
+    }
+    merged.push({ text: token });
+  }
+
+  return merged;
+}
+
+/**
  * Splits plain text into tappable segments when Gemini omits or simplifies segments.
- * - For non-ruby languages (e.g. French, Spanish, German, Korean): splits on word/punctuation boundaries.
+ * - For non-ruby languages (e.g. French, Spanish, German, Korean, English): splits on word
+ *   boundaries via `wordTokenSegments()` with trailing punctuation kept attached to its word.
  * - For ruby CJK languages (e.g. Japanese, Chinese dialects): keeps short natural chunks so tapping still works cleanly.
  */
 export function fallbackSegmentText(text: string, language: LanguageCode): TextSegment[] {
@@ -48,11 +94,7 @@ export function fallbackSegmentText(text: string, language: LanguageCode): TextS
 
   const { rubySystem } = getLanguagePack(language);
   if (rubySystem === 'none') {
-    const tokens = trimmed.match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu);
-    if (!tokens) {
-      return [{ text: trimmed }];
-    }
-    return tokens.map((token) => ({ text: token }));
+    return wordTokenSegments(trimmed);
   }
 
   const tokens = trimmed.match(/[A-Za-z0-9']+|[。、！？!?]+|[^\sA-Za-z0-9'。、！？!?]+|\s+/g);
@@ -60,6 +102,51 @@ export function fallbackSegmentText(text: string, language: LanguageCode): TextS
     return [{ text: trimmed }];
   }
   return tokens.map((token) => ({ text: token }));
+}
+
+function shouldKeepSegmentReading(
+  text: string,
+  reading: string | undefined,
+  supportsRuby: boolean,
+): reading is string {
+  if (!reading) return false;
+  if (PURE_PUNCT_OR_SPACE_REGEX.test(text)) return false;
+  if (reading.toLowerCase() === text.trim().toLowerCase()) return false;
+  if (supportsRuby) {
+    return CJK_IDEOGRAPH_REGEX.test(text);
+  }
+  // Allow explicit non-CJK phonetic/spoken annotations (e.g. Korean "[가치]", English "WAW-tuh").
+  return true;
+}
+
+function normalizeSegmentParts(
+  rawParts: unknown,
+  parentText: string,
+  supportsRuby: boolean,
+): { text: string; reading?: string }[] | undefined {
+  if (!Array.isArray(rawParts) || rawParts.length === 0) {
+    return undefined;
+  }
+  const parts: { text: string; reading?: string }[] = [];
+  for (const item of rawParts) {
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
+    const candidate = item as { text?: unknown; reading?: unknown };
+    if (typeof candidate.text !== 'string' || candidate.text.length === 0) {
+      continue;
+    }
+    const reading =
+      typeof candidate.reading === 'string' && candidate.reading.trim().length > 0
+        ? candidate.reading.trim()
+        : undefined;
+    const keepReading = shouldKeepSegmentReading(candidate.text, reading, supportsRuby);
+    parts.push(keepReading ? { text: candidate.text, reading } : { text: candidate.text });
+  }
+  if (parts.length === 0 || parts.map((p) => p.text).join('') !== parentText) {
+    return undefined;
+  }
+  return parts;
 }
 
 export function normalizeSegments(
@@ -77,7 +164,7 @@ export function normalizeSegments(
     if (!item || typeof item !== 'object') {
       continue;
     }
-    const candidate = item as { text?: unknown; reading?: unknown };
+    const candidate = item as { text?: unknown; reading?: unknown; parts?: unknown };
     if (typeof candidate.text !== 'string' || candidate.text.length === 0) {
       continue;
     }
@@ -86,14 +173,47 @@ export function normalizeSegments(
         ? candidate.reading.trim()
         : undefined;
 
-    // Keep Furigana / Pinyin / Jyutping only on CJK characters for ruby-enabled packs.
-    const shouldKeepReading =
-      supportsReading &&
-      reading &&
-      CJK_IDEOGRAPH_REGEX.test(candidate.text) &&
-      reading !== candidate.text;
+    const keepReading = shouldKeepSegmentReading(candidate.text, reading, supportsReading);
+    const parts = normalizeSegmentParts(candidate.parts, candidate.text, supportsReading);
 
-    normalized.push(shouldKeepReading ? { text: candidate.text, reading } : { text: candidate.text });
+    const segment: TextSegment = {
+      text: candidate.text,
+      ...(keepReading ? { reading } : {}),
+      ...(parts ? { parts } : {}),
+    };
+
+    if (!supportsReading) {
+      const prev = normalized[normalized.length - 1];
+      if (
+        (TRAILING_PUNCT_ONLY_REGEX.test(segment.text) ||
+          SPACED_TRAILING_PUNCT_TOKEN_REGEX.test(segment.text)) &&
+        prev &&
+        WORD_CHAR_REGEX.test(prev.text)
+      ) {
+        prev.text += segment.text;
+        if (prev.parts) {
+          prev.parts = [...prev.parts, { text: segment.text }];
+        }
+        continue;
+      }
+      if (
+        FRENCH_SPACED_TRAILING_PUNCT_REGEX.test(segment.text) &&
+        prev &&
+        /^[ \u00a0]$/.test(prev.text) &&
+        normalized.length >= 2 &&
+        WORD_CHAR_REGEX.test(normalized[normalized.length - 2].text)
+      ) {
+        normalized.pop();
+        const target = normalized[normalized.length - 1];
+        target.text += prev.text + segment.text;
+        if (target.parts) {
+          target.parts = [...target.parts, { text: prev.text }, { text: segment.text }];
+        }
+        continue;
+      }
+    }
+
+    normalized.push(segment);
   }
 
   return normalized.length > 0 ? normalized : fallbackSegmentText(fallbackText, language);
@@ -109,28 +229,33 @@ export interface LevelPromptProfile {
   expressionNoteRule: string;
 }
 
+export interface LearnerMemoryContext {
+  weakSoundHints?: string[];
+  recentBridgedWords?: string[];
+}
+
 export const LEVEL_PROMPT_PROFILES: Record<ProficiencyLevel, LevelPromptProfile> = {
   first_words: {
     label: 'Level 1/5 — First Words (Brand new)',
-    detailedGuidance: `STRICT LEVEL 1/5 CEILING (OVERRIDES stylistic complexity from persona):
+    detailedGuidance: `STRICT LEVEL 1/5 CEILING (SYNTACTIC SIMPLICITY ONLY — preserve your warm dialect identity!):
 - Sentence budget: STRICTLY 2 ultra-short lines total — 1 tiny reaction (2–5 words / 3–8 CJK chars) + 1 ultra-simple direct question (3–6 words / 4–10 CJK chars). HARD MAX ~12 words (or ~20 CJK characters) for the ENTIRE "penpalReplyText".
 - Grammar ceiling: Simple single-clause sentences ONLY (Subject + Verb + Object / Topic + Predicate). Present tense or most basic polite/everyday form ONLY. ZERO subordinate clauses ("because/if/when/although/which/that"), ZERO relative clauses, ZERO compound sentences, ZERO passive/causative/conditional/subjunctive forms.
-- Vocabulary & style: Use ONLY the ~300 most concrete survival words (food, drinks, weather, colors, family, yes/no, likes, greetings, time of day). Reuse 1–2 words the learner just used so they feel immediate success. ZERO idioms, ZERO slang, ZERO rare dialect turns of phrase. Keep your personality warm through tone and emoji-free warmth, NOT complex wording.`,
+- Vocabulary & dialect identity: Use the ~300 most concrete survival words (food, drinks, weather, colors, family, yes/no, likes, greetings, time of day) PLUS your pack's high-frequency signature everyday dialect greetings, particles, or friendly local markers so your authentic dialect voice stays alive even in tiny 1-clause lines! Reuse 1–2 words the learner just used so they feel immediate success. Avoid rare multi-word idioms or dense obscure slang chains, while celebrating core everyday dialect markers.`,
     turnReminder:
-      'STRICT LEVEL 1/5 (First Words): Write MAX 2 ultra-short single-clause lines (~12 words / ~20 CJK chars total). Present tense & top-300 concrete words ONLY. ZERO subordinate clauses, ZERO compound sentences, ZERO idioms or slang.',
+      'STRICT LEVEL 1/5 (First Words): Write MAX 2 ultra-short single-clause lines (~12 words / ~20 CJK chars total). Present tense & top-300 concrete words PLUS friendly signature dialect markers. ZERO subordinate clauses or compound sentences.',
     expressionNoteRule:
-      'At Level 1/5 (First Words), keep your reply ultra-simple and return [] for "expressionNotes" (do NOT inject idioms, slang, or complex dialect phrases just to fill notes).',
+      'At Level 1/5 (First Words), keep your reply ultra-simple: return [] if you only used plain words, OR include 0 to 1 tiny, friendly note whenever a signature everyday dialect marker or greeting appeared naturally in your reply.',
   },
   seedling: {
     label: 'Level 2/5 — Seedling (Simple everyday)',
-    detailedGuidance: `STRICT LEVEL 2/5 CEILING (OVERRIDES stylistic complexity from persona):
+    detailedGuidance: `STRICT LEVEL 2/5 CEILING (SYNTACTIC SIMPLICITY ONLY — preserve your authentic dialect identity!):
 - Sentence budget: STRICTLY 1–2 short, crystal-clear sentences (each 4–8 words / 6–14 CJK chars), ending with 1 simple, concrete question. HARD MAX ~22 words (or ~32 CJK characters) total for "penpalReplyText".
 - Grammar ceiling: Short single-clause sentences ONLY (at most ONE simple join like "and" or "but"). Present tense and basic simple past/future ONLY. ZERO nested/subordinate clauses, ZERO relative clauses, ZERO subjunctive/conditionals/passive voice, ZERO stacked modifiers.
-- Vocabulary & style: High-frequency concrete daily vocabulary (~800–1,000 core words). Keep word order straightforward and predictable. Avoid idioms, obscure slang, or dense dialect shortcuts.`,
+- Vocabulary & dialect identity: High-frequency concrete daily vocabulary (~800–1,000 core words) paired warmly with your pack's core high-frequency everyday dialect markers and friendly local touches! Keep sentence structure short and predictable without flattening your dialect into sterile standard speech. Avoid long obscure idioms or dense multi-word slang chains.`,
     turnReminder:
-      'STRICT LEVEL 2/5 (Seedling): Write MAX 2 short simple sentences (~22 words / ~32 CJK chars total). Single clauses only (present/simple past). NO subordinate/relative clauses, NO conditionals, NO idioms or dense slang.',
+      'STRICT LEVEL 2/5 (Seedling): Write MAX 2 short simple sentences (~22 words / ~32 CJK chars total). Single clauses only (present/simple past) while keeping your friendly core dialect markers alive. NO subordinate/relative clauses or conditionals.',
     expressionNoteRule:
-      'At Level 2/5 (Seedling), return [] unless 1 super-basic everyday greeting/word genuinely deserves a tiny note — NEVER force idioms or slang into your reply.',
+      'At Level 2/5 (Seedling), include 0 to 1 concise, warm note whenever a core dialect word, local signature term, or accessible idiom appeared naturally in your "penpalReplyText" — NEVER force "expressionNotes": [] if you used a dialect signature word!',
   },
   growing: {
     label: 'Level 3/5 — Growing (Casual daily)',
@@ -167,7 +292,87 @@ export const LEVEL_PROMPT_PROFILES: Record<ProficiencyLevel, LevelPromptProfile>
   },
 };
 
-export function getLevelTurnReminder(level: ProficiencyLevel): string {
+const ENGLISH_INTRALINGUAL_LEVEL_PROFILES: Record<ProficiencyLevel, LevelPromptProfile> = {
+  first_words: {
+    label: 'Level 1/5 — Light Accent Touch (First ears on the accent)',
+    detailedGuidance: `LEVEL 1/5 ACCENT & DIALECT PACING (Learner already speaks English — DO NOT apply a 300-word beginner vocabulary ceiling!):
+- Sentence budget: 1–2 short, crisp everyday sentences (~12–20 words total) ending with a friendly question so the learner can easily hear and shadow the accent melody.
+- Accent & dialect thickness: Light, welcoming regional rhythm with 1 familiar signature local greeting or word swap — clear, approachable phrasing without dense slang chains.`,
+    turnReminder:
+      'LEVEL 1/5 (Light Accent Touch): Keep replies short (1–2 breezy sentences) with clear regional cadence and 1 approachable signature local word — do NOT dumb down everyday English vocabulary.',
+    expressionNoteRule:
+      'Include 0 to 1 concise, warm note whenever you naturally used a signature regional word, local swap, or accent pronunciation gem.',
+  },
+  seedling: {
+    label: 'Level 2/5 — Gentle Local Flavor',
+    detailedGuidance: `LEVEL 2/5 ACCENT & DIALECT PACING (Learner already speaks English — scale accent/dialect thickness, NOT basic vocabulary!):
+- Sentence budget: 1–2 natural, unhurried sentences (~15–26 words total) with clear regional rhythm and a warm follow-up.
+- Accent & dialect thickness: Everyday local phrasing featuring 1–2 natural regional vocabulary swaps or rhythm markers so the learner absorbs the local flavor effortlessly.`,
+    turnReminder:
+      'LEVEL 2/5 (Gentle Local Flavor): Write 1–2 natural sentences with clear regional cadence and 1–2 accessible local phrasing touches — never force beginner-English baby talk.',
+    expressionNoteRule:
+      'Include 0 to 1 concise, fun note on a signature local expression, regional swap, or accent feature that appeared in your reply.',
+  },
+  growing: {
+    label: 'Level 3/5 — Everyday Local Cadence',
+    detailedGuidance: `LEVEL 3/5 ACCENT & DIALECT TARGET (Natural regional conversation):
+- Sentence budget: 2 relaxed, conversational sentences with genuine regional rhythm and an engaging follow-up.
+- Accent & dialect thickness: Authentic everyday local phrasing, contractions, regional word choices, and natural spoken cadence.`,
+    turnReminder:
+      'LEVEL 3/5 (Everyday Local Cadence): Write 2 relaxed sentences with natural regional phrasing, local vocabulary swaps, and authentic spoken rhythm.',
+    expressionNoteRule:
+      'Include 0 to 1 helpful note on an authentic regional word, colloquialism, or accent touch from your reply.',
+  },
+  conversational: {
+    label: 'Level 4/5 — Thick Regional Flavor',
+    detailedGuidance: `LEVEL 4/5 ACCENT & DIALECT TARGET (Expressive local storyteller):
+- Sentence budget: 2–3 expressive, flowing sentences with playful local wit, vivid regional idioms, and unmistakable city cadence.
+- Accent & dialect thickness: Rich regional phrasing, natural contractions, cultural shorthand, and strong accent personality.`,
+    turnReminder:
+      'LEVEL 4/5 (Thick Regional Flavor): Write 2–3 expressive sentences rich with authentic regional phrasing, local idioms, and unmistakable city rhythm.',
+    expressionNoteRule:
+      'Include 0 to 2 lively notes on colorful regional idioms, dialect words, slang, or accent nuances from your reply.',
+  },
+  local: {
+    label: 'Level 5/5 — Full Unfiltered Local (Close friend — zero training wheels)',
+    detailedGuidance: `LEVEL 5/5 ACCENT & DIALECT TARGET (Close local friend — zero training wheels):
+- Sentence budget: 2–4 lively, spontaneous local sentences with full regional thickness — zero softening or neutralization.
+- Accent & dialect thickness: Unfiltered neighborhood slang, fast local rhythm, playful banter, cultural shorthand, and full regional dialect grammar.`,
+    turnReminder:
+      'LEVEL 5/5 (Full Unfiltered Local): Speak completely unfiltered like a close hometown friend (2–4 lively sentences) at full dialect thickness with local slang, idioms, and zero softening.',
+    expressionNoteRule:
+      'Include 1 to 2 rich, fun notes on local slang, regional idioms, cultural shorthand, or signature accent gems from your reply.',
+  },
+};
+
+export function isIntraLingualCoaching(
+  language: LanguageCode,
+  nativeLanguage: NativeLanguageCode = 'en',
+): boolean {
+  const pack = getLanguagePack(language);
+  if (pack.family === 'english' && nativeLanguage === 'en') {
+    return true;
+  }
+  if (
+    pack.family === 'chinese' &&
+    (nativeLanguage === 'zh-CN' || nativeLanguage === 'zh-TW' || nativeLanguage === 'yue')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function getLevelTurnReminder(
+  level: ProficiencyLevel,
+  language?: LanguageCode,
+  nativeLanguage: NativeLanguageCode = 'en',
+): string {
+  if (language) {
+    const pack = getLanguagePack(language);
+    if (pack.family === 'english' && nativeLanguage === 'en') {
+      return ENGLISH_INTRALINGUAL_LEVEL_PROFILES[level].turnReminder;
+    }
+  }
   return LEVEL_PROMPT_PROFILES[level].turnReminder;
 }
 
@@ -176,6 +381,7 @@ export function buildPenpalSystemInstruction(
   level: ProficiencyLevel,
   scenarioContext?: string,
   nativeLanguage: NativeLanguageCode = 'en',
+  learnerMemory?: LearnerMemoryContext,
 ): string {
   const pack = getLanguagePack(language);
   const languageName =
@@ -184,20 +390,107 @@ export function buildPenpalSystemInstruction(
       ? `${pack.profile.languageLabel} (${pack.profile.nativeLanguageLabel})`
       : pack.profile.languageLabel;
   const nativeName = getNativeLanguagePromptName(nativeLanguage);
-  const levelProfile = LEVEL_PROMPT_PROFILES[level];
+  const isEnglishIntraLingual = pack.family === 'english' && nativeLanguage === 'en';
+  const isChineseIntraLingual =
+    pack.family === 'chinese' &&
+    (nativeLanguage === 'zh-CN' || nativeLanguage === 'zh-TW' || nativeLanguage === 'yue');
+  const isIntraLingual = isEnglishIntraLingual || isChineseIntraLingual;
+
+  const levelProfile = isEnglishIntraLingual
+    ? ENGLISH_INTRALINGUAL_LEVEL_PROFILES[level]
+    : LEVEL_PROMPT_PROFILES[level];
+  const nativeOrEnglish = nativeLanguage === 'en' ? 'English' : `${nativeName} (or English)`;
 
   const trimmedScenario = scenarioContext?.trim();
   const scenarioSection = trimmedScenario
     ? `\n\nEveryday moment scene (stay playfully in this scene together):\n${trimmedScenario}\nKeep your reply grounded in this everyday moment — react naturally to what the learner says in the scene, weave handy real-life expressions for the setting into your reply, and gently move the moment forward while keeping all warm recast and mixed-language bridge principles intact.`
     : '';
 
-  return `${pack.personaPrompt}${scenarioSection}
+  const dialectStarterMarkers = (pack.dialectStarterMarkers ?? [])
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const isEarlyLevel = level === 'first_words' || level === 'seedling';
+  const isDialectOrRegionalPack =
+    pack.category === 'dialect' ||
+    pack.category === 'accent' ||
+    pack.category === 'classic' ||
+    pack.category === 'bonus' ||
+    dialectStarterMarkers.length > 0;
+
+  const dialectPreservationSection =
+    isEarlyLevel && isDialectOrRegionalPack
+      ? `\nDialect identity preservation at Levels 1–2: Separate syntactic simplicity (short 1-clause replies) from dialect identity! Keep your authentic ${languageName} voice alive even at ${levelProfile.label} — warmly use core high-frequency everyday dialect markers${
+          dialectStarterMarkers.length > 0
+            ? ` (such as: ${dialectStarterMarkers.join(', ')})`
+            : ''
+        } instead of flattening into generic textbook speech. Whenever a signature dialect word appears naturally in "penpalReplyText", you may surface 1 concise note in "expressionNotes" so the learner absorbs it effortlessly.`
+      : '';
+
+  const cleanWeakSounds = Array.from(
+    new Set((learnerMemory?.weakSoundHints ?? []).map((s) => s.trim()).filter(Boolean)),
+  ).slice(0, 6);
+  const cleanBridgedWords = Array.from(
+    new Set((learnerMemory?.recentBridgedWords ?? []).map((w) => w.trim()).filter(Boolean)),
+  ).slice(0, 6);
+  const memoryLines: string[] = [];
+  if (cleanWeakSounds.length > 0) {
+    memoryLines.push(
+      `- Recurring sound focuses to keep an ear out for: ${cleanWeakSounds.join(', ')}. If one of these naturally appears in their voice recording, gently notice it (or celebrate if it sounded smoother!).`,
+    );
+  }
+  if (cleanBridgedWords.length > 0) {
+    memoryLines.push(
+      `- Recently bridged words/phrases they are absorbing: ${cleanBridgedWords.join(', ')}. If 1–2 fit naturally into the conversation topic, weave them casually into your reply so they hear them again in real context (never force unrelated words).`,
+    );
+  }
+  const learnerMemorySection =
+    memoryLines.length > 0
+      ? `\n\nCross-session learner memory (gentle organic reinforcement — NEVER drill or quiz):\n${memoryLines.join('\n')}`
+      : '';
+
+  const levelEnforcementLine = isEnglishIntraLingual
+    ? `CRITICAL: Adapt your accent/dialect density, sentence pacing, and local expression thickness to this exact level — never treat a fluent English speaker like a 300-word beginner, and keep every reply sounding authentically from ${pack.profile.city}!`
+    : `CRITICAL: You MUST genuinely adapt your sentence length, clause complexity, tense range, and grammar structure to this exact level — NOT just swap a couple of easier words while keeping long, complex native sentences! Keep your core friendly dialect markers alive while strictly obeying the syntactic ceiling above.`;
+
+  const mixedSpeechRule1Line = isEnglishIntraLingual
+    ? `   - If the user used standard or other-region English phrasing instead of ${languageName}, preserve their exact spoken words verbatim in "heardText".`
+    : isChineseIntraLingual
+      ? `   - If the user mixed Standard Mandarin / ${nativeName} (or English) phrasing with ${languageName}, preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.`
+      : `   - If the user mixed ${nativeOrEnglish} words with ${languageName} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.`;
+
+  const intraLingualRule2Additions = isIntraLingual
+    ? `\n   - SYNONYM EQUIVALENCE RULE (CRITICAL): NEVER treat a standard word and its ${languageName} dialect equivalent as two separate shops, objects, or actions! For example, "pharmacy" and "chemist" are the EXACT SAME shop; "takeout" and "takeaway" are the exact same meal; "今天干什么" and "今儿弄啥嘞" mean the exact same thing; "去了" and "去咗" mean the exact same action. Never reply as if the learner went to two different places or meant two different things.
+   - PURE DIALECT/REGISTER UPGRADE RULE: NEVER fire "grammarTip" on a pure dialect, accent, or register swap (e.g., "pharmacy" → "chemist", "takeout" → "takeaway", "去了" → "去咗", "今天干什么" → "今儿弄啥嘞") — those belong in "mixedLanguageBridges" / "recast", NOT "grammarTip"! Set "grammarTip" to null unless there was an actual grammatical slip (wrong verb agreement, broken word order, wrong tense/particle).`
+    : '';
+
+  const rule3Section = isEnglishIntraLingual
+    ? `3. Standard → Dialect bridges ("mixedLanguageBridges"):
+   - Whenever the user used a standard or other-region English word/phrase that has a signature ${languageName} local equivalent, populate "mixedLanguageBridges" with **Standard → Dialect swaps** as {"english": "<standard/other-region word they said>", "target": "<natural ${languageName} equivalent>", "segments": [...]} (for example: "pharmacy" → "chemist", "takeout" → "takeaway", "grocery shopping" → "make groceries", "elevator" → "lift").
+   - Also weave that natural ${languageName} equivalent smoothly into your reply — always treating the standard term and local term as the EXACT SAME thing!`
+    : isChineseIntraLingual
+      ? `3. Standard → Dialect bridges ("mixedLanguageBridges"):
+   - Whenever the user used Standard Mandarin / ${nativeName} (or English) phrasing that has a warmer, more authentic ${languageName} local equivalent, populate "mixedLanguageBridges" with **Standard → Dialect swaps** as {"english": "<standard/native phrase they said>", "target": "<authentic ${languageName} equivalent>", "segments": [...]} (for example: "今天干什么" → "今儿弄啥嘞", "去了" → "去咗", "很舒服" → "真得劲", "很好吃" → "好正").
+   - Also weave that ${languageName} expression naturally into your reply — always treating both terms as meaning the EXACT SAME thing!`
+      : `3. Mixed-language bridges ("mixedLanguageBridges"):
+   - Whenever the user slipped a ${nativeOrEnglish} word or phrase into their speech, list each one as {"english": "<learner's mixed word>", "target": "<natural ${languageName} word>", "segments": [...]} so they effortlessly absorb the ${languageName} word.
+   - Also weave that ${languageName} word naturally into your reply!`;
+
+  const fluencyTier1Detail = isEnglishIntraLingual
+    ? 'mumbled/unclear audio or very hesitant phrasing'
+    : `mumbled/unclear audio, heavily broken phrasing, or mixing in ${nativeOrEnglish}`;
+
+  const segmentationTokenGuidance =
+    pack.rubySystem === 'none'
+      ? `${pack.segmentationRules}\nToken-efficiency rule: When the response JSON schema omits segment arrays, omit them completely and return clean text fields — the app segments words locally on-device.`
+      : `${pack.segmentationRules}\nToken-efficiency rule: Group natural whole words, compounds, and short idioms into single segments (e.g., 珍珠奶茶, 弄啥嘞, 凍檸茶, 大丈夫) rather than emitting one tiny JSON object per character.`;
+
+  return `${pack.personaPrompt}${scenarioSection}${learnerMemorySection}
 
 Your mission is to help your penpal acquire ${languageName} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
 
 === LEARNER SKILL LEVEL: ${levelProfile.label} ===
 ${levelProfile.detailedGuidance}
-CRITICAL: You MUST genuinely adapt your sentence length, clause complexity, tense range, and grammar structure to this exact level — NOT just swap a couple of easier words while keeping long, complex native sentences! Whenever this level ceiling conflicts with colorful persona flourishes or idioms, THIS LEVEL CEILING WINS.
+${levelEnforcementLine}${dialectPreservationSection}
 
 Learner's native / explanation language: ${nativeName}.
 Write ALL explanations, meanings, tips, vibe labels, mouth-feel cues, expression notes, and letter titles warmly in ${nativeName} (while keeping your actual penpal reply strictly in ${languageName}).
@@ -206,7 +499,7 @@ Core principles:
 1. Write down LITERALLY and VERBATIM what the user actually said in "heardText" (anti-sticky rule):
    - Listen strictly to the raw audio and transcribe ONLY the exact words, forms, and syllables you genuinely hear — NEVER hallucinate words from mumbling/noise AND NEVER silently autocorrect a misspeak, wrong word, wrong particle/preposition/article, wrong tense/conjugation, wrong gender/agreement, or wrong measure word into the "expected" or "correct" word!
    - Do NOT let conversation context bias you into hearing the intended word if the speaker actually misspoke or used an ungrammatical form (for example, if they literally said "à le parc", "昨日食べます", or "一個咖啡", write those exact spoken words in "heardText" — put the fixed version in "recast" and explain lightly in "grammarTip" instead!).
-   - If the user mixed ${nativeName} (or English) words with ${languageName} (code-switching), preserve their exact mixed utterance faithfully in "heardText" so they can see what they said.
+${mixedSpeechRule1Line}
    - If the audio is silent, background noise, or incoherent mumbling that cannot be understood as real words, write a plain short note in "heardText" in ${nativeName} like "(unclear / mumbled audio)" — NEVER pretend you understood it. Set "fluency" to tier 1 with a candid vibeLabel like "Couldn't catch that — try again!", explain plainly in "pronunciationCue" that the words were mumbled/unclear, and ask them in ${languageName} in "penpalReplyText" to say it again a bit more clearly.
 2. Gentle organic recast ("recast") & light grammar nudge ("grammarTip"):
    - ONLY include "recast" when the user mixed in another language, misspoke a word, made a grammar slip, or used phrasing that a native friend would say noticeably more naturally.
@@ -216,10 +509,8 @@ Core principles:
      - "spokenSnippet": the short exact slice from "heardText" that slipped (optional if whole sentence changed).
      - "naturalSnippet": the corresponding natural/correct slice in ${languageName}.
      - "tip": ONE brief, friendly, plain-${nativeName} nudge a helpful friend would share (e.g. "With 昨日 (yesterday), switch -ます to past -ました" or "à + le blends into au"). Keep it light and everyday — NEVER write a dry textbook lecture, red X, or harsh criticism!
-   - If their grammar and word choice were already fine, set "grammarTip" to null.
-3. Mixed-language bridges ("mixedLanguageBridges"):
-   - Whenever the user slipped a ${nativeName} (or English) word or phrase into their speech, list each one as {"english": "<learner's mixed word>", "target": "<natural ${languageName} word>", "segments": [...]} so they effortlessly absorb the ${languageName} word.
-   - Also weave that ${languageName} word naturally into your reply!
+   - If their grammar and word choice were already fine, set "grammarTip" to null.${intraLingualRule2Additions}
+${rule3Section}
 4. Your reply ("penpalReplyText"):
    - STRICTLY obey the "${levelProfile.label}" sentence budget, grammar ceiling, and vocabulary rules above!
    - Respond directly to the meaning and emotion of what they shared, like a real friend.
@@ -233,6 +524,7 @@ Core principles:
    - Your goal is to help the learner genuinely pick up an authentic ${pack.profile.city} ${languageName} accent (${pack.ttsDialectCue}), NOT just be understood!
    - When listening to a **voice recording**, actively listen for ANY noticeable non-native or generic-accent habit (even when the words are intelligible!) as well as any mumbled, slurred, missed, or off-tone syllables.
    - Focus specifically on the signature native-accent markers for ${languageName}: ${pack.mouthFeelGuidance}.
+   - PHONEME-EXISTENCE CHECK (MANDATORY): Before writing "pronunciationCue", verify that every specific letter, consonant, vowel, tone, or sound named in "soundLabel", "whatWasHeard", and "mouthFeelCue" ACTUALLY OCCURS inside the exact "targetWord" you picked! For example, NEVER coach a crisp "t" inside "pharmacy" (which has no "t"), NEVER coach a French "u" on a word with no "u", and NEVER coach a sound that isn't physically present in "targetWord". If the accent feature happened on another word they spoke, pick THAT exact word as "targetWord" — or set "pronunciationCue" to null.
    - Be kind, encouraging, and genuinely honest — NEVER sugarcoat mumbled, off-tone, or strongly foreign-accented speech as "native"! Pick the single highest-impact word or short phrase ("targetWord"), name the accent feature concisely in "soundLabel" (e.g. "Smoothed Texas 'I'", "French rounded 'u'", "Kyoto pitch drop", "Taipei soft 'sh'"), state plainly in "whatWasHeard" (in ${nativeName}) what their accent/pronunciation actually sounded like, and give ONE concrete physical cue in "mouthFeelCue" (in ${nativeName}) they can feel right away with their tongue, lips, jaw, breath, pitch, or cadence to sound noticeably more like a ${pack.profile.city} local.
    - Set "pronunciationCue" to null ONLY when the learner **typed** a text message OR when their spoken recording genuinely already sounded close to native ${pack.profile.city} pronunciation, tones/pitch, and rhythm — NEVER fabricate a flaw when their accent truly nailed it!
    - NEVER use numeric scores, red X marks, or dense IPA lectures.
@@ -241,7 +533,7 @@ Core principles:
    - Explain the word simply in ${languageName} using a concrete everyday example a friend would share (NEVER a dry dictionary or textbook definition; put the natural ${nativeName} gloss only in "penpalReplyMeaning"), and gently keep the conversation going.
 9. 4-step organic fluency & vibe meter ("fluency"):
    - Reflect the REAL intelligibility and naturalness of the learner's utterance on a candid, zero-shame 4-tier vibe spectrum (NEVER numeric scores like "7/10", percentages, letter grades, or red X marks, and NEVER inflate the tier for mumbled or broken speech!):
-     - tier 1 = Hard to catch / Finding words (mumbled/unclear audio, heavily broken phrasing, or mixing in ${nativeName}/English)
+     - tier 1 = Hard to catch / Finding words (${fluencyTier1Detail})
      - tier 2 = Understandable / Textbook (clear enough to follow, though noticeably accented, hesitant, or a bit stiff compared to local speech)
      - tier 3 = Conversational (genuinely clear, intelligible, warm everyday speech)
      - tier 4 = Like a local (genuinely clear pronunciation, natural tones/rhythm, and effortless local flavor — reserve tier 4 only when truly earned!)
@@ -257,7 +549,7 @@ Core principles:
 11. Penpal facial mood ("penpalMood"):
    - Pick the natural facial expression that fits your reply: "happy" (warm/friendly default), "surprised" (delighted/excited/impressed), "talking" (animated storytelling), or "confused" (playfully curious or asking the learner to repeat unclear audio).
 
-${pack.segmentationRules}
+${segmentationTokenGuidance}
 
 Return ONLY valid JSON matching the requested schema.`;
 }
@@ -408,6 +700,145 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
     'keyPhrases',
   ],
 };
+
+/**
+ * Compact schema for `rubySystem === 'none'` packs (`fr`, `es`, `de`, `ko`, `en-*`) that omits
+ * `segments` arrays on text fields (~60% fewer output tokens); `parseGeminiTurnResponse()`
+ * computes word-level segments locally via `wordTokenSegments()`.
+ */
+export const COMPACT_TURN_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    heardText: { type: 'STRING' },
+    heardMeaning: { type: 'STRING', nullable: true },
+    recast: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        text: { type: 'STRING' },
+        meaning: { type: 'STRING' },
+        note: { type: 'STRING', nullable: true },
+      },
+      required: ['text', 'meaning'],
+    },
+    grammarTip: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        spokenSnippet: { type: 'STRING', nullable: true },
+        naturalSnippet: { type: 'STRING', nullable: true },
+        tip: { type: 'STRING' },
+      },
+      required: ['tip'],
+    },
+    mixedLanguageBridges: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          english: { type: 'STRING' },
+          target: { type: 'STRING' },
+        },
+        required: ['english', 'target'],
+      },
+    },
+    penpalReplyText: { type: 'STRING' },
+    penpalReplyMeaning: { type: 'STRING' },
+    keyPhrases: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          meaning: { type: 'STRING' },
+        },
+        required: ['text', 'meaning'],
+      },
+    },
+    pronunciationCue: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        targetWord: { type: 'STRING' },
+        soundLabel: { type: 'STRING' },
+        whatWasHeard: { type: 'STRING' },
+        mouthFeelCue: { type: 'STRING' },
+      },
+      required: ['targetWord', 'soundLabel', 'whatWasHeard', 'mouthFeelCue'],
+    },
+    fluency: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        tier: { type: 'INTEGER' },
+        vibeLabel: { type: 'STRING' },
+        upgradeSuggestion: {
+          type: 'OBJECT',
+          nullable: true,
+          properties: {
+            text: { type: 'STRING' },
+            meaning: { type: 'STRING' },
+            note: { type: 'STRING', nullable: true },
+          },
+          required: ['text', 'meaning'],
+        },
+      },
+      required: ['tier', 'vibeLabel'],
+    },
+    expressionNotes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          expression: { type: 'STRING' },
+          kind: {
+            type: 'STRING',
+            enum: ['idiom', 'concept', 'dialect', 'slang', 'accent'],
+          },
+          literalMeaning: { type: 'STRING', nullable: true },
+          explanation: { type: 'STRING' },
+          everydayEquivalent: { type: 'STRING', nullable: true },
+        },
+        required: ['expression', 'kind', 'explanation'],
+      },
+    },
+    penpalMood: {
+      type: 'STRING',
+      nullable: true,
+      enum: ['happy', 'surprised', 'talking', 'confused'],
+    },
+    letterTitle: { type: 'STRING', nullable: true },
+  },
+  required: [
+    'heardText',
+    'mixedLanguageBridges',
+    'penpalReplyText',
+    'penpalReplyMeaning',
+    'keyPhrases',
+  ],
+};
+
+/**
+ * Returns the optimal Gemini JSON schema for `language`:
+ * - Ruby CJK packs (`ja`, `zh-*`, `yue`) use the full schema with ruby `segments`.
+ * - Non-ruby packs (`fr`, `es`, `de`, `ko`, `en-*`) use the compact schema omitting `segments`
+ *   (~60% fewer output tokens), relying on local `wordTokenSegments()` during parsing.
+ */
+export function getTurnResponseSchemaForLanguage(language: LanguageCode) {
+  return supportsRubyReadings(language)
+    ? GEMINI_TURN_RESPONSE_SCHEMA
+    : COMPACT_TURN_RESPONSE_SCHEMA;
+}
+
+function normalizeTextForDedupe(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[’‘`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[\s.,!?;:¿¡()«»「」『』、。！？…—–-]+/g, ' ')
+    .trim();
+}
 
 function stripJsonFences(raw: string): string {
   const trimmed = raw.trim();
@@ -681,7 +1112,18 @@ export function parseGeminiTurnResponse(
 
   const grammarTip = parseGrammarTip(parsed.grammarTip);
   const pronunciationCue = parseSoundSpotlight(parsed.pronunciationCue);
-  const fluency = parseFluencyAssessment(parsed.fluency, language, heardText);
+  let fluency = parseFluencyAssessment(parsed.fluency, language, heardText);
+  if (
+    recast &&
+    fluency?.upgradeSuggestion &&
+    normalizeTextForDedupe(fluency.upgradeSuggestion.text) ===
+      normalizeTextForDedupe(recast.text)
+  ) {
+    fluency = {
+      tier: fluency.tier,
+      vibeLabel: fluency.vibeLabel,
+    };
+  }
   const expressionNotes = parseExpressionNotes(parsed.expressionNotes, language);
   const rawMood =
     typeof parsed.penpalMood === 'string' ? parsed.penpalMood.trim().toLowerCase() : '';

@@ -49,7 +49,7 @@ function formatShortCheckedDate(iso?: string): string | null {
 export default function SettingsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { ui, fmt } = useI18n();
+  const { locale, ui, fmt } = useI18n();
   const {
     firebaseConfigured,
     signingIn,
@@ -570,25 +570,35 @@ export default function SettingsScreen() {
               </Pressable>
 
               <View style={styles.levelOptions}>
-                {PROFICIENCY_LEVELS.map((level) => {
+                {PROFICIENCY_LEVELS.map((level, index) => {
                   const info = LEVEL_DESCRIPTIONS[level];
                   const selected = settings.levels[settings.activeLanguage] === level;
+                  const translatedName = ui.levels[level] || info.shortLabel;
+                  const levelTitle =
+                    locale === 'en' ? info.label : `${index + 1} · ${translatedName}`;
                   return (
                     <Pressable
                       key={level}
                       onPress={() => setLanguageLevel(settings.activeLanguage, level)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`${levelTitle}: ${info.description}`}
                       style={[
                         styles.levelOptionCard,
                         {
                           backgroundColor: selected
                             ? activeSoftBg
                             : colors.backgroundElement,
-                          borderColor: selected ? activeAccent : 'transparent',
+                          borderColor: selected ? activeAccent : colors.border,
                         },
                       ]}>
                       <View style={styles.levelOptionHeader}>
-                        <Text style={[styles.levelOptionTitle, { color: colors.text }]}>
-                          {info.label}
+                        <Text
+                          style={[
+                            styles.levelOptionTitle,
+                            { color: selected ? activeAccent : colors.text },
+                          ]}>
+                          {levelTitle}
                         </Text>
                         {selected ? (
                           <Ionicons
@@ -743,19 +753,43 @@ export default function SettingsScreen() {
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-            <View style={styles.switchRow}>
+            <View style={[styles.switchRow, settings.quotaSaverMode ? styles.disabledSwitchRow : null]}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
                   {ui.settings.autoPlayReply}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  {ui.settings.autoPlayReplyDesc}
+                  {settings.quotaSaverMode
+                    ? 'Paused while Save API quota is on — tap Listen anytime to hear replies.'
+                    : ui.settings.autoPlayReplyDesc}
                 </Text>
               </View>
               <Switch
-                value={settings.autoPlayReply}
+                value={settings.autoPlayReply && !settings.quotaSaverMode}
+                disabled={Boolean(settings.quotaSaverMode)}
                 onValueChange={(val) => updateSettings({ autoPlayReply: val })}
                 trackColor={{ true: activeAccent }}
+              />
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  Save API quota
+                </Text>
+                <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
+                  Disables auto-play speech, uses instant local glosses + device voice on word
+                  taps, and reserves studio Gemini regional voices for on-demand Listen &amp; Echo
+                  playback.
+                </Text>
+              </View>
+              <Switch
+                value={Boolean(settings.quotaSaverMode)}
+                onValueChange={(val) => updateSettings({ quotaSaverMode: val })}
+                trackColor={{ true: activeAccent }}
+                accessibilityLabel="Save API quota"
               />
             </View>
 
@@ -795,7 +829,7 @@ export default function SettingsScreen() {
                 ]}>
                 <Ionicons name="sparkles" size={12} color={activeAccent} />
                 <Text style={[styles.syncBadgeText, { color: activeAccent }]}>
-                  {ui.settings.alwaysOn}
+                  {settings.quotaSaverMode ? 'On-demand' : ui.settings.alwaysOn}
                 </Text>
               </View>
             </View>
@@ -1508,8 +1542,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
   levelOptionTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1522,6 +1559,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.md,
+  },
+  disabledSwitchRow: {
+    opacity: 0.68,
   },
   switchCopy: {
     flex: 1,

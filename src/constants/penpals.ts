@@ -97,6 +97,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   echoBeforeReply: false,
   cameraLiveScanEnabled: true,
   unlockBonusLanguages: false,
+  quotaSaverMode: false,
   nativeLanguage: 'en',
   enabledLanguages: [...CORE_LANGUAGES],
   levels: buildDefaultLevels(),

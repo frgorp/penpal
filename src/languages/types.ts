@@ -1,4 +1,5 @@
 import type {
+  AccentDrillCard,
   CameraTranslationResult,
   ConjugationCard,
   EchoPracticeItem,
@@ -11,6 +12,7 @@ import type {
   PenpalConversation,
   PenpalGender,
   PenpalId,
+  ProficiencyLevel,
   ReplySpark,
   RubySystem,
   SavedPhrase,
@@ -116,6 +118,12 @@ export interface LanguagePack {
   segmentationRules: string;
   /** Concrete physical tongue/lip/breath/tone articulation focus areas for this language/dialect. */
   mouthFeelGuidance: string;
+  /** Optional learner-facing summary of accent/pronunciation tips (sanitized; never raw LLM instructions). */
+  userAccentGuide?: string;
+  /** Optional high-frequency everyday dialect markers allowed even at Levels 1–2. */
+  dialectStarterMarkers?: string[];
+  /** Optional default proficiency level for this pack (defaults to 'seedling'). */
+  defaultLevel?: ProficiencyLevel;
   /** Persona-aware guidance for the 4-tier organic fluency/vibe meter. */
   fluencyVibeGuidance: string;
   /** Tailored guidance for surfacing expressionNotes (idioms, concepts, dialect, slang, accent). */
@@ -142,6 +150,8 @@ export interface LanguagePack {
   flashcards: VocabFlashcard[];
   /** Optional everyday spoken conjugation muscle cards (for inflected/Latin languages like fr, es, de). */
   conjugationCards?: ConjugationCard[];
+  /** Optional accent contrast drill cards for Practice Studio. */
+  accentCards?: AccentDrillCard[];
   /** Warm offline mouth-feel coaching preview generator for Practice Studio. */
   offlineEchoDemoCoach: (item: EchoPracticeItem) => OfflineEchoDemoResult;
 }

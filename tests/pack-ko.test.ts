@@ -344,7 +344,7 @@ test('KO_PACK Camera Lens sample signs have aligned 0..1000 boxes, hit-testing, 
     'ko',
   );
   assert.equal(parsedCam.detectedLanguage, 'ko');
-  assert.equal(parsedCam.blocks[0].segments[0].reading, undefined);
+  assert.equal(parsedCam.blocks[0].segments[0].reading, 'aiseu');
   assert.equal(parsedCam.words[0].reading, undefined);
 });
 
@@ -441,12 +441,12 @@ test('KO_PACK clarification hints, Level Check prompts, and Gemini prompt propag
     [
       { text: '한강', reading: 'hangang' },
       { text: ' ' },
-      { text: '산책', reading: 'sanchaek' },
+      { text: '산책', reading: '산책' },
     ],
     '한강 산책',
     'ko',
   );
-  assert.deepEqual(normalized, [{ text: '한강' }, { text: ' ' }, { text: '산책' }]);
+  assert.deepEqual(normalized, [{ text: '한강', reading: 'hangang' }, { text: ' ' }, { text: '산책' }]);
 
   const parsedTurn = parseGeminiTurnResponse(
     JSON.stringify({
@@ -475,8 +475,8 @@ test('KO_PACK clarification hints, Level Check prompts, and Gemini prompt propag
     }),
     'ko',
   );
-  assert.equal(parsedTurn.heardSegments[0].reading, undefined);
-  assert.equal(parsedTurn.expressionNotes?.[0].segments[0].reading, undefined);
+  assert.equal(parsedTurn.heardSegments[0].reading, 'oneul');
+  assert.equal(parsedTurn.expressionNotes?.[0].segments[0].reading, 'aa');
   assert.equal(parsedTurn.fluency?.tier, 3);
 });
 

@@ -4,11 +4,13 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { AnimatedExpand } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 import { getLanguagePack } from '@/languages/registry';
 import { speakWithDeviceVoice } from '@/services/speech';
 import {
   getCachedWordTranslationSync,
+  lookupWordLocally,
   lookupWordTranslation,
   type WordTranslationResult,
 } from '@/services/wordLookup';
@@ -36,6 +38,27 @@ interface TappedWordState {
   translation: WordTranslationResult | null;
 }
 
+function getSegmentDisplayReading(
+  segment: TextSegment,
+  usesSpacedRuby: boolean,
+): string | undefined {
+  if (segment.reading?.trim()) {
+    return segment.reading.trim();
+  }
+  if (segment.parts && segment.parts.length > 0) {
+    const hasPartReading = segment.parts.some((part) => Boolean(part.reading?.trim()));
+    if (!hasPartReading) return undefined;
+    if (usesSpacedRuby) {
+      const readings = segment.parts
+        .map((part) => part.reading?.trim())
+        .filter((r): r is string => Boolean(r));
+      return readings.length > 0 ? readings.join(' ') : undefined;
+    }
+    return segment.parts.map((part) => part.reading?.trim() || part.text).join('');
+  }
+  return undefined;
+}
+
 export function FuriganaText({
   segments,
   language,
@@ -47,6 +70,7 @@ export function FuriganaText({
   showTranslationOnTap = true,
 }: FuriganaTextProps) {
   const { colors } = useTheme();
+  const { settings } = usePenpal();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [tappedWord, setTappedWord] = useState<TappedWordState | null>(null);
   const lookupSeqRef = useRef(0);
@@ -66,15 +90,21 @@ export function FuriganaText({
   const textColor = color ?? colors.text;
   const readingColor = colors.textSecondary;
   const { rubySystem } = getLanguagePack(language);
-  const supportsRuby = rubySystem !== 'none';
   const usesSpacedRuby = rubySystem === 'pinyin' || rubySystem === 'jyutping';
+  const isQuotaSaver = Boolean(settings.quotaSaverMode);
+  const hasApiKey = settings.geminiApiKey.trim().length > 0;
   const hasAnyReading =
-    supportsRuby && showFurigana && segments.some((seg) => Boolean(seg.reading));
+    showFurigana &&
+    segments.some(
+      (seg) =>
+        Boolean(seg.reading) || Boolean(seg.parts?.some((part) => Boolean(part.reading))),
+    );
 
   const speakSegment = (cleaned: string, index: number) => {
     setActiveIndex(index);
     speakWithDeviceVoice(cleaned, language, {
       rate: 0.85,
+      preferDeviceVoice: isQuotaSaver,
       onFinish: () => {
         setActiveIndex((prev) => (prev === index ? null : prev));
       },
@@ -94,6 +124,7 @@ export function FuriganaText({
       return;
     }
 
+    const displayReading = getSegmentDisplayReading(segment, usesSpacedRuby);
     const seq = ++lookupSeqRef.current;
     const cached = getCachedWordTranslationSync({
       word: cleaned,
@@ -105,24 +136,43 @@ export function FuriganaText({
       setTappedWord({
         index,
         word: cleaned,
-        reading: segment.reading,
+        reading: displayReading ?? cached.reading,
         loading: false,
         translation: cached,
       });
       return;
     }
 
+    if (!hasApiKey || isQuotaSaver) {
+      const localHit = lookupWordLocally(cleaned, language);
+      if (localHit) {
+        setTappedWord({
+          index,
+          word: cleaned,
+          reading: displayReading ?? localHit.reading,
+          loading: false,
+          translation: localHit,
+        });
+        return;
+      }
+      if (!hasApiKey) {
+        // Offline without a local gloss: avoid flashing a spinner that immediately disappears.
+        setTappedWord(null);
+        return;
+      }
+    }
+
     setTappedWord({
       index,
       word: cleaned,
-      reading: segment.reading,
+      reading: displayReading,
       loading: true,
       translation: null,
     });
 
     void lookupWordTranslation({
       word: cleaned,
-      reading: segment.reading,
+      reading: displayReading,
       language,
       contextSentence: fullSentence,
     }).then((result) => {
@@ -134,7 +184,7 @@ export function FuriganaText({
       setTappedWord({
         index,
         word: cleaned,
-        reading: segment.reading,
+        reading: displayReading ?? result.reading,
         loading: false,
         translation: result,
       });
@@ -142,24 +192,33 @@ export function FuriganaText({
   };
 
   const resolvedAccent = accentColor ?? colors.sage;
+  const readingFontSize = Math.max(10, Math.round(fontSize * 0.58));
+  const surfaceLineHeight = Math.round(fontSize * 1.42);
 
-  return (
-    <View style={styles.wrapper}>
-      <View style={styles.container}>
-        {segments.map((segment, index) => {
-          const isWhitespaceOrPunctuation = NON_SPOKEN_REGEX.test(segment.text);
-          const showRuby = supportsRuby && showFurigana && Boolean(segment.reading);
-          const isHighlighted = activeIndex === index || tappedWord?.index === index;
+  const renderSegmentBody = (segment: TextSegment, isHighlighted: boolean) => {
+    const activeReadingColor = isHighlighted && accentColor ? accentColor : readingColor;
+    const activeSurfaceColor = isHighlighted && accentColor ? accentColor : textColor;
 
-          if (!interactive || isWhitespaceOrPunctuation) {
+    if (segment.parts && segment.parts.length > 0) {
+      return (
+        <View style={styles.partsRow}>
+          {segment.parts.map((part, partIdx) => {
+            const showPartRuby = showFurigana && Boolean(part.reading);
             return (
-              <View key={`${index}-${segment.text}`} style={styles.segmentColumn}>
-                {hasAnyReading ? (
+              <View key={`${partIdx}-${part.text}`} style={styles.segmentColumn}>
+                {showPartRuby ? (
                   <Text
                     style={[
-                      styles.readingPlaceholder,
-                      { fontSize: Math.max(10, fontSize * 0.58) },
+                      styles.readingText,
+                      {
+                        fontSize: readingFontSize,
+                        color: activeReadingColor,
+                      },
                     ]}>
+                    {part.reading}
+                  </Text>
+                ) : hasAnyReading ? (
+                  <Text style={[styles.readingPlaceholder, { fontSize: readingFontSize }]}>
                     {' '}
                   </Text>
                 ) : null}
@@ -168,12 +227,71 @@ export function FuriganaText({
                     styles.surfaceText,
                     {
                       fontSize,
-                      lineHeight: Math.round(fontSize * 1.42),
-                      color: textColor,
+                      lineHeight: surfaceLineHeight,
+                      color: activeSurfaceColor,
                     },
                   ]}>
-                  {segment.text}
+                  {part.text}
                 </Text>
+              </View>
+            );
+          })}
+        </View>
+      );
+    }
+
+    const showRuby = showFurigana && Boolean(segment.reading);
+    return (
+      <>
+        {showRuby ? (
+          <Text
+            style={[
+              styles.readingText,
+              {
+                fontSize: readingFontSize,
+                color: activeReadingColor,
+              },
+            ]}>
+            {segment.reading}
+          </Text>
+        ) : hasAnyReading ? (
+          <Text style={[styles.readingPlaceholder, { fontSize: readingFontSize }]}>{' '}</Text>
+        ) : null}
+        <Text
+          style={[
+            styles.surfaceText,
+            {
+              fontSize,
+              lineHeight: surfaceLineHeight,
+              color: activeSurfaceColor,
+            },
+          ]}>
+          {segment.text}
+        </Text>
+      </>
+    );
+  };
+
+  return (
+    <View style={styles.wrapper}>
+      <View style={styles.container}>
+        {segments.map((segment, index) => {
+          const isWhitespaceOrPunctuation = NON_SPOKEN_REGEX.test(segment.text);
+          const hasSegmentRuby =
+            showFurigana &&
+            (Boolean(segment.reading) ||
+              Boolean(segment.parts?.some((part) => Boolean(part.reading))));
+          const isHighlighted = activeIndex === index || tappedWord?.index === index;
+
+          if (!interactive || isWhitespaceOrPunctuation) {
+            return (
+              <View
+                key={`${index}-${segment.text}`}
+                style={[
+                  styles.segmentColumn,
+                  hasSegmentRuby && usesSpacedRuby && styles.pinyinSegmentSpacing,
+                ]}>
+                {renderSegmentBody(segment, false)}
               </View>
             );
           }
@@ -187,44 +305,14 @@ export function FuriganaText({
               style={({ pressed }) => [
                 styles.segmentColumn,
                 styles.tappableSegment,
-                showRuby && usesSpacedRuby && styles.pinyinSegmentSpacing,
+                hasSegmentRuby && usesSpacedRuby && styles.pinyinSegmentSpacing,
                 (pressed || isHighlighted) && {
                   backgroundColor: accentColor
                     ? `${accentColor}22`
                     : colors.backgroundSelected,
                 },
               ]}>
-              {showRuby ? (
-                <Text
-                  style={[
-                    styles.readingText,
-                    {
-                      fontSize: Math.max(10, Math.round(fontSize * 0.58)),
-                      color: isHighlighted && accentColor ? accentColor : readingColor,
-                    },
-                  ]}>
-                  {segment.reading}
-                </Text>
-              ) : hasAnyReading ? (
-                <Text
-                  style={[
-                    styles.readingPlaceholder,
-                    { fontSize: Math.max(10, fontSize * 0.58) },
-                  ]}>
-                  {' '}
-                </Text>
-              ) : null}
-              <Text
-                style={[
-                  styles.surfaceText,
-                  {
-                    fontSize,
-                    lineHeight: Math.round(fontSize * 1.42),
-                    color: isHighlighted && accentColor ? accentColor : textColor,
-                  },
-                ]}>
-                {segment.text}
-              </Text>
+              {renderSegmentBody(segment, isHighlighted)}
             </Pressable>
           );
         })}
@@ -242,12 +330,26 @@ export function FuriganaText({
           <View style={styles.translationCopy}>
             <View style={styles.translationTopLine}>
               <Text style={[styles.translationWord, { color: resolvedAccent }]}>
-                {tappedWord.word}
+                {tappedWord.translation?.word || tappedWord.word}
               </Text>
-              {tappedWord.reading ? (
+              {tappedWord.reading || tappedWord.translation?.reading ? (
                 <Text style={[styles.translationReading, { color: colors.textMuted }]}>
-                  {tappedWord.reading}
+                  {tappedWord.reading || tappedWord.translation?.reading}
                 </Text>
+              ) : null}
+              {tappedWord.translation?.grammarTag ? (
+                <View
+                  style={[
+                    styles.grammarTagPill,
+                    {
+                      backgroundColor: `${resolvedAccent}1C`,
+                      borderColor: `${resolvedAccent}40`,
+                    },
+                  ]}>
+                  <Text style={[styles.grammarTagText, { color: resolvedAccent }]}>
+                    {tappedWord.translation.grammarTag}
+                  </Text>
+                </View>
               ) : null}
             </View>
 
@@ -267,6 +369,18 @@ export function FuriganaText({
                   <Text style={[styles.translationLiteral, { color: colors.textSecondary }]}>
                     {tappedWord.translation.literal}
                   </Text>
+                ) : null}
+                {tappedWord.translation.pronunciationNote ? (
+                  <View style={styles.pronunciationNoteRow}>
+                    <Ionicons name="ear-outline" size={11} color={resolvedAccent} />
+                    <Text
+                      style={[
+                        styles.pronunciationNoteText,
+                        { color: colors.textSecondary },
+                      ]}>
+                      {tappedWord.translation.pronunciationNote}
+                    </Text>
+                  </View>
                 ) : null}
               </>
             ) : null}
@@ -311,6 +425,10 @@ const styles = StyleSheet.create({
   segmentColumn: {
     alignItems: 'center',
     justifyContent: 'flex-end',
+  },
+  partsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
   },
   tappableSegment: {
     borderRadius: 6,
@@ -362,6 +480,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
   },
+  grammarTagPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  grammarTagText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
   loadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -375,6 +503,18 @@ const styles = StyleSheet.create({
   translationLiteral: {
     fontSize: 11,
     lineHeight: 15,
+  },
+  pronunciationNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+    marginTop: 1,
+  },
+  pronunciationNoteText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '500',
   },
   translationActions: {
     flexDirection: 'row',

@@ -337,7 +337,7 @@ test('EN_US_PACK Camera Sample Signs have valid aligned 0..1000 boxes and exact 
     'en-US',
   );
   assert.equal(parsedCam.detectedLanguage, 'en-US');
-  assert.equal(parsedCam.blocks[0].segments[0].reading, undefined);
+  assert.equal(parsedCam.blocks[0].segments[0].reading, 'should-strip');
   assert.equal(parsedCam.words[0].reading, undefined);
 });
 
@@ -397,12 +397,20 @@ test('EN_US_PACK clarification hints, prompts, and turn parser work cleanly', ()
   assert.ok(segs.some((s) => s.text === "I'm"));
   assert.ok(segs.some((s) => s.text === 'gonna'));
 
-  const stripped = normalizeSegments(
-    [{ text: 'water', reading: 'wah-der' }],
-    'water',
+  const preservedPhonetic = normalizeSegments(
+    [
+      { text: 'water', reading: 'wah-der' },
+      { text: ' ' },
+      { text: 'please', reading: 'please' },
+    ],
+    'water please',
     'en-US',
   );
-  assert.deepEqual(stripped, [{ text: 'water' }]);
+  assert.deepEqual(preservedPhonetic, [
+    { text: 'water', reading: 'wah-der' },
+    { text: ' ' },
+    { text: 'please' },
+  ]);
 
   const parsedTurn = parseGeminiTurnResponse(
     JSON.stringify({

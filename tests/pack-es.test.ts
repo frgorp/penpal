@@ -427,14 +427,17 @@ test('Spanish persona, mouth-feel, camera, echo, sparks, and level-check prompts
   assertSpanishWordSegments('¡Qué padre, Sofía!', segs, 'fallbackSegmentText');
   const norm = normalizeSegments(
     [
-      { text: '¡Qué', reading: 'should-strip' },
+      { text: '¡Qué', reading: 'keh' },
       { text: ' ' },
-      { text: 'padre!' },
+      { text: 'padre', reading: 'padre' },
+      { text: '!' },
     ],
     '¡Qué padre!',
     'es',
   );
-  assert.equal(norm[0].reading, undefined);
+  assert.equal(norm[0].reading, 'keh');
+  assert.equal(norm[2].text, 'padre!');
+  assert.equal(norm[2].reading, undefined);
 
   const parsedTurn = parseGeminiTurnResponse(
     JSON.stringify({

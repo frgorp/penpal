@@ -74,6 +74,8 @@ export interface TextSegment {
   text: string;
   /** Optional ruby reading (Japanese Furigana, Chinese Pinyin, or Cantonese Jyutping) displayed above characters. */
   reading?: string;
+  /** Optional inner spans (e.g. kanji + okurigana) so tapping speaks/translates the full word while rendering ruby over specific characters. */
+  parts?: { text: string; reading?: string }[];
 }
 
 export interface LanguageBridge {
@@ -240,6 +242,10 @@ export interface DialectProgress {
   naturalPhraseCount: number;
   /** Per-dialect flashcard / conjugation familiarity synced to Firestore. */
   cardFamiliarity?: Record<string, PhraseFamiliarity>;
+  /** Recurring weak-sound hints observed across voice sessions to gently reinforce later. */
+  weakSoundHints?: string[];
+  /** Recently bridged target/dialect words to gently weave back into conversation. */
+  recentBridgedWords?: string[];
   updatedAt: string;
 }
 
@@ -253,6 +259,7 @@ export type SyncableSettingField =
   | 'echoBeforeReply'
   | 'cameraLiveScanEnabled'
   | 'unlockBonusLanguages'
+  | 'quotaSaverMode'
   | 'nativeLanguage'
   | 'enabledLanguages'
   | 'activeLanguage';
@@ -269,9 +276,11 @@ export interface AppSettings {
   echoBeforeReply: boolean;
   cameraLiveScanEnabled: boolean;
   unlockBonusLanguages: boolean;
+  quotaSaverMode?: boolean;
   nativeLanguage: NativeLanguageCode;
   enabledLanguages: LanguageCode[];
   levelCheckedAt?: Partial<Record<LanguageCode, string>>;
+  levelUpdatedAt?: Partial<Record<LanguageCode, string>>;
   levels: Record<LanguageCode, ProficiencyLevel>;
   activeLanguage: LanguageCode;
   /** Per-setting UTC ISO-8601 timestamps (e.g. "2026-12-29T09:48:24.123Z") for conflict-free cloud sync. */
@@ -378,6 +387,17 @@ export interface ConjugationCard {
   meaning: string;
   /** 3–4 most-used spoken forms so the learner hears the live pattern (e.g. ["je vais", "tu vas", "on va", "ils vont"]). */
   miniPattern: string[];
+}
+
+export interface AccentDrillCard {
+  id: string;
+  focusLabel: string;
+  contrastPair: string;
+  targetPhrase: string;
+  segments: TextSegment[];
+  phoneticCue?: string;
+  mouthFeelCue: string;
+  meaning: string;
 }
 
 export interface EverydayMoment {

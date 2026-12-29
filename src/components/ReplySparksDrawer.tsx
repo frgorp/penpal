@@ -19,6 +19,7 @@ import {
   OFFLINE_REPLY_SPARKS,
 } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { generateReplySparksWithGemini } from '@/services/geminiPractice';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
@@ -73,12 +74,11 @@ export function ReplySparksDrawer({
   onClose,
 }: ReplySparksDrawerProps) {
   const { colors, isDark } = useTheme();
+  const { locale, ui, fmt } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = apiKey.trim().length > 0;
-
-  const cacheKey = `${conversationId}::${language}::${nativeLanguage ?? 'en'}::${messages.length}::${scenarioContext ?? ''}::${hasApiKey ? 'live' : 'offline'}`;
 
   const lastPenpalMessage = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -88,6 +88,9 @@ export function ReplySparksDrawer({
     }
     return undefined;
   }, [messages]);
+
+  const conversationTurnKey = `${conversationId}:${language}:${lastPenpalMessage?.id ?? 'none'}:${messages.length}`;
+  const cacheKey = `${conversationId}:${language}:${level}:${lastPenpalMessage?.id ?? 'none'}:${messages.length}:${nativeLanguage ?? 'en'}:${scenarioContext ?? ''}:${hasApiKey ? 'live' : 'offline'}`;
 
   const clarificationWords = useMemo(
     () => extractClarificationWords(lastPenpalMessage),
@@ -117,12 +120,16 @@ export function ReplySparksDrawer({
     };
   }, []);
 
-  // Reset cached contextual sparks and collapse Level 2 whenever conversation, language, or turn count changes.
+  // Collapse Level 2 and reset clarification word selection when conversation advances or language switches.
+  useEffect(() => {
+    setLevel2Open(false);
+    setSelectedWordIndex(0);
+  }, [conversationTurnKey]);
+
+  // Reset cached contextual sparks whenever conversation, language, skill level, turn, or context changes.
   useEffect(() => {
     requestCounterRef.current += 1;
     inFlightKeyRef.current = null;
-    setLevel2Open(false);
-    setSelectedWordIndex(0);
     setCachedKey(null);
     setLiveSparks(null);
     setIsLoading(false);
@@ -277,6 +284,25 @@ export function ReplySparksDrawer({
   };
 
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
+  const listenLabel = ui.common.listen || 'Listen';
+  const stopLabel = ui.common.stop || 'Stop';
+  const peekMeaningLabel = ui.turnCard.peekMeaning || 'Peek meaning';
+  const hideMeaningLabel = ui.turnCard.hideMeaning || 'Hide meaning';
+  const levelLabel = ui.levels[level] || level;
+  const drawerHeaderTitle =
+    locale === 'en'
+      ? `Ask in ${penpal.languageLabel}`
+      : `${fmt(ui.talk.askPenpal, { name: penpal.name })} · ${penpal.languageLabel}`;
+  const level2ToggleLabel = level2Open
+    ? locale === 'en'
+      ? 'Hide reply ideas'
+      : `${ui.common.close || 'Hide'} · ${ui.talk.sparks || 'Sparks'}`
+    : locale === 'en'
+      ? 'Still stuck? Show reply ideas'
+      : ui.talk.sparks || 'Still stuck? Show reply ideas';
+  const level2TitleLabel =
+    locale === 'en' ? 'Reply inspiration' : ui.talk.sparks || 'Reply inspiration';
+  const refreshLabel = locale === 'en' ? 'Refresh' : ui.common.shuffle || 'Refresh';
 
   return (
     <Animated.View
@@ -296,7 +322,7 @@ export function ReplySparksDrawer({
           </View>
           <View style={styles.headerTextWrap}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-              Ask in {penpal.languageLabel}
+              {drawerHeaderTitle}
             </Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
               Try asking {penpal.name} aloud first — say it in your own voice!
@@ -312,7 +338,7 @@ export function ReplySparksDrawer({
           }}
           style={[styles.headerIconBtn, { backgroundColor: colors.backgroundElement }]}
           accessibilityRole="button"
-          accessibilityLabel="Hide hint responses">
+          accessibilityLabel={ui.common.close || 'Hide hint responses'}>
           <Ionicons name="close" size={16} color={colors.textSecondary} />
         </Pressable>
       </View>
@@ -413,7 +439,7 @@ export function ReplySparksDrawer({
                         styles.actionPillText,
                         { color: isPlaying ? onAccentText : accent },
                       ]}>
-                      {isPlaying ? 'Stop' : 'Listen'}
+                      {isPlaying ? stopLabel : listenLabel}
                     </Text>
                   </Pressable>
                 </View>
@@ -437,7 +463,7 @@ export function ReplySparksDrawer({
                       color={colors.textMuted}
                     />
                     <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
-                      {isMeaningShown ? 'Hide meaning' : 'Peek meaning'}
+                      {isMeaningShown ? hideMeaningLabel : peekMeaningLabel}
                     </Text>
                   </Pressable>
                   {isMeaningShown ? (
@@ -473,9 +499,7 @@ export function ReplySparksDrawer({
           ]}
           accessibilityRole="button"
           accessibilityState={{ expanded: level2Open }}
-          accessibilityLabel={
-            level2Open ? 'Hide reply ideas' : 'Still stuck? Show reply ideas'
-          }>
+          accessibilityLabel={level2ToggleLabel}>
           <View style={styles.level2ToggleLeft}>
             <Ionicons
               name={level2Open ? 'bulb' : 'bulb-outline'}
@@ -487,7 +511,7 @@ export function ReplySparksDrawer({
                 styles.level2ToggleText,
                 { color: level2Open ? accent : colors.textSecondary },
               ]}>
-              {level2Open ? 'Hide reply ideas' : 'Still stuck? Show reply ideas'}
+              {level2ToggleLabel}
             </Text>
           </View>
           <Ionicons
@@ -503,8 +527,13 @@ export function ReplySparksDrawer({
             <View style={styles.level2HeaderRow}>
               <View style={styles.level2TitleGroup}>
                 <Text style={[styles.level2Title, { color: colors.text }]}>
-                  Reply inspiration
+                  {level2TitleLabel}
                 </Text>
+                <View style={[styles.modeBadge, { backgroundColor: softAccentBg }]}>
+                  <Text style={[styles.modeBadgeText, { color: accent }]} numberOfLines={1}>
+                    {levelLabel}
+                  </Text>
+                </View>
                 {!hasApiKey || usedFallback ? (
                   <View style={[styles.modeBadge, { backgroundColor: colors.backgroundElement }]}>
                     <Text style={[styles.modeBadgeText, { color: colors.textMuted }]}>
@@ -528,7 +557,7 @@ export function ReplySparksDrawer({
                 accessibilityLabel="Refresh reply ideas">
                 <Ionicons name="refresh-outline" size={13} color={colors.textSecondary} />
                 <Text style={[styles.refreshPillText, { color: colors.textSecondary }]}>
-                  Refresh
+                  {refreshLabel}
                 </Text>
               </Pressable>
             </View>
@@ -603,7 +632,7 @@ export function ReplySparksDrawer({
                               styles.actionPillText,
                               { color: isPlaying ? onAccentText : accent },
                             ]}>
-                            {isPlaying ? 'Stop' : 'Listen'}
+                            {isPlaying ? stopLabel : listenLabel}
                           </Text>
                         </Pressable>
                       </View>
@@ -627,7 +656,7 @@ export function ReplySparksDrawer({
                             color={colors.textMuted}
                           />
                           <Text style={[styles.meaningToggleText, { color: colors.textMuted }]}>
-                            {isMeaningShown ? 'Hide meaning' : 'Peek meaning'}
+                            {isMeaningShown ? hideMeaningLabel : peekMeaningLabel}
                           </Text>
                         </Pressable>
                         {isMeaningShown ? (

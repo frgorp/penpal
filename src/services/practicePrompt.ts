@@ -107,6 +107,204 @@ export const GEMINI_ECHO_COACH_SCHEMA = {
   required: ['heardText', 'heardSegments', 'warmFeedback'],
 };
 
+export type AudioClarityLevel = 'clear' | 'partial' | 'unclear' | 'silent';
+
+export interface BlindAudioTranscript {
+  /** Literal verbatim transcription heard before knowing any target phrase (empty if silent/noise). */
+  heardText: string;
+  /** Acoustic intelligibility level based purely on the raw audio signal. */
+  clarity: AudioClarityLevel;
+  /** Neutral acoustic observations (vowels, consonants, tones, rhythm, slurring, pauses). */
+  acousticObservations: string[];
+  /** Optional detected language or accent impression heard in the audio. */
+  detectedAccentOrLanguage?: string;
+}
+
+export const GEMINI_BLIND_TRANSCRIPT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    heardText: { type: 'STRING' },
+    clarity: {
+      type: 'STRING',
+      enum: ['clear', 'partial', 'unclear', 'silent'],
+    },
+    acousticObservations: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+    },
+    detectedAccentOrLanguage: { type: 'STRING', nullable: true },
+  },
+  required: ['heardText', 'clarity', 'acousticObservations'],
+};
+
+const VALID_AUDIO_CLARITY = new Set<AudioClarityLevel>([
+  'clear',
+  'partial',
+  'unclear',
+  'silent',
+]);
+
+/**
+ * Stage 1 (Blind Audio-First): Transcribes and acoustically audits raw learner audio
+ * WITHOUT showing `targetText` so the model cannot snap, hallucinate, or fake-praise.
+ */
+export function buildBlindAudioTranscriptPrompt(
+  language: LanguageCode,
+  nativeLanguage: NativeLanguageCode = 'en',
+): string {
+  const pack = getLanguagePack(language);
+  const languageName = getPackLanguageDisplayName(language);
+  const nativeName = getNativeLanguagePromptName(nativeLanguage);
+
+  return `You are performing a strict BLIND verbatim audio transcription and acoustic audit for a learner practicing ${languageName} (${pack.ttsDialectCue}).
+
+CRITICAL ANTI-HALLUCINATION RULES:
+- You have intentionally NOT been given any target sentence. Listen ONLY to the raw audio signal.
+- Transcribe VERBATIM the exact words, syllables, hesitations, code-switching, or mispronounced forms you genuinely hear in "heardText".
+- NEVER guess, autocomplete, or invent words from silence, background noise, or incoherent mumbling!
+- Set "clarity" honestly:
+  - "clear": intelligible spoken words are clearly audible
+  - "partial": some words are recognizable, while other parts were rushed, mumbled, clipped, or cut off
+  - "unclear": speech is mumbled, garbled, or not recognizable as real words
+  - "silent": silence, breathing, taps, or background noise with no speech
+- If "clarity" is "silent" or "unclear", set "heardText" to "" (empty string) — NEVER fabricate words!
+- In "acousticObservations" (1 to 3 concise, factual bullets in ${nativeName}), describe concrete phonetic/acoustic traits you actually heard (vowel shapes, consonant releases, tone/pitch movement, rhythm, slurring, or foreign-accent pull), keeping an ear out for ${languageName} accent markers: ${pack.mouthFeelGuidance}
+- PHONEME-EXISTENCE CHECK: Only reference letters/sounds in "acousticObservations" that actually occur in the words you transcribed in "heardText".
+- Optionally note "detectedAccentOrLanguage" in ${nativeName} (e.g. "American-accented English" or "Clear Kyoto Japanese").
+
+Return ONLY valid JSON matching the requested schema.`;
+}
+
+export function parseBlindAudioTranscript(rawText: string): BlindAudioTranscript {
+  const jsonText = stripJsonFences(rawText);
+  try {
+    const candidate = JSON.parse(jsonText) as unknown;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      throw new Error('Not a JSON object');
+    }
+    const parsed = candidate as Record<string, unknown>;
+    const heardText = typeof parsed.heardText === 'string' ? parsed.heardText.trim() : '';
+    const rawClarity =
+      typeof parsed.clarity === 'string' ? parsed.clarity.trim().toLowerCase() : '';
+    const clarity: AudioClarityLevel = VALID_AUDIO_CLARITY.has(rawClarity as AudioClarityLevel)
+      ? (rawClarity as AudioClarityLevel)
+      : heardText.length > 0
+        ? 'partial'
+        : 'silent';
+
+    const acousticObservations: string[] = [];
+    if (Array.isArray(parsed.acousticObservations)) {
+      const seen = new Set<string>();
+      for (const item of parsed.acousticObservations) {
+        if (typeof item !== 'string') continue;
+        const trimmed = item.trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        acousticObservations.push(trimmed);
+        if (acousticObservations.length >= 4) break;
+      }
+    }
+
+    const detectedAccentOrLanguage =
+      typeof parsed.detectedAccentOrLanguage === 'string' &&
+      parsed.detectedAccentOrLanguage.trim().length > 0
+        ? parsed.detectedAccentOrLanguage.trim()
+        : undefined;
+
+    return {
+      heardText: clarity === 'silent' ? '' : heardText,
+      clarity,
+      acousticObservations,
+      ...(detectedAccentOrLanguage ? { detectedAccentOrLanguage } : {}),
+    };
+  } catch {
+    const trimmed = rawText.trim();
+    if (trimmed.length > 0 && !trimmed.startsWith('{') && !trimmed.startsWith('```')) {
+      return {
+        heardText: trimmed,
+        clarity: 'partial',
+        acousticObservations: [],
+      };
+    }
+    return {
+      heardText: '',
+      clarity: 'unclear',
+      acousticObservations: [],
+    };
+  }
+}
+
+/**
+ * Stage 2 (Blind Audio-First): Coaches the learner honestly by comparing the blind
+ * verbatim transcript + acoustic audit against `targetText` / `targetMeaning`.
+ */
+export function buildEchoCoachFromTranscriptPrompt(
+  language: LanguageCode,
+  targetText: string,
+  targetMeaning: string,
+  mode: 'echo' | 'recall',
+  blindTranscript: BlindAudioTranscript,
+  nativeLanguage: NativeLanguageCode = 'en',
+): string {
+  const pack = getLanguagePack(language);
+  const languageName = getPackLanguageDisplayName(language);
+  const nativeName = getNativeLanguagePromptName(nativeLanguage);
+
+  const modeDescription =
+    mode === 'echo'
+      ? `Echo & Shadow practice: The learner tried shadowing this ${languageName} phrase aloud:
+- Target phrase: "${targetText}"
+- Meaning: "${targetMeaning}"`
+      : `Gentle Recall practice: The learner saw the meaning cue "${targetMeaning}" and tried expressing it in ${languageName} from memory (one natural version is "${targetText}", though any natural phrasing with the same meaning is welcome!).`;
+
+  const observationsBlock =
+    blindTranscript.acousticObservations.length > 0
+      ? blindTranscript.acousticObservations.map((obs) => `  - ${obs}`).join('\n')
+      : '  - (No specific acoustic issues noted)';
+  const accentLine = blindTranscript.detectedAccentOrLanguage
+    ? `\n- Detected accent/language impression: ${blindTranscript.detectedAccentOrLanguage}`
+    : '';
+
+  return `You are ${pack.shortPersonaPrompt}.
+
+You are coaching a friend practicing ${languageName} aloud — warm, candid, and concrete, NEVER a graded test or empty fake praise.
+
+Learner's native / explanation language: ${nativeName}.
+Write ALL feedback, tips, meanings, notes, and mouth-feel cues warmly in ${nativeName}.
+
+${modeDescription}
+
+=== BLIND AUDIO AUDIT GROUND TRUTH (transcribed BEFORE seeing the target phrase) ===
+- Literal spoken transcript: "${blindTranscript.heardText || '(no intelligible speech detected)'}"
+- Acoustic clarity: "${blindTranscript.clarity}"${accentLine}
+- Acoustic observations:
+${observationsBlock}
+
+Core coaching rules:
+1. "heardText" & "heardSegments" (preserve ground truth):
+   - If acoustic clarity is "silent" or "unclear" (or the literal spoken transcript is empty), write "(unclear / mumbled audio)" (or the natural ${nativeName} equivalent) in "heardText" — NEVER rewrite it into "${targetText}"!
+   - Otherwise, preserve the literal spoken transcript faithfully in "heardText" (never silently autocorrect missed/swapped words back into "${targetText}").
+2. "warmFeedback" (warm AND strictly honest — NO fake praise!):
+   - If clarity is "silent" or "unclear", kindly and plainly say you couldn't catch the words and invite them to try again a bit closer/clearer (NEVER say "Great job!" or "Close!" for unintelligible/silent audio!).
+   - If words were dropped, swapped, mispronounced, or differed meaningfully from "${targetText}" (in echo mode) or from natural ${languageName} (in recall mode), point that out gently and specifically (e.g., "I heard X instead of Y — try swapping in Y!").
+   - Celebrate warmly ONLY when the blind transcript and acoustic observations genuinely show a clear, accurate attempt!
+   - NEVER include numeric scores, percentages, letter grades, red X marks, or dry academic textbook lectures.
+3. "rhythmTip" (optional native-accent cadence tip):
+   - Give ONE brief ${nativeName} tip about ${pack.profile.city} spoken rhythm, tone/pitch flow, or pacing (${pack.ttsDialectCue}), or null if clarity was silent/unclear or their cadence already sounded genuinely native.
+4. "naturalVariant" (optional gentle recast):
+   - Include ONLY when the learner stumbled, mixed languages, dropped key words, or phrased it noticeably differently from natural ${languageName} (omit if silent/unclear or already natural).
+5. "soundSpotlights" (0 to 2 native-accent & mouth-feel hints):
+   - Return an empty array [] if clarity is "silent"/"unclear" OR if their pronunciation and accent genuinely sounded close to native ${pack.profile.city} speech — NEVER fabricate flaws!
+   - Otherwise ground 1 to 2 concrete spotlights directly in the acoustic observations above and ${languageName} mouth-feel markers: ${pack.mouthFeelGuidance}
+   - PHONEME-EXISTENCE CHECK (MANDATORY): Every specific letter, consonant, vowel, tone, or sound you coach in "soundLabel", "whatWasHeard", and "mouthFeelCue" MUST actually occur inside the exact "targetWord" you chose! NEVER coach a letter or phoneme that is absent from "targetWord" (for instance, never coach a "t" sound inside "pharmacy").
+
+${pack.segmentationRules}
+
+Return ONLY valid JSON matching the requested schema.`;
+}
+
 export function buildEchoCoachPrompt(
   language: LanguageCode,
   targetText: string,
@@ -156,6 +354,7 @@ Core coaching rules:
    - Your goal is to help the learner pick up a genuinely authentic ${pack.profile.city} ${languageName} accent (${pack.ttsDialectCue}), not just get the words roughly right!
    - Listen closely to the raw audio and include 1 to 2 concrete "soundSpotlights" whenever you hear EITHER mumbled/off-tone/unclear syllables OR noticeable non-native / generic-accent habits that a small physical adjustment would make sound much more local.
    - Tailor physical cues specifically to ${languageName}: ${pack.mouthFeelGuidance}
+   - PHONEME-EXISTENCE CHECK (MANDATORY): Before writing any spotlight, verify that every specific letter, consonant, vowel, tone, or sound you mention in "soundLabel", "whatWasHeard", and "mouthFeelCue" ACTUALLY OCCURS inside the exact "targetWord" you picked! For example, NEVER coach a crisp "t" inside "pharmacy" (which has no "t") or a sound absent from "targetWord". Pick the exact word that contains the sound, or omit the spotlight.
    - Honesty rule: Be candid about real accent or tone drifts you hear (e.g. if their vowel glided too much, tone stayed flat, or consonant sounded foreign, say so plainly and kindly), AND if their accent and articulation genuinely sounded close to native ${pack.profile.city} speech, return an empty array [] — NEVER fabricate flaws when they truly nailed it!
    - Keep "whatWasHeard" plain, specific, and honest in ${nativeName}, and make "mouthFeelCue" a concrete physical feeling in ${nativeName} (tongue placement, lip rounding, jaw openness, breath release, or pitch glide) — NEVER numeric scores, red X marks, or dense IPA symbols.
 
@@ -163,6 +362,8 @@ ${pack.segmentationRules}
 
 Return ONLY valid JSON matching the requested schema.`;
 }
+
+export const buildEchoCoachSystemInstruction = buildEchoCoachPrompt;
 
 export function parseEchoCoachResponse(
   rawText: string,
@@ -548,16 +749,26 @@ const CJK_OR_KANA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\u{20000}-\u{
 function estimateSampleComfortUnits(
   sample: LevelCheckSampleInput,
   language: LanguageCode,
-): { attempted: boolean; units: number } {
-  const durationMs = typeof sample.durationMs === 'number' && Number.isFinite(sample.durationMs)
-    ? Math.max(0, sample.durationMs)
-    : 0;
-  const text = sample.spokenText?.trim() ?? '';
+): {
+  attempted: boolean;
+  units: number;
+  textUnits: number;
+  durationUnits: number;
+  hasText: boolean;
+} {
+  const durationMs =
+    typeof sample.durationMs === 'number' && Number.isFinite(sample.durationMs)
+      ? Math.max(0, sample.durationMs)
+      : 0;
+  const legacyTranscript = (sample as { transcript?: unknown }).transcript;
+  const text = (
+    sample.spokenText ?? (typeof legacyTranscript === 'string' ? legacyTranscript : '')
+  ).trim();
   const hasAudio = Boolean(sample.audioBase64 && sample.audioBase64.trim().length > 0);
 
   const attempted = durationMs >= 800 || text.length >= 2 || hasAudio;
   if (!attempted) {
-    return { attempted: false, units: 0 };
+    return { attempted: false, units: 0, textUnits: 0, durationUnits: 0, hasText: false };
   }
 
   // Estimate expressive depth from spoken duration and/or transcript length.
@@ -583,13 +794,14 @@ function estimateSampleComfortUnits(
   const durationUnits = durationMs > 0 ? (durationMs / 1000) * 2.5 : 0;
   const units = Math.max(textUnits, durationUnits, hasAudio ? 4 : 0);
 
-  return { attempted: true, units };
+  return { attempted: true, units, textUnits, durationUnits, hasText: text.length > 0 };
 }
 
 /**
  * Pure-TS offline estimator for the 1-minute voice level check-in when no Gemini API key
- * is configured. Uses clip participation, tier progression, and spoken length to suggest
- * a comfortable starting pace (never a score or pass/fail grade).
+ * is configured. Handles all 5 `ProficiencyLevel`s (`first_words` through `local`) cleanly
+ * using clip participation, tier progression, and spoken depth, and NEVER awards `local`
+ * purely on raw speaking duration/length alone when no `local`-tier probe was answered cleanly.
  */
 export function estimateLevelOffline(
   language: LanguageCode,
@@ -608,34 +820,59 @@ export function estimateLevelOffline(
   const attemptedCount = attemptedList.length;
   const totalUnits = attemptedList.reduce((sum, e) => sum + e.units, 0);
 
+  const firstWordsAttempt = evaluated.find(
+    (e) => e.sample.tier === 'first_words' && e.attempted,
+  );
+  const seedlingAttempt = evaluated.find((e) => e.sample.tier === 'seedling' && e.attempted);
   const growingAttempt = evaluated.find((e) => e.sample.tier === 'growing' && e.attempted);
   const conversationalAttempt = evaluated.find(
     (e) => e.sample.tier === 'conversational' && e.attempted,
   );
+  const localAttempt = evaluated.find((e) => e.sample.tier === 'local' && e.attempted);
+
+  // A `local` recommendation requires an actual `local`-tier probe answered cleanly
+  // (never awarded purely on long raw duration/length on lower-tier prompts).
+  const answeredLocalProbeCleanly = Boolean(
+    localAttempt &&
+      ((localAttempt.hasText &&
+        localAttempt.textUnits >= 14 &&
+        (attemptedCount >= 2 || localAttempt.textUnits >= 20)) ||
+        (!localAttempt.hasText &&
+          localAttempt.durationUnits >= 12 &&
+          attemptedCount >= 3 &&
+          totalUnits >= 32)),
+  );
 
   let recommendedLevel: ProficiencyLevel = 'first_words';
-  if (
-    attemptedCount >= 3 &&
-    conversationalAttempt &&
-    conversationalAttempt.units >= 45 &&
-    totalUnits >= 95
-  ) {
+  if (answeredLocalProbeCleanly) {
     recommendedLevel = 'local';
   } else if (
-    attemptedCount >= 3 &&
-    conversationalAttempt &&
-    conversationalAttempt.units >= 12 &&
-    totalUnits >= 28
+    (attemptedCount >= 3 &&
+      conversationalAttempt &&
+      conversationalAttempt.units >= 12 &&
+      totalUnits >= 28) ||
+    (attemptedCount >= 2 && conversationalAttempt && conversationalAttempt.units >= 18) ||
+    (attemptedCount >= 2 && localAttempt && localAttempt.units >= 8)
   ) {
     recommendedLevel = 'conversational';
   } else if (
-    attemptedCount >= 2 &&
-    ((growingAttempt && growingAttempt.units >= 7) ||
-      (conversationalAttempt && conversationalAttempt.units >= 7) ||
-      totalUnits >= 14)
+    (attemptedCount >= 2 &&
+      ((growingAttempt && growingAttempt.units >= 7) ||
+        (conversationalAttempt && conversationalAttempt.units >= 7) ||
+        totalUnits >= 14)) ||
+    (growingAttempt && growingAttempt.units >= 12)
   ) {
     recommendedLevel = 'growing';
-  } else if (attemptedCount >= 1 && totalUnits >= 3.5) {
+  } else if (
+    attemptedCount >= 1 &&
+    totalUnits >= 3.5 &&
+    (seedlingAttempt ||
+      growingAttempt ||
+      conversationalAttempt ||
+      localAttempt ||
+      !firstWordsAttempt ||
+      firstWordsAttempt.units >= 8)
+  ) {
     recommendedLevel = 'seedling';
   }
 

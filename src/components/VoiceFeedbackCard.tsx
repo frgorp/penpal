@@ -17,7 +17,12 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { fallbackSegmentText } from '@/services/penpalPrompt';
-import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
+import {
+  getSpeechStatus,
+  playAudioUri,
+  speakWithDeviceVoice,
+  stopAllAudioPlayback,
+} from '@/services/speech';
 import type {
   FluencyAssessment,
   GrammarTip,
@@ -74,9 +79,18 @@ export interface VoiceFeedbackCardProps {
   onExitFocusedDrill?: () => void;
   onRetry: () => void;
   onContinue: () => void;
+  onCommit?: () => void;
 }
 
-type PlaybackKey = 'none' | 'user' | 'target' | 'ab' | 'recast' | 'grammar' | 'cue';
+type PlaybackKey =
+  | 'none'
+  | 'user'
+  | 'target'
+  | 'ab'
+  | 'loop'
+  | 'recast'
+  | 'grammar'
+  | 'cue';
 
 /**
  * Compact review & retry card shown immediately after an echo or spoken reply:
@@ -106,6 +120,7 @@ export function VoiceFeedbackCard({
   onExitFocusedDrill,
   onRetry,
   onContinue,
+  onCommit,
 }: VoiceFeedbackCardProps) {
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
@@ -116,17 +131,31 @@ export function VoiceFeedbackCard({
   const cueAccent = isDark ? '#C3B1DC' : '#6B5785';
   const cueBg = isDark ? '#25202B' : '#F3EFF7';
   const cueBorder = isDark ? '#3C3347' : '#DDD3E8';
+  const handleCommit = onCommit ?? onContinue;
 
   const [playingKey, setPlayingKey] = useState<PlaybackKey>('none');
+  const [slowPlayback, setSlowPlayback] = useState(false);
+  const [compareFocus, setCompareFocus] = useState<'pronunciation' | 'phrasing'>('pronunciation');
   const compareSeqRef = useRef(0);
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPendingTimer = () => {
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
-    compareSeqRef.current += 1;
-    setPlayingKey('none');
-  }, [heardText, userAudioUri, mode, focusedDrill?.text, focusedDrillAttempt?.userAudioUri]);
+    return () => {
+      compareSeqRef.current += 1;
+      clearPendingTimer();
+    };
+  }, []);
 
   const stopPlayback = async () => {
     compareSeqRef.current += 1;
+    clearPendingTimer();
     await stopAllAudioPlayback();
     setPlayingKey('none');
   };
@@ -157,22 +186,48 @@ export function VoiceFeedbackCard({
   const cueWord = pronunciationCue?.targetWord ?? spotlightWord;
   const cueText = pronunciationCue?.mouthFeelCue ?? mouthTip;
 
-  // Resolve the active comparison pair (user recording + recommended Gemini sound)
+  const pronunciationTarget =
+    pronunciationCue?.targetWord?.trim() || spotlightWord?.trim() || undefined;
+  const phrasingTarget =
+    effectiveRecast?.text?.trim() || grammarTip?.naturalSnippet?.trim() || undefined;
+  const hasBothCompareTargets =
+    !focusedDrill &&
+    mode === 'response' &&
+    Boolean(pronunciationTarget) &&
+    Boolean(phrasingTarget) &&
+    pronunciationTarget !== phrasingTarget;
+
+  useEffect(() => {
+    compareSeqRef.current += 1;
+    clearPendingTimer();
+    setPlayingKey('none');
+    setCompareFocus('pronunciation');
+  }, [
+    heardText,
+    userAudioUri,
+    mode,
+    pronunciationTarget,
+    phrasingTarget,
+    focusedDrill?.text,
+    focusedDrillAttempt?.userAudioUri,
+  ]);
+
+  // Resolve the active comparison pair (user recording + recommended Gemini sound).
+  // In response mode, prioritize pronunciationCue.targetWord first so A -> B compares
+  // pronunciation on the target sound rather than pitting sentence X against a full rewrite Y.
   const compareUserUri = focusedDrill
     ? (focusedDrillAttempt?.userAudioUri ?? userAudioUri)
     : userAudioUri;
   const compareTargetText = focusedDrill
     ? focusedDrill.text
     : mode === 'echo'
-      ? (cueWord || echoTargetText)
-      : (effectiveRecast?.text || grammarTip?.naturalSnippet || cueWord);
-  const compareTargetRate = focusedDrill
-    ? focusedDrill.kind === 'sound'
-      ? 0.8
-      : 0.88
-    : effectiveRecast
-      ? 0.88
-      : 0.84;
+      ? (pronunciationTarget || echoTargetText)
+      : hasBothCompareTargets
+        ? compareFocus === 'phrasing'
+          ? phrasingTarget
+          : pronunciationTarget
+        : (pronunciationTarget || phrasingTarget);
+  const activeRate = slowPlayback ? 0.75 : 1.0;
 
   const handlePlayUser = async () => {
     if (!compareUserUri) return;
@@ -180,10 +235,12 @@ export function VoiceFeedbackCard({
       await stopPlayback();
       return;
     }
+    clearPendingTimer();
     const seq = ++compareSeqRef.current;
     setPlayingKey('user');
     try {
       await playAudioUri(compareUserUri, {
+        rate: 1.0,
         onFinish: () => {
           if (compareSeqRef.current === seq) {
             setPlayingKey('none');
@@ -206,6 +263,7 @@ export function VoiceFeedbackCard({
       await stopPlayback();
       return;
     }
+    clearPendingTimer();
     const seq = ++compareSeqRef.current;
     setPlayingKey(key);
     try {
@@ -230,16 +288,20 @@ export function VoiceFeedbackCard({
       await stopPlayback();
       return;
     }
+    clearPendingTimer();
     const seq = ++compareSeqRef.current;
+    const targetRate = activeRate;
     setPlayingKey('ab');
     try {
       await playAudioUri(compareUserUri, {
+        rate: 1.0,
         onFinish: () => {
           if (compareSeqRef.current !== seq) return;
-          setTimeout(() => {
+          pendingTimerRef.current = setTimeout(() => {
+            pendingTimerRef.current = null;
             if (compareSeqRef.current !== seq) return;
             void speakWithDeviceVoice(compareTargetText, language, {
-              rate: compareTargetRate,
+              rate: targetRate,
               onFinish: () => {
                 if (compareSeqRef.current === seq) {
                   setPlayingKey('none');
@@ -260,17 +322,70 @@ export function VoiceFeedbackCard({
     }
   };
 
+  const handlePlayLoop = async () => {
+    if (!compareTargetText) return;
+    if (playingKey === 'loop') {
+      await stopPlayback();
+      return;
+    }
+    clearPendingTimer();
+    const seq = ++compareSeqRef.current;
+    const targetRate = activeRate;
+    setPlayingKey('loop');
+    try {
+      await speakWithDeviceVoice(compareTargetText, language, {
+        rate: targetRate,
+        onFinish: () => {
+          if (compareSeqRef.current !== seq) return;
+          if (getSpeechStatus().phase === 'error') {
+            setPlayingKey('none');
+            return;
+          }
+          pendingTimerRef.current = setTimeout(() => {
+            pendingTimerRef.current = null;
+            if (compareSeqRef.current !== seq) return;
+            void speakWithDeviceVoice(compareTargetText, language, {
+              rate: targetRate,
+              onFinish: () => {
+                if (compareSeqRef.current === seq) {
+                  setPlayingKey('none');
+                }
+              },
+            }).catch(() => {
+              if (compareSeqRef.current === seq) {
+                setPlayingKey('none');
+              }
+            });
+          }, 320);
+        },
+      });
+    } catch {
+      if (compareSeqRef.current === seq) {
+        setPlayingKey('none');
+      }
+    }
+  };
+
+  const handleSwitchCompareFocus = (nextFocus: 'pronunciation' | 'phrasing') => {
+    if (nextFocus === compareFocus) return;
+    if (playingKey === 'target' || playingKey === 'ab' || playingKey === 'loop') {
+      void stopPlayback();
+    }
+    setCompareFocus(nextFocus);
+  };
+
   const badgeLabel = focusedDrill
     ? fmt(ui.feedback.drillingBadge, { label: focusedDrill.label })
     : mode === 'echo'
       ? ui.feedback.echoBadge
       : ui.feedback.replyBadge;
 
-  const retryLabel = focusedDrill
-    ? ui.feedback.backToFullReply
-    : mode === 'echo'
-      ? ui.feedback.retryEcho
-      : ui.feedback.retryReply;
+  const retryLabel =
+    mode === 'echo' ? ui.feedback.retryEcho : ui.feedback.retryReply;
+  const focusedPrimaryLabel =
+    mode === 'echo' ? 'Retry full echo' : 'Retry full reply';
+  const focusedSecondaryCommitLabel =
+    mode === 'echo' ? 'Continue with original anyway' : 'Send original anyway';
   const continueLabel =
     mode === 'echo'
       ? ui.feedback.continueToReply
@@ -330,99 +445,338 @@ export function VoiceFeedbackCard({
         </View>
       </View>
 
-      {/* Side-by-Side Audio Comparison Bar */}
-      {compareUserUri && compareTargetText ? (
+      {/* Pronunciation focus vs Natural phrasing toggle when both exist in response mode */}
+      {hasBothCompareTargets ? (
         <View
           style={[
-            styles.compareBar,
+            styles.focusToggleBar,
             {
               backgroundColor: colors.backgroundElement,
               borderColor: colors.border,
             },
           ]}>
           <Pressable
-            onPress={() => void handlePlayUser()}
+            onPress={() => handleSwitchCompareFocus('pronunciation')}
             disabled={isCommitting}
             style={[
-              styles.comparePill,
-              {
-                backgroundColor:
-                  playingKey === 'user' ? accent : colors.backgroundPaper,
-              },
+              styles.focusTogglePill,
+              compareFocus === 'pronunciation'
+                ? {
+                    backgroundColor: softAccentBg,
+                    borderColor: `${accent}48`,
+                  }
+                : { borderColor: 'transparent' },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Play your recording">
+            accessibilityState={{ selected: compareFocus === 'pronunciation' }}
+            accessibilityLabel={`Pronunciation focus: ${pronunciationTarget}`}>
             <Ionicons
-              name={playingKey === 'user' ? 'stop' : 'play'}
-              size={11}
-              color={playingKey === 'user' ? onAccentText : colors.text}
+              name="ear-outline"
+              size={12}
+              color={compareFocus === 'pronunciation' ? accent : colors.textSecondary}
             />
             <Text
               style={[
-                styles.comparePillText,
-                { color: playingKey === 'user' ? onAccentText : colors.text },
+                styles.focusToggleText,
+                {
+                  color:
+                    compareFocus === 'pronunciation' ? accent : colors.textSecondary,
+                },
               ]}
               numberOfLines={1}>
-              {playingKey === 'user' ? ui.common.stop : ui.feedback.yours}
+              Pronunciation focus
             </Text>
           </Pressable>
 
           <Pressable
-            onPress={() =>
-              void handleSpeak('target', compareTargetText, compareTargetRate)
-            }
+            onPress={() => handleSwitchCompareFocus('phrasing')}
             disabled={isCommitting}
             style={[
-              styles.comparePill,
-              {
-                backgroundColor:
-                  playingKey === 'target' ? accent : colors.backgroundPaper,
-              },
+              styles.focusTogglePill,
+              compareFocus === 'phrasing'
+                ? {
+                    backgroundColor: softAccentBg,
+                    borderColor: `${accent}48`,
+                  }
+                : { borderColor: 'transparent' },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Hear recommended sound">
+            accessibilityState={{ selected: compareFocus === 'phrasing' }}
+            accessibilityLabel="Natural phrasing">
             <Ionicons
-              name={playingKey === 'target' ? 'stop' : 'volume-high-outline'}
+              name="sparkles-outline"
               size={12}
-              color={playingKey === 'target' ? onAccentText : accent}
+              color={compareFocus === 'phrasing' ? accent : colors.textSecondary}
             />
             <Text
               style={[
-                styles.comparePillText,
-                { color: playingKey === 'target' ? onAccentText : accent },
+                styles.focusToggleText,
+                {
+                  color: compareFocus === 'phrasing' ? accent : colors.textSecondary,
+                },
               ]}
               numberOfLines={1}>
-              {playingKey === 'target' ? ui.common.stop : ui.feedback.target}
+              Natural phrasing
             </Text>
           </Pressable>
+        </View>
+      ) : null}
 
-          <Pressable
-            onPress={() => void handlePlayBackToBackCompare()}
-            disabled={isCommitting}
-            style={[
-              styles.comparePillWide,
-              {
-                backgroundColor:
-                  playingKey === 'ab' ? accent : softAccentBg,
-                borderColor: `${accent}45`,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Compare your recording followed by the recommended sound">
-            <Ionicons
-              name={playingKey === 'ab' ? 'stop' : 'swap-horizontal-outline'}
-              size={12}
-              color={playingKey === 'ab' ? onAccentText : accent}
-            />
-            <Text
+      {/* Side-by-Side Audio Comparison & Native Playback Bar */}
+      {compareUserUri && compareTargetText ? (
+        <View
+          style={[
+            styles.compareCard,
+            {
+              backgroundColor: colors.backgroundElement,
+              borderColor: colors.border,
+            },
+          ]}>
+          <View style={styles.compareRow}>
+            <Pressable
+              onPress={() => void handlePlayUser()}
+              disabled={isCommitting}
               style={[
-                styles.comparePillText,
-                { color: playingKey === 'ab' ? onAccentText : accent },
+                styles.comparePill,
+                {
+                  backgroundColor:
+                    playingKey === 'user' ? accent : colors.backgroundPaper,
+                },
               ]}
+              accessibilityRole="button"
+              accessibilityLabel="Play your recording">
+              <Ionicons
+                name={playingKey === 'user' ? 'stop' : 'play'}
+                size={11}
+                color={playingKey === 'user' ? onAccentText : colors.text}
+              />
+              <Text
+                style={[
+                  styles.comparePillText,
+                  { color: playingKey === 'user' ? onAccentText : colors.text },
+                ]}
+                numberOfLines={1}>
+                {playingKey === 'user' ? ui.common.stop : ui.feedback.yours}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleSpeak('target', compareTargetText, activeRate)}
+              disabled={isCommitting}
+              style={[
+                styles.comparePill,
+                {
+                  backgroundColor:
+                    playingKey === 'target' ? accent : colors.backgroundPaper,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Hear target: ${compareTargetText}`}>
+              <Ionicons
+                name={playingKey === 'target' ? 'stop' : 'volume-high-outline'}
+                size={12}
+                color={playingKey === 'target' ? onAccentText : accent}
+              />
+              <Text
+                style={[
+                  styles.comparePillText,
+                  { color: playingKey === 'target' ? onAccentText : accent },
+                ]}
+                numberOfLines={1}>
+                {playingKey === 'target' ? ui.common.stop : ui.feedback.target}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handlePlayBackToBackCompare()}
+              disabled={isCommitting}
+              style={[
+                styles.comparePillWide,
+                {
+                  backgroundColor: playingKey === 'ab' ? accent : softAccentBg,
+                  borderColor: `${accent}45`,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Compare your recording followed by ${compareTargetText}`}>
+              <Ionicons
+                name={playingKey === 'ab' ? 'stop' : 'swap-horizontal-outline'}
+                size={12}
+                color={playingKey === 'ab' ? onAccentText : accent}
+              />
+              <Text
+                style={[
+                  styles.comparePillText,
+                  { color: playingKey === 'ab' ? onAccentText : accent },
+                ]}
+                numberOfLines={1}>
+                {playingKey === 'ab' ? ui.feedback.comparing : ui.feedback.compareAB}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={[styles.compareUtilityRow, { borderTopColor: colors.border }]}>
+            <Text
+              style={[styles.compareTargetPreview, { color: colors.textSecondary }]}
               numberOfLines={1}>
-              {playingKey === 'ab' ? ui.feedback.comparing : ui.feedback.compareAB}
+              {ui.feedback.target}: {compareTargetText}
             </Text>
-          </Pressable>
+
+            <View style={styles.compareModifierGroup}>
+              <Pressable
+                onPress={() => setSlowPlayback((prev) => !prev)}
+                disabled={isCommitting}
+                style={[
+                  styles.modifierPill,
+                  {
+                    backgroundColor: slowPlayback ? accent : colors.backgroundPaper,
+                    borderColor: slowPlayback ? accent : colors.border,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: slowPlayback }}
+                accessibilityLabel={
+                  slowPlayback
+                    ? 'Slow 0.75x playback active. Tap for normal speed.'
+                    : 'Toggle slow 0.75x playback'
+                }>
+                <Text
+                  style={[
+                    styles.modifierPillText,
+                    { color: slowPlayback ? onAccentText : colors.textSecondary },
+                  ]}>
+                  0.75×
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handlePlayLoop()}
+                disabled={isCommitting}
+                style={[
+                  styles.modifierPill,
+                  {
+                    backgroundColor:
+                      playingKey === 'loop' ? accent : colors.backgroundPaper,
+                    borderColor: playingKey === 'loop' ? accent : colors.border,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  playingKey === 'loop'
+                    ? 'Stop repeating target'
+                    : `Loop ${compareTargetText} twice`
+                }>
+                <Ionicons
+                  name={playingKey === 'loop' ? 'stop' : 'repeat-outline'}
+                  size={12}
+                  color={playingKey === 'loop' ? onAccentText : accent}
+                />
+                <Text
+                  style={[
+                    styles.modifierPillText,
+                    { color: playingKey === 'loop' ? onAccentText : accent },
+                  ]}>
+                  {playingKey === 'loop' ? ui.common.stop : 'Loop 2×'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : compareTargetText ? (
+        <View
+          style={[
+            styles.compareCard,
+            {
+              backgroundColor: colors.backgroundElement,
+              borderColor: colors.border,
+            },
+          ]}>
+          <View style={styles.compareRow}>
+            <Pressable
+              onPress={() => void handleSpeak('target', compareTargetText, activeRate)}
+              disabled={isCommitting}
+              style={[
+                styles.comparePillWide,
+                {
+                  backgroundColor:
+                    playingKey === 'target' ? accent : colors.backgroundPaper,
+                  borderColor: `${accent}45`,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Hear target: ${compareTargetText}`}>
+              <Ionicons
+                name={playingKey === 'target' ? 'stop' : 'volume-high-outline'}
+                size={12}
+                color={playingKey === 'target' ? onAccentText : accent}
+              />
+              <Text
+                style={[
+                  styles.comparePillText,
+                  { color: playingKey === 'target' ? onAccentText : accent },
+                ]}
+                numberOfLines={1}>
+                {playingKey === 'target' ? ui.common.stop : ui.feedback.target}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setSlowPlayback((prev) => !prev)}
+              disabled={isCommitting}
+              style={[
+                styles.modifierPill,
+                {
+                  backgroundColor: slowPlayback ? accent : colors.backgroundPaper,
+                  borderColor: slowPlayback ? accent : colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: slowPlayback }}
+              accessibilityLabel={
+                slowPlayback
+                  ? 'Slow 0.75x playback active. Tap for normal speed.'
+                  : 'Toggle slow 0.75x playback'
+              }>
+              <Text
+                style={[
+                  styles.modifierPillText,
+                  { color: slowPlayback ? onAccentText : colors.textSecondary },
+                ]}>
+                0.75×
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handlePlayLoop()}
+              disabled={isCommitting}
+              style={[
+                styles.modifierPill,
+                {
+                  backgroundColor:
+                    playingKey === 'loop' ? accent : colors.backgroundPaper,
+                  borderColor: playingKey === 'loop' ? accent : colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={
+                playingKey === 'loop'
+                  ? 'Stop repeating target'
+                  : `Loop ${compareTargetText} twice`
+              }>
+              <Ionicons
+                name={playingKey === 'loop' ? 'stop' : 'repeat-outline'}
+                size={12}
+                color={playingKey === 'loop' ? onAccentText : accent}
+              />
+              <Text
+                style={[
+                  styles.modifierPillText,
+                  { color: playingKey === 'loop' ? onAccentText : accent },
+                ]}>
+                {playingKey === 'loop' ? ui.common.stop : 'Loop 2×'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       ) : compareUserUri ? (
         <View style={styles.singleReplayRow}>
@@ -573,7 +927,7 @@ export function VoiceFeedbackCard({
                   </View>
                   <View style={styles.tipActionRow}>
                     <Pressable
-                      onPress={() => void handleSpeak('recast', effectiveRecast.text, 0.88)}
+                      onPress={() => void handleSpeak('recast', effectiveRecast.text, activeRate)}
                       style={[
                         styles.tipListenPill,
                         {
@@ -586,12 +940,12 @@ export function VoiceFeedbackCard({
                       <Ionicons
                         name={playingKey === 'recast' ? 'stop' : 'volume-high-outline'}
                         size={12}
-                        color={playingKey === 'recast' ? '#FFFFFF' : colors.sage}
+                        color={playingKey === 'recast' ? onAccentText : colors.sage}
                       />
                       <Text
                         style={[
                           styles.tipListenText,
-                          { color: playingKey === 'recast' ? '#FFFFFF' : colors.sage },
+                          { color: playingKey === 'recast' ? onAccentText : colors.sage },
                         ]}>
                         {playingKey === 'recast' ? ui.common.stop : ui.common.hear}
                       </Text>
@@ -660,7 +1014,7 @@ export function VoiceFeedbackCard({
                     <View style={styles.tipActionRow}>
                       <Pressable
                         onPress={() =>
-                          void handleSpeak('grammar', grammarTip.naturalSnippet!, 0.86)
+                          void handleSpeak('grammar', grammarTip.naturalSnippet!, activeRate)
                         }
                         style={[
                           styles.tipListenPill,
@@ -674,12 +1028,12 @@ export function VoiceFeedbackCard({
                         <Ionicons
                           name={playingKey === 'grammar' ? 'stop' : 'volume-high-outline'}
                           size={12}
-                          color={playingKey === 'grammar' ? '#FFFFFF' : colors.amber}
+                          color={playingKey === 'grammar' ? onAccentText : colors.amber}
                         />
                         <Text
                           style={[
                             styles.tipListenText,
-                            { color: playingKey === 'grammar' ? '#FFFFFF' : colors.amber },
+                            { color: playingKey === 'grammar' ? onAccentText : colors.amber },
                           ]}>
                           {playingKey === 'grammar' ? ui.common.stop : ui.common.hear}
                         </Text>
@@ -771,7 +1125,7 @@ export function VoiceFeedbackCard({
                   {cueWord ? (
                     <View style={styles.tipActionRow}>
                       <Pressable
-                        onPress={() => void handleSpeak('cue', cueWord, 0.8)}
+                        onPress={() => void handleSpeak('cue', cueWord, activeRate)}
                         style={[
                           styles.tipListenPill,
                           {
@@ -784,28 +1138,17 @@ export function VoiceFeedbackCard({
                         <Ionicons
                           name={playingKey === 'cue' ? 'stop' : 'volume-high-outline'}
                           size={12}
-                          color={
-                            playingKey === 'cue'
-                              ? isDark
-                                ? '#161412'
-                                : '#FFFFFF'
-                              : cueAccent
-                          }
+                          color={playingKey === 'cue' ? onAccentText : cueAccent}
                         />
                         <Text
                           style={[
                             styles.tipListenText,
                             {
-                              color:
-                                playingKey === 'cue'
-                                  ? isDark
-                                    ? '#161412'
-                                    : '#FFFFFF'
-                                  : cueAccent,
+                              color: playingKey === 'cue' ? onAccentText : cueAccent,
                             },
                           ]}
                           numberOfLines={1}>
-                          {playingKey === 'cue' ? 'Stop' : cueWord}
+                          {playingKey === 'cue' ? ui.common.stop : cueWord}
                         </Text>
                       </Pressable>
 
@@ -848,62 +1191,128 @@ export function VoiceFeedbackCard({
       </ScrollView>
 
       {/* Retry / Back vs Continue Actions */}
-      <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
-        <Pressable
-          onPress={() => {
-            void stopPlayback();
-            if (focusedDrill && onExitFocusedDrill) {
-              onExitFocusedDrill();
-            } else {
-              onRetry();
-            }
-          }}
-          disabled={isCommitting}
-          style={[
-            styles.retryBtn,
-            {
-              backgroundColor: colors.backgroundElement,
-              borderColor: colors.border,
-              opacity: isCommitting ? 0.55 : 1,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={retryLabel}>
-          <Ionicons
-            name={focusedDrill ? 'arrow-back-outline' : 'refresh-outline'}
-            size={14}
-            color={colors.text}
-          />
-          <Text style={[styles.retryBtnText, { color: colors.text }]}>{retryLabel}</Text>
-        </Pressable>
+      {focusedDrill ? (
+        <View style={[styles.drillActionsWrap, { borderTopColor: colors.border }]}>
+          <View style={styles.actionsRowCompact}>
+            {onExitFocusedDrill ? (
+              <Pressable
+                onPress={() => {
+                  void stopPlayback();
+                  onExitFocusedDrill();
+                }}
+                disabled={isCommitting}
+                style={[
+                  styles.retryBtn,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                    borderColor: colors.border,
+                    opacity: isCommitting ? 0.55 : 1,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={ui.feedback.backToFullReply}>
+                <Ionicons name="arrow-back-outline" size={14} color={colors.text} />
+                <Text style={[styles.retryBtnText, { color: colors.text }]}>Back</Text>
+              </Pressable>
+            ) : null}
 
-        <Pressable
-          onPress={() => {
-            void stopPlayback();
-            onContinue();
-          }}
-          disabled={isCommitting}
-          style={[
-            styles.continueBtn,
-            {
-              backgroundColor: accent,
-              opacity: isCommitting ? 0.72 : 1,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={continueLabel}>
-          {isCommitting ? (
-            <ActivityIndicator size="small" color={onAccentText} />
-          ) : (
-            <>
+            <Pressable
+              onPress={() => {
+                void stopPlayback();
+                onExitFocusedDrill?.();
+                onRetry();
+              }}
+              disabled={isCommitting}
+              style={[
+                styles.continueBtn,
+                {
+                  backgroundColor: accent,
+                  opacity: isCommitting ? 0.72 : 1,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={focusedPrimaryLabel}>
+              <Ionicons name="refresh-outline" size={15} color={onAccentText} />
               <Text style={[styles.continueBtnText, { color: onAccentText }]} numberOfLines={1}>
-                {continueLabel}
+                {focusedPrimaryLabel}
               </Text>
-              <Ionicons name="arrow-forward" size={14} color={onAccentText} />
-            </>
-          )}
-        </Pressable>
-      </View>
+            </Pressable>
+          </View>
+
+          <Pressable
+            onPress={() => {
+              void stopPlayback();
+              handleCommit();
+            }}
+            disabled={isCommitting}
+            hitSlop={6}
+            style={[styles.drillSecondaryLink, { opacity: isCommitting ? 0.65 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel={focusedSecondaryCommitLabel}>
+            {isCommitting ? (
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            ) : (
+              <>
+                <Text
+                  style={[styles.drillSecondaryLinkText, { color: colors.textSecondary }]}
+                  numberOfLines={1}>
+                  {focusedSecondaryCommitLabel}
+                </Text>
+                <Ionicons name="arrow-forward" size={12} color={colors.textSecondary} />
+              </>
+            )}
+          </Pressable>
+        </View>
+      ) : (
+        <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
+          <Pressable
+            onPress={() => {
+              void stopPlayback();
+              onRetry();
+            }}
+            disabled={isCommitting}
+            style={[
+              styles.retryBtn,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.border,
+                opacity: isCommitting ? 0.55 : 1,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={retryLabel}>
+            <Ionicons name="refresh-outline" size={14} color={colors.text} />
+            <Text style={[styles.retryBtnText, { color: colors.text }]}>{retryLabel}</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              void stopPlayback();
+              handleCommit();
+            }}
+            disabled={isCommitting}
+            style={[
+              styles.continueBtn,
+              {
+                backgroundColor: accent,
+                opacity: isCommitting ? 0.72 : 1,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={continueLabel}>
+            {isCommitting ? (
+              <ActivityIndicator size="small" color={onAccentText} />
+            ) : (
+              <>
+                <Text style={[styles.continueBtnText, { color: onAccentText }]} numberOfLines={1}>
+                  {continueLabel}
+                </Text>
+                <Ionicons name="arrow-forward" size={14} color={onAccentText} />
+              </>
+            )}
+          </Pressable>
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -951,13 +1360,76 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  compareBar: {
+  focusToggleBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    padding: 3,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  focusTogglePill: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  focusToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  compareCard: {
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 5,
+    gap: 5,
+  },
+  compareRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    padding: 4,
+  },
+  compareUtilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 5,
+    paddingHorizontal: 3,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  compareTargetPreview: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  compareModifierGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 0,
+  },
+  modifierPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  modifierPillText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   singleReplayRow: {
     flexDirection: 'row',
@@ -1092,6 +1564,27 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  drillActionsWrap: {
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  actionsRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  drillSecondaryLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 3,
+  },
+  drillSecondaryLinkText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   retryBtn: {
     flexDirection: 'row',

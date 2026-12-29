@@ -1,12 +1,14 @@
 import { ALL_LANGUAGE_PACKS, getLanguagePack } from '@/languages/registry';
 import type { ClarificationHint } from '@/languages/types';
 import type {
+  AccentDrillCard,
   ConjugationCard,
   EchoCoachResponse,
   EchoPracticeItem,
   EverydayMoment,
   LanguageCode,
   LevelCheckPrompt,
+  ProficiencyLevel,
   ReplySpark,
   SavedPhrase,
   TextSegment,
@@ -73,6 +75,202 @@ export const CONJUGATION_CARDS: Partial<Record<LanguageCode, ConjugationCard[]>>
     {} as Partial<Record<LanguageCode, ConjugationCard[]>>,
   );
 
+export const ACCENT_DRILL_CARDS: Partial<Record<LanguageCode, AccentDrillCard[]>> =
+  ALL_LANGUAGE_PACKS.reduce(
+    (acc, pack) => {
+      if (pack.accentCards && pack.accentCards.length > 0) {
+        acc[pack.code] = pack.accentCards;
+      }
+      return acc;
+    },
+    {} as Partial<Record<LanguageCode, AccentDrillCard[]>>,
+  );
+
+export interface BuildPracticeDeckOptions {
+  level?: ProficiencyLevel;
+  weakSoundHints?: string[];
+}
+
+const GENERIC_SOUND_HINT_STOPWORDS = new Set([
+  'sound',
+  'sounds',
+  'tone',
+  'tones',
+  'vowel',
+  'vowels',
+  'consonant',
+  'consonants',
+  'soft',
+  'hard',
+  'light',
+  'clean',
+  'short',
+  'long',
+  'final',
+  'initial',
+  'smooth',
+  'smoothed',
+  'relaxed',
+  'crisp',
+  'warm',
+  'gentle',
+  'natural',
+  'accent',
+  'focus',
+  'cadence',
+  'rhythm',
+  'pitch',
+  'glide',
+  'drop',
+  'dip',
+  'tap',
+  'flap',
+  'rounded',
+  'unrounded',
+  'front',
+  'back',
+  'broad',
+  'open',
+  'stopped',
+  'unreleased',
+  'french',
+  'japanese',
+  'korean',
+  'german',
+  'spanish',
+  'chinese',
+  'english',
+  'cantonese',
+  'mandarin',
+  'taiwan',
+  'taipei',
+  'kyoto',
+  'london',
+  'brooklyn',
+  'seoul',
+  'berlin',
+  'texas',
+  'cajun',
+  'henan',
+  'street',
+  'local',
+  'the',
+  'and',
+  'with',
+  'for',
+]);
+
+const CJK_OR_KANA_UNIT_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\u{20000}-\u{2a6df}]/gu;
+
+function extractSoundHintNeedles(hints: string[]): {
+  rawLower: string;
+  quoted: string[];
+  keywords: string[];
+}[] {
+  return hints
+    .map((hint) => hint.trim())
+    .filter(Boolean)
+    .map((hint) => {
+      const rawLower = hint.toLowerCase();
+      const quoted: string[] = [];
+      for (const match of hint.matchAll(/["'‘’“”]([^"'‘’“”]{1,16})["'‘’“”]/g)) {
+        const token = match[1].trim().toLowerCase();
+        if (token) quoted.push(token);
+      }
+      const keywords = rawLower
+        .split(/[\s/,;:()'"‘’“”]+/)
+        .map((tok) => tok.trim())
+        .filter(
+          (tok) =>
+            (tok.length >= 3 && !GENERIC_SOUND_HINT_STOPWORDS.has(tok)) ||
+            /[^\x00-\x7f]/.test(tok),
+        );
+      return { rawLower, quoted, keywords };
+    });
+}
+
+function scoreWeakSoundMatch(
+  item: { text: string; segments?: TextSegment[]; contextHint?: string; note?: string },
+  parsedHints: ReturnType<typeof extractSoundHintNeedles>,
+): number {
+  if (parsedHints.length === 0) return 0;
+  const readingText = (item.segments ?? [])
+    .map((s) => s.reading ?? '')
+    .filter(Boolean)
+    .join(' ');
+  const haystack = `${item.text} ${readingText} ${item.contextHint ?? ''} ${item.note ?? ''}`.toLowerCase();
+
+  let score = 0;
+  for (const hint of parsedHints) {
+    if (haystack.includes(hint.rawLower)) {
+      score += 3;
+      continue;
+    }
+    let matched = false;
+    for (const q of hint.quoted) {
+      if (q.length >= 2 && haystack.includes(q)) {
+        score += 2;
+        matched = true;
+        break;
+      }
+      if (q.length === 1 && /[\p{L}]/u.test(q) && item.text.toLowerCase().includes(q)) {
+        score += 1;
+        matched = true;
+        break;
+      }
+    }
+    if (matched) continue;
+    for (const kw of hint.keywords) {
+      if (haystack.includes(kw)) {
+        score += 1;
+        break;
+      }
+    }
+  }
+  return score;
+}
+
+function scoreLevelFit(
+  text: string,
+  language: LanguageCode,
+  level?: ProficiencyLevel,
+): number {
+  if (!level) return 0;
+  const { rubySystem } = getLanguagePack(language);
+  const unitCount =
+    rubySystem !== 'none'
+      ? (text.match(CJK_OR_KANA_UNIT_REGEX)?.length ?? text.trim().length)
+      : text.trim().split(/\s+/).filter(Boolean).length;
+
+  if (rubySystem !== 'none') {
+    switch (level) {
+      case 'first_words':
+        return unitCount <= 7 ? 2 : unitCount <= 10 ? 1 : 0;
+      case 'seedling':
+        return unitCount <= 11 ? 2 : unitCount <= 14 ? 1 : 0;
+      case 'growing':
+        return unitCount >= 6 && unitCount <= 16 ? 2 : 1;
+      case 'conversational':
+        return unitCount >= 10 ? 2 : unitCount >= 7 ? 1 : 0;
+      case 'local':
+        return unitCount >= 11 ? 2 : unitCount >= 8 ? 1 : 0;
+    }
+  }
+
+  switch (level) {
+    case 'first_words':
+      return unitCount <= 5 ? 2 : unitCount <= 7 ? 1 : 0;
+    case 'seedling':
+      return unitCount <= 7 ? 2 : unitCount <= 9 ? 1 : 0;
+    case 'growing':
+      return unitCount >= 4 && unitCount <= 11 ? 2 : 1;
+    case 'conversational':
+      return unitCount >= 6 ? 2 : unitCount >= 4 ? 1 : 0;
+    case 'local':
+      return unitCount >= 7 ? 2 : unitCount >= 5 ? 1 : 0;
+  }
+}
+
 function savedPhraseToEchoItem(phrase: SavedPhrase): EchoPracticeItem {
   const defaultHintBySource: Record<SavedPhrase['source'], string> = {
     recast: 'A natural way to say what you shared',
@@ -103,14 +301,20 @@ function savedPhraseToEchoItem(phrase: SavedPhrase): EchoPracticeItem {
  * 1. Prioritizes `'new'` (or unset familiarity) phrases first, then `'warming_up'` phrases.
  * 2. Gently interleaves `'natural'` phrases with curated everyday items afterward.
  * 3. Deduplicates by normalized phrase text while keeping saved phrasebook items ahead of curated copies.
+ * 4. When optional `options.weakSoundHints` or `options.level` are provided, prioritizes phrases
+ *    matching recurring weak sounds and level-appropriate length within each bucket.
  */
 export function buildPracticeDeck(
   language: LanguageCode,
   savedPhrases: SavedPhrase[],
+  options?: BuildPracticeDeckOptions,
 ): EchoPracticeItem[] {
   const forLanguage = savedPhrases.filter(
     (phrase) => phrase.language === language && phrase.text.trim().length > 0,
   );
+  const parsedHints = extractSoundHintNeedles(options?.weakSoundHints ?? []);
+  const targetLevel = options?.level;
+  const hasAdaptiveOptions = parsedHints.length > 0 || Boolean(targetLevel);
 
   const newPhrases: SavedPhrase[] = [];
   const warmingUpPhrases: SavedPhrase[] = [];
@@ -126,9 +330,29 @@ export function buildPracticeDeck(
     }
   }
 
-  newPhrases.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  newPhrases.sort((a, b) => {
+    if (hasAdaptiveOptions) {
+      const soundDiff =
+        scoreWeakSoundMatch(b, parsedHints) - scoreWeakSoundMatch(a, parsedHints);
+      if (soundDiff !== 0) return soundDiff;
+      const levelDiff =
+        scoreLevelFit(b.text, language, targetLevel) -
+        scoreLevelFit(a.text, language, targetLevel);
+      if (levelDiff !== 0) return levelDiff;
+    }
+    return b.createdAt.localeCompare(a.createdAt);
+  });
 
   warmingUpPhrases.sort((a, b) => {
+    if (hasAdaptiveOptions) {
+      const soundDiff =
+        scoreWeakSoundMatch(b, parsedHints) - scoreWeakSoundMatch(a, parsedHints);
+      if (soundDiff !== 0) return soundDiff;
+      const levelDiff =
+        scoreLevelFit(b.text, language, targetLevel) -
+        scoreLevelFit(a.text, language, targetLevel);
+      if (levelDiff !== 0) return levelDiff;
+    }
     const aTime = a.lastPracticedAt ?? '';
     const bTime = b.lastPracticedAt ?? '';
     if (aTime !== bTime) {
@@ -138,6 +362,15 @@ export function buildPracticeDeck(
   });
 
   naturalPhrases.sort((a, b) => {
+    if (hasAdaptiveOptions) {
+      const soundDiff =
+        scoreWeakSoundMatch(b, parsedHints) - scoreWeakSoundMatch(a, parsedHints);
+      if (soundDiff !== 0) return soundDiff;
+      const levelDiff =
+        scoreLevelFit(b.text, language, targetLevel) -
+        scoreLevelFit(a.text, language, targetLevel);
+      if (levelDiff !== 0) return levelDiff;
+    }
     const aTime = a.lastPracticedAt ?? '';
     const bTime = b.lastPracticedAt ?? '';
     if (aTime !== bTime) {
@@ -166,9 +399,48 @@ export function buildPracticeDeck(
   }
 
   const naturalItems = naturalPhrases.map(savedPhraseToEchoItem);
-  const curatedItems = CURATED_ECHO_ITEMS[language] ?? [];
-  const maxTail = Math.max(naturalItems.length, curatedItems.length);
+  const baseCuratedItems = CURATED_ECHO_ITEMS[language] ?? [];
+  const curatedItems = hasAdaptiveOptions
+    ? [...baseCuratedItems].sort((a, b) => {
+        const soundDiff =
+          scoreWeakSoundMatch(b, parsedHints) - scoreWeakSoundMatch(a, parsedHints);
+        if (soundDiff !== 0) return soundDiff;
+        return (
+          scoreLevelFit(b.text, language, targetLevel) -
+          scoreLevelFit(a.text, language, targetLevel)
+        );
+      })
+    : baseCuratedItems;
 
+  if (parsedHints.length > 0) {
+    // Surface weak-sound-matching tail items ahead of non-matching tail items.
+    const matchingCurated = curatedItems.filter(
+      (item) => scoreWeakSoundMatch(item, parsedHints) > 0,
+    );
+    const matchingNatural = naturalItems.filter(
+      (item) => scoreWeakSoundMatch(item, parsedHints) > 0,
+    );
+    const restNatural = naturalItems.filter(
+      (item) => scoreWeakSoundMatch(item, parsedHints) === 0,
+    );
+    const restCurated = curatedItems.filter(
+      (item) => scoreWeakSoundMatch(item, parsedHints) === 0,
+    );
+
+    const maxMatchTail = Math.max(matchingNatural.length, matchingCurated.length);
+    for (let i = 0; i < maxMatchTail; i += 1) {
+      if (i < matchingNatural.length) pushUnique(matchingNatural[i]);
+      if (i < matchingCurated.length) pushUnique(matchingCurated[i]);
+    }
+    const maxRestTail = Math.max(restNatural.length, restCurated.length);
+    for (let i = 0; i < maxRestTail; i += 1) {
+      if (i < restNatural.length) pushUnique(restNatural[i]);
+      if (i < restCurated.length) pushUnique(restCurated[i]);
+    }
+    return deck;
+  }
+
+  const maxTail = Math.max(naturalItems.length, curatedItems.length);
   for (let i = 0; i < maxTail; i += 1) {
     if (i < naturalItems.length) {
       pushUnique(naturalItems[i]);
@@ -245,6 +517,122 @@ const LOW_PRIORITY_CLARIFICATION_TOKENS = new Set([
   'tu',
   'un',
   'y',
+  // Common short Spanish stopwords & interjections
+  'qué',
+  'que',
+  'oh',
+  'ay',
+  'uy',
+  'ah',
+  'eh',
+  'el',
+  'los',
+  'las',
+  'una',
+  'del',
+  'al',
+  'o',
+  'con',
+  'por',
+  'para',
+  'es',
+  'no',
+  'sí',
+  'lo',
+  'mi',
+  'su',
+  'yo',
+  'tú',
+  'muy',
+  'tan',
+  'ya',
+  // Common short German stopwords & fillers
+  'na',
+  'wie',
+  'ach',
+  'ja',
+  'nein',
+  'der',
+  'die',
+  'das',
+  'den',
+  'dem',
+  'des',
+  'ein',
+  'eine',
+  'einen',
+  'einem',
+  'einer',
+  'und',
+  'oder',
+  'aber',
+  'in',
+  'im',
+  'an',
+  'am',
+  'auf',
+  'aus',
+  'mit',
+  'von',
+  'zu',
+  'zum',
+  'zur',
+  'für',
+  'bei',
+  'ich',
+  'er',
+  'wir',
+  'ihr',
+  'sie',
+  'ist',
+  'bin',
+  'bist',
+  'sind',
+  'war',
+  'so',
+  'mal',
+  'doch',
+  'auch',
+  'noch',
+  'hier',
+  'da',
+  // Common short Korean interjections & bare fillers
+  '우와',
+  '와',
+  '오',
+  '아',
+  '어',
+  '음',
+  '응',
+  '네',
+  '예',
+  '저',
+  '나',
+  '너',
+  '그',
+  '이',
+  '것',
+  '수',
+  '좀',
+  '다',
+  '더',
+  // Common short English function words & fillers
+  'the',
+  'and',
+  'for',
+  'but',
+  'you',
+  'are',
+  'was',
+  'it',
+  'its',
+  'to',
+  'of',
+  'is',
+  'at',
+  'or',
+  'uh',
+  'um',
   // Bare Chinese / Cantonese grammatical & filler single chars (keep rich dialect words like 中, 俺, 啥, 係, 冇)
   '的',
   '了',

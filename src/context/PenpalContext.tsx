@@ -31,36 +31,44 @@ import {
   syncDialectProgressWithCloud,
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
-import { resolveGeminiVoiceForLanguage } from '@/services/geminiVoices';
+import { prewarmDesignedVoiceForLanguage } from '@/services/geminiVoices';
 import { configureSpeechEngine } from '@/services/speech';
 import { configureWordLookup } from '@/services/wordLookup';
 import {
+  loadLearnerMemory,
   loadPersistedState,
   saveCardFamiliarity,
   saveConversations,
+  saveLearnerMemory,
   savePhrases,
   saveSettings,
   type CardFamiliarityByLanguage,
+  type LearnerMemoryByLanguage,
 } from '@/services/storage';
 import type {
   AppSettings,
   DialectProgress,
   EverydayMoment,
+  LanguageBridge,
   LanguageCode,
   PendingTalkPrompt,
   PenpalConversation,
   PhraseFamiliarity,
   ProficiencyLevel,
   SavedPhrase,
+  SoundSpotlight,
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
 import { detectSystemNativeLanguage } from '@/utils/systemLocale';
 import {
   buildDialectProgressSummary,
+  MAX_LEARNER_MEMORY_ITEMS,
   mergeCardFamiliarity,
   mergeConversations,
+  mergeLearnerMemoryLists,
   mergePhrases,
+  sanitizeLearnerMemoryList,
   stampUpdatedSettings,
   SYNCABLE_SETTING_FIELDS,
 } from '@/utils/syncMerge';
@@ -83,6 +91,7 @@ interface PenpalContextValue {
   conversations: PenpalConversation[];
   phrases: SavedPhrase[];
   cardFamiliarityByLanguage: CardFamiliarityByLanguage;
+  learnerMemory: LearnerMemoryByLanguage;
   activeLanguage: LanguageCode;
   activeConversation: PenpalConversation;
   cloudSyncStatus: CloudSyncStatus;
@@ -99,6 +108,11 @@ interface PenpalContextValue {
     language: LanguageCode,
     cardId: string,
     familiarity: PhraseFamiliarity,
+  ) => void;
+  recordLearnerTurnMemory: (
+    language: LanguageCode,
+    pronunciationCue?: SoundSpotlight,
+    mixedLanguageBridges?: LanguageBridge[],
   ) => void;
   startNewConversation: (language?: LanguageCode) => PenpalConversation;
   startScenarioConversation: (moment: EverydayMoment) => PenpalConversation;
@@ -187,6 +201,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [phrases, setPhrases] = useState<SavedPhrase[]>([]);
   const [cardFamiliarityByLanguage, setCardFamiliarityByLanguage] =
     useState<CardFamiliarityByLanguage>({});
+  const [learnerMemory, setLearnerMemory] = useState<LearnerMemoryByLanguage>({});
   const [activeConversationIds, setActiveConversationIds] = useState<Record<LanguageCode, string>>(
     () => buildEmptyActiveIdsMap(),
   );
@@ -202,19 +217,21 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     phrases,
     settings,
     cardFamiliarityByLanguage,
+    learnerMemory,
   });
   latestStateRef.current = {
     conversations,
     phrases,
     settings,
     cardFamiliarityByLanguage,
+    learnerMemory,
   };
   const lastSyncedUidRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    loadPersistedState()
-      .then((persisted) => {
+    Promise.all([loadPersistedState(), loadLearnerMemory()])
+      .then(([persisted, persistedLearnerMemory]) => {
         if (!active) return;
 
         const loadedConversations = ensureAllLanguageStarters(persisted.conversations);
@@ -223,6 +240,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         setConversations(loadedConversations);
         setPhrases(persisted.phrases);
         setCardFamiliarityByLanguage(persisted.cardFamiliarityByLanguage);
+        setLearnerMemory(persistedLearnerMemory);
         setActiveConversationIds(buildActiveIdsMap(loadedConversations));
         setHydrated(true);
       })
@@ -247,26 +265,31 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       apiKey: settings.geminiApiKey,
       chatModel: settings.chatModel,
       nativeLanguage: settings.nativeLanguage,
+      quotaSaverMode: Boolean(settings.quotaSaverMode),
     });
   }, [
     settings.chatModel,
     settings.geminiApiKey,
     settings.nativeLanguage,
+    settings.quotaSaverMode,
     settings.ttsModel,
   ]);
 
   // Pre-warm designed dialect voices (e.g. Henan, Taiwanese, Cajun) quietly on switch so Listen is snappy.
   useEffect(() => {
-    if (!hydrated || !settings.geminiApiKey.trim()) return;
-    const lang = settings.activeLanguage;
-    void resolveGeminiVoiceForLanguage({
-      apiKey: settings.geminiApiKey,
-      ttsModel: settings.ttsModel,
-      language: lang,
-      fallbackVoiceName: PENPALS[lang].geminiVoiceName,
-      gender: PENPALS[lang].gender,
-    }).catch(() => {});
-  }, [hydrated, settings.activeLanguage, settings.geminiApiKey, settings.ttsModel]);
+    if (!hydrated || !settings.geminiApiKey.trim() || settings.quotaSaverMode) return;
+    void prewarmDesignedVoiceForLanguage(
+      settings.geminiApiKey,
+      settings.activeLanguage,
+      settings.ttsModel,
+    );
+  }, [
+    hydrated,
+    settings.activeLanguage,
+    settings.geminiApiKey,
+    settings.quotaSaverMode,
+    settings.ttsModel,
+  ]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -287,6 +310,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated) return;
     saveCardFamiliarity(cardFamiliarityByLanguage).catch(() => {});
   }, [hydrated, cardFamiliarityByLanguage]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveLearnerMemory(learnerMemory).catch(() => {});
+  }, [hydrated, learnerMemory]);
 
   const syncSettingsIfSignedIn = useCallback(
     (nextSettings: AppSettings) => {
@@ -309,6 +337,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         phrases?: SavedPhrase[];
         settings?: AppSettings;
         cardFamiliarityByLanguage?: CardFamiliarityByLanguage;
+        learnerMemory?: LearnerMemoryByLanguage;
         updatedAt?: string;
       },
     ) => {
@@ -319,6 +348,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       const nextPhrases = overrides?.phrases ?? snapshot.phrases;
       const nextCardFamiliarity =
         overrides?.cardFamiliarityByLanguage ?? snapshot.cardFamiliarityByLanguage;
+      const nextLearnerMemory = overrides?.learnerMemory ?? snapshot.learnerMemory;
+      const dialectMemory = nextLearnerMemory[language];
 
       const progress = buildDialectProgressSummary(language, {
         level: nextSettings.levels[language] ?? 'seedling',
@@ -326,6 +357,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         conversations: nextConversations,
         phrases: nextPhrases,
         cardFamiliarity: nextCardFamiliarity[language],
+        weakSoundHints: dialectMemory?.weakSoundHints,
+        recentBridgedWords: dialectMemory?.recentBridgedWords,
         existingUpdatedAt: overrides?.updatedAt,
       });
 
@@ -353,14 +386,48 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         localPhrases: snapshot.phrases,
         localSettings: snapshot.settings,
         localCardFamiliarityByLanguage: snapshot.cardFamiliarityByLanguage,
+        localLearnerMemoryByLanguage: snapshot.learnerMemory,
       });
 
       const withStarters = ensureAllLanguageStarters(result.conversations);
       const nextSettings = sanitizeSettingsWithVisibility(result.settings);
+      const nextLearnerMemory: LearnerMemoryByLanguage = { ...snapshot.learnerMemory };
+      for (const [lang, prog] of Object.entries(result.dialectProgressByLanguage) as [
+        LanguageCode,
+        DialectProgress | undefined,
+      ][]) {
+        if (!prog) continue;
+        const weakSoundHints = mergeLearnerMemoryLists(
+          prog.weakSoundHints,
+          nextLearnerMemory[lang]?.weakSoundHints,
+          MAX_LEARNER_MEMORY_ITEMS,
+        );
+        const recentBridgedWords = mergeLearnerMemoryLists(
+          prog.recentBridgedWords,
+          nextLearnerMemory[lang]?.recentBridgedWords,
+          MAX_LEARNER_MEMORY_ITEMS,
+        );
+        if (weakSoundHints.length > 0 || recentBridgedWords.length > 0) {
+          nextLearnerMemory[lang] = {
+            weakSoundHints,
+            recentBridgedWords,
+            updatedAt: prog.updatedAt || result.syncedAt,
+          };
+        }
+      }
+
+      latestStateRef.current = {
+        conversations: withStarters,
+        phrases: result.phrases,
+        settings: nextSettings,
+        cardFamiliarityByLanguage: result.cardFamiliarityByLanguage,
+        learnerMemory: nextLearnerMemory,
+      };
       setConversations(withStarters);
       setPhrases(result.phrases);
       setSettings(nextSettings);
       setCardFamiliarityByLanguage(result.cardFamiliarityByLanguage);
+      setLearnerMemory(nextLearnerMemory);
       setActiveConversationIds((prev) => buildActiveIdsMap(withStarters, prev));
       setLastSyncedAt(result.syncedAt);
       setCloudSyncStatus('synced');
@@ -413,6 +480,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const updateSettings = (patch: Partial<AppSettings>) => {
     const snapshot = latestStateRef.current;
     const prev = snapshot.settings;
+    const now = new Date().toISOString();
 
     const nextUnlockBonus =
       typeof patch.unlockBonusLanguages === 'boolean'
@@ -427,31 +495,61 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       nextEnabledLanguages = ALL_LANGUAGES.filter((code) => enabledSet.has(code));
     }
 
+    // Turning Save API quota ON also cleanly disables auto-play speech.
+    const autoTurnOffAutoPlay =
+      patch.quotaSaverMode === true &&
+      patch.autoPlayReply === undefined &&
+      prev.autoPlayReply !== false;
+
+    const nextLevelUpdatedAt =
+      patch.levelUpdatedAt || patch.levels
+        ? {
+            ...(prev.levelUpdatedAt ?? {}),
+            ...(patch.levelUpdatedAt ?? {}),
+            ...(patch.levels
+              ? Object.keys(patch.levels).reduce(
+                  (acc, lang) => {
+                    acc[lang as LanguageCode] = now;
+                    return acc;
+                  },
+                  {} as Partial<Record<LanguageCode, string>>,
+                )
+              : {}),
+          }
+        : prev.levelUpdatedAt;
+
     const mergedCandidate: AppSettings = {
       ...prev,
       ...patch,
+      ...(autoTurnOffAutoPlay ? { autoPlayReply: false } : {}),
       unlockBonusLanguages: nextUnlockBonus,
       enabledLanguages: nextEnabledLanguages,
       levels: patch.levels ? { ...prev.levels, ...patch.levels } : prev.levels,
       levelCheckedAt: patch.levelCheckedAt
         ? { ...(prev.levelCheckedAt ?? {}), ...patch.levelCheckedAt }
         : prev.levelCheckedAt,
+      levelUpdatedAt: nextLevelUpdatedAt,
     };
+
+    const sanitizedCandidate = sanitizeSettingsWithVisibility(mergedCandidate);
+    const activeLanguageFellBack = sanitizedCandidate.activeLanguage !== prev.activeLanguage;
 
     const changedFields = SYNCABLE_SETTING_FIELDS.filter(
       (field) =>
         Object.prototype.hasOwnProperty.call(patch, field) ||
         (field === 'enabledLanguages' &&
           patch.unlockBonusLanguages === true &&
-          !patch.enabledLanguages),
+          !patch.enabledLanguages) ||
+        (field === 'activeLanguage' && activeLanguageFellBack) ||
+        (field === 'autoPlayReply' && autoTurnOffAutoPlay),
     );
-    const stamped = stampUpdatedSettings(prev, mergedCandidate, changedFields);
-    const next = sanitizeSettingsWithVisibility(stamped);
+    const next = stampUpdatedSettings(prev, sanitizedCandidate, changedFields, now);
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
 
     // Only push to cloud if non-secret preferences changed (never push geminiApiKey).
-    const hasSyncableChange = Object.keys(patch).some((k) => k !== 'geminiApiKey');
+    const hasSyncableChange =
+      changedFields.length > 0 || Object.keys(patch).some((k) => k !== 'geminiApiKey');
     if (hasSyncableChange) {
       syncSettingsIfSignedIn(next);
     }
@@ -466,6 +564,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         ...snapshot.settings.levels,
         [language]: level,
       },
+      levelUpdatedAt: {
+        ...(snapshot.settings.levelUpdatedAt ?? {}),
+        [language]: now,
+      },
+      settingsUpdatedAt: now,
     };
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
@@ -486,6 +589,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         ...(snapshot.settings.levelCheckedAt ?? {}),
         [language]: now,
       },
+      levelUpdatedAt: {
+        ...(snapshot.settings.levelUpdatedAt ?? {}),
+        [language]: now,
+      },
+      settingsUpdatedAt: now,
     };
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
@@ -563,7 +671,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         localPhrases: snapshot.phrases,
         localLevel: next.levels[language] ?? 'seedling',
         localLevelCheckedAt: next.levelCheckedAt?.[language],
+        localLevelUpdatedAt: next.levelUpdatedAt?.[language],
         localCardFamiliarity: snapshot.cardFamiliarityByLanguage[language],
+        localWeakSoundHints: snapshot.learnerMemory[language]?.weakSoundHints,
+        localRecentBridgedWords: snapshot.learnerMemory[language]?.recentBridgedWords,
       })
         .then((result) => {
           const latest = latestStateRef.current;
@@ -592,6 +703,28 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
               ? { ...latest.cardFamiliarityByLanguage, [language]: mergedLangCards }
               : latest.cardFamiliarityByLanguage;
 
+          const mergedHints = mergeLearnerMemoryLists(
+            result.progress.weakSoundHints,
+            latest.learnerMemory[language]?.weakSoundHints,
+            MAX_LEARNER_MEMORY_ITEMS,
+          );
+          const mergedBridges = mergeLearnerMemoryLists(
+            result.progress.recentBridgedWords,
+            latest.learnerMemory[language]?.recentBridgedWords,
+            MAX_LEARNER_MEMORY_ITEMS,
+          );
+          const nextLearnerMemory: LearnerMemoryByLanguage =
+            mergedHints.length > 0 || mergedBridges.length > 0
+              ? {
+                  ...latest.learnerMemory,
+                  [language]: {
+                    weakSoundHints: mergedHints,
+                    recentBridgedWords: mergedBridges,
+                    updatedAt: result.progress.updatedAt || result.syncedAt,
+                  },
+                }
+              : latest.learnerMemory;
+
           const nextSyncedSettings: AppSettings = {
             ...latest.settings,
             levels: {
@@ -613,12 +746,14 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
             phrases: nextPhrases,
             settings: nextSyncedSettings,
             cardFamiliarityByLanguage: nextCardFam,
+            learnerMemory: nextLearnerMemory,
           };
 
           setConversations(nextConversations);
           setActiveConversationIds((ids) => buildActiveIdsMap(nextConversations, ids));
           setPhrases(nextPhrases);
           setCardFamiliarityByLanguage(nextCardFam);
+          setLearnerMemory(nextLearnerMemory);
           setSettings(nextSyncedSettings);
           setLastSyncedAt(result.syncedAt);
           setCloudSyncStatus('synced');
@@ -642,8 +777,17 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         conversations,
         phrases,
         cardFamiliarity: cardFamiliarityByLanguage[language],
+        weakSoundHints: learnerMemory[language]?.weakSoundHints,
+        recentBridgedWords: learnerMemory[language]?.recentBridgedWords,
       }),
-    [cardFamiliarityByLanguage, conversations, phrases, settings.levelCheckedAt, settings.levels],
+    [
+      cardFamiliarityByLanguage,
+      conversations,
+      learnerMemory,
+      phrases,
+      settings.levelCheckedAt,
+      settings.levels,
+    ],
   );
 
   const updateCardFamiliarity = (
@@ -669,11 +813,94 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const recordLearnerTurnMemory = useCallback(
+    (
+      language: LanguageCode,
+      pronunciationCue?: SoundSpotlight,
+      mixedLanguageBridges?: LanguageBridge[],
+    ) => {
+      const incomingHints: string[] = [];
+      if (pronunciationCue) {
+        const label = pronunciationCue.soundLabel?.trim() ?? '';
+        const word = pronunciationCue.targetWord?.trim() ?? '';
+        const isGenericUnclear =
+          !word && /\b(unclear|mumbled|inaudible|silent)\b/i.test(label);
+        if (!isGenericUnclear) {
+          if (label && word) {
+            incomingHints.push(
+              label.toLowerCase().includes(word.toLowerCase()) ? label : `${label} (${word})`,
+            );
+          } else if (label) {
+            incomingHints.push(label);
+          } else if (word) {
+            incomingHints.push(word);
+          }
+        }
+      }
+
+      const incomingBridges = (mixedLanguageBridges ?? [])
+        .map((bridge) => bridge.target?.trim() ?? '')
+        .filter((target) => target.length > 0);
+
+      const cleanNewHints = sanitizeLearnerMemoryList(incomingHints, MAX_LEARNER_MEMORY_ITEMS);
+      const cleanNewBridges = sanitizeLearnerMemoryList(
+        incomingBridges,
+        MAX_LEARNER_MEMORY_ITEMS,
+      );
+      if (cleanNewHints.length === 0 && cleanNewBridges.length === 0) {
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const snapshot = latestStateRef.current;
+      const prevEntry = snapshot.learnerMemory[language];
+      const weakSoundHints = mergeLearnerMemoryLists(
+        cleanNewHints,
+        prevEntry?.weakSoundHints,
+        MAX_LEARNER_MEMORY_ITEMS,
+      );
+      const recentBridgedWords = mergeLearnerMemoryLists(
+        cleanNewBridges,
+        prevEntry?.recentBridgedWords,
+        MAX_LEARNER_MEMORY_ITEMS,
+      );
+
+      const nextAll: LearnerMemoryByLanguage = {
+        ...snapshot.learnerMemory,
+        [language]: {
+          weakSoundHints,
+          recentBridgedWords,
+          updatedAt: now,
+        },
+      };
+      latestStateRef.current = { ...snapshot, learnerMemory: nextAll };
+      setLearnerMemory(nextAll);
+      pushDialectProgressSnapshot(language, {
+        learnerMemory: nextAll,
+        updatedAt: now,
+      });
+    },
+    [pushDialectProgressSnapshot],
+  );
+
   const startNewConversation = (language: LanguageCode = activeLanguage) => {
     const fresh = createStarterConversation(language);
-    setConversations((prev) => [fresh, ...prev]);
+    const snapshot = latestStateRef.current;
+    const nextConversations = [fresh, ...snapshot.conversations];
+    const nextSettings = stampUpdatedSettings(
+      snapshot.settings,
+      { ...snapshot.settings, activeLanguage: language },
+      ['activeLanguage'],
+    );
+    latestStateRef.current = {
+      ...snapshot,
+      conversations: nextConversations,
+      settings: nextSettings,
+    };
+    setConversations(nextConversations);
     setActiveConversationIds((prev) => ({ ...prev, [language]: fresh.id }));
-    setSettings((prev) => ({ ...prev, activeLanguage: language }));
+    setSettings(nextSettings);
+    syncSettingsIfSignedIn(nextSettings);
     return fresh;
   };
 
@@ -700,17 +927,39 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         },
       ],
     };
-    setConversations((prev) => [scenarioConversation, ...prev]);
+    const snapshot = latestStateRef.current;
+    const nextConversations = [scenarioConversation, ...snapshot.conversations];
+    const nextSettings = stampUpdatedSettings(
+      snapshot.settings,
+      { ...snapshot.settings, activeLanguage: moment.language },
+      ['activeLanguage'],
+      now,
+    );
+    latestStateRef.current = {
+      ...snapshot,
+      conversations: nextConversations,
+      settings: nextSettings,
+    };
+    setConversations(nextConversations);
     setActiveConversationIds((prev) => ({ ...prev, [moment.language]: scenarioConversation.id }));
-    setSettings((prev) => ({ ...prev, activeLanguage: moment.language }));
+    setSettings(nextSettings);
+    syncSettingsIfSignedIn(nextSettings);
     return scenarioConversation;
   };
 
   const openConversation = (conversationId: string) => {
-    const target = conversations.find((c) => c.id === conversationId);
+    const snapshot = latestStateRef.current;
+    const target = snapshot.conversations.find((c) => c.id === conversationId);
     if (!target) return;
+    const nextSettings = stampUpdatedSettings(
+      snapshot.settings,
+      { ...snapshot.settings, activeLanguage: target.language },
+      ['activeLanguage'],
+    );
+    latestStateRef.current = { ...snapshot, settings: nextSettings };
     setActiveConversationIds((prev) => ({ ...prev, [target.language]: target.id }));
-    setSettings((prev) => ({ ...prev, activeLanguage: target.language }));
+    setSettings(nextSettings);
+    syncSettingsIfSignedIn(nextSettings);
   };
 
   const deleteConversation = (conversationId: string) => {
@@ -955,6 +1204,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         conversations,
         phrases,
         cardFamiliarityByLanguage,
+        learnerMemory,
         activeLanguage,
         activeConversation,
         cloudSyncStatus,
@@ -968,6 +1218,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         toggleLanguageEnabled,
         getDialectProgress,
         updateCardFamiliarity,
+        recordLearnerTurnMemory,
         startNewConversation,
         startScenarioConversation,
         openConversation,

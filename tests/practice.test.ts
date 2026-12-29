@@ -535,7 +535,7 @@ test('buildEchoCoachPrompt and parseEchoCoachResponse handle echo/recall, fenced
     'fr',
   );
   assert.equal(redundant.naturalVariant, undefined);
-  assert.ok(redundant.heardSegments.some((s) => s.text === 'délicieux'));
+  assert.ok(redundant.heardSegments.some((s) => s.text === 'délicieux !'));
 
   // Graceful fallback on malformed non-JSON text
   const fallback = parseEchoCoachResponse('Warm try, sounded super natural!', 'fr');
@@ -616,7 +616,7 @@ test('buildReplySparksPrompt and parseReplySparksResponse normalize segments and
     'fr',
   );
   assert.equal(bareArray.length, 1);
-  assert.ok(bareArray[0].segments.some((s) => s.text === 'croissant'));
+  assert.ok(bareArray[0].segments.some((s) => s.text === 'croissant !'));
 
   // Malformed JSON gracefully returns []
   assert.deepEqual(parseReplySparksResponse('not json at all', 'zh-TW'), []);
@@ -1460,7 +1460,29 @@ test('1-minute organic voice level check-in prompts, prompt builder, parser, off
       durationMs: 12000,
     },
   ]);
-  assert.equal(localEst.recommendedLevel, 'local');
+  // Without a local-tier probe answered cleanly, offline estimation caps at 'conversational'
+  assert.equal(localEst.recommendedLevel, 'conversational');
+
+  // With a local-tier probe answered cleanly, offline estimation awards 'local'
+  const trueLocalEst = estimateLevelOffline('en-US', [
+    {
+      promptId: 'level_en_us_2',
+      tier: 'growing',
+      promptText: 'p2',
+      spokenText:
+        'Last weekend I ended up wandering around Prospect Park with a couple of friends and grabbed bagels.',
+      durationMs: 7500,
+    },
+    {
+      promptId: 'level_en_us_local',
+      tier: 'local',
+      promptText: 'p_local',
+      spokenText:
+        'Honestly if I had the whole day free I would swing by my neighborhood diner, grab a cold brew, and catch up with everybody on the block.',
+      durationMs: 11000,
+    },
+  ]);
+  assert.equal(trueLocalEst.recommendedLevel, 'local');
 
   // Verify buildPenpalSystemInstruction enforces distinct structural ceilings across all 5 levels
   const pFirst = buildPenpalSystemInstruction('ja', 'first_words');

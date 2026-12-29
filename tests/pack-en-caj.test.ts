@@ -446,7 +446,7 @@ test('EN_CAJ_PACK Clarification Hints, Prompts, Parser, and Offline Echo Coach w
   ]);
   assert.equal(offlineEstimate.recommendedLevel, 'growing');
 
-  // Segment normalization & Gemini turn parser omit ruby readings for en-CAJ
+  // Segment normalization preserves explicit non-CJK phonetic readings while stripping identical self-readings
   const normalized = normalizeSegments(
     [
       { text: 'Mais', reading: 'may' },
@@ -456,7 +456,7 @@ test('EN_CAJ_PACK Clarification Hints, Prompts, Parser, and Offline Echo Coach w
     'Mais yeah',
     'en-CAJ',
   );
-  assert.deepEqual(normalized, [{ text: 'Mais' }, { text: ' ' }, { text: 'yeah' }]);
+  assert.deepEqual(normalized, [{ text: 'Mais', reading: 'may' }, { text: ' ' }, { text: 'yeah' }]);
   assert.ok(fallbackSegmentText("How's ya mama 'n them?", 'en-CAJ').length >= 5);
 
   const parsedTurn = parseGeminiTurnResponse(

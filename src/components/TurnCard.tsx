@@ -7,6 +7,7 @@ import { AnimatedExpand } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -21,6 +22,7 @@ import type {
   FluencyTier,
   KeyPhrase,
   LanguageCode,
+  NativeLanguageCode,
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
@@ -62,6 +64,72 @@ const EXPRESSION_KIND_META: Record<
 
 const FLUENCY_TIERS: FluencyTier[] = [1, 2, 3, 4];
 
+const STANDARD_ENGLISH_CONTRACTIONS: [RegExp, string][] = [
+  [/\bi'm\b/g, 'i am'],
+  [/\byou're\b/g, 'you are'],
+  [/\bwe're\b/g, 'we are'],
+  [/\bthey're\b/g, 'they are'],
+  [/\bit's\b/g, 'it is'],
+  [/\bthat's\b/g, 'that is'],
+  [/\bthere's\b/g, 'there is'],
+  [/\bwhat's\b/g, 'what is'],
+  [/\bwho's\b/g, 'who is'],
+  [/\bhow's\b/g, 'how is'],
+  [/\blet's\b/g, 'let us'],
+  [/\bdon't\b/g, 'do not'],
+  [/\bdoesn't\b/g, 'does not'],
+  [/\bdidn't\b/g, 'did not'],
+  [/\bcan't\b/g, 'cannot'],
+  [/\bwon't\b/g, 'will not'],
+  [/\bisn't\b/g, 'is not'],
+  [/\baren't\b/g, 'are not'],
+  [/\bwasn't\b/g, 'was not'],
+  [/\bweren't\b/g, 'were not'],
+  [/\bhaven't\b/g, 'have not'],
+  [/\bhasn't\b/g, 'has not'],
+  [/\bwouldn't\b/g, 'would not'],
+  [/\bcouldn't\b/g, 'could not'],
+  [/\bshouldn't\b/g, 'should not'],
+  [/\bi've\b/g, 'i have'],
+  [/\byou've\b/g, 'you have'],
+  [/\bwe've\b/g, 'we have'],
+  [/\bthey've\b/g, 'they have'],
+  [/\bi'll\b/g, 'i will'],
+  [/\byou'll\b/g, 'you will'],
+  [/\bwe'll\b/g, 'we will'],
+  [/\bthey'll\b/g, 'they will'],
+  [/\bi'd\b/g, 'i would'],
+  [/\byou'd\b/g, 'you would'],
+  [/\bwe'd\b/g, 'we would'],
+];
+
+function normalizeEnglishForMeaningMatch(raw: string): string {
+  let normalized = raw
+    .toLowerCase()
+    .replace(/[’‘`]/g, "'")
+    .replace(/[“”"]/g, ' ');
+  for (const [pattern, expansion] of STANDARD_ENGLISH_CONTRACTIONS) {
+    normalized = normalized.replace(pattern, expansion);
+  }
+  return normalized
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isRedundantIntraLingualMeaning(
+  text: string,
+  meaning: string | undefined,
+  language: LanguageCode,
+  nativeLanguage: NativeLanguageCode,
+): boolean {
+  if (!meaning || !meaning.trim()) return true;
+  if (!language.startsWith('en-') || nativeLanguage !== 'en') return false;
+  const normText = normalizeEnglishForMeaningMatch(text);
+  const normMeaning = normalizeEnglishForMeaningMatch(meaning);
+  return normText.length > 0 && normText === normMeaning;
+}
+
 function getFluencyTierColor(tier: FluencyTier, accent: string, isDark: boolean): string {
   switch (tier) {
     case 1:
@@ -86,6 +154,7 @@ export function TurnCard({
 }: TurnCardProps) {
   const { colors, isDark } = useTheme();
   const { ui } = useI18n();
+  const { settings } = usePenpal();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
@@ -772,7 +841,12 @@ export function TurnCard({
           />
         </View>
 
-        {message.meaning ? (
+        {!isRedundantIntraLingualMeaning(
+          message.text,
+          message.meaning,
+          language,
+          settings.nativeLanguage,
+        ) ? (
           <View style={styles.meaningSection}>
             <Pressable
               onPress={() => setMeaningVisible((v) => !v)}

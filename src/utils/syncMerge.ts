@@ -37,8 +37,10 @@ export function migrateChatModel(model?: string | null): string {
 
 export function migrateTtsModel(model?: string | null): string {
   const trimmed = typeof model === 'string' ? model.trim() : '';
-  // Also migrate default gemini-3.8-flash-tts -> gemini-3.8-flash-lite-tts to prevent free-tier 429/503 voice-switching.
-  if (!trimmed || RETIRED_TTS_MODELS.has(trimmed) || trimmed === 'gemini-3.8-flash-tts') {
+  const lower = trimmed.toLowerCase();
+  // Only migrate empty or legacy retired models (e.g. gemini-2.5-* / gemini-3.1-flash-tts-preview);
+  // honor explicit gemini-3.8-flash-tts and gemini-3.8-flash-lite-tts choices.
+  if (!trimmed || lower.startsWith('gemini-2.5-') || RETIRED_TTS_MODELS.has(lower)) {
     return ACTIVE_DEFAULT_TTS_MODEL;
   }
   return trimmed;
@@ -75,6 +77,7 @@ export const SYNCABLE_SETTING_FIELDS: SyncableSettingField[] = [
   'echoBeforeReply',
   'cameraLiveScanEnabled',
   'unlockBonusLanguages',
+  'quotaSaverMode',
   'nativeLanguage',
   'enabledLanguages',
   'activeLanguage',
@@ -123,6 +126,22 @@ function sanitizeSettingUpdatedAt(
     const parsed = parseUtcMillis(ts, nowMs);
     if (parsed !== null) {
       out[field] = new Date(parsed).toISOString();
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeLanguageTimestampMap(
+  raw?: Partial<Record<LanguageCode, string>>,
+  nowMs: number = Date.now(),
+): Partial<Record<LanguageCode, string>> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Partial<Record<LanguageCode, string>> = {};
+  for (const [lang, ts] of Object.entries(raw) as [LanguageCode, string | undefined][]) {
+    if (!lang) continue;
+    const parsed = parseUtcMillis(ts, nowMs);
+    if (parsed !== null) {
+      out[lang] = new Date(parsed).toISOString();
     }
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -220,6 +239,7 @@ export function pickSyncableSettings(
   nowMs: number = Date.now(),
 ): SyncableSettings {
   const settingUpdatedAt = sanitizeSettingUpdatedAt(settings.settingUpdatedAt, nowMs);
+  const levelUpdatedAt = sanitizeLanguageTimestampMap(settings.levelUpdatedAt, nowMs);
   const parsedOverall = parseUtcMillis(settings.settingsUpdatedAt, nowMs);
   const effectiveUpdatedAt = new Date(parsedOverall ?? nowMs).toISOString();
 
@@ -234,6 +254,7 @@ export function pickSyncableSettings(
     echoBeforeReply: settings.echoBeforeReply,
     cameraLiveScanEnabled: settings.cameraLiveScanEnabled,
     unlockBonusLanguages: settings.unlockBonusLanguages,
+    quotaSaverMode: settings.quotaSaverMode ?? false,
     nativeLanguage: settings.nativeLanguage ?? 'en',
     enabledLanguages: Array.isArray(settings.enabledLanguages)
       ? dedupeLanguageCodes(settings.enabledLanguages)
@@ -241,6 +262,7 @@ export function pickSyncableSettings(
     ...(settings.levelCheckedAt && Object.keys(settings.levelCheckedAt).length > 0
       ? { levelCheckedAt: { ...settings.levelCheckedAt } }
       : {}),
+    ...(levelUpdatedAt ? { levelUpdatedAt } : {}),
     levels: { ...settings.levels },
     activeLanguage: settings.activeLanguage,
     ...(settingUpdatedAt ? { settingUpdatedAt } : {}),
@@ -361,6 +383,12 @@ export function applyRemoteSettings(
     remote.unlockBonusLanguages,
     typeof remote.unlockBonusLanguages === 'boolean',
   );
+  const quotaSaverMode = resolveField(
+    'quotaSaverMode',
+    local.quotaSaverMode ?? false,
+    remote.quotaSaverMode,
+    typeof remote.quotaSaverMode === 'boolean',
+  );
   const nativeLanguage = resolveField(
     'nativeLanguage',
     local.nativeLanguage,
@@ -380,10 +408,45 @@ export function applyRemoteSettings(
     typeof remote.activeLanguage === 'string' && remote.activeLanguage.length > 0,
   );
 
+  // Merge per-language proficiency levels using per-language UTC timestamps so a fresher local
+  // setLanguageLevel() is never clobbered by stale remote meta/preferences, while cleanly
+  // falling back to remote when local has no timestamp.
+  const localLevelTs = sanitizeLanguageTimestampMap(local.levelUpdatedAt, nowMs) ?? {};
+  const remoteLevelTs = sanitizeLanguageTimestampMap(remote.levelUpdatedAt, nowMs) ?? {};
+  const mergedLevels: Record<LanguageCode, ProficiencyLevel> = { ...local.levels };
+  const mergedLevelUpdatedAt: Partial<Record<LanguageCode, string>> = { ...localLevelTs };
+
+  if (remote.levels && typeof remote.levels === 'object') {
+    for (const [lang, remoteLevel] of Object.entries(remote.levels) as [
+      LanguageCode,
+      ProficiencyLevel | undefined,
+    ][]) {
+      if (!remoteLevel) continue;
+      const lTs = localLevelTs[lang];
+      const rTs = remoteLevelTs[lang];
+      const useRemote = shouldPreferRemoteSetting(lTs, rTs, nowMs);
+      if (useRemote) {
+        mergedLevels[lang] = remoteLevel;
+      }
+      const winnerTs = latestIso(lTs, rTs);
+      if (winnerTs) {
+        mergedLevelUpdatedAt[lang] = winnerTs;
+      }
+    }
+  }
+  for (const [lang, rTs] of Object.entries(remoteLevelTs) as [LanguageCode, string | undefined][]) {
+    if (!rTs) continue;
+    const winnerTs = latestIso(mergedLevelUpdatedAt[lang], rTs);
+    if (winnerTs) {
+      mergedLevelUpdatedAt[lang] = winnerTs;
+    }
+  }
+
   const mergedOverallTs = latestIso(
     localFallbackTs,
     remoteFallbackTs,
     ...Object.values(mergedFieldTs),
+    ...Object.values(mergedLevelUpdatedAt),
   );
 
   return {
@@ -398,14 +461,15 @@ export function applyRemoteSettings(
     echoBeforeReply,
     cameraLiveScanEnabled,
     unlockBonusLanguages,
+    quotaSaverMode,
     nativeLanguage,
     enabledLanguages,
     levelCheckedAt: mergeLatestTimestampMap(local.levelCheckedAt, remote.levelCheckedAt),
+    ...(Object.keys(mergedLevelUpdatedAt).length > 0
+      ? { levelUpdatedAt: mergedLevelUpdatedAt }
+      : {}),
     activeLanguage,
-    levels: {
-      ...local.levels,
-      ...(remote.levels ?? {}),
-    },
+    levels: mergedLevels,
     ...(Object.keys(mergedFieldTs).length > 0 ? { settingUpdatedAt: mergedFieldTs } : {}),
     ...(mergedOverallTs ? { settingsUpdatedAt: mergedOverallTs } : {}),
     geminiApiKey: local.geminiApiKey,
@@ -439,6 +503,67 @@ function isLocalOnlyAudioUri(uri?: string): boolean {
     uri.startsWith('data:') ||
     uri.startsWith('/')
   );
+}
+
+export function isInlineAudioDataUri(uri?: string): boolean {
+  if (typeof uri !== 'string') return false;
+  return uri.trim().toLowerCase().startsWith('data:');
+}
+
+/**
+ * Strips inline base64 `data:` audio URIs from conversation messages before Web localStorage
+ * persistence so multi-megabyte voice/TTS clips cannot blow past the ~5MB Web storage quota.
+ * Preserves native `file://` URIs and leaves the input objects untouched in React memory.
+ */
+export function stripInlineAudioDataUris(
+  conversations: PenpalConversation[],
+): PenpalConversation[] {
+  return conversations.map((conv) => {
+    let changed = false;
+    const messages = conv.messages.map((msg) => {
+      if (isInlineAudioDataUri(msg.audioUri)) {
+        changed = true;
+        const { audioUri: _stripped, ...rest } = msg;
+        return rest;
+      }
+      return msg;
+    });
+    return changed ? { ...conv, messages } : conv;
+  });
+}
+
+export const MAX_LEARNER_MEMORY_ITEMS = 6;
+
+/**
+ * Trims, deduplicates (case-insensitively), and caps learner memory lists
+ * (`weakSoundHints` / `recentBridgedWords`) per dialect.
+ */
+export function sanitizeLearnerMemoryList(
+  items: unknown,
+  maxItems: number = MAX_LEARNER_MEMORY_ITEMS,
+): string[] {
+  if (!Array.isArray(items) || maxItems <= 0) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of items) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+    if (result.length >= maxItems) break;
+  }
+  return result;
+}
+
+export function mergeLearnerMemoryLists(
+  primary?: string[],
+  secondary?: string[],
+  maxItems: number = MAX_LEARNER_MEMORY_ITEMS,
+): string[] {
+  return sanitizeLearnerMemoryList([...(primary ?? []), ...(secondary ?? [])], maxItems);
 }
 
 /**
@@ -641,6 +766,8 @@ export function buildDialectProgressSummary(
     conversations: PenpalConversation[];
     phrases: SavedPhrase[];
     cardFamiliarity?: Record<string, PhraseFamiliarity>;
+    weakSoundHints?: string[];
+    recentBridgedWords?: string[];
     existingUpdatedAt?: string;
   },
 ): DialectProgress {
@@ -659,6 +786,8 @@ export function buildDialectProgressSummary(
   ];
   const lastPracticedAt = latestIso(...activityTimestamps);
   const cleanedCards = mergeCardFamiliarity(params.cardFamiliarity);
+  const cleanedWeakSoundHints = sanitizeLearnerMemoryList(params.weakSoundHints);
+  const cleanedRecentBridgedWords = sanitizeLearnerMemoryList(params.recentBridgedWords);
 
   const updatedAt =
     params.existingUpdatedAt !== undefined
@@ -675,6 +804,10 @@ export function buildDialectProgressSummary(
     phraseCount: dialectPhrases.length,
     naturalPhraseCount,
     ...(Object.keys(cleanedCards).length > 0 ? { cardFamiliarity: cleanedCards } : {}),
+    ...(cleanedWeakSoundHints.length > 0 ? { weakSoundHints: cleanedWeakSoundHints } : {}),
+    ...(cleanedRecentBridgedWords.length > 0
+      ? { recentBridgedWords: cleanedRecentBridgedWords }
+      : {}),
     updatedAt,
   });
 }
@@ -684,6 +817,7 @@ export function buildDialectProgressSummary(
  * - Keeps `level` from the copy with the newer `updatedAt`
  * - Keeps the latest `levelCheckedAt` and `lastPracticedAt`
  * - Merges `cardFamiliarity` without regressing mastery
+ * - Merges `weakSoundHints` and `recentBridgedWords` preferring newer items first (capped at 6)
  * - Keeps the max conversation, phrase, and natural-phrase counts
  */
 export function mergeDialectProgress(
@@ -694,21 +828,37 @@ export function mergeDialectProgress(
 
   if (local && !remote) {
     const cleanedCards = mergeCardFamiliarity(local.cardFamiliarity);
+    const cleanedHints = sanitizeLearnerMemoryList(local.weakSoundHints);
+    const cleanedBridges = sanitizeLearnerMemoryList(local.recentBridgedWords);
     return stripUndefinedDeep({
       ...local,
       ...(Object.keys(cleanedCards).length > 0
         ? { cardFamiliarity: cleanedCards }
         : { cardFamiliarity: undefined }),
+      ...(cleanedHints.length > 0
+        ? { weakSoundHints: cleanedHints }
+        : { weakSoundHints: undefined }),
+      ...(cleanedBridges.length > 0
+        ? { recentBridgedWords: cleanedBridges }
+        : { recentBridgedWords: undefined }),
     });
   }
 
   if (!local && remote) {
     const cleanedCards = mergeCardFamiliarity(remote.cardFamiliarity);
+    const cleanedHints = sanitizeLearnerMemoryList(remote.weakSoundHints);
+    const cleanedBridges = sanitizeLearnerMemoryList(remote.recentBridgedWords);
     return stripUndefinedDeep({
       ...remote,
       ...(Object.keys(cleanedCards).length > 0
         ? { cardFamiliarity: cleanedCards }
         : { cardFamiliarity: undefined }),
+      ...(cleanedHints.length > 0
+        ? { weakSoundHints: cleanedHints }
+        : { weakSoundHints: undefined }),
+      ...(cleanedBridges.length > 0
+        ? { recentBridgedWords: cleanedBridges }
+        : { recentBridgedWords: undefined }),
     });
   }
 
@@ -720,6 +870,12 @@ export function mergeDialectProgress(
   const levelCheckedAt = latestIso(l.levelCheckedAt, r.levelCheckedAt);
   const lastPracticedAt = latestIso(l.lastPracticedAt, r.lastPracticedAt);
   const mergedCards = mergeCardFamiliarity(l.cardFamiliarity, r.cardFamiliarity);
+  const mergedHints = remoteIsNewer
+    ? mergeLearnerMemoryLists(r.weakSoundHints, l.weakSoundHints)
+    : mergeLearnerMemoryLists(l.weakSoundHints, r.weakSoundHints);
+  const mergedBridges = remoteIsNewer
+    ? mergeLearnerMemoryLists(r.recentBridgedWords, l.recentBridgedWords)
+    : mergeLearnerMemoryLists(l.recentBridgedWords, r.recentBridgedWords);
 
   return stripUndefinedDeep({
     language: l.language,
@@ -730,8 +886,75 @@ export function mergeDialectProgress(
     phraseCount: Math.max(l.phraseCount ?? 0, r.phraseCount ?? 0),
     naturalPhraseCount: Math.max(l.naturalPhraseCount ?? 0, r.naturalPhraseCount ?? 0),
     ...(Object.keys(mergedCards).length > 0 ? { cardFamiliarity: mergedCards } : {}),
+    ...(mergedHints.length > 0 ? { weakSoundHints: mergedHints } : {}),
+    ...(mergedBridges.length > 0 ? { recentBridgedWords: mergedBridges } : {}),
     updatedAt,
   });
+}
+
+/**
+ * Builds the deduplicated target dialect set to query during full cloud sync:
+ * remote dialects present in `users/{uid}/dialects` UNION locally enabled/active languages
+ * UNION dialects with real local conversations (ignoring untouched empty starters), saved phrases,
+ * card mastery, or learner memory — skipping untouched/hidden dialects.
+ */
+export function collectTargetSyncDialects(params: {
+  remoteDialectIds: Iterable<LanguageCode>;
+  enabledLanguages?: readonly LanguageCode[];
+  activeLanguage?: LanguageCode;
+  localConversations?: readonly PenpalConversation[];
+  localPhrases?: readonly SavedPhrase[];
+  localCardFamiliarityByLanguage?: Partial<Record<LanguageCode, Record<string, PhraseFamiliarity>>>;
+  localLearnerMemoryByLanguage?: Partial<
+    Record<LanguageCode, { weakSoundHints?: string[]; recentBridgedWords?: string[] }>
+  >;
+}): LanguageCode[] {
+  const target = new Set<LanguageCode>();
+
+  for (const lang of params.remoteDialectIds) {
+    if (lang) target.add(lang);
+  }
+  for (const lang of params.enabledLanguages ?? []) {
+    if (lang) target.add(lang);
+  }
+  if (params.activeLanguage) {
+    target.add(params.activeLanguage);
+  }
+  for (const conv of params.localConversations ?? []) {
+    if (conv.language && !isEmptyStarterConversation(conv)) {
+      target.add(conv.language);
+    }
+  }
+  for (const phrase of params.localPhrases ?? []) {
+    if (phrase.language) {
+      target.add(phrase.language);
+    }
+  }
+  if (params.localCardFamiliarityByLanguage) {
+    for (const [lang, cards] of Object.entries(params.localCardFamiliarityByLanguage) as [
+      LanguageCode,
+      Record<string, PhraseFamiliarity> | undefined,
+    ][]) {
+      if (cards && Object.keys(cards).length > 0) {
+        target.add(lang);
+      }
+    }
+  }
+  if (params.localLearnerMemoryByLanguage) {
+    for (const [lang, mem] of Object.entries(params.localLearnerMemoryByLanguage) as [
+      LanguageCode,
+      { weakSoundHints?: string[]; recentBridgedWords?: string[] } | undefined,
+    ][]) {
+      if (
+        mem &&
+        ((mem.weakSoundHints?.length ?? 0) > 0 || (mem.recentBridgedWords?.length ?? 0) > 0)
+      ) {
+        target.add(lang);
+      }
+    }
+  }
+
+  return Array.from(target);
 }
 
 /**

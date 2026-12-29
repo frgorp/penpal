@@ -38,7 +38,7 @@ import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
-import { getLanguagePack } from '@/languages/registry';
+import { getLanguagePack, getUserAccentGuide } from '@/languages/registry';
 import {
   persistUserRecording,
   persistWavAudio,
@@ -59,8 +59,10 @@ import {
 } from '@/services/speech';
 import type {
   GeminiTurnResponse,
+  GentleRecast,
   LanguageCode,
   PendingTalkPrompt,
+  SoundSpotlight,
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
@@ -73,6 +75,9 @@ interface EchoReviewState {
   feedback: string;
   mouthTip?: string;
   spotlightWord?: string;
+  pronunciationCue?: SoundSpotlight;
+  soundSpotlights?: SoundSpotlight[];
+  naturalVariant?: GentleRecast;
   userAudioUri?: string;
 }
 
@@ -100,10 +105,13 @@ export default function TalkScreen() {
   const { ui, fmt } = useI18n();
   const {
     settings,
+    conversations,
+    learnerMemory,
     activeLanguage,
     activeConversation,
     setActiveLanguage,
     updateSettings,
+    recordLearnerTurnMemory,
     startNewConversation,
     appendExchange,
     isPhraseSaved,
@@ -117,6 +125,9 @@ export default function TalkScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [setupBannerState, setSetupBannerState] = useState<'expanded' | 'collapsed' | 'dismissed'>(
+    'expanded',
+  );
   const [sparksOpen, setSparksOpen] = useState(false);
   const [takeawaysOpen, setTakeawaysOpen] = useState(false);
   const [accentGuideOpen, setAccentGuideOpen] = useState(false);
@@ -154,6 +165,12 @@ export default function TalkScreen() {
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
+  const hasLoadedSampleOrRealChats = useMemo(
+    () =>
+      activeConversation.messages.length > 1 ||
+      conversations.some((conv) => conv.messages.length > 1),
+    [activeConversation.messages.length, conversations],
+  );
   const currentLevel = settings.levels[activeLanguage];
   const rubyLabel = getRubyLabel(activeLanguage);
 
@@ -326,6 +343,10 @@ export default function TalkScreen() {
     turnId: string,
     language: LanguageCode,
   ): Promise<string | undefined> => {
+    if (settings.quotaSaverMode) {
+      return undefined;
+    }
+
     let savedAudioUri: string | undefined;
 
     if (settings.geminiApiKey.trim()) {
@@ -361,7 +382,7 @@ export default function TalkScreen() {
       }
     }
 
-    if (settings.autoPlayReply && savedAudioUri) {
+    if (settings.autoPlayReply && !settings.quotaSaverMode && savedAudioUri) {
       void playAudioUri(savedAudioUri, {
         language,
         source: 'gemini',
@@ -395,7 +416,8 @@ export default function TalkScreen() {
           () => uri,
         );
 
-        let warmFeedback = 'Nice try! Tap Compare A → B above to hear your take next to the target sound.';
+        let warmFeedback =
+          'Recording saved — tap Compare A → B above to hear your take next to the target, or add a Gemini key in Settings for live accent coaching.';
         let mouthTip: string | undefined;
         let heardText: string | undefined;
         let heardSegments: TextSegment[] | undefined;
@@ -418,17 +440,35 @@ export default function TalkScreen() {
               heardText = coach.heardText;
               heardSegments = coach.heardSegments;
             }
-            if (coach.warmFeedback) {
-              warmFeedback = coach.warmFeedback;
-            }
-            const topSpotlight = coach.soundSpotlights?.[0];
-            if (topSpotlight) {
-              mouthTip = `${topSpotlight.soundLabel}: ${topSpotlight.mouthFeelCue}`;
+            warmFeedback =
+              coach.warmFeedback?.trim() ||
+              'Clip recorded — tap Compare A → B above to hear your take next to the target, or hold the mic to try again.';
+
+            const spotlights = coach.soundSpotlights ?? [];
+            if (spotlights.length > 0) {
+              const spotlightLines = spotlights.map((spot) => {
+                const header = spot.soundLabel
+                  ? `${spot.soundLabel} (${spot.targetWord})`
+                  : spot.targetWord;
+                const heardPart = spot.whatWasHeard ? `${spot.whatWasHeard} — ` : '';
+                return `${header}: ${heardPart}${spot.mouthFeelCue}`;
+              });
+              if (
+                coach.rhythmTip &&
+                !spotlightLines.some((line) => line.includes(coach.rhythmTip!))
+              ) {
+                spotlightLines.push(coach.rhythmTip);
+              }
+              mouthTip = spotlightLines.join('\n');
             } else if (coach.rhythmTip) {
               mouthTip = coach.rhythmTip;
             }
-          } catch {
-            // Keep encouraging fallback so micro-drills stay responsive.
+          } catch (err) {
+            const reason =
+              err instanceof Error && err.message.trim()
+                ? err.message.trim()
+                : 'Gemini could not review the audio right now';
+            warmFeedback = `Couldn’t analyze that clip (${reason}). Your recording is saved — tap Compare A → B above or hold the mic to try again.`;
           }
         }
 
@@ -465,9 +505,13 @@ export default function TalkScreen() {
           () => uri,
         );
 
-        let feedback = `Nice echo! Try it again to smooth out the rhythm, or continue to reply to ${penpal.name}.`;
+        let feedback =
+          'Echo saved — tap Compare A → B above to hear your recording next to the target, or add a Gemini key in Settings for live accent coaching.';
         let mouthTip: string | undefined;
         let spotlightWord: string | undefined;
+        let pronunciationCue: SoundSpotlight | undefined;
+        let soundSpotlights: SoundSpotlight[] | undefined;
+        let naturalVariant: GentleRecast | undefined;
         let heardText: string | undefined;
         let heardSegments: TextSegment[] | undefined;
 
@@ -489,18 +533,46 @@ export default function TalkScreen() {
               heardText = coach.heardText;
               heardSegments = coach.heardSegments;
             }
-            if (coach.warmFeedback) {
-              feedback = coach.warmFeedback;
-            }
-            const topSpotlight = coach.soundSpotlights?.[0];
-            if (topSpotlight) {
-              spotlightWord = topSpotlight.targetWord;
-              mouthTip = topSpotlight.mouthFeelCue;
+            feedback =
+              coach.warmFeedback?.trim() ||
+              'Echo recorded — tap Compare A → B above to hear your take next to the target, or try again.';
+            naturalVariant = coach.naturalVariant;
+
+            const spotlights = coach.soundSpotlights ?? [];
+            if (spotlights.length > 0) {
+              soundSpotlights = spotlights;
+              const [primary, ...extraSpotlights] = spotlights;
+              const extraCueLines = extraSpotlights.map((spot) => {
+                const label = spot.soundLabel
+                  ? `${spot.soundLabel} (${spot.targetWord})`
+                  : spot.targetWord;
+                const heardPart = spot.whatWasHeard ? `${spot.whatWasHeard} ` : '';
+                return `Also watch ${label}: ${heardPart}${spot.mouthFeelCue}`;
+              });
+              const rhythmLine =
+                coach.rhythmTip && !primary.mouthFeelCue.includes(coach.rhythmTip)
+                  ? coach.rhythmTip
+                  : undefined;
+              const fullMouthFeelCue = [primary.mouthFeelCue, ...extraCueLines, rhythmLine]
+                .filter(Boolean)
+                .join('\n\n');
+              pronunciationCue = {
+                targetWord: primary.targetWord,
+                soundLabel: primary.soundLabel,
+                whatWasHeard: primary.whatWasHeard,
+                mouthFeelCue: fullMouthFeelCue,
+              };
+              spotlightWord = primary.targetWord;
+              mouthTip = fullMouthFeelCue;
             } else if (coach.rhythmTip) {
               mouthTip = coach.rhythmTip;
             }
-          } catch {
-            // Keep warm fallback encouragement so Echo-First never blocks conversation.
+          } catch (err) {
+            const reason =
+              err instanceof Error && err.message.trim()
+                ? err.message.trim()
+                : 'Gemini could not review your echo right now';
+            feedback = `Couldn’t analyze your echo (${reason}). Your recording is saved — replay it above, retry your echo, or continue to reply.`;
           }
         }
 
@@ -512,6 +584,9 @@ export default function TalkScreen() {
             feedback,
             mouthTip,
             spotlightWord,
+            pronunciationCue,
+            soundSpotlights,
+            naturalVariant,
             userAudioUri: persistedUserUri,
           });
         }
@@ -550,6 +625,7 @@ export default function TalkScreen() {
         audioMimeType: encoded.mimeType,
         scenarioContext: activeConversation.scenarioContext,
         nativeLanguage: settings.nativeLanguage,
+        learnerMemory: learnerMemory[language],
       });
 
       if (activeConversationIdRef.current === conversationId) {
@@ -580,7 +656,11 @@ export default function TalkScreen() {
 
     setIsCommittingReview(true);
     setIsProcessing(true);
-    setStatusMessage(fmt(ui.talk.generatingVoiceStatus, { language: profile.languageLabel }));
+    setStatusMessage(
+      !settings.quotaSaverMode && hasApiKey
+        ? fmt(ui.talk.generatingVoiceStatus, { language: profile.languageLabel })
+        : null,
+    );
 
     try {
       const userTurnId = `msg_user_${review.turnStamp}`;
@@ -628,6 +708,11 @@ export default function TalkScreen() {
         userTurn,
         penpalTurn,
         review.geminiResult.letterTitle,
+      );
+      recordLearnerTurnMemory(
+        review.language,
+        review.geminiResult.pronunciationCue,
+        review.geminiResult.mixedLanguageBridges,
       );
       setPendingVoiceReview(null);
       setFocusedDrill(null);
@@ -687,6 +772,7 @@ export default function TalkScreen() {
         userText,
         scenarioContext: activeConversation.scenarioContext,
         nativeLanguage: settings.nativeLanguage,
+        learnerMemory: learnerMemory[language],
       });
 
       const userTurnId = `msg_user_${turnStamp}`;
@@ -727,6 +813,7 @@ export default function TalkScreen() {
       };
 
       appendExchange(conversationId, userTurn, penpalTurn, geminiResult.letterTitle);
+      recordLearnerTurnMemory(language, undefined, geminiResult.mixedLanguageBridges);
       if (capturedPendingPrompt && pendingTalkPromptRef.current === capturedPendingPrompt) {
         setPendingTalkPrompt(null);
       }
@@ -809,7 +896,7 @@ export default function TalkScreen() {
             </View>
           </View>
 
-          {/* Subtle Letter Title, Echo 1st Toggle, Takeaways & Reading Aid Ribbon */}
+          {/* Two-row compact Sub-Header: Full-width Letter Title + Breathing Tool Pills */}
           <View style={styles.subHeader}>
             <Text style={[styles.letterTitle, { color: colors.text }]} numberOfLines={1}>
               {activeConversation.title}
@@ -905,7 +992,7 @@ export default function TalkScreen() {
                 <Pressable
                   onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                   style={[
-                    styles.iconPill,
+                    styles.rubyPill,
                     {
                       backgroundColor: settings.showFurigana
                         ? softAccentBg
@@ -956,11 +1043,6 @@ export default function TalkScreen() {
                   <Ionicons name="close" size={16} color={colors.textSecondary} />
                 </Pressable>
               </View>
-              <Text style={[styles.accentGuideSummary, { color: colors.text }]}>
-                {activePack.ttsDialectCue.charAt(0).toUpperCase() +
-                  activePack.ttsDialectCue.slice(1)}
-                .
-              </Text>
               <View
                 style={[
                   styles.accentGuideMouthBox,
@@ -972,9 +1054,8 @@ export default function TalkScreen() {
                 <Text style={[styles.accentGuideMouthLabel, { color: accent }]}>
                   {ui.talk.accentGuideAimFor}
                 </Text>
-                <Text style={[styles.accentGuideMouthText, { color: colors.textSecondary }]}>
-                  {activePack.mouthFeelGuidance.charAt(0).toUpperCase() +
-                    activePack.mouthFeelGuidance.slice(1)}
+                <Text style={[styles.accentGuideMouthText, { color: colors.text }]}>
+                  {getUserAccentGuide(activePack)}
                 </Text>
               </View>
               <Text style={[styles.accentGuideFoot, { color: colors.textMuted }]}>
@@ -1078,47 +1159,98 @@ export default function TalkScreen() {
           ) : null}
 
           {/* First-run / Missing API Key Setup Banner */}
-          {!hasApiKey ? (
-            <View
-              style={[
-                styles.setupBanner,
-                {
-                  backgroundColor: softAccentBg,
-                  borderColor: `${accent}40`,
-                },
-              ]}>
-              <View style={styles.setupBannerCopy}>
-                <Text style={[styles.setupBannerTitle, { color: colors.text }]}>
-                  Connect Gemini to start talking
+          {!hasApiKey && setupBannerState !== 'dismissed' ? (
+            setupBannerState === 'collapsed' ? (
+              <View
+                style={[
+                  styles.setupBannerCompact,
+                  {
+                    backgroundColor: softAccentBg,
+                    borderColor: `${accent}40`,
+                  },
+                ]}>
+                <Ionicons name="key-outline" size={14} color={accent} />
+                <Text
+                  style={[styles.setupBannerCompactText, { color: colors.text }]}
+                  numberOfLines={1}>
+                  {ui.talk.apiKeyNeededTitle}
                 </Text>
-                <Text style={[styles.setupBannerText, { color: colors.textSecondary }]}>
-                  Add your Gemini API key in Settings for voice transcription, gentle recasts, and
-                  natural speech — or preview a sample conversation first.
-                </Text>
-              </View>
-              <View style={styles.setupBannerButtons}>
                 <Pressable
                   onPress={() => router.push('/settings')}
-                  style={[styles.primaryMiniBtn, { backgroundColor: accent }]}>
-                  <Text style={[styles.primaryMiniBtnText, { color: onAccentText }]}>
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.talk.openSettings}
+                  style={[styles.compactMiniBtn, { backgroundColor: accent }]}>
+                  <Text style={[styles.compactMiniBtnText, { color: onAccentText }]}>
                     {ui.talk.openSettings}
                   </Text>
                 </Pressable>
                 <Pressable
-                  onPress={loadSampleJournal}
-                  style={[
-                    styles.secondaryMiniBtn,
-                    {
-                      backgroundColor: colors.backgroundPaper,
-                      borderColor: colors.border,
-                    },
-                  ]}>
-                  <Text style={[styles.secondaryMiniBtnText, { color: colors.text }]}>
-                    {ui.talk.loadSample}
-                  </Text>
+                  onPress={() => setSetupBannerState('dismissed')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.common.close}
+                  style={styles.setupDismissBtn}>
+                  <Ionicons name="close" size={15} color={colors.textSecondary} />
                 </Pressable>
               </View>
-            </View>
+            ) : (
+              <View
+                style={[
+                  styles.setupBanner,
+                  {
+                    backgroundColor: softAccentBg,
+                    borderColor: `${accent}40`,
+                  },
+                ]}>
+                <View style={styles.setupBannerHeader}>
+                  <Text style={[styles.setupBannerTitle, { color: colors.text }]}>
+                    {ui.talk.apiKeyNeededTitle}
+                  </Text>
+                  {hasLoadedSampleOrRealChats ? (
+                    <Pressable
+                      onPress={() => setSetupBannerState('dismissed')}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={ui.common.close}
+                      style={styles.setupDismissBtn}>
+                      <Ionicons name="close" size={16} color={colors.textSecondary} />
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Text style={[styles.setupBannerText, { color: colors.textSecondary }]}>
+                  {ui.talk.apiKeyNeededBody}
+                </Text>
+                <View style={styles.setupBannerButtons}>
+                  <Pressable
+                    onPress={() => router.push('/settings')}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.talk.openSettings}
+                    style={[styles.primaryMiniBtn, { backgroundColor: accent }]}>
+                    <Text style={[styles.primaryMiniBtnText, { color: onAccentText }]}>
+                      {ui.talk.openSettings}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      loadSampleJournal();
+                      setSetupBannerState('collapsed');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.talk.loadSample}
+                    style={[
+                      styles.secondaryMiniBtn,
+                      {
+                        backgroundColor: colors.backgroundPaper,
+                        borderColor: colors.border,
+                      },
+                    ]}>
+                    <Text style={[styles.secondaryMiniBtnText, { color: colors.text }]}>
+                      {ui.talk.loadSample}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )
           ) : null}
 
           {errorBanner ? (
@@ -1323,6 +1455,8 @@ export default function TalkScreen() {
               heardText={echoReview.heardText}
               heardSegments={echoReview.heardSegments}
               warmFeedback={echoReview.feedback}
+              recast={echoReview.naturalVariant}
+              pronunciationCue={echoReview.pronunciationCue}
               mouthTip={echoReview.mouthTip}
               spotlightWord={echoReview.spotlightWord}
               userAudioUri={echoReview.userAudioUri}
@@ -1510,8 +1644,8 @@ const styles = StyleSheet.create({
   subHeaderActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    flexShrink: 0,
+    flexWrap: 'wrap',
+    gap: 6,
   },
   iconPill: {
     height: 30,
@@ -1521,22 +1655,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  rubyPill: {
+    height: 26,
+    minWidth: 34,
+    paddingHorizontal: 8,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   furiganaPillText: {
     fontSize: 11,
     fontWeight: '700',
   },
   subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xs,
-    gap: Spacing.sm,
+    gap: 6,
   },
   letterTitle: {
-    flex: 1,
-    minWidth: 0,
     fontSize: 15,
     fontWeight: '600',
     fontFamily: Fonts?.serif,
@@ -1554,7 +1691,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   echoTogglePill: {
-    height: 28,
+    height: 26,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -1567,7 +1704,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   takeawaysPill: {
-    height: 28,
+    height: 26,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -1606,11 +1743,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     flexShrink: 1,
-  },
-  accentGuideSummary: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '500',
   },
   accentGuideMouthBox: {
     borderRadius: Radius.sm + 2,
@@ -1710,10 +1842,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: Spacing.sm,
   },
-  setupBannerCopy: {
-    gap: 3,
+  setupBannerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
   setupBannerTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1723,7 +1860,39 @@ const styles = StyleSheet.create({
   },
   setupBannerButtons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.sm,
+  },
+  setupBannerCompact: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 7,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  setupBannerCompactText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  compactMiniBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    flexShrink: 0,
+  },
+  compactMiniBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  setupDismissBtn: {
+    padding: 2,
+    flexShrink: 0,
   },
   primaryMiniBtn: {
     paddingHorizontal: 14,

@@ -46,10 +46,15 @@ export async function readAudioUriAsBase64(uri: string): Promise<EncodedAudioPay
 
 /**
  * Persists a user's voice recording so it remains playable later from the Journal.
+ * On Web, converts modest recordings to inline `data:` URIs for active in-memory session playback
+ * (`storage.ts` strips inline `data:` URIs before writing to Web localStorage to avoid the ~5MB cap).
  */
 export async function persistUserRecording(tempUri: string, id: string): Promise<string> {
   if (Platform.OS === 'web') {
-    // Convert temporary blob URL into a data URL if modest in size so it survives session state.
+    if (tempUri.trim().toLowerCase().startsWith('data:')) {
+      return tempUri;
+    }
+    // Convert temporary blob URL into a data URL if modest in size so it survives live session state.
     try {
       const { base64, mimeType } = await readAudioUriAsBase64(tempUri);
       if (base64.length < 1_500_000) {
@@ -105,7 +110,14 @@ function getTtsCacheDirectory(): Directory {
  */
 export function getCachedTtsAudioUri(cacheKey: string): string | null {
   if (Platform.OS === 'web') {
-    return webTtsMemoryCache.get(cacheKey) ?? null;
+    const hit = webTtsMemoryCache.get(cacheKey);
+    if (hit !== undefined) {
+      // Refresh insertion order for LRU eviction.
+      webTtsMemoryCache.delete(cacheKey);
+      webTtsMemoryCache.set(cacheKey, hit);
+      return hit;
+    }
+    return null;
   }
 
   try {

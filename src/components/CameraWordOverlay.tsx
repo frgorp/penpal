@@ -7,8 +7,9 @@ import {
   View,
 } from 'react-native';
 
-import { PENPALS } from '@/constants/penpals';
+import { getPenpalAccent } from '@/constants/penpals';
 import { Radius } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import type {
   CameraDetectedBlock,
   CameraDetectedWord,
@@ -16,6 +17,7 @@ import type {
   LanguageCode,
 } from '@/types/penpal';
 import {
+  clampNormalizedBox,
   findHitWordAtPoint,
   type FrameResizeMode,
   projectNormalizedBoxToFrame,
@@ -79,7 +81,9 @@ export function CameraWordOverlay({
   onSelectWord,
   onPressLiveBlock,
 }: CameraWordOverlayProps) {
-  const penpal = PENPALS[language];
+  const { isDark } = useTheme();
+  const accent = getPenpalAccent(language, isDark);
+  const onAccentText = isDark ? '#161412' : '#FFFFFF';
 
   const boxedWords = useMemo(() => {
     if (!result) return [];
@@ -131,7 +135,7 @@ export function CameraWordOverlay({
                     top: rect.top,
                     width: rect.width,
                     height: rect.height,
-                    borderColor: `${penpal.accent}99`,
+                    borderColor: `${accent}99`,
                   },
                 ]}
               />
@@ -145,12 +149,12 @@ export function CameraWordOverlay({
                     left: clampedLeft,
                     top: clampedTop,
                     maxWidth: maxPillWidth,
-                    borderColor: `${penpal.accent}BB`,
+                    borderColor: `${accent}BB`,
                     opacity: pressed ? 0.88 : 1,
                   },
                 ]}>
                 <View style={styles.livePillTopRow}>
-                  <View style={[styles.livePillDot, { backgroundColor: penpal.accent }]} />
+                  <View style={[styles.livePillDot, { backgroundColor: accent }]} />
                   <Text style={styles.livePillOriginal} numberOfLines={1}>
                     {block.originalText}
                   </Text>
@@ -237,7 +241,12 @@ export function CameraWordOverlay({
         ),
       )
     : 10;
-  const placeTooltipBelow = selectedRect ? selectedRect.top < 42 : false;
+  const selectedBoxYmin = selectedWordObj?.box
+    ? clampNormalizedBox(selectedWordObj.box).ymin
+    : null;
+  const placeTooltipBelow = selectedRect
+    ? (selectedBoxYmin !== null && selectedBoxYmin < 280) || selectedRect.top < 48
+    : false;
   const tooltipTop = selectedRect
     ? placeTooltipBelow
       ? Math.min(frameHeight - 34, selectedRect.top + selectedRect.height + 6)
@@ -303,10 +312,10 @@ export function CameraWordOverlay({
                 top: rect.top,
                 width: rect.width,
                 height: rect.height,
-                borderColor: isSelected ? penpal.accent : 'rgba(255, 250, 242, 0.78)',
+                borderColor: isSelected ? accent : 'rgba(255, 250, 242, 0.78)',
                 borderWidth: isSelected ? 2.5 : 1.5,
                 backgroundColor: isSelected
-                  ? `${penpal.accent}30`
+                  ? `${accent}30`
                   : 'rgba(255, 250, 242, 0.14)',
               },
             ]}
@@ -343,12 +352,12 @@ export function CameraWordOverlay({
                 top: rect.top,
                 width: rect.width,
                 height: rect.height,
-                borderColor: isSelected ? penpal.accent : 'rgba(255, 250, 242, 0.78)',
+                borderColor: isSelected ? accent : 'rgba(255, 250, 242, 0.78)',
                 borderWidth: isSelected ? 2.5 : 1.5,
                 backgroundColor: isSelected
-                  ? `${penpal.accent}33`
+                  ? `${accent}33`
                   : pressed
-                    ? `${penpal.accent}22`
+                    ? `${accent}22`
                     : 'rgba(255, 250, 242, 0.12)',
                 zIndex: isSelected ? 10 : 2,
               },
@@ -367,10 +376,12 @@ export function CameraWordOverlay({
               left: tooltipLeft,
               top: tooltipTop,
               maxWidth: tooltipMaxWidth,
-              backgroundColor: penpal.accent,
+              backgroundColor: accent,
             },
           ]}>
-          <Text style={styles.selectedTooltipText} numberOfLines={1}>
+          <Text
+            style={[styles.selectedTooltipText, { color: onAccentText }]}
+            numberOfLines={1}>
             {selectedWordObj.meaning}
           </Text>
         </View>
@@ -450,7 +461,6 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   selectedTooltipText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },

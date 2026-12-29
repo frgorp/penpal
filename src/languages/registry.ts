@@ -86,10 +86,58 @@ export function getPenpalAccent(code: LanguageCode, isDark: boolean): string {
   return isDark ? profile.accentDark : profile.accent;
 }
 
+const INTERNAL_LLM_DIRECTIVE_PATTERNS: RegExp[] = [
+  /\b(?:always|never)\s+(?:write|use|return|output|include|set|reply|respond|transcribe|format)\b/i,
+  /\b(?:critical|system\s+instruction|response\s+schema|json\s+schema|nullable)\b/i,
+  /\breturn\s+(?:\[\]|null|only\s+valid\s+json|an\s+empty\s+array)\b/i,
+  /\b(?:set|leave)\s+["'`]?[a-zA-Z0-9_]+["'`]?\s+to\s+(?:null|\[\]|empty)\b/i,
+  /\b(?:llm|gemini\s+prompt|output\s+json)\b/i,
+];
+
+function sanitizeMouthFeelGuidance(pack: LanguagePack): string {
+  const raw = pack.mouthFeelGuidance?.trim() ?? '';
+  if (!raw) {
+    return `Focus on relaxed, natural ${pack.profile.city} ${pack.profile.languageLabel} rhythm and clear vowel and consonant shapes.`;
+  }
+
+  const sentences = raw
+    .split(/(?<=[.!?。！？])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0)
+    .filter(
+      (sentence) =>
+        !INTERNAL_LLM_DIRECTIVE_PATTERNS.some((pattern) => pattern.test(sentence)),
+    );
+
+  const cleaned = sentences.join(' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) {
+    return `Focus on relaxed, natural ${pack.profile.city} ${pack.profile.languageLabel} rhythm and clear vowel and consonant shapes.`;
+  }
+
+  const capitalized = /^[a-z]/.test(cleaned)
+    ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+    : cleaned;
+
+  return /[.!?。！？]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+}
+
+/**
+ * Returns a clean, learner-facing summary of accent & mouth-feel tips for a language pack.
+ * Uses `pack.userAccentGuide` when explicitly provided, otherwise sanitizes `pack.mouthFeelGuidance`
+ * so internal LLM directives never leak to the UI.
+ */
+export function getUserAccentGuide(pack: LanguagePack): string {
+  const explicit = pack.userAccentGuide?.trim();
+  if (explicit) {
+    return explicit;
+  }
+  return sanitizeMouthFeelGuidance(pack);
+}
+
 export function buildDefaultLevels(): Record<LanguageCode, ProficiencyLevel> {
   const levels = {} as Record<LanguageCode, ProficiencyLevel>;
   for (const pack of ALL_LANGUAGE_PACKS) {
-    levels[pack.code] = 'seedling';
+    levels[pack.code] = pack.defaultLevel ?? 'seedling';
   }
   return levels;
 }

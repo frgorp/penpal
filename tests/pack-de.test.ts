@@ -155,16 +155,16 @@ test('DE_PACK prompts configure Lukas in Berlin, mouth-feel cues (ü/ö, ch, r),
   assert.match(camPrompt, /umlauts/i);
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum.includes('de'));
 
-  // Segmentation & turn parser handle German umlauts/ß cleanly without ruby readings
+  // Segmentation & turn parser attach trailing punctuation and preserve explicit phonetic cues
   const segs = fallbackSegmentText('Na, wie geht’s? Alles klar draußen in der Straße!', 'de');
   assertGermanSegmentsValid(
     'Na, wie geht’s? Alles klar draußen in der Straße!',
     segs,
     'fallbackSegmentText.de',
   );
-  assert.ok(segs.some((s) => s.text === 'geht’s'));
+  assert.ok(segs.some((s) => s.text === 'geht’s?'));
   assert.ok(segs.some((s) => s.text === 'draußen'), 'ß must stay intact inside a single word token');
-  assert.ok(segs.some((s) => s.text === 'Straße'), 'ß must stay intact inside capitalized noun');
+  assert.ok(segs.some((s) => s.text === 'Straße!'), 'ß must stay intact inside capitalized noun');
 
   const norm = normalizeSegments(
     [
@@ -174,7 +174,17 @@ test('DE_PACK prompts configure Lukas in Berlin, mouth-feel cues (ü/ö, ch, r),
     'gemütlich!',
     'de',
   );
-  assert.deepEqual(norm, [{ text: 'gemütlich' }, { text: '!' }]);
+  assert.deepEqual(norm, [{ text: 'gemütlich!', reading: 'geh-moot-likh' }]);
+
+  const normStrippedSame = normalizeSegments(
+    [
+      { text: 'gemütlich', reading: 'gemütlich' },
+      { text: '!' },
+    ],
+    'gemütlich!',
+    'de',
+  );
+  assert.deepEqual(normStrippedSame, [{ text: 'gemütlich!' }]);
 
   const parsedTurn = parseGeminiTurnResponse(
     JSON.stringify({
@@ -213,7 +223,7 @@ test('DE_PACK prompts configure Lukas in Berlin, mouth-feel cues (ü/ö, ch, r),
     'de',
   );
   assert.equal(parsedCam.detectedLanguage, 'de');
-  assert.equal(parsedCam.blocks[0].segments[0].reading, undefined);
+  assert.equal(parsedCam.blocks[0].segments[0].reading, 'frish');
   assert.equal(parsedCam.words[0].reading, undefined);
 });
 

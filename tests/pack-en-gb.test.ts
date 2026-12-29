@@ -167,21 +167,25 @@ test('EN_GB_PACK Talk, Practice, and Camera prompts encode London persona, mouth
   assert.match(camPrompt, /Takeaway|Scones|Draught/);
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum.includes('en-GB'));
 
-  // Segmentation and normalization strip ruby readings cleanly for en-GB
+  // Segmentation attaches trailing punctuation; normalization preserves explicit phonetic cues & strips identical readings
   const fallbackSegs = fallbackSegmentText('Fancy a cuppa, mate?', 'en-GB');
   assertEnglishSegments('Fancy a cuppa, mate?', fallbackSegs, 'fallbackSegmentText');
-  assert.ok(fallbackSegs.some((s) => s.text === 'cuppa'));
+  assert.ok(fallbackSegs.some((s) => s.text === 'cuppa,'));
 
   const normalized = normalizeSegments(
     [
-      { text: 'Proper', reading: 'should-strip' },
+      { text: 'Proper', reading: 'proper' },
       { text: ' ' },
-      { text: 'cuppa', reading: 'also-strip' },
+      { text: 'water', reading: 'WAW-tuh' },
     ],
-    'Proper cuppa',
+    'Proper water',
     'en-GB',
   );
-  assertEnglishSegments('Proper cuppa', normalized, 'normalizeSegments');
+  assert.deepEqual(normalized, [
+    { text: 'Proper' },
+    { text: ' ' },
+    { text: 'water', reading: 'WAW-tuh' },
+  ]);
 
   const parsedTurn = parseGeminiTurnResponse(
     JSON.stringify({
@@ -204,7 +208,7 @@ test('EN_GB_PACK Talk, Practice, and Camera prompts encode London persona, mouth
       expressionNotes: [
         {
           expression: 'cuppa',
-          segments: [{ text: 'cuppa', reading: 'strip-me' }],
+          segments: [{ text: 'cuppa', reading: 'KUH-puh' }],
           kind: 'concept',
           explanation: 'Everyday UK shorthand for a comforting cup of tea.',
         },
@@ -214,7 +218,7 @@ test('EN_GB_PACK Talk, Practice, and Camera prompts encode London persona, mouth
   );
   assert.equal(parsedTurn.fluency?.tier, 2);
   assert.equal(parsedTurn.expressionNotes?.[0].kind, 'concept');
-  assert.equal(parsedTurn.expressionNotes?.[0].segments[0].reading, undefined);
+  assert.equal(parsedTurn.expressionNotes?.[0].segments[0].reading, 'KUH-puh');
   assertEnglishSegments(
     parsedTurn.penpalReplyText,
     parsedTurn.penpalReplySegments,

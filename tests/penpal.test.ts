@@ -131,12 +131,12 @@ test('normalizeSegments keeps Furigana only on Japanese kanji segments', () => {
   ]);
 });
 
-test('fallbackSegmentText splits French into individually tappable words', () => {
+test('fallbackSegmentText splits French into individually tappable words with trailing punctuation attached', () => {
   const segments = fallbackSegmentText("Salut ! C'est bon.", 'fr');
   assert.equal(segments.map((s) => s.text).join(''), "Salut ! C'est bon.");
-  assert.ok(segments.some((s) => s.text === 'Salut'));
+  assert.ok(segments.some((s) => s.text === 'Salut !'));
   assert.ok(segments.some((s) => s.text === "C'est"));
-  assert.ok(segments.some((s) => s.text === 'bon'));
+  assert.ok(segments.some((s) => s.text === 'bon.'));
 });
 
 test('parseGeminiTurnResponse parses fenced JSON with recast and mixed-language bridges', () => {
@@ -502,13 +502,17 @@ test('migrateChatModel, migrateTtsModel, and getGeminiTtsFailoverModels keep TTS
 
   assert.equal(migrateTtsModel('gemini-2.5-flash-preview-tts'), ACTIVE_DEFAULT_TTS_MODEL);
   assert.equal(migrateTtsModel('gemini-3.1-flash-tts-preview'), ACTIVE_DEFAULT_TTS_MODEL);
-  assert.equal(migrateTtsModel('gemini-3.8-flash-tts'), ACTIVE_DEFAULT_TTS_MODEL);
+  assert.equal(migrateTtsModel('gemini-3.8-flash-tts'), 'gemini-3.8-flash-tts');
   assert.equal(migrateTtsModel(''), ACTIVE_DEFAULT_TTS_MODEL);
   assert.equal(migrateTtsModel('gemini-3.8-flash-lite-tts'), 'gemini-3.8-flash-lite-tts');
 
   assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.8-flash-lite-tts'), [
     ACTIVE_DEFAULT_TTS_MODEL,
     ACTIVE_FAILOVER_TTS_MODEL,
+  ]);
+  assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.8-flash-tts'), [
+    ACTIVE_FAILOVER_TTS_MODEL,
+    ACTIVE_DEFAULT_TTS_MODEL,
   ]);
   assert.deepEqual(getGeminiTtsFailoverModels('gemini-3.9-flash-tts'), [
     'gemini-3.9-flash-tts',

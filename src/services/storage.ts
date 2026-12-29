@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 import { DEFAULT_SETTINGS, PROFICIENCY_LEVELS } from '@/constants/penpals';
 import { NATIVE_LANGUAGES } from '@/languages/nativeLanguages';
@@ -14,9 +15,12 @@ import type {
 } from '@/types/penpal';
 import { detectSystemNativeLanguage } from '@/utils/systemLocale';
 import {
+  MAX_LEARNER_MEMORY_ITEMS,
   migrateChatModel,
   migrateTtsModel,
   parseUtcMillis,
+  sanitizeLearnerMemoryList,
+  stripInlineAudioDataUris,
   SYNCABLE_SETTING_FIELDS,
 } from '@/utils/syncMerge';
 
@@ -25,11 +29,20 @@ const STORAGE_KEYS = {
   conversations: 'penpal.conversations.v1',
   phrases: 'penpal.phrases.v1',
   cardFamiliarity: 'penpal.cardFamiliarity.v1',
+  learnerMemory: 'penpal:learner_memory:v1',
 } as const;
 
 export type CardFamiliarityByLanguage = Partial<
   Record<LanguageCode, Record<string, PhraseFamiliarity>>
 >;
+
+export interface DialectLearnerMemory {
+  weakSoundHints: string[];
+  recentBridgedWords: string[];
+  updatedAt: string;
+}
+
+export type LearnerMemoryByLanguage = Partial<Record<LanguageCode, DialectLearnerMemory>>;
 
 export interface PersistedAppState {
   settings: AppSettings;
@@ -96,6 +109,61 @@ function sanitizeLevelCheckedAt(raw: unknown): Partial<Record<LanguageCode, stri
   return Object.keys(cleaned).length > 0 ? cleaned : undefined;
 }
 
+function sanitizeLevelUpdatedAt(raw: unknown): Partial<Record<LanguageCode, string>> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const nowMs = Date.now();
+  const cleaned: Partial<Record<LanguageCode, string>> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isSupportedLanguageCode(key) || typeof value !== 'string') continue;
+    const parsed = parseUtcMillis(value, nowMs);
+    if (parsed !== null) {
+      cleaned[key] = new Date(parsed).toISOString();
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
+function sanitizeLearnerMemory(raw: unknown): LearnerMemoryByLanguage {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const result: LearnerMemoryByLanguage = {};
+  for (const [lang, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (
+      !isSupportedLanguageCode(lang) ||
+      !entry ||
+      typeof entry !== 'object' ||
+      Array.isArray(entry)
+    ) {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const weakSoundHints = sanitizeLearnerMemoryList(
+      record.weakSoundHints,
+      MAX_LEARNER_MEMORY_ITEMS,
+    );
+    const recentBridgedWords = sanitizeLearnerMemoryList(
+      record.recentBridgedWords,
+      MAX_LEARNER_MEMORY_ITEMS,
+    );
+    if (weakSoundHints.length === 0 && recentBridgedWords.length === 0) {
+      continue;
+    }
+    const updatedAt =
+      typeof record.updatedAt === 'string' && record.updatedAt.trim().length > 0
+        ? record.updatedAt.trim()
+        : new Date().toISOString();
+    result[lang] = {
+      weakSoundHints,
+      recentBridgedWords,
+      updatedAt,
+    };
+  }
+  return result;
+}
+
 function sanitizeCardFamiliarityByLanguage(raw: unknown): CardFamiliarityByLanguage {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return {};
@@ -158,6 +226,7 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
     try {
       const parsed = JSON.parse(rawSettings) as Partial<AppSettings>;
       const levelCheckedAt = sanitizeLevelCheckedAt(parsed.levelCheckedAt);
+      const levelUpdatedAt = sanitizeLevelUpdatedAt(parsed.levelUpdatedAt);
       const settingUpdatedAt = sanitizeSettingUpdatedAt(parsed.settingUpdatedAt);
       const parsedSettingsUpdatedAt = parseUtcMillis(parsed.settingsUpdatedAt);
       const settingsUpdatedAt =
@@ -186,11 +255,16 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
           typeof parsed.unlockBonusLanguages === 'boolean'
             ? parsed.unlockBonusLanguages
             : DEFAULT_SETTINGS.unlockBonusLanguages,
+        quotaSaverMode:
+          typeof parsed.quotaSaverMode === 'boolean'
+            ? parsed.quotaSaverMode
+            : (DEFAULT_SETTINGS.quotaSaverMode ?? false),
         nativeLanguage: isValidNativeLanguageCode(parsed.nativeLanguage)
           ? parsed.nativeLanguage
           : detectSystemNativeLanguage(),
         enabledLanguages: sanitizeEnabledLanguages(parsed.enabledLanguages),
         ...(levelCheckedAt ? { levelCheckedAt } : { levelCheckedAt: undefined }),
+        ...(levelUpdatedAt ? { levelUpdatedAt } : { levelUpdatedAt: undefined }),
         ...(settingUpdatedAt ? { settingUpdatedAt } : { settingUpdatedAt: undefined }),
         ...(settingsUpdatedAt ? { settingsUpdatedAt } : { settingsUpdatedAt: undefined }),
         activeLanguage:
@@ -251,7 +325,11 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
 }
 
 export async function saveConversations(conversations: PenpalConversation[]): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEYS.conversations, JSON.stringify(conversations));
+  // On Web, strip base64 `data:` audio URIs before localStorage serialization so voice turns
+  // cannot blow past the ~5MB Web storage quota while keeping live-session audio in React memory.
+  const toPersist =
+    Platform.OS === 'web' ? stripInlineAudioDataUris(conversations) : conversations;
+  await AsyncStorage.setItem(STORAGE_KEYS.conversations, JSON.stringify(toPersist));
 }
 
 export async function savePhrases(phrases: SavedPhrase[]): Promise<void> {
@@ -265,4 +343,19 @@ export async function saveCardFamiliarity(
     STORAGE_KEYS.cardFamiliarity,
     JSON.stringify(cardFamiliarityByLanguage),
   );
+}
+
+export async function loadLearnerMemory(): Promise<LearnerMemoryByLanguage> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.learnerMemory);
+    if (!raw) return {};
+    return sanitizeLearnerMemory(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+export async function saveLearnerMemory(memory: LearnerMemoryByLanguage): Promise<void> {
+  const sanitized = sanitizeLearnerMemory(memory);
+  await AsyncStorage.setItem(STORAGE_KEYS.learnerMemory, JSON.stringify(sanitized));
 }

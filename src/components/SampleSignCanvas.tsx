@@ -20,17 +20,21 @@ interface SampleSignCanvasProps {
 
 const CJK_OR_KANA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3\uff00-\uffef]/;
 
-function estimateVisualEmWidth(text: string): number {
+function estimateVisualEmWidth(text: string, isSerifBold: boolean): number {
   let units = 0;
   for (const ch of text) {
     if (CJK_OR_KANA_REGEX.test(ch)) {
-      units += 1.02;
+      units += 1.04;
     } else if (ch === ' ') {
-      units += 0.34;
+      units += 0.36;
     } else if (/[.,·・!?'’\-]/.test(ch)) {
-      units += 0.4;
+      units += 0.42;
+    } else if (isSerifBold && /[MW]/.test(ch)) {
+      units += 0.92;
+    } else if (isSerifBold && /[A-ZÄÖÜÉÈÊÀÇÑ&]/.test(ch)) {
+      units += 0.78;
     } else {
-      units += 0.58;
+      units += isSerifBold ? 0.68 : 0.6;
     }
   }
   return Math.max(2, units);
@@ -40,11 +44,18 @@ function computeBlockFontSize(
   text: string,
   blockWidthPx: number,
   blockHeightPx: number,
+  isLatinScript: boolean,
+  isSerifBold: boolean,
 ): number {
-  const emUnits = estimateVisualEmWidth(text);
-  const byWidth = (blockWidthPx * 0.88) / emUnits;
+  const letterSpacing = isLatinScript ? 0.3 : 1.5;
+  const usableWidth = Math.max(
+    24,
+    blockWidthPx - 14 - Math.max(0, text.length - 1) * letterSpacing,
+  );
+  const emUnits = estimateVisualEmWidth(text, isSerifBold);
+  const byWidth = (usableWidth * 0.94) / emUnits;
   const byHeight = blockHeightPx * 0.54;
-  return Math.max(13, Math.min(28, Math.floor(Math.min(byWidth, byHeight))));
+  return Math.max(11, Math.min(28, Math.floor(Math.min(byWidth, byHeight))));
 }
 
 export function SampleSignCanvas({ sign, style }: SampleSignCanvasProps) {
@@ -132,7 +143,14 @@ export function SampleSignCanvas({ sign, style }: SampleSignCanvasProps) {
 
         const blockWidthPx = ((box.xmax - box.xmin) / 1000) * size.width;
         const blockHeightPx = ((box.ymax - box.ymin) / 1000) * size.height;
-        const fontSize = computeBlockFontSize(block.originalText, blockWidthPx, blockHeightPx);
+        const isSerifBold = isLatinScript || index === 0;
+        const fontSize = computeBlockFontSize(
+          block.originalText,
+          blockWidthPx,
+          blockHeightPx,
+          isLatinScript,
+          isSerifBold,
+        );
 
         return (
           <View
