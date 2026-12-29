@@ -10,6 +10,7 @@ const KO_PROFILE: PenpalProfile = {
   languageLabel: 'Korean',
   nativeLanguageLabel: '한국어',
   city: 'Seoul',
+  gender: 'female',
   speechLocale: 'ko-KR',
   geminiVoiceName: 'Aoede',
   accent: '#3B7A8C',

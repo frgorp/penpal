@@ -10,7 +10,7 @@ import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
-import type { EchoPracticeItem, LanguageCode } from '@/types/penpal';
+import type { EchoPracticeItem, LanguageCode, PenpalExpression } from '@/types/penpal';
 
 function phraseKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -137,6 +137,9 @@ export function ListenCatchCard() {
 
   const saved = isPhraseSaved(activeLanguage, currentItem.text);
 
+  const listenExpression: PenpalExpression =
+    playingMode !== 'none' ? 'talking' : revealed ? 'happy' : 'listening';
+
   return (
     <View style={styles.container}>
       {/* Top Meta Row */}
@@ -166,7 +169,7 @@ export function ListenCatchCard() {
           },
         ]}>
         <View style={styles.penpalRow}>
-          <PenpalAvatar language={activeLanguage} size={42} />
+          <PenpalAvatar language={activeLanguage} size={42} expression={listenExpression} />
           <View style={styles.penpalCopy}>
             <Text style={[styles.audioTitle, { color: colors.text }]}>
               Catch what {penpal.name} is saying

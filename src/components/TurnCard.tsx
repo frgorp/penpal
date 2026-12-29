@@ -611,7 +611,11 @@ export function TurnCard({
         ]}>
         <View style={styles.cardHeader}>
           <View style={styles.penpalIdentity}>
-            <PenpalAvatar language={language} size={40} />
+            <PenpalAvatar
+              language={language}
+              size={40}
+              expression={playingMode !== 'none' ? 'talking' : (message.mood ?? 'happy')}
+            />
             <View style={styles.penpalIdentityText}>
               <Text style={[styles.penpalName, { color: colors.text }]} numberOfLines={1}>
                 {penpal.name}

@@ -10,8 +10,9 @@ const YUE_PROFILE: PenpalProfile = {
   languageLabel: 'Cantonese',
   nativeLanguageLabel: '粵語',
   city: 'Hong Kong',
+  gender: 'male',
   speechLocale: 'zh-HK',
-  geminiVoiceName: 'Zephyr',
+  geminiVoiceName: 'Schedar',
   accent: '#B4435C',
   accentDark: '#E6829A',
   accentSoft: '#FBEBEF',
@@ -321,6 +322,7 @@ export const YUE_PACK: LanguagePack = {
         id: 'sample_yue_m3',
         role: 'penpal',
         createdAt: t3,
+        mood: 'surprised',
         text: '哇，好正呀！凍檸茶配菠蘿油真係茶餐廳經典。你平時會叫走甜定少甜呀？下次得閒一齊去飲茶啦，到時我請你，唔使多謝，唔該你陪我傾計就得！',
         segments: [
           { text: '哇', reading: 'waa3' },

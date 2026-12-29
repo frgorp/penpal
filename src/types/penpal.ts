@@ -54,6 +54,10 @@ export type PenpalId =
   | 'moqing'
   | 'fei';
 
+export type PenpalExpression = 'happy' | 'listening' | 'talking' | 'confused' | 'surprised';
+
+export type PenpalGender = 'female' | 'male' | 'neutral';
+
 export interface TextSegment {
   /** Surface text to display (e.g. kanji "今日", kana "は", or French word "Bonjour"). */
   text: string;
@@ -164,6 +168,8 @@ export interface TurnMessage {
   fluency?: FluencyAssessment;
   /** Cultural concepts, idioms, dialect words, slang, or accent notes surfaced on penpal replies. */
   expressionNotes?: ExpressionNote[];
+  /** Optional expressive facial mood for the penpal avatar on this turn (gracefully falls back to happy/default). */
+  mood?: PenpalExpression;
   /** Local file URI (native) or data/blob URL (web) for replaying user or penpal audio. */
   audioUri?: string;
   durationMs?: number;
@@ -247,6 +253,7 @@ export interface GeminiTurnResponse {
   pronunciationCue?: SoundSpotlight;
   fluency?: FluencyAssessment;
   expressionNotes?: ExpressionNote[];
+  penpalMood?: PenpalExpression;
   letterTitle?: string;
 }
 

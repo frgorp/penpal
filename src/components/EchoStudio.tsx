@@ -34,8 +34,10 @@ import type {
   EchoPracticeItem,
   LanguageCode,
   NativeLanguageCode,
+  PenpalExpression,
   PhraseFamiliarity,
 } from '@/types/penpal';
+import { inferLivePenpalExpression } from '@/utils/avatarExpression';
 
 function formatTimer(millis: number): string {
   const totalSeconds = Math.max(0, Math.floor(millis / 1000));
@@ -52,6 +54,7 @@ interface PracticeCoachingCardProps {
   coach: EchoCoachResponse;
   language: LanguageCode;
   showFurigana: boolean;
+  expression?: PenpalExpression;
   isOfflinePreview?: boolean;
   onSaveNaturalVariant?: () => void;
   isNaturalVariantSaved?: boolean;
@@ -61,6 +64,7 @@ export function PracticeCoachingCard({
   coach,
   language,
   showFurigana,
+  expression = 'surprised',
   isOfflinePreview = false,
   onSaveNaturalVariant,
   isNaturalVariantSaved = false,
@@ -119,7 +123,7 @@ export function PracticeCoachingCard({
       ]}>
       <View style={coachingStyles.headerRow}>
         <View style={coachingStyles.headerLeft}>
-          <PenpalAvatar language={language} size={36} />
+          <PenpalAvatar language={language} size={36} expression={expression} />
           <Text style={[coachingStyles.headerTitle, { color: colors.text }]}>
             {penpal.name}’s ear
           </Text>
@@ -467,6 +471,17 @@ export function EchoStudio({
   const isRecordingRef = useRef(false);
   isRecordingRef.current = isRecording;
 
+  const echoExpression = useMemo(
+    () =>
+      inferLivePenpalExpression({
+        isRecording,
+        isProcessing: isEvaluating,
+        isPlayingAudio: playingMode === 'penpal' || playingMode === 'slow',
+        spottedWord: Boolean(coachResponse),
+      }),
+    [coachResponse, isEvaluating, isRecording, playingMode],
+  );
+
   const isMountedRef = useRef(true);
   const recordingStartRef = useRef(0);
   const requestSeqRef = useRef(0);
@@ -794,9 +809,12 @@ export function EchoStudio({
           },
         ]}>
         <View style={styles.phraseCardHeader}>
-          <Text style={[styles.cardEyebrow, { color: colors.textMuted }]}>
-            LISTEN & SPEAK ALONG · TAP ANY WORD
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <PenpalAvatar language={activeLanguage} size={30} expression={echoExpression} />
+            <Text style={[styles.cardEyebrow, { color: colors.textMuted, flexShrink: 1 }]}>
+              LISTEN & SPEAK ALONG · TAP ANY WORD
+            </Text>
+          </View>
           {!matchedSavedPhrase ? (
             <Pressable
               onPress={() =>
@@ -1120,6 +1138,7 @@ export function EchoStudio({
           coach={coachResponse}
           language={activeLanguage}
           showFurigana={settings.showFurigana}
+          expression={echoExpression}
           isOfflinePreview={isOfflinePreview}
           isNaturalVariantSaved={naturalVariantSaved}
           onSaveNaturalVariant={

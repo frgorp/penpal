@@ -10,6 +10,7 @@ const ES_PROFILE: PenpalProfile = {
   languageLabel: 'Spanish',
   nativeLanguageLabel: 'Español',
   city: 'Mexico City',
+  gender: 'female',
   speechLocale: 'es-MX',
   geminiVoiceName: 'Leda',
   accent: '#B6721E',

@@ -10,6 +10,7 @@ const EN_US_PROFILE: PenpalProfile = {
   languageLabel: 'English (US)',
   nativeLanguageLabel: 'English · US',
   city: 'Brooklyn, NY',
+  gender: 'female',
   speechLocale: 'en-US',
   geminiVoiceName: 'Kore',
   accent: '#385A8C',

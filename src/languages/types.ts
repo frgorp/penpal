@@ -9,6 +9,7 @@ import type {
   LanguageFamily,
   LevelCheckPrompt,
   PenpalConversation,
+  PenpalGender,
   PenpalId,
   ReplySpark,
   RubySystem,
@@ -27,6 +28,7 @@ export interface PenpalProfile {
   languageLabel: string;
   nativeLanguageLabel: string;
   city: string;
+  gender: PenpalGender;
   speechLocale: string;
   geminiVoiceName: string;
   /** Light-mode accent hex. */

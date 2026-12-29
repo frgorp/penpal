@@ -10,6 +10,7 @@ const ZH_TW_PROFILE: PenpalProfile = {
   languageLabel: 'Traditional Chinese',
   nativeLanguageLabel: '繁體中文',
   city: 'Taipei',
+  gender: 'female',
   speechLocale: 'zh-TW',
   geminiVoiceName: 'Leda',
   accent: '#2F7A68',
@@ -304,6 +305,7 @@ export const ZH_TW_PACK: LanguagePack = {
         id: 'sample_zh_m3',
         role: 'penpal',
         createdAt: t3,
+        mood: 'surprised',
         text: '哇，好羨慕喔！逛夜市配珍珠奶茶最棒了。你點的是半糖還是微糖？',
         segments: [
           { text: '哇', reading: 'wa' },

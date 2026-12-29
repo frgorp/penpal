@@ -11,6 +11,7 @@ import type {
   LanguageBridge,
   LanguageCode,
   NativeLanguageCode,
+  PenpalExpression,
   ProficiencyLevel,
   SoundSpotlight,
   TextSegment,
@@ -24,6 +25,13 @@ const VALID_EXPRESSION_KINDS = new Set<ExpressionKind>([
   'dialect',
   'slang',
   'accent',
+]);
+const VALID_PENPAL_MOODS = new Set<PenpalExpression>([
+  'happy',
+  'listening',
+  'talking',
+  'confused',
+  'surprised',
 ]);
 
 /**
@@ -168,6 +176,8 @@ Core principles:
    - Pack guidance: ${pack.expressionNoteGuidance}
    - Write "literalMeaning" (optional), "explanation", and "everydayEquivalent" (optional) warmly in ${nativeName} — NEVER dry textbook grammar lectures!
    - Return an empty array [] if your reply only used plain everyday basics.
+11. Penpal facial mood ("penpalMood"):
+   - Pick the natural facial expression that fits your reply: "happy" (warm/friendly default), "surprised" (delighted/excited/impressed), "talking" (animated storytelling), or "confused" (playfully curious or asking the learner to repeat unclear audio).
 
 ${pack.segmentationRules}
 
@@ -292,6 +302,11 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
         },
         required: ['expression', 'segments', 'kind', 'explanation'],
       },
+    },
+    penpalMood: {
+      type: 'STRING',
+      nullable: true,
+      enum: ['happy', 'surprised', 'talking', 'confused'],
     },
     letterTitle: { type: 'STRING', nullable: true },
   },
@@ -548,6 +563,13 @@ export function parseGeminiTurnResponse(
   const pronunciationCue = parseSoundSpotlight(parsed.pronunciationCue);
   const fluency = parseFluencyAssessment(parsed.fluency, language, heardText);
   const expressionNotes = parseExpressionNotes(parsed.expressionNotes, language);
+  const rawMood =
+    typeof parsed.penpalMood === 'string' ? parsed.penpalMood.trim().toLowerCase() : '';
+  const penpalMood: PenpalExpression | undefined = VALID_PENPAL_MOODS.has(
+    rawMood as PenpalExpression,
+  )
+    ? (rawMood as PenpalExpression)
+    : undefined;
 
   return {
     heardText: heardText || '...',
@@ -566,6 +588,7 @@ export function parseGeminiTurnResponse(
     pronunciationCue,
     fluency,
     expressionNotes,
+    ...(penpalMood ? { penpalMood } : {}),
     letterTitle:
       typeof parsed.letterTitle === 'string' && parsed.letterTitle.trim().length > 0
         ? parsed.letterTitle.trim()

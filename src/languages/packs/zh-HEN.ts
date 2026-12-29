@@ -10,6 +10,7 @@ const ZH_HEN_PROFILE: PenpalProfile = {
   languageLabel: 'Henan Dialect',
   nativeLanguageLabel: '河南话',
   city: 'Luoyang',
+  gender: 'male',
   speechLocale: 'zh-CN',
   geminiVoiceName: 'Puck',
   accent: '#8C4266',

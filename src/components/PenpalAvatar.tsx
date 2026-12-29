@@ -6,12 +6,14 @@ import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { PENPAL_AVATARS } from '@/constants/penpalAvatars';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { LanguageCode } from '@/types/penpal';
+import type { LanguageCode, PenpalExpression } from '@/types/penpal';
+import { resolveAvatarEntry } from '@/utils/avatarExpression';
 
 export interface PenpalAvatarProps {
   language: LanguageCode;
   size?: number;
   showRing?: boolean;
+  expression?: PenpalExpression;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -21,23 +23,25 @@ export function PenpalAvatar({
   language,
   size = 40,
   showRing = true,
+  expression,
   style,
 }: PenpalAvatarProps): React.JSX.Element {
   const { isDark } = useTheme();
   const profile = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const softBg = isDark ? profile.accentSoftDark : profile.accentSoft;
-  const source = PENPAL_AVATARS[profile.id];
+  const source = resolveAvatarEntry(PENPAL_AVATARS[profile.id], expression);
 
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     setLoadError(false);
-  }, [profile.id]);
+  }, [profile.id, expression]);
 
   const borderWidth = showRing ? (size >= 36 ? 2 : 1.5) : 0;
   const radius = size / 2;
   const showImage = Boolean(source) && !loadError;
+  const exprLabel = expression && expression !== 'happy' ? ` (${expression})` : '';
 
   return (
     <View
@@ -59,7 +63,7 @@ export function PenpalAvatar({
           style={styles.image}
           contentFit="cover"
           transition={140}
-          accessibilityLabel={`${profile.name} portrait`}
+          accessibilityLabel={`${profile.name} portrait${exprLabel}`}
           onError={() => setLoadError(true)}
         />
       ) : (

@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -34,6 +35,7 @@ interface PushToTalkDockProps {
   disabled?: boolean;
   sparksOpen?: boolean;
   onToggleSparks?: () => void;
+  onRecordingChange?: (recording: boolean) => void;
   onAudioRecorded: (payload: { uri: string; durationMs: number }) => void;
   onSendText: (text: string) => void;
   onError: (message: string) => void;
@@ -55,6 +57,7 @@ export function PushToTalkDock({
   disabled,
   sparksOpen,
   onToggleSparks,
+  onRecordingChange,
   onAudioRecorded,
   onSendText,
   onError,
@@ -77,6 +80,10 @@ export function PushToTalkDock({
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   const isRecording = isRecordingLocal || recorderState.isRecording;
+
+  useEffect(() => {
+    onRecordingChange?.(isRecording);
+  }, [isRecording, onRecordingChange]);
 
   useEffect(() => {
     if (!isRecording) {
@@ -248,6 +255,7 @@ export function PushToTalkDock({
       ]}>
       {isProcessing ? (
         <View style={styles.processingBanner}>
+          <PenpalAvatar language={language} expression="listening" size={24} />
           <ActivityIndicator size="small" color={accent} />
           <Text style={[styles.processingText, { color: colors.textSecondary }]}>
             {statusMessage || `${penpal.name} is listening & writing down what you said...`}

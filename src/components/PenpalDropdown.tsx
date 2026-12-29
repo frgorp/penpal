@@ -22,10 +22,11 @@ import {
   getVisibleLanguages,
 } from '@/languages/registry';
 import type { LanguagePack } from '@/languages/types';
-import type { LanguageCode } from '@/types/penpal';
+import type { LanguageCode, PenpalExpression } from '@/types/penpal';
 
 export interface PenpalDropdownProps {
   activeLanguage: LanguageCode;
+  activeExpression?: PenpalExpression;
   onSelectLanguage: (language: LanguageCode) => void;
   onOpenLevelCheck?: () => void;
 }
@@ -60,6 +61,7 @@ function groupPacksByFamily(packs: LanguagePack[]): PackGroup[] {
 
 export function PenpalDropdown({
   activeLanguage,
+  activeExpression,
   onSelectLanguage,
   onOpenLevelCheck,
 }: PenpalDropdownProps): React.JSX.Element {
@@ -153,7 +155,7 @@ export function PenpalDropdown({
             opacity: pressed ? 0.86 : 1,
           },
         ]}>
-        <PenpalAvatar language={activeLanguage} size={26} />
+        <PenpalAvatar language={activeLanguage} size={26} expression={activeExpression} />
         <Text
           style={[styles.triggerLabel, { color: colors.text }]}
           numberOfLines={1}

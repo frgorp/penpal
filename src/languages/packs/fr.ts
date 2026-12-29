@@ -10,6 +10,7 @@ const FR_PROFILE: PenpalProfile = {
   languageLabel: 'French',
   nativeLanguageLabel: 'Français',
   city: 'Lyon',
+  gender: 'female',
   speechLocale: 'fr-FR',
   geminiVoiceName: 'Aoede',
   accent: '#2E6185',

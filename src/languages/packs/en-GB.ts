@@ -10,6 +10,7 @@ const EN_GB_PROFILE: PenpalProfile = {
   languageLabel: 'English (UK)',
   nativeLanguageLabel: 'English · UK',
   city: 'London',
+  gender: 'male',
   speechLocale: 'en-GB',
   geminiVoiceName: 'Charon',
   accent: '#7E3B46',

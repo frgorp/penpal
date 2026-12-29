@@ -46,6 +46,7 @@ import { fallbackSegmentText } from '@/services/penpalPrompt';
 import { extractLetterTakeaways } from '@/services/practicePrompt';
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode, PendingTalkPrompt, TurnMessage } from '@/types/penpal';
+import { inferLivePenpalExpression } from '@/utils/avatarExpression';
 
 interface EchoSuccessBanner {
   feedback: string;
@@ -79,6 +80,7 @@ export default function TalkScreen() {
     loadSampleJournal,
   } = usePenpal();
 
+  const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -123,6 +125,28 @@ export default function TalkScreen() {
     settings.echoBeforeReply &&
     Boolean(latestPenpalMessage) &&
     echoedMessageId !== latestPenpalMessage!.id;
+
+  const liveExpression = useMemo(
+    () =>
+      inferLivePenpalExpression({
+        isRecording,
+        isProcessing,
+        isPlayingAudio:
+          playingEchoAudio === 'prompt-normal' || playingEchoAudio === 'prompt-slow',
+        hintsOpen: sparksOpen,
+        spottedWord: Boolean(pendingTalkPrompt && pendingTalkPrompt.language === activeLanguage),
+        messageMood: latestPenpalMessage?.mood,
+      }),
+    [
+      activeLanguage,
+      isProcessing,
+      isRecording,
+      latestPenpalMessage?.mood,
+      pendingTalkPrompt,
+      playingEchoAudio,
+      sparksOpen,
+    ],
+  );
 
   const showStarterLevelBanner =
     activeConversation.messages.length <= 1 &&
@@ -398,6 +422,7 @@ export default function TalkScreen() {
         meaning: geminiResult.penpalReplyMeaning,
         keyPhrases: geminiResult.keyPhrases,
         expressionNotes: geminiResult.expressionNotes,
+        mood: geminiResult.penpalMood,
         audioUri: penpalAudioUri,
       };
 
@@ -482,6 +507,7 @@ export default function TalkScreen() {
         meaning: geminiResult.penpalReplyMeaning,
         keyPhrases: geminiResult.keyPhrases,
         expressionNotes: geminiResult.expressionNotes,
+        mood: geminiResult.penpalMood,
         audioUri: penpalAudioUri,
       };
 
@@ -519,6 +545,7 @@ export default function TalkScreen() {
             <View style={styles.dropdownWrap}>
               <PenpalDropdown
                 activeLanguage={activeLanguage}
+                activeExpression={liveExpression}
                 onSelectLanguage={(lang) => {
                   void stopAllAudioPlayback();
                   setSparksOpen(false);
@@ -1097,6 +1124,7 @@ export default function TalkScreen() {
             }
             sparksOpen={sparksOpen}
             onToggleSparks={() => setSparksOpen((prev) => !prev)}
+            onRecordingChange={setIsRecording}
             onAudioRecorded={handleAudioRecorded}
             onSendText={handleSendText}
             onError={(msg) => setErrorBanner(msg)}

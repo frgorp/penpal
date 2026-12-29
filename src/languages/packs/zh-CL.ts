@@ -10,6 +10,7 @@ const ZH_CL_PROFILE: PenpalProfile = {
   languageLabel: 'Imperial Chinese',
   nativeLanguageLabel: '古风文言',
   city: 'Chang’an',
+  gender: 'male',
   speechLocale: 'zh-CN',
   geminiVoiceName: 'Orus',
   accent: '#8E6A2E',

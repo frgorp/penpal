@@ -39,6 +39,17 @@ import {
   uint8ArrayToBase64,
 } from '../src/utils/audioWav.ts';
 import {
+  inferLivePenpalExpression,
+  resolveAvatarEntry,
+} from '../src/utils/avatarExpression.ts';
+import {
+  GEMINI_FEMALE_VOICES,
+  GEMINI_MALE_VOICES,
+  getVoiceCharacterCue,
+  isGeminiVoiceMatchingGender,
+  pickBestDeviceVoice,
+} from '../src/utils/voiceSelection.ts';
+import {
   applyRemoteSettings,
   buildDialectProgressSummary,
   groupConversationsByDialect,
@@ -336,7 +347,8 @@ test('bonus language visibility helpers, ruby support, Wing (yue) and Fei (zh-LM
   assert.equal(wing.nativeLanguageLabel, '粵語');
   assert.equal(wing.city, 'Hong Kong');
   assert.equal(wing.speechLocale, 'zh-HK');
-  assert.equal(wing.geminiVoiceName, 'Zephyr');
+  assert.equal(wing.gender, 'male');
+  assert.equal(wing.geminiVoiceName, 'Schedar');
   assert.equal(wing.accent, '#B4435C');
   assert.equal(wing.accentDark, '#E6829A');
   assert.equal(wing.accentSoft, '#FBEBEF');
@@ -1174,4 +1186,214 @@ test('Cantonese (yue) pack enforces strictly Traditional Chinese and 1-to-1 Jyut
     checkSegments(`card.${card.id}.front`, card.frontText, card.frontSegments);
     checkSegments(`card.${card.id}.example`, card.exampleText, card.exampleSegments);
   }
+});
+
+test('resolveAvatarEntry gracefully falls back to default when expressions are partial or omitted', () => {
+  const fullEntry = {
+    default: 'haru_default',
+    expressions: {
+      listening: 'haru_listening',
+      talking: 'haru_talking',
+      confused: 'haru_confused',
+      surprised: 'haru_surprised',
+    },
+  };
+  assert.equal(resolveAvatarEntry(fullEntry, undefined), 'haru_default');
+  assert.equal(resolveAvatarEntry(fullEntry, 'happy'), 'haru_default');
+  assert.equal(resolveAvatarEntry(fullEntry, 'listening'), 'haru_listening');
+  assert.equal(resolveAvatarEntry(fullEntry, 'talking'), 'haru_talking');
+  assert.equal(resolveAvatarEntry(fullEntry, 'confused'), 'haru_confused');
+  assert.equal(resolveAvatarEntry(fullEntry, 'surprised'), 'haru_surprised');
+
+  // Partial character missing `surprised` seamlessly falls back to default
+  const partialEntry = {
+    default: 'custom_default',
+    expressions: {
+      talking: 'custom_talking',
+    },
+  };
+  assert.equal(resolveAvatarEntry(partialEntry, 'talking'), 'custom_talking');
+  assert.equal(resolveAvatarEntry(partialEntry, 'surprised'), 'custom_default');
+  assert.equal(resolveAvatarEntry(partialEntry, 'confused'), 'custom_default');
+
+  // Character with no expressions map at all always returns default
+  const defaultOnlyEntry = { default: 'minimal_default' };
+  assert.equal(resolveAvatarEntry(defaultOnlyEntry, 'listening'), 'minimal_default');
+  assert.equal(resolveAvatarEntry(defaultOnlyEntry, 'surprised'), 'minimal_default');
+
+  // Missing avatar entry returns undefined (allowing monogram fallback)
+  assert.equal(resolveAvatarEntry(undefined, 'happy'), undefined);
+  assert.equal(resolveAvatarEntry(undefined, 'talking'), undefined);
+});
+
+test('inferLivePenpalExpression follows deterministic priority and parseGeminiTurnResponse parses penpalMood cleanly', () => {
+  // Deterministic priority: listening > talking > confused > surprised > messageMood > happy
+  assert.equal(
+    inferLivePenpalExpression({
+      isRecording: true,
+      isPlayingAudio: true,
+      hintsOpen: true,
+      spottedWord: true,
+      messageMood: 'surprised',
+    }),
+    'listening',
+  );
+  assert.equal(
+    inferLivePenpalExpression({
+      isProcessing: true,
+      isPlayingAudio: true,
+    }),
+    'listening',
+  );
+  assert.equal(
+    inferLivePenpalExpression({
+      isPlayingAudio: true,
+      hintsOpen: true,
+      spottedWord: true,
+    }),
+    'talking',
+  );
+  assert.equal(
+    inferLivePenpalExpression({
+      hintsOpen: true,
+      spottedWord: true,
+      messageMood: 'surprised',
+    }),
+    'confused',
+  );
+  assert.equal(
+    inferLivePenpalExpression({
+      hasSkippedPrompt: true,
+      spottedWord: true,
+    }),
+    'confused',
+  );
+  assert.equal(
+    inferLivePenpalExpression({
+      spottedWord: true,
+      messageMood: 'happy',
+    }),
+    'surprised',
+  );
+  assert.equal(inferLivePenpalExpression({ messageMood: 'surprised' }), 'surprised');
+  assert.equal(inferLivePenpalExpression({}), 'happy');
+
+  // Schema & system instruction include penpalMood
+  assert.ok('penpalMood' in GEMINI_TURN_RESPONSE_SCHEMA.properties);
+  assert.match(buildPenpalSystemInstruction('ja', 'seedling'), /penpalMood/);
+
+  // Valid penpalMood parsed cleanly
+  const withMood = parseGeminiTurnResponse(
+    JSON.stringify({
+      heardText: 'Bonjour',
+      heardSegments: [{ text: 'Bonjour' }],
+      mixedLanguageBridges: [],
+      penpalReplyText: 'Oh génial !',
+      penpalReplySegments: [{ text: 'Oh' }, { text: ' ' }, { text: 'génial' }, { text: ' !' }],
+      penpalReplyMeaning: 'Oh awesome!',
+      keyPhrases: [],
+      penpalMood: 'SURPRISED',
+    }),
+    'fr',
+  );
+  assert.equal(withMood.penpalMood, 'surprised');
+
+  // Invalid / null penpalMood omitted cleanly
+  const invalidMood = parseGeminiTurnResponse(
+    JSON.stringify({
+      heardText: 'Bonjour',
+      heardSegments: [{ text: 'Bonjour' }],
+      mixedLanguageBridges: [],
+      penpalReplyText: 'Salut !',
+      penpalReplySegments: [{ text: 'Salut' }, { text: ' !' }],
+      penpalReplyMeaning: 'Hey!',
+      keyPhrases: [],
+      penpalMood: 'angry',
+    }),
+    'fr',
+  );
+  assert.equal(invalidMood.penpalMood, undefined);
+
+  // Sample conversations include surprised moods on excited replies
+  const { conversations } = createSampleConversations();
+  for (const id of [
+    'sample_zh_tw_night_market',
+    'sample_zh_lm_skewer_night',
+    'sample_en_caj_boudin_porch',
+    'sample_yue_cha_chaan_teng',
+  ]) {
+    const conv = conversations.find((c) => c.id === id);
+    assert.ok(conv, `Expected ${id}`);
+    assert.equal(conv.messages.at(-1)?.mood, 'surprised', `Expected surprised mood on ${id}`);
+  }
+});
+
+test('every LanguagePack uses a gender-matched Gemini TTS voice and pickBestDeviceVoice picks gender-matched device voices', () => {
+  assert.ok(GEMINI_FEMALE_VOICES.includes('Aoede'));
+  assert.ok(GEMINI_MALE_VOICES.includes('Puck'));
+  assert.ok(GEMINI_MALE_VOICES.includes('Schedar'));
+
+  // Enforce permanently that NO pack ever drifts into a voice-gender mismatch
+  for (const pack of ALL_LANGUAGE_PACKS) {
+    assert.ok(
+      pack.profile.gender === 'female' ||
+        pack.profile.gender === 'male' ||
+        pack.profile.gender === 'neutral',
+      `${pack.code} must declare a valid gender`,
+    );
+    assert.equal(
+      isGeminiVoiceMatchingGender(pack.profile.geminiVoiceName, pack.profile.gender),
+      true,
+      `${pack.code} (${pack.profile.name}, gender=${pack.profile.gender}) has mismatched Gemini voice "${pack.profile.geminiVoiceName}"`,
+    );
+  }
+
+  // Verify fixed Haru & Wing voices specifically
+  assert.equal(PENPALS.ja.gender, 'male');
+  assert.equal(PENPALS.ja.geminiVoiceName, 'Puck');
+  assert.equal(PENPALS.yue.gender, 'male');
+  assert.equal(PENPALS.yue.geminiVoiceName, 'Schedar');
+  assert.equal(getVoiceCharacterCue('female'), 'a warm, friendly young woman');
+  assert.equal(getVoiceCharacterCue('male'), 'a warm, friendly young man');
+
+  // Device voice picker: Camille (French female) picks Amélie over Thomas
+  const frVoices = [
+    { identifier: 'com.apple.voice.compact.fr-FR.Thomas', name: 'Thomas', language: 'fr-FR' },
+    { identifier: 'com.apple.voice.enhanced.fr-FR.Amelie', name: 'Amélie', language: 'fr-FR' },
+  ];
+  assert.deepEqual(pickBestDeviceVoice(frVoices, 'fr-FR', 'female'), {
+    voiceIdentifier: 'com.apple.voice.enhanced.fr-FR.Amelie',
+    fallbackPitch: 1.0,
+  });
+  assert.deepEqual(pickBestDeviceVoice(frVoices, 'fr-FR', 'male'), {
+    voiceIdentifier: 'com.apple.voice.compact.fr-FR.Thomas',
+    fallbackPitch: 1.0,
+  });
+
+  // Japanese male Haru picks Otoya over Kyoko
+  const jaVoices = [
+    { identifier: 'com.apple.voice.compact.ja-JP.Kyoko', name: 'Kyoko', language: 'ja-JP' },
+    { identifier: 'com.apple.voice.enhanced.ja-JP.Otoya', name: 'Otoya', language: 'ja-JP' },
+  ];
+  assert.deepEqual(pickBestDeviceVoice(jaVoices, 'ja-JP', 'male'), {
+    voiceIdentifier: 'com.apple.voice.enhanced.ja-JP.Otoya',
+    fallbackPitch: 1.0,
+  });
+
+  // Hong Kong Cantonese: Sin-Ji is female, so male Wing falls back gently instead of picking female Sin-Ji
+  const hkVoices = [
+    { identifier: 'com.apple.voice.compact.zh-HK.Sinji', name: 'Sin-Ji', language: 'zh-HK' },
+  ];
+  assert.deepEqual(pickBestDeviceVoice(hkVoices, 'zh-HK', 'female'), {
+    voiceIdentifier: 'com.apple.voice.compact.zh-HK.Sinji',
+    fallbackPitch: 1.0,
+  });
+  assert.deepEqual(pickBestDeviceVoice(hkVoices, 'zh-HK', 'male'), {
+    fallbackPitch: 0.92,
+  });
+
+  // Empty / unsupported voice list returns gentle fallbackPitch
+  assert.deepEqual(pickBestDeviceVoice([], 'en-US', 'female'), { fallbackPitch: 1.06 });
+  assert.deepEqual(pickBestDeviceVoice([], 'en-GB', 'male'), { fallbackPitch: 0.92 });
+  assert.deepEqual(pickBestDeviceVoice([], 'en-US', 'neutral'), { fallbackPitch: 1.0 });
 });

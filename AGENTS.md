@@ -31,26 +31,26 @@ Languages and dialects are powered by a **plug-and-play modular `LanguagePack` R
 
 `CORE_LANGUAGES` (`ja`, `fr`, `zh-TW`, `zh-HEN`, `yue`, `ko`, `es`, `de`, `en-US`, `en-GB`, `en-CAJ`, `zh-CL`) and hidden `BONUS_LANGUAGES` (`zh-LM`) are filtered via `getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages)`, and users can dynamically swap active dialects in/out via `toggleLanguageEnabled()` (always keeping at least 1 visible dialect active without deleting disabled dialects' local or cloud progress).
 
-| Code | Language | Penpal | City | Locale | Gemini Voice | Light / Dark Accent | Reading Aid |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `ja` | Japanese (`日本語`) | Haru (`ハル`) | Kyoto | `ja-JP` | `Kore` | `#C85A32` / `#E87A52` | Hiragana **Furigana** above kanji |
-| `fr` | French (`Français`) | Camille | Lyon | `fr-FR` | `Aoede` | `#2E6185` / `#5C96C2` | Word-level tappable segments + **Conjugation Muscle** |
-| `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | Taipei | `zh-TW` | `Leda` | `#2F7A68` / `#4DB39B` | Tone-marked **Pinyin** above characters |
-| `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | Luoyang | `zh-CN` | `Puck` | `#8C4266` / `#C9739D` | Tone-marked **Pinyin** above characters |
-| `yue` | Cantonese (`粵語`) | Wing (`阿Wing`) | Hong Kong | `zh-HK` | `Zephyr` | `#B4435C` / `#E6829A` | Tone-numbered **Jyutping (`粵拼`, 1–6)** above characters |
-| `ko` | Korean (`한국어`) | Minji (`민지`) | Seoul | `ko-KR` | `Aoede` | `#3B7A8C` / `#6EC1D6` | Word-level tappable Hangul (`해요체`) |
-| `es` | Spanish (`Español`) | Sofía | Mexico City | `es-MX` | `Leda` | `#B6721E` / `#E6A954` | Word-level tappable segments + **Conjugation Muscle** |
-| `de` | German (`Deutsch`) | Lukas | Berlin | `de-DE` | `Orus` | `#4A6E52` / `#7EB88B` | Word-level tappable segments + **Conjugation Muscle** |
-| `en-US` | English · US (`English · US`) | Maya | Brooklyn | `en-US` | `Kore` | `#385A8C` / `#73A1E0` | Word-level tappable segments · US accent coaching |
-| `en-GB` | English · UK (`English · UK`) | Oliver | London | `en-GB` | `Charon` | `#7E3B46` / `#D47D8B` | Word-level tappable segments · UK accent coaching |
-| `en-CAJ` | Cajun English (`Cajun English`) | Beau | Lafayette, LA | `en-US` | `Puck` | `#9E5A28` / `#E09863` | Word-level tappable segments · Acadiana dialect & accent |
-| `zh-CL` | Imperial Chinese (`古风文言`) | Moqing (`墨卿`) | Chang’an | `zh-CN` | `Orus` | `#8E6A2E` / `#DFB76B` | Tone-marked **Pinyin (`拼音`)** + chéngyǔ **Idiom Lore** |
-| `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | Back-Alley BBQ | `zh-CN` | `Fenrir` | `#4E4A6E` / `#A69EE0` | Tone-marked **Pinyin** above characters |
+| Code | Language | Penpal | Gender | City | Locale | Gemini Voice | Light / Dark Accent | Reading Aid |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `ja` | Japanese (`日本語`) | Haru (`ハル`) | `male` | Kyoto | `ja-JP` | `Puck` | `#C85A32` / `#E87A52` | Hiragana **Furigana** above kanji |
+| `fr` | French (`Français`) | Camille | `female` | Lyon | `fr-FR` | `Aoede` | `#2E6185` / `#5C96C2` | Word-level tappable segments + **Conjugation Muscle** |
+| `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | `female` | Taipei | `zh-TW` | `Leda` | `#2F7A68` / `#4DB39B` | Tone-marked **Pinyin** above characters |
+| `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | `male` | Luoyang | `zh-CN` | `Puck` | `#8C4266` / `#C9739D` | Tone-marked **Pinyin** above characters |
+| `yue` | Cantonese (`粵語`) | Wing (`阿Wing`) | `male` | Hong Kong | `zh-HK` | `Schedar` | `#B4435C` / `#E6829A` | Tone-numbered **Jyutping (`粵拼`, 1–6)** above characters |
+| `ko` | Korean (`한국어`) | Minji (`민지`) | `female` | Seoul | `ko-KR` | `Aoede` | `#3B7A8C` / `#6EC1D6` | Word-level tappable Hangul (`해요체`) |
+| `es` | Spanish (`Español`) | Sofía | `female` | Mexico City | `es-MX` | `Leda` | `#B6721E` / `#E6A954` | Word-level tappable segments + **Conjugation Muscle** |
+| `de` | German (`Deutsch`) | Lukas | `male` | Berlin | `de-DE` | `Orus` | `#4A6E52` / `#7EB88B` | Word-level tappable segments + **Conjugation Muscle** |
+| `en-US` | English · US (`English · US`) | Maya | `female` | Brooklyn | `en-US` | `Kore` | `#385A8C` / `#73A1E0` | Word-level tappable segments · US accent coaching |
+| `en-GB` | English · UK (`English · UK`) | Oliver | `male` | London | `en-GB` | `Charon` | `#7E3B46` / `#D47D8B` | Word-level tappable segments · UK accent coaching |
+| `en-CAJ` | Cajun English (`Cajun English`) | Beau | `male` | Lafayette, LA | `en-US` | `Puck` | `#9E5A28` / `#E09863` | Word-level tappable segments · Acadiana dialect & accent |
+| `zh-CL` | Imperial Chinese (`古风文言`) | Moqing (`墨卿`) | `male` | Chang’an | `zh-CN` | `Orus` | `#8E6A2E` / `#DFB76B` | Tone-marked **Pinyin (`拼音`)** + chéngyǔ **Idiom Lore** |
+| `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | `male` | Back-Alley BBQ | `zh-CN` | `Fenrir` | `#4E4A6E` / `#A69EE0` | Tone-marked **Pinyin** above characters |
 
 ### Language Invariants
 - **`zh-TW` must strictly use Traditional Chinese (繁體中文)** as used in Taiwan — **never Simplified Chinese** in prompts, sample data, or UI copy.
 - **`zh-HEN` must use authentic, warm Henan dialect (河南话 / 中原官话)** expressions (`中`, `俺`, `弄啥嘞`, `得劲`, etc.) written in everyday Simplified Chinese with Pinyin, driven by its pack's `ttsDialectCue` in Gemini TTS.
-- **`yue` (Cantonese · 粵語) must strictly use Traditional Chinese + authentic colloquial Hong Kong Cantonese characters** (`係`, `唔`, `佢`, `喺`, `啲`, `嘅`, `冇`, `咗`, `食咗飯未`, `飲茶`, `唔該`, `多謝`, `好正`, `乜嘢`, `點解`, `凍檸茶`, `菠蘿油`, `茶餐廳`, `走甜`, `犀利`) — **never Simplified Chinese** anywhere — with accurate LSHK tone-numbered **Jyutping (1–6, label `粵拼`)** on every CJK segment, driven by its Hong Kong Cantonese six-tone `ttsDialectCue` (`zh-HK`, Gemini voice `Zephyr`).
+- **`yue` (Cantonese · 粵語) must strictly use Traditional Chinese + authentic colloquial Hong Kong Cantonese characters** (`係`, `唔`, `佢`, `喺`, `啲`, `嘅`, `冇`, `咗`, `食咗飯未`, `飲茶`, `唔該`, `多謝`, `好正`, `乜嘢`, `點解`, `凍檸茶`, `菠蘿油`, `茶餐廳`, `走甜`, `犀利`) — **never Simplified Chinese** anywhere — with accurate LSHK tone-numbered **Jyutping (1–6, label `粵拼`)** on every CJK segment, driven by its Hong Kong Cantonese six-tone `ttsDialectCue` (`zh-HK`, Gemini voice `Schedar`).
 - **`zh-LM` (hidden bonus Street Chinese · 流氓中文)** stays hidden by default (`settings.unlockBonusLanguages: false`) until unlocked via the discreet **Settings** footer Easter egg (5 taps on the stationery footer stamp or tapping the tiny key button to reveal the **Back-Alley Bonus** card). Fei (`飞哥`, light `#4E4A6E` / dark `#A69EE0` via `getPenpalAccent()`, Gemini voice `Fenrir`) uses playful, cheeky, culturally authentic urban street/江湖 banter (`哥们儿`, `老铁`, `整两句`, `撸串`, `靠谱`, `别怂`, `摆烂`, `吃瓜`, `少来这套`, `咱俩谁跟谁`) in Simplified Chinese with tone-marked Pinyin (including northern erhua `儿化音`), stays 100% safe (zero slurs/hate speech), and cleanly hides across Talk, Practice, Lens, Journal, and Settings when switched off (falling back `activeLanguage` safely without deleting saved letters or phrases).
 - **Dark-mode readable accents:** Every `LanguagePack` profile must provide a high-contrast `accentDark` alongside light `accent` (accessed via `getPenpalAccent(code, isDark)`).
 - **Native / Explanation Language (`settings.nativeLanguage`):** Configurable across 9 native languages in `src/languages/nativeLanguages.ts` (`en`, `zh-TW`, `zh-CN`, `ja`, `fr`, `ko`, `es`, `de`, `yue`, default `'en'`), propagated through Talk, Practice, Camera Lens, and Level Check-In prompts.
@@ -84,6 +84,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - **Use `expo-file-system` v2 class API** (`File`, `Directory`, `Paths`), **never** legacy `readAsStringAsync`/`writeAsStringAsync`.
 - **iOS speaker routing invariant (all recording surfaces):** Call `setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })` right before starting recording, and reset `allowsRecording: false` right after stopping (including on cancel/error) across **every** recording surface — `PushToTalkDock`, `EchoStudio`, `RecallDeck`, and `LevelCheckModal` — so playback always routes through the main loudspeaker instead of the earpiece.
 - **Dual push-to-talk gesture invariant:** `src/components/PushToTalkDock.tsx` intentionally supports **both** press-and-hold (`>= 400ms` sends on release) and tap-to-start / tap-to-stop, plus a cancel (`✕`) button, a compact keyboard fallback for quiet places, and the dock lightbulb toggle for collapsed 2-level hints. Do not remove either recording mode.
+- **Gender-matched TTS & device voice invariant:** Every `PenpalProfile` declares `gender: PenpalGender` (`'female' | 'male' | 'neutral'`) matching its character persona and portrait, and its `geminiVoiceName` MUST match `gender` (enforced by `isGeminiVoiceMatchingGender()` in unit tests). `synthesizePenpalSpeech` pairs `getVoiceCharacterCue(gender)` with `pack.ttsDialectCue`, and `speakWithDeviceVoice` lazily caches `Speech.getAvailableVoicesAsync()` and uses `pickBestDeviceVoice()` (`src/utils/voiceSelection.ts`) to pick a locale- and gender-matched device voice (or gentle `fallbackPitch` if none is installed).
 - **Pure-TS binary/audio helpers:** `src/utils/audioWav.ts` implements base64 encode/decode and 16-bit PCM-to-WAV wrapping in pure TypeScript without Node's `Buffer` so it runs identically in Hermes (iOS/Android), Web browsers, and Node tests.
 
 ### Camera Lens (`expo-camera` + `expo-image-picker`, Expo SDK 58)
@@ -127,7 +128,8 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 
 ### Visual Design System & Character Portraits
 - Warm stationery palette in `src/constants/theme.ts`: cream paper (`#FAF6F0`), paper cards (`#FFFFFF`), dark mode espresso (`#161412`), serif titles, sage (`#4F775A`) for natural recasts, amber (`#B97828`) for mixed-language bridges, and distinct light/dark accent colors per penpal.
-- **Ghibli-style penpal sprites (`PenpalAvatar`):** All 13 penpals have bundled `320×320` circular watercolor portraits in `assets/images/penpals/<penpalId>.jpg`, mapped in `src/constants/penpalAvatars.ts` (`PENPAL_AVATARS`) and rendered via `src/components/PenpalAvatar.tsx` (`expo-image` with accent ring and monogram fallback).
+- **Ghibli-style penpal sprites & Optional Character Expressions (`PenpalAvatar`):** All 13 penpals have bundled `320×320` default circular watercolor portraits (`assets/images/penpals/<penpalId>.jpg`) plus optional `280×280` expressive portraits (`assets/images/penpals/<penpalId>_{listening,talking,confused,surprised}.jpg`), mapped in `src/constants/penpalAvatars.ts` (`PENPAL_AVATARS`) and rendered via `src/components/PenpalAvatar.tsx` (`expo-image` with accent ring and monogram fallback).
+- **Optional Character Expressions Invariant (Mandatory):** Character expression sprites are **strictly optional** per character (`PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>>` where `expressions?: Partial<Record<PenpalExpression, PenpalAvatarSource>>`). Never require every character to define all expressions — `resolveAvatarEntry()` in pure-TS `src/utils/avatarExpression.ts` seamlessly skips any missing expression and falls back to `entry.default` (and `PenpalAvatar` falls back to the monogram if no portrait exists). Reactive live UI state (`listening` > `talking` > `confused` > `surprised` > `messageMood` > `happy`) is computed via `inferLivePenpalExpression()`, and Gemini Talk turns may return an optional `penpalMood` (`happy`, `surprised`, `talking`, `confused`).
 - **Pure-TS registry separation invariant:** Keep all static image `require(...)` calls strictly inside `src/constants/penpalAvatars.ts` — **never** inside `src/languages/` — so the modular language registry stays 100% pure TypeScript for direct `node --test` execution without Metro asset loaders.
 - Design for **390px mobile width** first (avoid horizontal clipping in headers/cards), centered at `MaxContentWidth = 680` on wider screens.
 
@@ -144,7 +146,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - `src/app/settings.tsx` — Firebase Google Sign-In & Cloud Sync, Gemini API key & models, Native/Explanation Language picker, active penpal comfort level + 1-min Voice Level Check-In + Languages & Dialects Swap list, reading/voice/Echo-First/Lens toggles, About Penpal AI-generated project card, and hidden Back-Alley Bonus (`zh-LM`) Easter egg
 
 ### UI Components (`src/components/`)
-- `src/components/PenpalAvatar.tsx` — Circular Ghibli-inspired penpal character portrait (`expo-image`, accent ring via `getPenpalAccent`, graceful monogram fallback) wired across Talk, Dropdown, Practice, Level Check-In, Lens, and Settings
+- `src/components/PenpalAvatar.tsx` — Circular Ghibli-inspired penpal character portrait (`expo-image`, optional `expression?: PenpalExpression`, accent ring via `getPenpalAccent`, graceful `default` & monogram fallback) wired across Talk, Dropdown, PushToTalkDock, Practice (`EchoStudio` & `ListenCatchCard`), Level Check-In, Lens (`WordInspectorCard` & Sample cards), and Settings
 - `src/components/PenpalDropdown.tsx` — Compact 390px-safe dropdown trigger pill (`{name} · {nativeLanguageLabel}`) & warm modal sheet with family-grouped **Choose penpal** (level badges, phrase counts, 1-min check footer) and **Swap dialects** toggle manager
 - `src/components/LevelCheckModal.tsx` — 3-step organic 1-minute voice level check-in modal (`expo-audio` with iOS speaker routing reset, quiet text fallback, guilt-free skip, Gemini multimodal assessment + `estimateLevelOffline` fallback, and warm pace recommendation card)
 - `src/components/FlashcardsStudio.tsx` — Tactile flip-card Vocab & Phrases deck plus conditional **Conjugation Muscle** spoken-reflex deck (for inflected languages like French) with tappable `miniPattern` audio chips and non-regressing familiarity tracking
@@ -172,7 +174,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 ### Constants, Context, Hooks & Types
 - `src/types/penpal.ts` — Core TypeScript contracts for turns, `FluencyAssessment`, `ExpressionNote`, `SoundSpotlight`, `LevelCheckPrompt`/`LevelCheckAssessment`, `DialectProgress`, `VocabFlashcard`, `ConjugationCard`, conversations, phrases, settings (`nativeLanguage`, `enabledLanguages`, `levelCheckedAt`, `echoBeforeReply`), Camera Lens, and Practice Studio
 - `src/constants/penpals.ts` — Dynamic `PENPALS`, `DEFAULT_SETTINGS`, starter/sample conversation builders derived from `src/languages/registry.ts`
-- `src/constants/penpalAvatars.ts` & `assets/images/penpals/*.jpg` — Static Metro image `require(...)` map for all 13 `320×320` Ghibli-style penpal portraits (kept outside `src/languages/` so language packs remain pure TS)
+- `src/constants/penpalAvatars.ts` & `assets/images/penpals/*.jpg` — Static Metro image `require(...)` map for all 13 `320×320` default portraits + optional `280×280` expression sprites (`listening`, `talking`, `confused`, `surprised`; kept outside `src/languages/` so language packs remain pure TS)
 - `src/constants/cameraSamples.ts` — Dynamic offline Camera Lens sample signs derived from `LANGUAGE_PACKS`
 - `src/constants/practiceData.ts` — Dynamic Everyday Moments, curated Echo items, Level Check prompts, Vocab Flashcards, Conjugation Cards, clarification hint builders, offline reply sparks, and offline mouth-feel demos derived from `LANGUAGE_PACKS`
 - `src/constants/theme.ts` — Warm stationery color tokens, typography, radii, and spacing
@@ -194,6 +196,8 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - `src/services/firebase.ts` — Lazy Firebase App, Auth (`AsyncStorage` persistence on native), and Firestore init
 - `src/services/firebaseSync.ts` — Per-dialect Cloud Firestore bidirectional sync (`users/{uid}/dialects/{dialectCode}/...`, isolated `syncDialectProgressWithCloud`, full `syncFullProgressWithCloud` with legacy flat-collection migration)
 - `src/utils/audioWav.ts` — Pure-TS base64 & RIFF/WAVE PCM-to-WAV header wrapping
+- `src/utils/avatarExpression.ts` — Pure-TS optional avatar expression resolver (`resolveAvatarEntry` with graceful fallback to `default`) and deterministic live expression state machine (`inferLivePenpalExpression`)
+- `src/utils/voiceSelection.ts` — Pure-TS Gemini TTS voice-gender guard (`isGeminiVoiceMatchingGender`, `getVoiceCharacterCue`) and `expo-speech` locale + gender voice matcher (`pickBestDeviceVoice`)
 - `src/utils/cameraGeometry.ts` — Pure-TS `0..1000` box clamping, `contain`/`cover` frame projection, and padded word hit-testing
 - `src/utils/syncMerge.ts` — Pure-TS conversation/phrase/settings/dialect-progress merge, non-regressing `mergeCardFamiliarity`, dialect grouping, cloud sanitization, and `geminiApiKey` stripping helpers
 - `firestore.rules` — Per-user Cloud Firestore security rules for `/meta`, per-dialect `/dialects/{dialectId}` + nested `conversations`/`phrases`, and legacy flat collections

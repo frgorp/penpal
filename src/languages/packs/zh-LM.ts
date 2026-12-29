@@ -10,6 +10,7 @@ const ZH_LM_PROFILE: PenpalProfile = {
   languageLabel: 'Street Chinese',
   nativeLanguageLabel: '流氓中文',
   city: 'Back-Alley BBQ',
+  gender: 'male',
   speechLocale: 'zh-CN',
   geminiVoiceName: 'Fenrir',
   accent: '#4E4A6E',
@@ -316,6 +317,7 @@ export const ZH_LM_PACK: LanguagePack = {
         id: 'sample_lm_m3',
         role: 'penpal',
         createdAt: t3,
+        mood: 'surprised',
         text: '哟呵，行啊老铁，有两下子！撸串吹牛哪能少了我？下次喊上飞哥，别一个人偷偷得瑟，点了多少羊肉串？',
         segments: [
           { text: '哟呵', reading: 'yōhe' },

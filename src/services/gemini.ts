@@ -17,6 +17,7 @@ import {
   parseSampleRateFromMimeType,
   pcm16ToWavBytes,
 } from '@/utils/audioWav';
+import { getVoiceCharacterCue } from '@/utils/voiceSelection';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -216,9 +217,10 @@ export async function synthesizePenpalSpeech(
 ): Promise<Uint8Array> {
   const pack = getLanguagePack(params.language);
   const dialectCue = pack.ttsDialectCue || `natural ${pack.profile.languageLabel}`;
+  const voiceCharacter = getVoiceCharacterCue(pack.profile.gender);
   const pacePrompt = params.slow
-    ? `Speak clearly and gently at a slightly slower, relaxed pace in ${dialectCue}:`
-    : `Speak warmly and naturally like a friendly penpal in ${dialectCue}:`;
+    ? `Speak clearly and gently as ${voiceCharacter} at a slightly slower, relaxed pace in ${dialectCue}:`
+    : `Speak warmly and naturally as ${voiceCharacter} in ${dialectCue}:`;
 
   const response = await callGenerateContent(params.apiKey, params.ttsModel, {
     contents: [

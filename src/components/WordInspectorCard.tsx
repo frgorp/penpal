@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
@@ -153,7 +154,11 @@ export function WordInspectorCard({
       {/* Cozy scene caption & word count */}
       <View style={styles.sceneRow}>
         <View style={styles.sceneLeft}>
-          <Ionicons name="sparkles-outline" size={14} color={penpal.accent} />
+          <PenpalAvatar
+            language={language}
+            expression={selectedWord ? 'surprised' : 'happy'}
+            size={28}
+          />
           <Text style={[styles.sceneSummary, { color: colors.textSecondary }]} numberOfLines={2}>
             {result.sceneSummary}
           </Text>

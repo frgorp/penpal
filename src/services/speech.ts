@@ -4,9 +4,34 @@ import { Platform } from 'react-native';
 
 import { PENPALS } from '@/constants/penpals';
 import type { LanguageCode } from '@/types/penpal';
+import {
+  pickBestDeviceVoice,
+  type DeviceVoiceCandidate,
+} from '@/utils/voiceSelection';
 
 let activePlayer: AudioPlayer | null = null;
 let activeWebAudio: HTMLAudioElement | null = null;
+let cachedDeviceVoices: DeviceVoiceCandidate[] | null = null;
+
+async function loadAvailableDeviceVoices(): Promise<DeviceVoiceCandidate[]> {
+  if (cachedDeviceVoices && cachedDeviceVoices.length > 0) {
+    return cachedDeviceVoices;
+  }
+  try {
+    const rawVoices = await Speech.getAvailableVoicesAsync();
+    if (Array.isArray(rawVoices) && rawVoices.length > 0) {
+      cachedDeviceVoices = rawVoices.map((v) => ({
+        identifier: v.identifier,
+        name: v.name,
+        language: v.language,
+      }));
+      return cachedDeviceVoices;
+    }
+  } catch {
+    // Ignore when voice listing is unsupported on the current runtime.
+  }
+  return [];
+}
 
 export async function stopAllAudioPlayback(): Promise<void> {
   try {
@@ -122,9 +147,15 @@ export async function speakWithDeviceVoice(
     }).catch(() => {});
   }
 
-  const locale = PENPALS[language].speechLocale;
+  const penpal = PENPALS[language];
+  const locale = penpal.speechLocale;
+  const availableVoices = await loadAvailableDeviceVoices();
+  const picked = pickBestDeviceVoice(availableVoices, locale, penpal.gender);
+
   Speech.speak(cleaned, {
     language: locale,
+    ...(picked.voiceIdentifier ? { voice: picked.voiceIdentifier } : {}),
+    pitch: picked.fallbackPitch,
     rate: options?.rate ?? 0.94,
     onDone: options?.onFinish,
     onStopped: options?.onFinish,

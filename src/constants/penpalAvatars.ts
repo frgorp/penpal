@@ -1,26 +1,141 @@
 import type { ImageProps } from 'expo-image';
 
-import type { PenpalId } from '@/types/penpal';
+import type { PenpalExpression, PenpalId } from '@/types/penpal';
+import type { AvatarEntry } from '@/utils/avatarExpression';
 
 export type PenpalAvatarSource = NonNullable<ImageProps['source']>;
+export type PenpalAvatarEntry = AvatarEntry<PenpalAvatarSource>;
 
 /**
- * Static bundled Ghibli-inspired penpal character portraits (320x320 JPEGs).
+ * Static bundled Ghibli-inspired penpal character portraits (`320x320` default + optional
+ * `280x280` expression sprites).
+ *
  * Kept outside `src/languages/` so the language registry stays 100% pure TypeScript
  * for direct `node --test` execution without Metro asset loaders.
+ *
+ * Optional Expressions Invariant:
+ * Every entry's `expressions` map is strictly optional — new characters or partial sprite
+ * sets only need `default` (or can even be omitted entirely for monogram fallback), and
+ * `resolveAvatarEntry()` gracefully falls back to `default` for any missing expression.
  */
-export const PENPAL_AVATARS: Record<PenpalId, PenpalAvatarSource> = {
-  haru: require('../../assets/images/penpals/haru.jpg'),
-  camille: require('../../assets/images/penpals/camille.jpg'),
-  an: require('../../assets/images/penpals/an.jpg'),
-  lei: require('../../assets/images/penpals/lei.jpg'),
-  wing: require('../../assets/images/penpals/wing.jpg'),
-  minji: require('../../assets/images/penpals/minji.jpg'),
-  sofia: require('../../assets/images/penpals/sofia.jpg'),
-  lukas: require('../../assets/images/penpals/lukas.jpg'),
-  maya: require('../../assets/images/penpals/maya.jpg'),
-  oliver: require('../../assets/images/penpals/oliver.jpg'),
-  beau: require('../../assets/images/penpals/beau.jpg'),
-  moqing: require('../../assets/images/penpals/moqing.jpg'),
-  fei: require('../../assets/images/penpals/fei.jpg'),
+export const PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>> = {
+  haru: {
+    default: require('../../assets/images/penpals/haru.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/haru_listening.jpg'),
+      talking: require('../../assets/images/penpals/haru_talking.jpg'),
+      confused: require('../../assets/images/penpals/haru_confused.jpg'),
+      surprised: require('../../assets/images/penpals/haru_surprised.jpg'),
+    },
+  },
+  camille: {
+    default: require('../../assets/images/penpals/camille.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/camille_listening.jpg'),
+      talking: require('../../assets/images/penpals/camille_talking.jpg'),
+      confused: require('../../assets/images/penpals/camille_confused.jpg'),
+      surprised: require('../../assets/images/penpals/camille_surprised.jpg'),
+    },
+  },
+  an: {
+    default: require('../../assets/images/penpals/an.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/an_listening.jpg'),
+      talking: require('../../assets/images/penpals/an_talking.jpg'),
+      confused: require('../../assets/images/penpals/an_confused.jpg'),
+      surprised: require('../../assets/images/penpals/an_surprised.jpg'),
+    },
+  },
+  lei: {
+    default: require('../../assets/images/penpals/lei.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/lei_listening.jpg'),
+      talking: require('../../assets/images/penpals/lei_talking.jpg'),
+      confused: require('../../assets/images/penpals/lei_confused.jpg'),
+      surprised: require('../../assets/images/penpals/lei_surprised.jpg'),
+    },
+  },
+  wing: {
+    default: require('../../assets/images/penpals/wing.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/wing_listening.jpg'),
+      talking: require('../../assets/images/penpals/wing_talking.jpg'),
+      confused: require('../../assets/images/penpals/wing_confused.jpg'),
+      surprised: require('../../assets/images/penpals/wing_surprised.jpg'),
+    },
+  },
+  minji: {
+    default: require('../../assets/images/penpals/minji.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/minji_listening.jpg'),
+      talking: require('../../assets/images/penpals/minji_talking.jpg'),
+      confused: require('../../assets/images/penpals/minji_confused.jpg'),
+      surprised: require('../../assets/images/penpals/minji_surprised.jpg'),
+    },
+  },
+  sofia: {
+    default: require('../../assets/images/penpals/sofia.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/sofia_listening.jpg'),
+      talking: require('../../assets/images/penpals/sofia_talking.jpg'),
+      confused: require('../../assets/images/penpals/sofia_confused.jpg'),
+      surprised: require('../../assets/images/penpals/sofia_surprised.jpg'),
+    },
+  },
+  lukas: {
+    default: require('../../assets/images/penpals/lukas.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/lukas_listening.jpg'),
+      talking: require('../../assets/images/penpals/lukas_talking.jpg'),
+      confused: require('../../assets/images/penpals/lukas_confused.jpg'),
+      surprised: require('../../assets/images/penpals/lukas_surprised.jpg'),
+    },
+  },
+  maya: {
+    default: require('../../assets/images/penpals/maya.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/maya_listening.jpg'),
+      talking: require('../../assets/images/penpals/maya_talking.jpg'),
+      confused: require('../../assets/images/penpals/maya_confused.jpg'),
+      surprised: require('../../assets/images/penpals/maya_surprised.jpg'),
+    },
+  },
+  oliver: {
+    default: require('../../assets/images/penpals/oliver.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/oliver_listening.jpg'),
+      talking: require('../../assets/images/penpals/oliver_talking.jpg'),
+      confused: require('../../assets/images/penpals/oliver_confused.jpg'),
+      surprised: require('../../assets/images/penpals/oliver_surprised.jpg'),
+    },
+  },
+  beau: {
+    default: require('../../assets/images/penpals/beau.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/beau_listening.jpg'),
+      talking: require('../../assets/images/penpals/beau_talking.jpg'),
+      confused: require('../../assets/images/penpals/beau_confused.jpg'),
+      surprised: require('../../assets/images/penpals/beau_surprised.jpg'),
+    },
+  },
+  moqing: {
+    default: require('../../assets/images/penpals/moqing.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/moqing_listening.jpg'),
+      talking: require('../../assets/images/penpals/moqing_talking.jpg'),
+      confused: require('../../assets/images/penpals/moqing_confused.jpg'),
+      surprised: require('../../assets/images/penpals/moqing_surprised.jpg'),
+    },
+  },
+  fei: {
+    default: require('../../assets/images/penpals/fei.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/fei_listening.jpg'),
+      talking: require('../../assets/images/penpals/fei_talking.jpg'),
+      confused: require('../../assets/images/penpals/fei_confused.jpg'),
+      surprised: require('../../assets/images/penpals/fei_surprised.jpg'),
+    },
+  },
 };
+
+export type { PenpalExpression };

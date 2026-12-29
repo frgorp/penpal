@@ -28,26 +28,30 @@ Switch between penpals effortlessly via the compact **Penpal Dropdown**, or togg
 
 ## Screenshots
 
-| Japanese · Haru (Furigana, Recast & Mouth-Feel Cue) | 2-Level Clarification Hints ("What does X mean?") | Camera Lens (Capture & Tap-to-Select Word) |
+| 13 Ghibli Penpals · Dropdown & Swap Dialects | Japanese · Haru (Furigana, Recast & Fluency) | 2-Level Hints (`Haru` Confused Expression) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/talk-japanese.png" alt="Japanese conversation with Haru showing Furigana, gentle recast, and collapsible mouth-feel cue" width="260" /> | <img src="docs/screenshots/talk-hints.png" alt="2-level collapsed hint drawer showing target-language clarification prompts with tappable word chips in Japanese" width="260" /> | <img src="docs/screenshots/lens-word-select.png" alt="Camera Lens frozen sign view with interactive word highlight, tooltip, Furigana, and word inspector card" width="260" /> |
+| <img src="docs/screenshots/dropdown-penpals.png" alt="PenpalDropdown showing Ghibli-inspired portraits grouped by language family with level badges and phrase counts" width="260" /> | <img src="docs/screenshots/talk-japanese.png" alt="Japanese conversation with Haru showing Furigana, Fluency Meter, gentle recast, and collapsible mouth-feel cue" width="260" /> | <img src="docs/screenshots/talk-hints.png" alt="2-level collapsed hint drawer with Haru showing a thoughtful confused expression in the dropdown trigger" width="260" /> |
 
-| Practice · Echo & Shadow (Mouth-Feel Coaching) | Practice · Everyday Moments Roleplays | Traditional Chinese · An (Pinyin & Recast) |
+| Camera Lens (Capture & `Haru` Surprised Inspector) | Practice · Echo & Shadow (Mouth-Feel Coaching) | Practice · Conjugation Muscle & Flashcards |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/practice-echo.png" alt="Practice Echo and Shadow screen with Gemini mouth-feel speech coaching spotlight" width="260" /> | <img src="docs/screenshots/practice-moments.png" alt="Practice Everyday Moments roleplay cards with Furigana pocket phrases" width="260" /> | <img src="docs/screenshots/talk-chinese.png" alt="Traditional Chinese conversation with An showing Pinyin and gentle recast" width="260" /> |
+| <img src="docs/screenshots/lens-word-select.png" alt="Camera Lens frozen sign view with interactive word highlight, Furigana, and Haru surprised expression in the word inspector" width="260" /> | <img src="docs/screenshots/practice-echo.png" alt="Practice Echo and Shadow screen with reactive penpal portrait and Gemini mouth-feel speech coaching spotlight" width="260" /> | <img src="docs/screenshots/practice-conjugation.png" alt="Practice Conjugation Muscle spoken verb reflex card with tappable pattern chips" width="260" /> |
+
+| Imperial Chinese · Moqing (Idiom & Lore Notes) | Traditional Chinese · An (Surprised Mood & Pinyin) | Practice · Everyday Moments Roleplays |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/talk-imperial-chinese.png" alt="Classical Imperial Chinese conversation with Moqing showing tone-marked Pinyin and rich chéngyǔ Idiom and Lore expression notes" width="260" /> | <img src="docs/screenshots/talk-chinese.png" alt="Traditional Chinese conversation with An showing surprised expression, Pinyin, and gentle recast" width="260" /> | <img src="docs/screenshots/practice-moments.png" alt="Practice Everyday Moments roleplay cards with tap-to-hear pocket phrases" width="260" /> |
 
 | Henan Dialect · Lei (河南话 & Pinyin) | French · Camille (Tap-to-Hear) | Journal · Searchable Letters |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/talk-henan.png" alt="Henan dialect conversation with Lei in Luoyang showing Pinyin and gentle recast" width="260" /> | <img src="docs/screenshots/talk-french.png" alt="French conversation with Camille showing tappable words and recast" width="260" /> | <img src="docs/screenshots/journal-letters.png" alt="Searchable Journal showing saved penpal letters and Everyday Moment badges" width="260" /> |
+| <img src="docs/screenshots/talk-henan.png" alt="Henan dialect conversation with Lei in Luoyang showing Pinyin and gentle recast" width="260" /> | <img src="docs/screenshots/talk-french.png" alt="French conversation with Camille showing tappable words and recast" width="260" /> | <img src="docs/screenshots/journal-letters.png" alt="Searchable Journal showing saved penpal letters and Everyday Moment badges across dialects" width="260" /> |
 
-| Journal · Phrasebook & Familiarity | Settings · Comfort Levels, Cloud Sync & Aids |
+| Journal · Phrasebook & Familiarity | Settings · Native Language, Portraits & Cloud Sync |
 | :---: | :---: |
-| <img src="docs/screenshots/journal-phrasebook.png" alt="Saved phrasebook with Furigana, Pinyin, soft familiarity pills, source badges, and Practice aloud handoff" width="260" /> | <img src="docs/screenshots/settings.png" alt="Settings screen for Google cloud sync, Gemini API key, comfort levels, and reading, voice, and Lens aids" width="260" /> |
+| <img src="docs/screenshots/journal-phrasebook.png" alt="Saved phrasebook with Furigana, Pinyin, soft familiarity pills, source badges, and Practice aloud handoff" width="260" /> | <img src="docs/screenshots/settings.png" alt="Settings screen with Native Language picker, Ghibli penpal portrait, 1-min voice check-in, Swap Dialects list, Cloud Sync, and AI disclaimer" width="260" /> |
 
 ## Features
 
 - **Talk — Organic Voice Conversations (`expo-audio`)**:
-  - **Scalable Penpal Dropdown & Ghibli-Style Portraits (`PenpalAvatar`)**: Family-grouped penpal selector with circular hand-painted character portraits, level badges, phrase counts, and a **Swap Dialects** toggle manager that keeps hidden dialects' history intact.
+  - **Scalable Penpal Dropdown & Dynamic Ghibli-Style Portraits (`PenpalAvatar`)**: Family-grouped penpal selector with hand-painted character portraits that dynamically react across **5 expressions** (`happy`, `listening`, `talking`, `confused`, `surprised`) as you record, listen to replies, open hints, or spot words with Lens — plus a **Swap Dialects** toggle manager that keeps hidden dialects' history intact.
   - **Dual push-to-talk & tap-to-talk + Optional Echo-First Mode (`Echo 1st`)**: Hold or tap to speak, cancel (`✕`), use the quiet-place keyboard fallback, or enable **Echo Before Reply** to shadow your penpal's sentence aloud before recording your own response.
   - **Faithful transcription + Furigana, Pinyin & Jyutping (`粵拼`)**: Gemini writes down what you actually said — with toggleable hiragana **Furigana** above Japanese kanji, tone-marked **Pinyin** above Chinese characters, and tone-numbered **Jyutping (1–6)** above Cantonese — and every word is individually tappable to hear aloud.
   - **4-Step Organic Fluency / Vibe Meter & Universal Concept / Idiom Notes**: Warm persona-aware naturalness reflections (`Finding words` → `Textbook/Formal` → `Conversational` → `Like a local`, with optional local-flavor upgrade ideas — zero numeric scores or red X marks) plus collapsible **Concept / Idiom / Dialect / Slang / Accent** cards written in your chosen **Native / Explanation Language**.
@@ -214,13 +218,13 @@ npm test
 ### Core Engine, Assets, Context & Tests
 - `src/types/penpal.ts` — Shared TypeScript types across Talk, Practice, Camera Lens, Journal, and Per-Dialect Sync
 - `src/constants/penpals.ts`, `src/constants/practiceData.ts`, & `src/constants/cameraSamples.ts` — Registry-derived penpals, 52 Moments, flashcards, conjugation decks, and 26 offline sample signs
-- `src/constants/penpalAvatars.ts` & `assets/images/penpals/*.jpg` — Static image map & 13 bundled `320×320` Ghibli-style penpal portraits
+- `src/constants/penpalAvatars.ts` & `assets/images/penpals/*.jpg` — Static image map & bundled Ghibli-style default + optional dynamic expression portraits (`listening`, `talking`, `confused`, `surprised`)
 - `src/constants/theme.ts` — Warm stationery design tokens (light & dark themes)
 - `src/context/AuthContext.tsx` & `src/context/PenpalContext.tsx` — Firebase Google Sign-In, local persistence, dialect swapping, cross-tab handoffs, and per-dialect cloud sync
 - `src/services/gemini.ts`, `src/services/penpalPrompt.ts`, `src/services/geminiPractice.ts`, `src/services/practicePrompt.ts`, & `src/services/cameraTranslation.ts` — Multimodal Talk, Practice, Level Check-In, TTS, and Camera Lens Vision clients & pure-TS prompt engines
 - `src/services/audioFiles.ts`, `src/services/speech.ts`, `src/services/storage.ts`, `src/services/firebase.ts`, `src/services/firebaseSync.ts`, & `firestore.rules` — Local audio, unified playback, `AsyncStorage`, and per-dialect Cloud Firestore sync
-- `src/utils/audioWav.ts`, `src/utils/cameraGeometry.ts`, & `src/utils/syncMerge.ts` — Pure-TS base64/WAV wrapping, `0..1000` box projection & hit-testing, and non-regressing cloud merge utilities
-- `tests/ts-loader.mjs`, `tests/penpal.test.ts`, `tests/camera.test.ts`, `tests/practice.test.ts`, & `tests/pack-*.test.ts` — Node 24 TypeScript test loader and unit test suites (91 tests)
+- `src/utils/audioWav.ts`, `src/utils/avatarExpression.ts`, `src/utils/voiceSelection.ts`, `src/utils/cameraGeometry.ts`, & `src/utils/syncMerge.ts` — Pure-TS base64/WAV wrapping, optional expression fallback & live mood inference, gender-matched Gemini TTS & device voice selection, `0..1000` box projection & hit-testing, and non-regressing cloud merge utilities
+- `tests/ts-loader.mjs`, `tests/penpal.test.ts`, `tests/camera.test.ts`, `tests/practice.test.ts`, & `tests/pack-*.test.ts` — Node 24 TypeScript test loader and unit test suites (94 tests)
 
 ## AI-Generated Project & Runtime AI Disclosure
 

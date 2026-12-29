@@ -44,6 +44,7 @@ import type {
   LevelCheckAssessment,
   ProficiencyLevel,
 } from '@/types/penpal';
+import { inferLivePenpalExpression } from '@/utils/avatarExpression';
 
 export interface LevelCheckModalProps {
   visible: boolean;
@@ -124,6 +125,17 @@ export function LevelCheckModal({
 
   const currentPrompt = prompts[stepIndex] ?? prompts[0];
   const currentEntry = currentPrompt ? entries[currentPrompt.id] : undefined;
+  const headerExpression = useMemo(
+    () =>
+      inferLivePenpalExpression({
+        isRecording,
+        isProcessing: isAssessing,
+        isPlayingAudio: playingKind === 'prompt' || playingKind === 'slow',
+        hasSkippedPrompt: Boolean(currentEntry?.skipped),
+        spottedWord: Boolean(assessment),
+      }),
+    [assessment, currentEntry?.skipped, isAssessing, isRecording, playingKind],
+  );
 
   // Reset modal flow whenever opened or language changes.
   useEffect(() => {
@@ -566,7 +578,7 @@ export function LevelCheckModal({
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <View style={styles.headerIdentity}>
-              <PenpalAvatar language={language} size={44} />
+              <PenpalAvatar language={language} size={44} expression={headerExpression} />
               <View style={styles.headerCopy}>
                 <Text style={[styles.kicker, { color: accent }]}>
                   1-Min Voice Check-In
@@ -615,7 +627,7 @@ export function LevelCheckModal({
                     },
                   ]}>
                   <View style={styles.recommendationTopRow}>
-                    <PenpalAvatar language={language} size={44} />
+                    <PenpalAvatar language={language} size={44} expression="surprised" />
                     <View
                       style={[
                         styles.recommendedBadge,

@@ -10,6 +10,7 @@ const EN_CAJ_PROFILE: PenpalProfile = {
   languageLabel: 'Cajun English',
   nativeLanguageLabel: 'Cajun English',
   city: 'Lafayette, LA',
+  gender: 'male',
   speechLocale: 'en-US',
   geminiVoiceName: 'Puck',
   accent: '#9E5A28',
@@ -263,6 +264,7 @@ export const EN_CAJ_PACK: LanguagePack = {
         id: 'sample_en_caj_m3',
         role: 'penpal',
         createdAt: t3,
+        mood: 'surprised',
         text: 'Mais yeah, cher! When that cool rain rolls in, that’s real gumbo weather for true. Did the shop in Scott throw in a little cracklin for lagniappe, or you still got an envie for a hot link?',
         segments: wordTokenSegments(
           'Mais yeah, cher! When that cool rain rolls in, that’s real gumbo weather for true. Did the shop in Scott throw in a little cracklin for lagniappe, or you still got an envie for a hot link?',

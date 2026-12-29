@@ -10,6 +10,7 @@ const DE_PROFILE: PenpalProfile = {
   languageLabel: 'German',
   nativeLanguageLabel: 'Deutsch',
   city: 'Berlin',
+  gender: 'male',
   speechLocale: 'de-DE',
   geminiVoiceName: 'Orus',
   accent: '#4A6E52',
