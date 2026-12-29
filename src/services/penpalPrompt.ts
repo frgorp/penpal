@@ -12,6 +12,7 @@ import type {
   KeyPhrase,
   LanguageBridge,
   LanguageCode,
+  LocalContextSnapshot,
   NativeLanguageCode,
   PenpalExpression,
   PenpalFactCategory,
@@ -21,6 +22,7 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+import { formatLocalContextForPrompt } from '@/utils/localContextHelpers';
 
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u;
 const WORD_CHAR_REGEX = /[\p{L}\p{N}]/u;
@@ -242,6 +244,7 @@ export interface LearnerMemoryContext {
   weakSoundHints?: string[];
   recentBridgedWords?: string[];
   penpalFacts?: string[];
+  localContext?: LocalContextSnapshot | null;
 }
 
 export const LEVEL_PROMPT_PROFILES: Record<ProficiencyLevel, LevelPromptProfile> = {
@@ -466,6 +469,11 @@ export function buildPenpalSystemInstruction(
       ? `\n\nCross-session learner memory (gentle organic reinforcement — NEVER drill or quiz):\n${memoryLines.join('\n')}`
       : '';
 
+  const formattedLocalContext = formatLocalContextForPrompt(learnerMemory?.localContext);
+  const localContextSection = formattedLocalContext
+    ? `\n\nLearner's approximate local context (optional, opt-in background):\n${formattedLocalContext}\nWeave their local weather, time of day, or an upbeat local topic in lightly and organically ONLY when it fits naturally like a real friend (for example, reacting to rain, cozy evening vibes, or a fun local happening). NEVER recite headlines like a news anchor, NEVER force local details into every turn, and NEVER mention GPS, location tracking, or APIs.`
+    : '';
+
   const levelEnforcementLine = isEnglishIntraLingual
     ? `CRITICAL: Adapt your accent/dialect density, sentence pacing, and local expression thickness to this exact level — never treat a fluent English speaker like a 300-word beginner, and keep every reply sounding authentically from ${pack.profile.city}!`
     : `CRITICAL: You MUST genuinely adapt your sentence length, clause complexity, tense range, and grammar structure to this exact level — NOT just swap a couple of easier words while keeping long, complex native sentences! Keep your core friendly dialect markers alive while strictly obeying the syntactic ceiling above.`;
@@ -502,7 +510,7 @@ export function buildPenpalSystemInstruction(
       ? `${pack.segmentationRules}\nToken-efficiency rule: When the response JSON schema omits segment arrays, omit them completely and return clean text fields — the app segments words locally on-device.`
       : `${pack.segmentationRules}\nToken-efficiency rule: Group natural whole words, compounds, and short idioms into single segments (e.g., 珍珠奶茶, 弄啥嘞, 凍檸茶, 大丈夫) rather than emitting one tiny JSON object per character.`;
 
-  return `${pack.personaPrompt}${scenarioSection}${learnerMemorySection}
+  return `${pack.personaPrompt}${scenarioSection}${learnerMemorySection}${localContextSection}
 
 Your mission is to help your penpal acquire ${languageName} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
 

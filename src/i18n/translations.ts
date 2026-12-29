@@ -545,6 +545,20 @@ export interface UiTranslations {
     easterEggWhisper3: string;
     managePenpalsCta: string;
     firebaseFooterNote: string;
+    localContextTitle: string;
+    localContextSubtitle: string;
+    localContextPrivacy: string;
+    useMyLocation: string;
+    detectingLocation: string;
+    manualCityPlaceholder: string;
+    saveCity: string;
+    refreshLocalContext: string;
+    localTopicsCount: string;
+    localContextPermissionDenied: string;
+    localContextUnavailable: string;
+    localContextReady: string;
+    localContextNoCity: string;
+    localContextUpdated: string;
   };
   speechBanner: {
     designingVoice: string;
@@ -1214,6 +1228,24 @@ const EN: UiTranslations = {
     easterEggWhisper3: '1 more tap...',
     managePenpalsCta: 'Manage {count} active penpals',
     firebaseFooterNote: 'Cloud sync off — add Firebase keys in .env to enable Google sync.',
+    localContextTitle: 'Local weather & topics',
+    localContextSubtitle:
+      'Let your penpal naturally weave in your city’s weather, time of day, and upbeat local happenings.',
+    localContextPrivacy:
+      'Approximate city only (~11 km) — never your exact address, and never sent unless you turn this on.',
+    useMyLocation: 'Use my location',
+    detectingLocation: 'Finding your city...',
+    manualCityPlaceholder: 'Or enter a city (e.g. Seattle, Kyoto)',
+    saveCity: 'Save city',
+    refreshLocalContext: 'Refresh',
+    localTopicsCount: '{count} local topics',
+    localContextPermissionDenied:
+      'Location permission is off — enter your city below instead.',
+    localContextUnavailable:
+      'Couldn’t detect your city right now — try entering it below.',
+    localContextReady: 'Local context ready · {city}',
+    localContextNoCity: 'Choose your location or enter a city to get started.',
+    localContextUpdated: 'Updated {time}',
   },
   speechBanner: {
     designingVoice: 'Designing {name}’s voice with Gemini...',
@@ -1867,6 +1899,22 @@ const ZH_TW: UiTranslations = {
     easterEggWhisper3: '再點 1 下…',
     managePenpalsCta: '管理 {count} 位啟用中的筆友',
     firebaseFooterNote: '雲端同步已關閉——在 .env 加入 Firebase 金鑰即可啟用 Google 同步。',
+    localContextTitle: '在地天氣與生活話題',
+    localContextSubtitle:
+      '讓筆友在聊天時自然融入你所在城市的天氣、時段與輕鬆的在地新鮮事。',
+    localContextPrivacy:
+      '只使用大概城市範圍（約 11 km）——絕不使用精確地址，且僅在你開啟時才會載入。',
+    useMyLocation: '使用我的位置',
+    detectingLocation: '正在偵測城市…',
+    manualCityPlaceholder: '或輸入城市（例如：台北、西雅圖）',
+    saveCity: '儲存城市',
+    refreshLocalContext: '重新整理',
+    localTopicsCount: '{count} 則在地話題',
+    localContextPermissionDenied: '定位未開啟——請改在下方手動輸入城市。',
+    localContextUnavailable: '暫時無法偵測所在城市——請改在下方輸入。',
+    localContextReady: '在地情境已就緒 · {city}',
+    localContextNoCity: '請點選定位或在下方輸入城市即可開始。',
+    localContextUpdated: '更新於 {time}',
   },
   speechBanner: {
     designingVoice: '正在用 Gemini 設計 {name} 的聲音…',
@@ -2519,6 +2567,22 @@ const ZH_CN: UiTranslations = {
     easterEggWhisper3: '再点 1 下…',
     managePenpalsCta: '管理 {count} 位启用中的笔友',
     firebaseFooterNote: '云端同步已关闭——在 .env 添加 Firebase 密钥即可开启 Google 同步。',
+    localContextTitle: '本地天气与生活话题',
+    localContextSubtitle:
+      '让笔友在聊天时自然融入你所在城市的天气、时段与轻松的本地新鲜事。',
+    localContextPrivacy:
+      '仅使用大致城市范围（约 11 公里）——绝不使用精确地址，且仅在你开启时才会获取。',
+    useMyLocation: '使用我的位置',
+    detectingLocation: '正在定位城市…',
+    manualCityPlaceholder: '或输入城市（例如：上海、西雅图）',
+    saveCity: '保存城市',
+    refreshLocalContext: '刷新',
+    localTopicsCount: '{count} 条本地话题',
+    localContextPermissionDenied: '未开启定位权限——请在下方手动输入城市。',
+    localContextUnavailable: '暂时无法获取所在城市——请在下方手动输入。',
+    localContextReady: '本地情境已就绪 · {city}',
+    localContextNoCity: '请使用定位或在下方输入城市即可开始。',
+    localContextUpdated: '更新于 {time}',
   },
   speechBanner: {
     designingVoice: '正在用 Gemini 设计 {name} 的声音…',
@@ -3168,6 +3232,22 @@ const YUE: UiTranslations = {
     easterEggWhisper3: '再撳多 1 下…',
     managePenpalsCta: '管理 {count} 位使用緊嘅筆友',
     firebaseFooterNote: '雲端同步未開——喺 .env 加返 Firebase 密匙就用到 Google 同步。',
+    localContextTitle: '本地天氣同生活話題',
+    localContextSubtitle:
+      '俾筆友傾偈嗰陣自然提起你個城市嘅天氣、時段同輕鬆嘅本地熱話。',
+    localContextPrivacy:
+      '淨係用大概城市範圍（約 11 km）——絕唔會用精確地址，亦只會喺你開咗先拎。',
+    useMyLocation: '用我嘅位置',
+    detectingLocation: '搵緊你個城市…',
+    manualCityPlaceholder: '或者輸入城市（例如：香港、倫敦）',
+    saveCity: '儲存城市',
+    refreshLocalContext: '重新整理',
+    localTopicsCount: '{count} 個本地話題',
+    localContextPermissionDenied: '未開定位——可以直接喺下面手動輸入城市。',
+    localContextUnavailable: '暫時搵唔到你個城市——試下喺下面手動輸入。',
+    localContextReady: '本地情境已準備好 · {city}',
+    localContextNoCity: '揀用定位或者喺下面輸入城市就開始得。',
+    localContextUpdated: '更新於 {time}',
   },
   speechBanner: {
     designingVoice: '用緊 Gemini 設計 {name} 嘅把聲…',
@@ -3820,6 +3900,24 @@ const JA: UiTranslations = {
     easterEggWhisper3: 'あと1回タップ…',
     managePenpalsCta: '有効なペンパル {count}人を管理',
     firebaseFooterNote: 'クラウド同期オフ・.env に Firebase キーを追加すると Google 同期が使えます。',
+    localContextTitle: '地元の天気と話題',
+    localContextSubtitle:
+      'あなたの街の天気や時間帯、明るい地元の話題をペンパルが会話に自然に取り入れます。',
+    localContextPrivacy:
+      'おおよその都市エリア（約11km）のみ使用。正確な住所は使わず、オンにしたときだけ取得します。',
+    useMyLocation: '現在地を使う',
+    detectingLocation: '都市を探しています…',
+    manualCityPlaceholder: 'または都市名を入力（例：東京、シアトル）',
+    saveCity: '都市を保存',
+    refreshLocalContext: '更新',
+    localTopicsCount: '地元の話題 {count}件',
+    localContextPermissionDenied:
+      '位置情報の許可がオフです。下の欄に都市名を入力してください。',
+    localContextUnavailable:
+      '今は都市を取得できませんでした。下の欄に入力してみてください。',
+    localContextReady: 'ローカル情報準備OK · {city}',
+    localContextNoCity: '現在地を使うか、都市名を入力して始めましょう。',
+    localContextUpdated: '{time} に更新',
   },
   speechBanner: {
     designingVoice: 'Gemini で {name} の声をデザイン中…',
@@ -4487,6 +4585,24 @@ const FR: UiTranslations = {
     easterEggWhisper3: 'Encore 1 touche…',
     managePenpalsCta: 'Gérer {count} correspondants actifs',
     firebaseFooterNote: 'Synchro cloud désactivée — ajoute les clés Firebase dans .env pour activer Google.',
+    localContextTitle: 'Météo et actus locales',
+    localContextSubtitle:
+      'Laisse ton penpal glisser naturellement la météo, le moment de la journée et les nouvelles positives de ta ville.',
+    localContextPrivacy:
+      'Ville approximative uniquement (~11 km) — jamais ton adresse exacte, et uniquement si tu l’actives.',
+    useMyLocation: 'Utiliser ma position',
+    detectingLocation: 'Recherche de ta ville…',
+    manualCityPlaceholder: 'Ou saisis une ville (ex. Lyon, Montréal)',
+    saveCity: 'Enregistrer',
+    refreshLocalContext: 'Actualiser',
+    localTopicsCount: '{count} sujets locaux',
+    localContextPermissionDenied:
+      'Accès à la position refusé — saisis simplement ta ville ci-dessous.',
+    localContextUnavailable:
+      'Impossible de détecter ta ville pour l’instant — essaie de la saisir ci-dessous.',
+    localContextReady: 'Contexte local prêt · {city}',
+    localContextNoCity: 'Utilise ta position ou saisis une ville pour commencer.',
+    localContextUpdated: 'Mis à jour · {time}',
   },
   speechBanner: {
     designingVoice: 'Création de la voix de {name} avec Gemini…',
@@ -5141,6 +5257,24 @@ const KO: UiTranslations = {
     easterEggWhisper3: '1번 더 탭…',
     managePenpalsCta: '활성 펜팔 {count}명 관리',
     firebaseFooterNote: '클라우드 동기화 꺼짐 — Google 동기화를 켜려면 .env에 Firebase 키를 추가하세요.',
+    localContextTitle: '현지 날씨와 이야기거리',
+    localContextSubtitle:
+      '펜팔이 내 도시의 날씨, 시간대, 밝은 지역 소식을 대화 속에 자연스럽게 녹여 줍니다.',
+    localContextPrivacy:
+      '대략적인 도시 범위(약 11km)만 사용하며 정확한 주소는 수집하지 않습니다. 켰을 때만 불러옵니다.',
+    useMyLocation: '내 위치 사용',
+    detectingLocation: '도시를 찾는 중…',
+    manualCityPlaceholder: '또는 도시 입력 (예: 서울, 시애틀)',
+    saveCity: '도시 저장',
+    refreshLocalContext: '새로고침',
+    localTopicsCount: '현지 화제 {count}개',
+    localContextPermissionDenied:
+      '위치 권한이 꺼져 있어요. 아래에 도시를 직접 입력해 주세요.',
+    localContextUnavailable:
+      '지금은 도시를 확인할 수 없어요. 아래에 직접 입력해 보세요.',
+    localContextReady: '로컬 컨텍스트 준비됨 · {city}',
+    localContextNoCity: '내 위치를 사용하거나 도시를 입력해 시작해 보세요.',
+    localContextUpdated: '업데이트: {time}',
   },
   speechBanner: {
     designingVoice: 'Gemini로 {name}의 목소리를 디자인하는 중…',
@@ -5807,6 +5941,24 @@ const ES: UiTranslations = {
     easterEggWhisper3: '1 toque más…',
     managePenpalsCta: 'Gestionar {count} penpals activos',
     firebaseFooterNote: 'Sincronización en la nube desactivada — añade claves Firebase en .env para activar Google.',
+    localContextTitle: 'Clima y temas locales',
+    localContextSubtitle:
+      'Deja que tu amigo mencione de forma natural el clima, la hora del día y noticias positivas de tu ciudad.',
+    localContextPrivacy:
+      'Solo ciudad aproximada (~11 km), nunca tu dirección exacta, y solo cuando lo activas.',
+    useMyLocation: 'Usar mi ubicación',
+    detectingLocation: 'Buscando tu ciudad…',
+    manualCityPlaceholder: 'O escribe una ciudad (ej. Madrid, Seattle)',
+    saveCity: 'Guardar ciudad',
+    refreshLocalContext: 'Actualizar',
+    localTopicsCount: '{count} temas locales',
+    localContextPermissionDenied:
+      'Permiso de ubicación desactivado — escribe tu ciudad abajo.',
+    localContextUnavailable:
+      'No se pudo detectar tu ciudad ahora — intenta escribirla abajo.',
+    localContextReady: 'Contexto local listo · {city}',
+    localContextNoCity: 'Usa tu ubicación o escribe una ciudad para empezar.',
+    localContextUpdated: 'Actualizado {time}',
   },
   speechBanner: {
     designingVoice: 'Diseñando la voz de {name} con Gemini…',
@@ -6475,6 +6627,24 @@ const DE: UiTranslations = {
     easterEggWhisper3: 'Noch 1 Mal tippen…',
     managePenpalsCta: '{count} aktive Penpals verwalten',
     firebaseFooterNote: 'Cloud-Sync aus — füge Firebase-Schlüssel in .env hinzu, um Google-Sync zu aktivieren.',
+    localContextTitle: 'Lokales Wetter & Themen',
+    localContextSubtitle:
+      'Dein Brieffreund kann Wetter, Tageszeit und freundliche Neuigkeiten deiner Stadt locker einfließen lassen.',
+    localContextPrivacy:
+      'Nur ungefähre Stadt (~11 km) — niemals deine genaue Adresse, und nur wenn du es einschaltest.',
+    useMyLocation: 'Meinen Standort nutzen',
+    detectingLocation: 'Stadt wird gesucht…',
+    manualCityPlaceholder: 'Oder Stadt eingeben (z. B. Berlin, Seattle)',
+    saveCity: 'Stadt speichern',
+    refreshLocalContext: 'Aktualisieren',
+    localTopicsCount: '{count} lokale Themen',
+    localContextPermissionDenied:
+      'Standortzugriff ist aus — gib einfach unten deine Stadt ein.',
+    localContextUnavailable:
+      'Deine Stadt konnte gerade nicht erkannt werden — gib sie einfach unten ein.',
+    localContextReady: 'Lokaler Kontext bereit · {city}',
+    localContextNoCity: 'Nutze deinen Standort oder gib eine Stadt ein, um loszulegen.',
+    localContextUpdated: 'Aktualisiert {time}',
   },
   speechBanner: {
     designingVoice: 'Entwerfe {name}s Stimme mit Gemini…',

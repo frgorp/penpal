@@ -80,6 +80,8 @@ export const SYNCABLE_SETTING_FIELDS: SyncableSettingField[] = [
   'cameraLiveScanEnabled',
   'unlockBonusLanguages',
   'quotaSaverMode',
+  'useLocalContext',
+  'manualCity',
   'nativeLanguage',
   'enabledLanguages',
   'activeLanguage',
@@ -257,6 +259,8 @@ export function pickSyncableSettings(
     cameraLiveScanEnabled: settings.cameraLiveScanEnabled,
     unlockBonusLanguages: settings.unlockBonusLanguages,
     quotaSaverMode: settings.quotaSaverMode ?? false,
+    useLocalContext: settings.useLocalContext ?? false,
+    manualCity: typeof settings.manualCity === 'string' ? settings.manualCity.trim() : '',
     nativeLanguage: settings.nativeLanguage ?? 'en',
     enabledLanguages: Array.isArray(settings.enabledLanguages)
       ? dedupeLanguageCodes(settings.enabledLanguages)
@@ -391,6 +395,18 @@ export function applyRemoteSettings(
     remote.quotaSaverMode,
     typeof remote.quotaSaverMode === 'boolean',
   );
+  const useLocalContext = resolveField(
+    'useLocalContext',
+    local.useLocalContext ?? false,
+    remote.useLocalContext,
+    typeof remote.useLocalContext === 'boolean',
+  );
+  const manualCity = resolveField(
+    'manualCity',
+    local.manualCity ?? '',
+    typeof remote.manualCity === 'string' ? remote.manualCity.trim() : undefined,
+    typeof remote.manualCity === 'string',
+  );
   const nativeLanguage = resolveField(
     'nativeLanguage',
     local.nativeLanguage,
@@ -464,6 +480,8 @@ export function applyRemoteSettings(
     cameraLiveScanEnabled,
     unlockBonusLanguages,
     quotaSaverMode,
+    useLocalContext,
+    manualCity,
     nativeLanguage,
     enabledLanguages,
     levelCheckedAt: mergeLatestTimestampMap(local.levelCheckedAt, remote.levelCheckedAt),

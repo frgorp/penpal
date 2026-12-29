@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LevelCheckModal } from '@/components/LevelCheckModal';
-import { TactilePressable } from '@/components/Motion';
+import { AnimatedExpand, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import {
@@ -74,6 +74,10 @@ export default function SettingsScreen() {
     cloudSyncError,
     lastSyncedAt,
     syncNow,
+    localContext,
+    isRefreshingLocalContext,
+    localContextError,
+    refreshLocalContextNow,
   } = usePenpal();
 
   const [revealKey, setRevealKey] = useState(false);
@@ -84,12 +88,17 @@ export default function SettingsScreen() {
   const [bonusCardRevealed, setBonusCardRevealed] = useState(settings.unlockBonusLanguages);
   const [levelCheckOpen, setLevelCheckOpen] = useState(false);
   const [managePenpalsOpen, setManagePenpalsOpen] = useState(false);
+  const [manualCityDraft, setManualCityDraft] = useState(settings.manualCity ?? '');
 
   useEffect(() => {
     if (settings.unlockBonusLanguages) {
       setBonusCardRevealed(true);
     }
   }, [settings.unlockBonusLanguages]);
+
+  useEffect(() => {
+    setManualCityDraft(settings.manualCity ?? '');
+  }, [settings.manualCity]);
 
   const visibleLanguages = useMemo(
     () => getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages),
@@ -112,6 +121,38 @@ export default function SettingsScreen() {
   const selectedNativeOption = getNativeLanguageOption(settings.nativeLanguage);
   const checkedDateLabel = formatShortCheckedDate(
     settings.levelCheckedAt?.[settings.activeLanguage],
+  );
+  const localContextStatusLine = useMemo(() => {
+    if (!localContext?.city) {
+      return null;
+    }
+    const place =
+      localContext.region &&
+      localContext.region.toLowerCase() !== localContext.city.toLowerCase()
+        ? `${localContext.city}, ${localContext.region}`
+        : localContext.city;
+    const parts: string[] = [place];
+    if (localContext.weatherSummary?.trim()) {
+      parts.push(localContext.weatherSummary.trim());
+    }
+    if (localContext.headlines.length > 0) {
+      parts.push(
+        fmt(ui.settings.localTopicsCount, { count: localContext.headlines.length }),
+      );
+    }
+    return parts.join(' · ');
+  }, [fmt, localContext, ui.settings.localTopicsCount]);
+  const hasLocalContextCity = Boolean(
+    localContext?.city?.trim() || settings.manualCity?.trim(),
+  );
+  const localContextErrorText =
+    localContextError === 'permission_denied'
+      ? ui.settings.localContextPermissionDenied
+      : localContextError
+        ? ui.settings.localContextUnavailable
+        : null;
+  const canSaveManualCity = Boolean(
+    manualCityDraft.trim() && !isRefreshingLocalContext,
   );
   const fei = PENPALS['zh-LM'];
   const feiAccent = getPenpalAccent('zh-LM', isDark);
@@ -149,6 +190,37 @@ export default function SettingsScreen() {
         : !showBonusCard && footerTaps === 4
           ? ui.settings.easterEggWhisper3
           : null;
+
+  const handleToggleLocalContext = (enabled: boolean) => {
+    updateSettings({ useLocalContext: enabled });
+    if (enabled) {
+      const savedManual = settings.manualCity?.trim();
+      if (savedManual) {
+        void refreshLocalContextNow({ manualCity: savedManual });
+      } else if (localContext?.city) {
+        void refreshLocalContextNow({ manualCity: localContext.city });
+      }
+    }
+  };
+
+  const handleUseMyLocation = () => {
+    void refreshLocalContextNow({ useGps: true, force: true });
+  };
+
+  const handleRefreshLocalContext = () => {
+    const savedManual = settings.manualCity?.trim();
+    void refreshLocalContextNow({
+      ...(savedManual ? { manualCity: savedManual } : {}),
+      force: true,
+    });
+  };
+
+  const handleSaveManualCity = () => {
+    const trimmed = manualCityDraft.trim();
+    if (!trimmed || isRefreshingLocalContext) return;
+    updateSettings({ manualCity: trimmed });
+    void refreshLocalContextNow({ manualCity: trimmed, force: true });
+  };
 
   const handleTestKey = async () => {
     setTestingKey(true);
@@ -836,6 +908,176 @@ export default function SettingsScreen() {
                 {...WEB_SWITCH_PROPS}
               />
             </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  {ui.settings.localContextTitle}
+                </Text>
+                <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
+                  {ui.settings.localContextSubtitle}
+                </Text>
+              </View>
+              <Switch
+                value={Boolean(settings.useLocalContext)}
+                onValueChange={handleToggleLocalContext}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
+                accessibilityLabel={ui.settings.localContextTitle}
+              />
+            </View>
+
+            {settings.useLocalContext ? (
+              <AnimatedExpand
+                style={[
+                  styles.localContextPanel,
+                  { backgroundColor: colors.backgroundElement },
+                ]}>
+                <View style={styles.localContextStatusRow}>
+                  <Ionicons
+                    name="location-outline"
+                    size={15}
+                    color={localContextStatusLine ? activeAccent : colors.textMuted}
+                    style={styles.localContextStatusIcon}
+                  />
+                  <Text
+                    style={[
+                      styles.localContextStatusText,
+                      {
+                        color: localContextStatusLine
+                          ? colors.text
+                          : colors.textSecondary,
+                      },
+                    ]}>
+                    {localContextStatusLine ?? ui.settings.localContextNoCity}
+                  </Text>
+                </View>
+
+                <View style={styles.localContextActionRow}>
+                  <TactilePressable
+                    pressedScale={0.96}
+                    haptic="selection"
+                    onPress={handleUseMyLocation}
+                    disabled={isRefreshingLocalContext}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.settings.useMyLocation}
+                    style={[
+                      styles.localContextActionPill,
+                      {
+                        backgroundColor: activeSoftBg,
+                        opacity: isRefreshingLocalContext ? 0.78 : 1,
+                      },
+                    ]}>
+                    {isRefreshingLocalContext ? (
+                      <ActivityIndicator size="small" color={activeAccent} />
+                    ) : (
+                      <Ionicons name="locate-outline" size={15} color={activeAccent} />
+                    )}
+                    <Text
+                      style={[styles.localContextActionText, { color: activeAccent }]}
+                      numberOfLines={1}>
+                      {isRefreshingLocalContext
+                        ? ui.settings.detectingLocation
+                        : ui.settings.useMyLocation}
+                    </Text>
+                  </TactilePressable>
+
+                  {hasLocalContextCity ? (
+                    <TactilePressable
+                      pressedScale={0.96}
+                      haptic="selection"
+                      onPress={handleRefreshLocalContext}
+                      disabled={isRefreshingLocalContext}
+                      accessibilityRole="button"
+                      accessibilityLabel={ui.settings.refreshLocalContext}
+                      style={[
+                        styles.localContextRefreshPill,
+                        {
+                          backgroundColor: colors.backgroundPaper,
+                          opacity: isRefreshingLocalContext ? 0.6 : 1,
+                        },
+                      ]}>
+                      <Ionicons
+                        name="refresh-outline"
+                        size={14}
+                        color={colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.localContextRefreshText,
+                          { color: colors.textSecondary },
+                        ]}
+                        numberOfLines={1}>
+                        {ui.settings.refreshLocalContext}
+                      </Text>
+                    </TactilePressable>
+                  ) : null}
+                </View>
+
+                <View style={styles.localContextCityRow}>
+                  <TextInput
+                    value={manualCityDraft}
+                    onChangeText={setManualCityDraft}
+                    placeholder={ui.settings.manualCityPlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSaveManualCity}
+                    style={[
+                      styles.localContextCityInput,
+                      {
+                        backgroundColor: colors.backgroundPaper,
+                        color: colors.text,
+                      },
+                    ]}
+                  />
+                  <TactilePressable
+                    pressedScale={0.96}
+                    haptic="selection"
+                    onPress={handleSaveManualCity}
+                    disabled={!canSaveManualCity}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.settings.saveCity}
+                    style={[
+                      styles.localContextSaveBtn,
+                      {
+                        backgroundColor: canSaveManualCity
+                          ? activeAccent
+                          : colors.backgroundSelected,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.localContextSaveBtnText,
+                        {
+                          color: canSaveManualCity
+                            ? primaryTextOnAccent
+                            : colors.textMuted,
+                        },
+                      ]}
+                      numberOfLines={1}>
+                      {ui.settings.saveCity}
+                    </Text>
+                  </TactilePressable>
+                </View>
+
+                {localContextErrorText ? (
+                  <Text
+                    style={[styles.localContextErrorText, { color: colors.danger }]}>
+                    {localContextErrorText}
+                  </Text>
+                ) : null}
+
+                <Text
+                  style={[styles.localContextPrivacyText, { color: colors.textMuted }]}>
+                  {ui.settings.localContextPrivacy}
+                </Text>
+              </AnimatedExpand>
+            ) : null}
           </View>
 
           {/* Advanced Models & Sample Data */}
@@ -1499,6 +1741,95 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: StyleSheet.hairlineWidth,
+  },
+  localContextPanel: {
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    gap: Spacing.sm + 2,
+  },
+  localContextStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  localContextStatusIcon: {
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  localContextStatusText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+  },
+  localContextActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  localContextActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+  },
+  localContextActionText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  localContextRefreshPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+  },
+  localContextRefreshText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  localContextCityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  localContextCityInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 40,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    fontSize: 13.5,
+  },
+  localContextSaveBtn: {
+    flexShrink: 0,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  localContextSaveBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  localContextErrorText: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  localContextPrivacyText: {
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   modelField: {
     gap: 6,

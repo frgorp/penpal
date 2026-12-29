@@ -98,6 +98,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cameraLiveScanEnabled: true,
   unlockBonusLanguages: false,
   quotaSaverMode: false,
+  useLocalContext: false,
+  manualCity: '',
   nativeLanguage: 'en',
   enabledLanguages: [...CORE_LANGUAGES],
   levels: buildDefaultLevels(),

@@ -32,6 +32,12 @@ import {
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
 import { prewarmDesignedVoiceForLanguage } from '@/services/geminiVoices';
+import {
+  clearCachedLocalContext,
+  loadCachedLocalContext,
+  refreshLocalContext,
+  type LocalContextErrorReason,
+} from '@/services/localContext';
 import type { LearnerMemoryContext } from '@/services/penpalPrompt';
 import { configureSpeechEngine } from '@/services/speech';
 import { configureWordLookup } from '@/services/wordLookup';
@@ -53,6 +59,7 @@ import type {
   ExtractedPenpalFact,
   LanguageBridge,
   LanguageCode,
+  LocalContextSnapshot,
   PendingTalkPrompt,
   PenpalConversation,
   PenpalFact,
@@ -63,6 +70,7 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+import { isLocalContextFresh } from '@/utils/localContextHelpers';
 import {
   getStarterPenpalFacts,
   mergePenpalFactLists,
@@ -109,6 +117,14 @@ interface PenpalContextValue {
   cloudSyncError: string | null;
   lastSyncedAt: string | null;
   syncNow: () => Promise<void>;
+  localContext: LocalContextSnapshot | null;
+  isRefreshingLocalContext: boolean;
+  localContextError: LocalContextErrorReason | null;
+  refreshLocalContextNow: (opts?: {
+    useGps?: boolean;
+    manualCity?: string;
+    force?: boolean;
+  }) => Promise<LocalContextSnapshot | null>;
   setActiveLanguage: (language: LanguageCode) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   setLanguageLevel: (language: LanguageCode, level: ProficiencyLevel) => void;
@@ -225,6 +241,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [localContext, setLocalContext] = useState<LocalContextSnapshot | null>(null);
+  const [isRefreshingLocalContext, setIsRefreshingLocalContext] = useState(false);
+  const [localContextError, setLocalContextError] = useState<LocalContextErrorReason | null>(null);
   const [pendingTalkPrompt, setPendingTalkPrompt] = useState<PendingTalkPrompt | null>(null);
   const [focusedPracticePhraseId, setFocusedPracticePhraseId] = useState<string | null>(null);
 
@@ -242,21 +261,31 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     cardFamiliarityByLanguage,
     learnerMemory,
   };
+  const latestLocalContextRef = useRef<LocalContextSnapshot | null>(null);
+  latestLocalContextRef.current = localContext;
+  const localContextRequestIdRef = useRef(0);
+  const isRefreshingLocalContextRef = useRef(false);
+  const autoRefreshAttemptedKeyRef = useRef<string | null>(null);
   const lastSyncedUidRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadPersistedState(), loadLearnerMemory()])
-      .then(([persisted, persistedLearnerMemory]) => {
+    Promise.all([loadPersistedState(), loadLearnerMemory(), loadCachedLocalContext()])
+      .then(([persisted, persistedLearnerMemory, cachedLocalContext]) => {
         if (!active) return;
 
         const loadedConversations = ensureAllLanguageStarters(persisted.conversations);
         const sanitizedSettings = sanitizeSettingsWithVisibility(persisted.settings);
+        const initialLocalContext = sanitizedSettings.useLocalContext
+          ? cachedLocalContext
+          : null;
+        latestLocalContextRef.current = initialLocalContext;
         setSettings(sanitizedSettings);
         setConversations(loadedConversations);
         setPhrases(persisted.phrases);
         setCardFamiliarityByLanguage(persisted.cardFamiliarityByLanguage);
         setLearnerMemory(persistedLearnerMemory);
+        setLocalContext(initialLocalContext);
         setActiveConversationIds(buildActiveIdsMap(loadedConversations));
         setHydrated(true);
       })
@@ -344,6 +373,162 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     },
     [firebaseConfigured, user?.uid],
   );
+
+  const clearLocalContextState = useCallback(() => {
+    localContextRequestIdRef.current += 1;
+    autoRefreshAttemptedKeyRef.current = null;
+    isRefreshingLocalContextRef.current = false;
+    latestLocalContextRef.current = null;
+    setLocalContext(null);
+    setLocalContextError(null);
+    setIsRefreshingLocalContext(false);
+    void clearCachedLocalContext().catch(() => {});
+  }, []);
+
+  const refreshLocalContextNow = useCallback(
+    async (opts?: {
+      useGps?: boolean;
+      manualCity?: string;
+      force?: boolean;
+    }): Promise<LocalContextSnapshot | null> => {
+      const currentSettings = latestStateRef.current.settings;
+      const useGps = Boolean(opts?.useGps);
+      const explicitManualCity =
+        opts && Object.prototype.hasOwnProperty.call(opts, 'manualCity')
+          ? opts.manualCity?.trim() || ''
+          : undefined;
+
+      const cached = latestLocalContextRef.current;
+      const knownCachedCity = cached?.city?.trim()
+        ? cached.region?.trim() &&
+          cached.region.trim().toLowerCase() !== cached.city.trim().toLowerCase()
+          ? `${cached.city.trim()}, ${cached.region.trim()}`
+          : cached.city.trim()
+        : '';
+
+      const effectiveManualCity = useGps
+        ? undefined
+        : explicitManualCity !== undefined
+          ? explicitManualCity || undefined
+          : currentSettings.manualCity?.trim() || knownCachedCity || undefined;
+
+      if (!useGps && !effectiveManualCity) {
+        return latestLocalContextRef.current;
+      }
+
+      const requestId = ++localContextRequestIdRef.current;
+      if (effectiveManualCity) {
+        autoRefreshAttemptedKeyRef.current = effectiveManualCity.toLowerCase();
+      }
+      isRefreshingLocalContextRef.current = true;
+      setIsRefreshingLocalContext(true);
+      setLocalContextError(null);
+
+      try {
+        const result = await refreshLocalContext({
+          manualCity: effectiveManualCity,
+          useGps,
+          force: opts?.force,
+          apiKey: currentSettings.geminiApiKey,
+          chatModel: currentSettings.chatModel,
+          quotaSaverMode: Boolean(currentSettings.quotaSaverMode),
+        });
+
+        if (
+          requestId !== localContextRequestIdRef.current ||
+          !latestStateRef.current.settings.useLocalContext
+        ) {
+          if (!latestStateRef.current.settings.useLocalContext) {
+            void clearCachedLocalContext().catch(() => {});
+          }
+          return null;
+        }
+
+        if (result.snapshot) {
+          latestLocalContextRef.current = result.snapshot;
+          setLocalContext(result.snapshot);
+          setLocalContextError(null);
+          autoRefreshAttemptedKeyRef.current = (
+            result.snapshot.city +
+            (result.snapshot.region ? `, ${result.snapshot.region}` : '')
+          ).toLowerCase();
+
+          // When the learner explicitly switches to GPS, clear any stale saved manualCity
+          // so future freshness checks honor the newly detected GPS city.
+          if (useGps && latestStateRef.current.settings.manualCity?.trim()) {
+            const snap = latestStateRef.current;
+            const nextSettings = stampUpdatedSettings(
+              snap.settings,
+              { ...snap.settings, manualCity: '' },
+              ['manualCity'],
+            );
+            latestStateRef.current = { ...snap, settings: nextSettings };
+            setSettings(nextSettings);
+            syncSettingsIfSignedIn(nextSettings);
+          }
+          return result.snapshot;
+        }
+
+        if (result.errorReason) {
+          setLocalContextError(result.errorReason);
+        }
+        return latestLocalContextRef.current;
+      } catch {
+        if (requestId === localContextRequestIdRef.current) {
+          setLocalContextError('unavailable');
+        }
+        return latestLocalContextRef.current;
+      } finally {
+        if (requestId === localContextRequestIdRef.current) {
+          isRefreshingLocalContextRef.current = false;
+          setIsRefreshingLocalContext(false);
+        }
+      }
+    },
+    [syncSettingsIfSignedIn],
+  );
+
+  // Privacy-first background refresh: NEVER prompt GPS on startup.
+  // Only refresh silently when opt-in is enabled, the cache is stale, and we already know a city.
+  useEffect(() => {
+    if (!hydrated || !settings.useLocalContext) return;
+    if (isRefreshingLocalContextRef.current) return;
+
+    const savedManualCity = settings.manualCity?.trim() || '';
+    const cachedCity = localContext?.city?.trim()
+      ? localContext.region?.trim() &&
+        localContext.region.trim().toLowerCase() !== localContext.city.trim().toLowerCase()
+        ? `${localContext.city.trim()}, ${localContext.region.trim()}`
+        : localContext.city.trim()
+      : '';
+    const knownCity = savedManualCity || cachedCity;
+    if (!knownCity) return;
+
+    if (
+      isLocalContextFresh(localContext, {
+        expectedManualCity: savedManualCity || undefined,
+      })
+    ) {
+      return;
+    }
+
+    const attemptKey = knownCity.toLowerCase();
+    if (autoRefreshAttemptedKeyRef.current === attemptKey) {
+      return;
+    }
+    autoRefreshAttemptedKeyRef.current = attemptKey;
+    void refreshLocalContextNow({
+      manualCity: knownCity,
+      useGps: false,
+      force: true,
+    });
+  }, [
+    hydrated,
+    localContext,
+    refreshLocalContextNow,
+    settings.manualCity,
+    settings.useLocalContext,
+  ]);
 
   const pushDialectProgressSnapshot = useCallback(
     (
@@ -453,6 +638,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       setConversations(withStarters);
       setPhrases(result.phrases);
       setSettings(nextSettings);
+      if (!nextSettings.useLocalContext && snapshot.settings.useLocalContext) {
+        clearLocalContextState();
+      }
       setCardFamiliarityByLanguage(result.cardFamiliarityByLanguage);
       setLearnerMemory(nextLearnerMemory);
       setActiveConversationIds((prev) => buildActiveIdsMap(withStarters, prev));
@@ -464,7 +652,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         err instanceof Error ? err.message : 'Cloud sync failed. Local progress is safe.',
       );
     }
-  }, [firebaseConfigured, user?.uid]);
+  }, [clearLocalContextState, firebaseConfigured, user?.uid]);
 
   // Automatically merge & sync progress whenever a signed-in Google user is ready.
   useEffect(() => {
@@ -573,6 +761,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     const next = stampUpdatedSettings(prev, sanitizedCandidate, changedFields, now);
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
+
+    if (patch.useLocalContext === false) {
+      clearLocalContextState();
+    }
 
     // Only push to cloud if non-secret preferences changed (never push geminiApiKey).
     const hasSyncableChange =
@@ -932,10 +1124,14 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       const weakSoundHints = entry?.weakSoundHints ?? [];
       const recentBridgedWords = entry?.recentBridgedWords ?? [];
       const penpalFacts = pruneDecayedFacts(entry?.penpalFacts ?? []).map((f) => f.text);
+      const activeLocalContext = latestStateRef.current.settings.useLocalContext
+        ? latestLocalContextRef.current
+        : null;
       if (
         weakSoundHints.length === 0 &&
         recentBridgedWords.length === 0 &&
-        penpalFacts.length === 0
+        penpalFacts.length === 0 &&
+        !activeLocalContext
       ) {
         return undefined;
       }
@@ -943,9 +1139,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         ...(weakSoundHints.length > 0 ? { weakSoundHints } : {}),
         ...(recentBridgedWords.length > 0 ? { recentBridgedWords } : {}),
         ...(penpalFacts.length > 0 ? { penpalFacts } : {}),
+        localContext: activeLocalContext,
       };
     },
-    [learnerMemory],
+    [learnerMemory, localContext, settings.useLocalContext],
   );
 
   const recordPenpalFact = useCallback(
@@ -1386,6 +1583,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         cloudSyncError,
         lastSyncedAt,
         syncNow,
+        localContext,
+        isRefreshingLocalContext,
+        localContextError,
+        refreshLocalContextNow,
         setActiveLanguage,
         updateSettings,
         setLanguageLevel,

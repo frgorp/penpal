@@ -16,7 +16,8 @@
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Penpal uses your microphone so you can speak naturally with your Japanese, French, Traditional Chinese, and Henan dialect penpals.",
         "NSCameraUsageDescription": "Penpal uses your camera to provide instant translations of signs, menus, and text, and let you capture a photo to pick specific words.",
-        "NSPhotoLibraryUsageDescription": "Penpal lets you choose photos from your library to translate text and save phrases."
+        "NSPhotoLibraryUsageDescription": "Penpal lets you choose photos from your library to translate text and save phrases.",
+        "NSLocationWhenInUseUsageDescription": "Penpal uses your approximate city (never your exact address) to bring local weather and news into your penpal conversations when you turn on Local Context."
       }
     },
     "android": {
@@ -28,7 +29,8 @@
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -73,6 +75,15 @@
           "photosPermission": "Allow Penpal to read photos from your library so you can translate text and pick words.",
           "cameraPermission": "Allow Penpal to use your camera to capture signs and menus for translation.",
           "microphonePermission": "Allow Penpal to use your microphone so you can talk with your Japanese, French, Traditional Chinese, and Henan dialect penpals."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Penpal to use your approximate city for local weather and news in chats.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
         }
       ]
     ],

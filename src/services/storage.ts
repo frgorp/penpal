@@ -269,6 +269,14 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
           typeof parsed.quotaSaverMode === 'boolean'
             ? parsed.quotaSaverMode
             : (DEFAULT_SETTINGS.quotaSaverMode ?? false),
+        useLocalContext:
+          typeof parsed.useLocalContext === 'boolean'
+            ? parsed.useLocalContext
+            : (DEFAULT_SETTINGS.useLocalContext ?? false),
+        manualCity:
+          typeof parsed.manualCity === 'string'
+            ? parsed.manualCity.trim().slice(0, 80)
+            : (DEFAULT_SETTINGS.manualCity ?? ''),
         nativeLanguage: isValidNativeLanguageCode(parsed.nativeLanguage)
           ? parsed.nativeLanguage
           : detectSystemNativeLanguage(),

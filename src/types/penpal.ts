@@ -280,6 +280,20 @@ export interface DialectProgress {
   updatedAt: string;
 }
 
+export interface LocalContextSnapshot {
+  city: string;
+  region?: string;
+  country?: string;
+  countryCode?: string;
+  /** Rounded to 1 decimal place (~11km city accuracy only — never exact coordinates). */
+  latitude?: number;
+  longitude?: number;
+  weatherSummary?: string;
+  headlines: string[];
+  source: 'gps' | 'manual';
+  fetchedAt: string;
+}
+
 export type SyncableSettingField =
   | 'chatModel'
   | 'ttsModel'
@@ -291,6 +305,8 @@ export type SyncableSettingField =
   | 'cameraLiveScanEnabled'
   | 'unlockBonusLanguages'
   | 'quotaSaverMode'
+  | 'useLocalContext'
+  | 'manualCity'
   | 'nativeLanguage'
   | 'enabledLanguages'
   | 'activeLanguage';
@@ -308,6 +324,8 @@ export interface AppSettings {
   cameraLiveScanEnabled: boolean;
   unlockBonusLanguages: boolean;
   quotaSaverMode?: boolean;
+  useLocalContext?: boolean;
+  manualCity?: string;
   nativeLanguage: NativeLanguageCode;
   enabledLanguages: LanguageCode[];
   levelCheckedAt?: Partial<Record<LanguageCode, string>>;
