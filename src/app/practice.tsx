@@ -8,14 +8,12 @@ import { EchoStudio } from '@/components/EchoStudio';
 import { ListenCatchCard } from '@/components/ListenCatchCard';
 import { MomentsGrid } from '@/components/MomentsGrid';
 import { RecallDeck } from '@/components/RecallDeck';
-import { PENPALS } from '@/constants/penpals';
+import { getVisibleLanguages, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 import { stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode, PracticeMode } from '@/types/penpal';
-
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
 const PRACTICE_MODES: {
   key: PracticeMode;
@@ -46,8 +44,9 @@ export default function PracticeScreen() {
   const [targetEchoPhraseId, setTargetEchoPhraseId] = useState<string | null>(null);
 
   const penpal = PENPALS[activeLanguage];
-  const supportsRuby =
-    activeLanguage === 'ja' || activeLanguage === 'zh-TW' || activeLanguage === 'zh-HEN';
+  const visibleLanguages = getVisibleLanguages(settings.unlockBonusLanguages);
+  const isCompactSwitcher = visibleLanguages.length >= 5;
+  const supportsRuby = supportsRubyReadings(activeLanguage);
 
   // Route handoff from Journal phrasebook -> focus that saved phrase in Echo studio.
   useEffect(() => {
@@ -101,7 +100,7 @@ export default function PracticeScreen() {
       edges={['top']}
       style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.pageShell}>
-        {/* Top 4-Way Penpal Switcher (matching Talk & Lens proportions for 390px) */}
+        {/* Top Penpal Switcher (matching Talk & Lens proportions for 390px) */}
         <View
           style={[
             styles.header,
@@ -115,7 +114,7 @@ export default function PracticeScreen() {
               styles.languageSwitcher,
               { backgroundColor: colors.backgroundElement },
             ]}>
-            {LANGUAGES.map((lang) => {
+            {visibleLanguages.map((lang) => {
               const profile = PENPALS[lang];
               const selected = lang === activeLanguage;
               return (
@@ -124,6 +123,7 @@ export default function PracticeScreen() {
                   onPress={() => handleSelectLanguage(lang)}
                   style={[
                     styles.languageTab,
+                    isCompactSwitcher && styles.languageTabCompact,
                     selected && {
                       backgroundColor: colors.backgroundPaper,
                       shadowColor: colors.shadow,
@@ -133,16 +133,22 @@ export default function PracticeScreen() {
                       elevation: 2,
                     },
                   ]}>
-                  <View style={styles.languageTabTop}>
+                  <View
+                    style={[
+                      styles.languageTabTop,
+                      isCompactSwitcher && styles.languageTabTopCompact,
+                    ]}>
                     <View
                       style={[
                         styles.langDot,
+                        isCompactSwitcher && styles.langDotCompact,
                         { backgroundColor: profile.accent, opacity: selected ? 1 : 0.45 },
                       ]}
                     />
                     <Text
                       style={[
                         styles.languageTabText,
+                        isCompactSwitcher && styles.languageTabTextCompact,
                         { color: selected ? colors.text : colors.textSecondary },
                       ]}
                       numberOfLines={1}>
@@ -152,6 +158,7 @@ export default function PracticeScreen() {
                   <Text
                     style={[
                       styles.languageTabSubtext,
+                      isCompactSwitcher && styles.languageTabSubtextCompact,
                       { color: selected ? profile.accent : colors.textMuted },
                     ]}
                     numberOfLines={1}>
@@ -307,23 +314,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: Radius.sm + 2,
   },
+  languageTabCompact: {
+    paddingHorizontal: 3,
+    paddingVertical: 5,
+  },
   languageTabTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  languageTabTopCompact: {
+    gap: 3,
   },
   langDot: {
     width: 6,
     height: 6,
     borderRadius: Radius.pill,
   },
+  langDotCompact: {
+    width: 5,
+    height: 5,
+  },
   languageTabText: {
     fontSize: 12,
     fontWeight: '700',
   },
+  languageTabTextCompact: {
+    fontSize: 11,
+  },
   languageTabSubtext: {
     fontSize: 10,
     fontWeight: '600',
+  },
+  languageTabSubtextCompact: {
+    fontSize: 9.5,
   },
   subHeader: {
     flexDirection: 'row',

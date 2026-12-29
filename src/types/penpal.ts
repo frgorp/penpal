@@ -1,8 +1,8 @@
-export type LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN';
+export type LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN' | 'zh-LM';
 
 export type ProficiencyLevel = 'seedling' | 'growing' | 'conversational';
 
-export type PenpalId = 'haru' | 'camille' | 'an' | 'lei';
+export type PenpalId = 'haru' | 'camille' | 'an' | 'lei' | 'fei';
 
 export interface TextSegment {
   /** Surface text to display (e.g. kanji "今日", kana "は", or French word "Bonjour"). */
@@ -109,6 +109,7 @@ export interface AppSettings {
   showMeaningByDefault: boolean;
   showPronunciationTips: boolean;
   cameraLiveScanEnabled: boolean;
+  unlockBonusLanguages: boolean;
   levels: Record<LanguageCode, ProficiencyLevel>;
   activeLanguage: LanguageCode;
 }

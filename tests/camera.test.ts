@@ -168,11 +168,12 @@ test('findHitWordAtPoint handles exact hits, tap padding, smallest overlapping b
 // cameraTranslation.ts tests
 // ---------------------------------------------------------------------------
 
-test('buildCameraTranslationPrompt covers all 4 languages and both live & capture modes', () => {
+test('buildCameraTranslationPrompt covers all 5 languages and both live & capture modes', () => {
   const jaCapture = buildCameraTranslationPrompt('ja', 'capture');
   const frLive = buildCameraTranslationPrompt('fr', 'live');
   const zhTwCapture = buildCameraTranslationPrompt('zh-TW', 'capture');
   const zhHenLive = buildCameraTranslationPrompt('zh-HEN', 'live');
+  const zhLmCapture = buildCameraTranslationPrompt('zh-LM', 'capture');
 
   assert.match(jaCapture, /Furigana|hiragana/i);
   assert.match(jaCapture, /CAPTURE/i);
@@ -191,6 +192,10 @@ test('buildCameraTranslationPrompt covers all 4 languages and both live & captur
   assert.match(zhHenLive, /得劲|胡辣汤/);
   assert.match(zhHenLive, /Pinyin/i);
 
+  assert.match(zhLmCapture, /流氓中文/);
+  assert.match(zhLmCapture, /撸串|靠谱/);
+  assert.match(zhLmCapture, /Pinyin/i);
+
   // Confirm Penpal's anti-textbook principle is reinforced
   assert.match(jaCapture, /NEVER use textbook grammar jargon/i);
 });
@@ -198,6 +203,7 @@ test('buildCameraTranslationPrompt covers all 4 languages and both live & captur
 test('GEMINI_CAMERA_TRANSLATION_SCHEMA defines expected structure', () => {
   assert.equal(GEMINI_CAMERA_TRANSLATION_SCHEMA.type, 'OBJECT');
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage);
+  assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.detectedLanguage.enum.includes('zh-LM'));
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.sceneSummary);
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.fullTranslation);
   assert.ok(GEMINI_CAMERA_TRANSLATION_SCHEMA.properties.blocks);
@@ -339,6 +345,32 @@ test('parseCameraTranslationResponse handles Pinyin filtering and empty no-text 
   // Full translation falls back to joining block translations when empty
   assert.equal(twParsed.fullTranslation, 'Bubble milk tea!');
 
+  // Street Chinese (zh-LM) preserves tone-marked Pinyin & strips punctuation readings
+  const lmRaw = JSON.stringify({
+    detectedLanguage: 'zh-LM',
+    sceneSummary: 'Back-alley BBQ sign',
+    fullTranslation: 'Grab skewers first!',
+    blocks: [
+      {
+        originalText: '先撸串！',
+        segments: [
+          { text: '先撸串', reading: 'xiān lūchuàn' },
+          { text: '！', reading: '!' },
+        ],
+        translation: 'Grab skewers first!',
+        box: { ymin: 100, xmin: 100, ymax: 300, xmax: 800 },
+        words: [{ text: '撸串', reading: 'lūchuàn', meaning: 'eat BBQ skewers' }],
+      },
+    ],
+  });
+  const lmParsed = parseCameraTranslationResponse(lmRaw, 'zh-LM');
+  assert.equal(lmParsed.detectedLanguage, 'zh-LM');
+  assert.deepEqual(lmParsed.blocks[0].segments, [
+    { text: '先撸串', reading: 'xiān lūchuàn' },
+    { text: '！' },
+  ]);
+  assert.equal(lmParsed.words[0].reading, 'lūchuàn');
+
   // Empty / no readable text scene
   const emptyRaw = JSON.stringify({
     detectedLanguage: 'other',
@@ -442,15 +474,15 @@ test('translateCameraImageWithGemini calls Gemini Vision endpoint and parses res
 // cameraSamples.ts tests
 // ---------------------------------------------------------------------------
 
-test('CAMERA_SAMPLE_SIGNS covers all 4 languages with valid boxes, readings, and language invariants', () => {
-  const languages: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
+test('CAMERA_SAMPLE_SIGNS covers all 5 languages with valid boxes, readings, and language invariants', () => {
+  const languages: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM'];
   const cjkRegex = /[\u4e00-\u9fff\u3400-\u4dbf]/;
   const commonSimplifiedOnlyChars = /[点买汤馆红现饼浆热请结帐鲜萝内东车门饭面]/;
   const toneMarkedPinyinRegex = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i;
 
   for (const lang of languages) {
     const signs = CAMERA_SAMPLE_SIGNS[lang];
-    assert.ok(Array.isArray(signs) && signs.length >= 1, `Expected sample signs for ${lang}`);
+    assert.ok(Array.isArray(signs) && signs.length >= 2, `Expected at least 2 sample signs for ${lang}`);
 
     for (const sign of signs) {
       assert.equal(sign.language, lang);
@@ -492,7 +524,7 @@ test('CAMERA_SAMPLE_SIGNS covers all 4 languages with valid boxes, readings, and
           if (lang === 'ja' && cjkRegex.test(word.text)) {
             assert.ok(word.reading, `Japanese kanji word "${word.text}" must include Furigana`);
           }
-          if (lang === 'zh-TW' || lang === 'zh-HEN') {
+          if (lang === 'zh-TW' || lang === 'zh-HEN' || lang === 'zh-LM') {
             assert.ok(
               word.reading && toneMarkedPinyinRegex.test(word.reading),
               `${lang} word "${word.text}" must include tone-marked Pinyin`,
@@ -526,4 +558,14 @@ test('CAMERA_SAMPLE_SIGNS covers all 4 languages with valid boxes, readings, and
   assert.match(henAllText, /胡辣汤/);
   assert.match(henAllText, /得劲/);
   assert.match(henAllText, /中/);
+
+  const lmAllText = CAMERA_SAMPLE_SIGNS['zh-LM']
+    .flatMap((s) => s.result.blocks.map((b) => b.originalText))
+    .join(' ');
+  assert.match(lmAllText, /深夜烧烤摊/);
+  assert.match(lmAllText, /撸串/);
+  assert.match(lmAllText, /别怂/);
+  assert.match(lmAllText, /摆烂/);
+  assert.match(lmAllText, /靠谱/);
+  assert.match(lmAllText, /真牛批/);
 });

@@ -1,9 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+  ALL_LANGUAGES,
+  BONUS_LANGUAGES,
   createSampleConversations,
   createStarterConversation,
   DEFAULT_SETTINGS,
+  PENPALS,
 } from '@/constants/penpals';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -32,9 +35,6 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
-import { PENPALS } from '@/constants/penpals';
-
-const ALL_LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
 export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -123,6 +123,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     fr: '',
     'zh-TW': '',
     'zh-HEN': '',
+    'zh-LM': '',
   });
 
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
@@ -142,7 +143,12 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
 
         const loadedConversations = ensureAllLanguageStarters(persisted.conversations);
-        setSettings(persisted.settings);
+        const sanitizedSettings: AppSettings =
+          !persisted.settings.unlockBonusLanguages &&
+          BONUS_LANGUAGES.includes(persisted.settings.activeLanguage)
+            ? { ...persisted.settings, activeLanguage: 'ja' }
+            : persisted.settings;
+        setSettings(sanitizedSettings);
         setConversations(loadedConversations);
         setPhrases(persisted.phrases);
         setActiveConversationIds(buildActiveIdsMap(loadedConversations));
@@ -190,9 +196,14 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       });
 
       const withStarters = ensureAllLanguageStarters(result.conversations);
+      const nextSettings: AppSettings =
+        !result.settings.unlockBonusLanguages &&
+        BONUS_LANGUAGES.includes(result.settings.activeLanguage)
+          ? { ...result.settings, activeLanguage: 'ja' }
+          : result.settings;
       setConversations(withStarters);
       setPhrases(result.phrases);
-      setSettings(result.settings);
+      setSettings(nextSettings);
       setActiveConversationIds((prev) => buildActiveIdsMap(withStarters, prev));
       setLastSyncedAt(result.syncedAt);
       setCloudSyncStatus('synced');
@@ -253,9 +264,19 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
 
   const updateSettings = (patch: Partial<AppSettings>) => {
     setSettings((prev) => {
+      const nextUnlockBonus =
+        typeof patch.unlockBonusLanguages === 'boolean'
+          ? patch.unlockBonusLanguages
+          : prev.unlockBonusLanguages;
+      const candidateLanguage = patch.activeLanguage ?? prev.activeLanguage;
+      const nextActiveLanguage: LanguageCode =
+        !nextUnlockBonus && BONUS_LANGUAGES.includes(candidateLanguage)
+          ? 'ja'
+          : candidateLanguage;
       const next: AppSettings = {
         ...prev,
         ...patch,
+        activeLanguage: nextActiveLanguage,
         levels: patch.levels ? { ...prev.levels, ...patch.levels } : prev.levels,
       };
       // Only push to cloud if non-secret preferences changed (never push geminiApiKey).
@@ -365,7 +386,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
           conv.title === 'New chat with Haru' ||
           conv.title === 'New chat with Camille' ||
           conv.title === 'New chat with An' ||
-          conv.title === 'New chat with Lei';
+          conv.title === 'New chat with Lei' ||
+          conv.title === 'New chat with Fei';
         updatedConversation = {
           ...conv,
           title: isDefaultTitle && suggestedTitle ? suggestedTitle : conv.title,
@@ -481,6 +503,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       fr: sample.conversations[1].id,
       'zh-TW': sample.conversations[2].id,
       'zh-HEN': sample.conversations[3].id,
+      'zh-LM': sample.conversations[4].id,
     });
 
     if (firebaseConfigured && user?.uid) {

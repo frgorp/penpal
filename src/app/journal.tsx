@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { PENPALS } from '@/constants/penpals';
+import { getVisibleLanguages, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
@@ -133,11 +133,36 @@ export default function JournalScreen() {
   const [familiarityFilter, setFamiliarityFilter] = useState<FamiliarityFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const visibleLanguages = useMemo(
+    () => getVisibleLanguages(settings.unlockBonusLanguages),
+    [settings.unlockBonusLanguages],
+  );
+  const visibleLanguageSet = useMemo(
+    () => new Set<LanguageCode>(visibleLanguages),
+    [visibleLanguages],
+  );
+
+  useEffect(() => {
+    if (filter !== 'all' && !visibleLanguageSet.has(filter)) {
+      setFilter('all');
+    }
+  }, [filter, visibleLanguageSet]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const visibleConversations = useMemo(
+    () => conversations.filter((conv) => visibleLanguageSet.has(conv.language)),
+    [conversations, visibleLanguageSet],
+  );
+
+  const visiblePhrases = useMemo(
+    () => phrases.filter((phrase) => visibleLanguageSet.has(phrase.language)),
+    [phrases, visibleLanguageSet],
+  );
 
   const filteredConversations = useMemo(
     () =>
-      conversations.filter((conv) => {
+      visibleConversations.filter((conv) => {
         if (filter !== 'all' && conv.language !== filter) return false;
         if (!normalizedQuery) return true;
         if (conv.title.toLowerCase().includes(normalizedQuery)) return true;
@@ -148,12 +173,12 @@ export default function JournalScreen() {
             (msg.meaning?.toLowerCase().includes(normalizedQuery) ?? false),
         );
       }),
-    [conversations, filter, normalizedQuery],
+    [filter, normalizedQuery, visibleConversations],
   );
 
   const filteredPhrases = useMemo(
     () =>
-      phrases.filter((phrase) => {
+      visiblePhrases.filter((phrase) => {
         if (filter !== 'all' && phrase.language !== filter) return false;
         const phraseFamiliarity: PhraseFamiliarity = phrase.familiarity ?? 'new';
         if (familiarityFilter !== 'all' && phraseFamiliarity !== familiarityFilter) {
@@ -167,8 +192,22 @@ export default function JournalScreen() {
           (seg) => seg.reading?.toLowerCase().includes(normalizedQuery) ?? false,
         );
       }),
-    [familiarityFilter, filter, normalizedQuery, phrases],
+    [familiarityFilter, filter, normalizedQuery, visiblePhrases],
   );
+
+  const languageFilterChips = useMemo<{ key: LanguageFilter; label: string }[]>(
+    () => [
+      { key: 'all', label: 'All' },
+      ...visibleLanguages.map((lang) => ({
+        key: lang,
+        label: `${PENPALS[lang].nativeLanguageLabel} · ${PENPALS[lang].name}`,
+      })),
+    ],
+    [visibleLanguages],
+  );
+
+  const activeNewTargetLanguage: LanguageCode =
+    filter === 'all' || !visibleLanguageSet.has(filter) ? settings.activeLanguage : filter;
 
   const handleOpenLetter = (conversation: PenpalConversation) => {
     openConversation(conversation.id);
@@ -214,21 +253,22 @@ export default function JournalScreen() {
               Past penpal letters & phrases you’ve spoken
             </Text>
             <Text style={[styles.summaryCaption, { color: colors.textMuted }]}>
-              {conversations.length} {conversations.length === 1 ? 'letter' : 'letters'} ·{' '}
-              {phrases.length} saved {phrases.length === 1 ? 'phrase' : 'phrases'}
+              {visibleConversations.length}{' '}
+              {visibleConversations.length === 1 ? 'letter' : 'letters'} ·{' '}
+              {visiblePhrases.length} saved{' '}
+              {visiblePhrases.length === 1 ? 'phrase' : 'phrases'}
             </Text>
           </View>
 
           <Pressable
             onPress={() => {
-              startNewConversation(filter === 'all' ? settings.activeLanguage : filter);
+              startNewConversation(activeNewTargetLanguage);
               router.navigate('/');
             }}
             style={[
               styles.newLetterBtn,
               {
-                backgroundColor:
-                  PENPALS[filter === 'all' ? settings.activeLanguage : filter].accent,
+                backgroundColor: PENPALS[activeNewTargetLanguage].accent,
               },
             ]}>
             <Ionicons name="add" size={16} color="#FFFFFF" />
@@ -308,15 +348,7 @@ export default function JournalScreen() {
 
           {/* Language Filter Chips */}
           <View style={styles.filterRow}>
-            {(
-              [
-                { key: 'all', label: 'All' },
-                { key: 'ja', label: '日本語 · Haru' },
-                { key: 'fr', label: 'Français · Camille' },
-                { key: 'zh-TW', label: '繁體中文 · An' },
-                { key: 'zh-HEN', label: '河南话 · Lei' },
-              ] as const
-            ).map((item) => {
+            {languageFilterChips.map((item) => {
               const active = filter === item.key;
               return (
                 <Pressable
@@ -533,7 +565,7 @@ export default function JournalScreen() {
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              phrases.length > 0 && hasActivePhraseFilters ? (
+              visiblePhrases.length > 0 && hasActivePhraseFilters ? (
                 <View
                   style={[
                     styles.emptyState,
@@ -576,8 +608,11 @@ export default function JournalScreen() {
                     No saved phrases yet
                   </Text>
                   <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
-                    Bookmark any natural recast, camera sign, or phrase while talking with Haru,
-                    Camille, An, or Lei to build your personal voice phrasebook.
+                    Bookmark any natural recast, camera sign, or phrase while talking with{' '}
+                    {settings.unlockBonusLanguages
+                      ? 'Haru, Camille, An, Lei, or Fei'
+                      : 'Haru, Camille, An, or Lei'}{' '}
+                    to build your personal voice phrasebook.
                   </Text>
                   <Pressable
                     onPress={loadSampleJournal}

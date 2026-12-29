@@ -22,6 +22,8 @@ const PERSONA_BY_LANGUAGE: Record<LanguageCode, string> = {
     'An-An (安安), a warm Taiwanese penpal in Taipei (always strictly using Traditional Chinese 繁體中文 — NEVER Simplified Chinese)',
   'zh-HEN':
     'Xiao Lei (小磊), a warm penpal in Luoyang, Henan speaking authentic everyday Henan dialect (河南话 / 中原官话: 中, 俺, 弄啥嘞, 得劲, 咋样, 啥, 可美)',
+  'zh-LM':
+    'Fei (飞哥), a hilarious, swaggering, big-hearted street-slang / 江湖 Chinese buddy at a back-alley BBQ skewer stall speaking cheeky colloquial Mandarin (流氓中文: 哥们儿, 老铁, 整两句, 牛批, 扯淡, 啥玩意儿, 得瑟, 别装蒜, 靠谱, 不怂, 有两下子, 摆烂, 吃瓜, 咱俩谁跟谁, 少来这套 — fun & safe, zero slurs)',
 };
 
 const LANGUAGE_NAME_BY_CODE: Record<LanguageCode, string> = {
@@ -29,6 +31,7 @@ const LANGUAGE_NAME_BY_CODE: Record<LanguageCode, string> = {
   fr: 'French',
   'zh-TW': 'Traditional Chinese (繁體中文)',
   'zh-HEN': 'Henan Dialect (河南话)',
+  'zh-LM': 'Street Chinese (流氓中文)',
 };
 
 const SEGMENTATION_RULES_BY_LANGUAGE: Record<LanguageCode, string> = {
@@ -49,6 +52,11 @@ const SEGMENTATION_RULES_BY_LANGUAGE: Record<LanguageCode, string> = {
 - Split text into natural word/phrase chunks so each word is tappable to hear.
 - For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "zhōng", "ǎn", "nòng shá lei", "zhēn déjìn").
 - Omit "reading" for English words, spaces, or punctuation.`,
+  'zh-LM': `Segmentation rules for Street Chinese:
+- Write cheeky urban street Mandarin (流氓中文) in everyday Simplified Chinese characters (e.g. "哥们儿", "老铁", "整点儿", "靠谱", "别装蒜", "真牛批", "摆烂", "吃瓜").
+- Split text into natural word/phrase chunks so each word is tappable to hear.
+- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "shá wányìr").
+- Omit "reading" for English words, spaces, or punctuation.`,
 };
 
 const PRONUNCIATION_FOCUS_BY_LANGUAGE: Record<LanguageCode, string> = {
@@ -58,6 +66,8 @@ const PRONUNCIATION_FOCUS_BY_LANGUAGE: Record<LanguageCode, string> = {
     'Mandarin tone contours (steady high 1st, rising 2nd, relaxed low-dip 3rd, crisp falling 4th), Taiwan’s naturally softer retroflexes (zh/ch/sh slightly gentler), and warm sentence-final particles (喔/啦/吧). Always write Chinese text in Traditional Chinese (繁體中文).',
   'zh-HEN':
     'Warm Henan dialect tone glides (authentic Zhongyuan Mandarin pitch melody), relaxed retroflex tongue curl (zh/ch/sh), and grounded hometown rhythm on expressions like 中, 俺, 得劲, and 弄啥嘞.',
+  'zh-LM':
+    'Northern urban 儿化音 (erhua curl — smoothly rolling the tongue tip back at the end of 哥们儿, 整点儿, 玩意儿 instead of saying a stiff separate "ér"), punchy falling 4th tones that pack cheeky attitude (靠谱, 摆烂, 少来这套, 扯淡), and relaxed breezy street cadence.',
 };
 
 function stripJsonFences(raw: string): string {

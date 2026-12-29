@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { supportsRubyReadings } from '@/constants/penpals';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice } from '@/services/speech';
@@ -32,8 +33,8 @@ export function FuriganaText({
 
   const textColor = color ?? colors.text;
   const readingColor = colors.textSecondary;
-  const supportsRuby = language === 'ja' || language === 'zh-TW' || language === 'zh-HEN';
-  const isPinyinLanguage = language === 'zh-TW' || language === 'zh-HEN';
+  const supportsRuby = supportsRubyReadings(language);
+  const isPinyinLanguage = language === 'zh-TW' || language === 'zh-HEN' || language === 'zh-LM';
   const hasAnyReading =
     supportsRuby && showFurigana && segments.some((seg) => Boolean(seg.reading));
 

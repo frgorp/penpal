@@ -26,7 +26,7 @@ import { CameraWordOverlay } from '@/components/CameraWordOverlay';
 import { SampleSignCanvas } from '@/components/SampleSignCanvas';
 import { WordInspectorCard } from '@/components/WordInspectorCard';
 import { CAMERA_SAMPLE_SIGNS } from '@/constants/cameraSamples';
-import { PENPALS } from '@/constants/penpals';
+import { getVisibleLanguages, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,7 +39,6 @@ import type {
   LanguageCode,
 } from '@/types/penpal';
 
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 const LIVE_SCAN_INITIAL_DELAY_MS = 900;
 const LIVE_SCAN_INTERVAL_MS = 3500;
 const LIVE_SCAN_ERROR_BACKOFF_MS = 6000;
@@ -143,6 +142,8 @@ export default function CameraLensScreen() {
   activeLanguageRef.current = activeLanguage;
 
   const penpal = PENPALS[activeLanguage];
+  const visibleLanguages = getVisibleLanguages(settings.unlockBonusLanguages);
+  const isCompactSwitcher = visibleLanguages.length >= 5;
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
   const languageSamples = CAMERA_SAMPLE_SIGNS[activeLanguage];
   const currentSample = languageSamples[sampleIndex % languageSamples.length] ?? languageSamples[0];
@@ -652,8 +653,7 @@ export default function CameraLensScreen() {
     [activeResult, selectedWordId],
   );
 
-  const supportsRuby =
-    activeLanguage === 'ja' || activeLanguage === 'zh-TW' || activeLanguage === 'zh-HEN';
+  const supportsRuby = supportsRubyReadings(activeLanguage);
 
   const subHeaderTitle =
     viewMode === 'sample'
@@ -669,7 +669,7 @@ export default function CameraLensScreen() {
       edges={['top']}
       style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.pageShell}>
-        {/* Top 4-Way Penpal Switcher (matches Talk screen proportions for 390px) */}
+        {/* Top Penpal Switcher (matches Talk screen proportions for 390px) */}
         <View
           style={[
             styles.header,
@@ -683,7 +683,7 @@ export default function CameraLensScreen() {
               styles.languageSwitcher,
               { backgroundColor: colors.backgroundElement },
             ]}>
-            {LANGUAGES.map((lang) => {
+            {visibleLanguages.map((lang) => {
               const profile = PENPALS[lang];
               const selected = lang === activeLanguage;
               return (
@@ -692,6 +692,7 @@ export default function CameraLensScreen() {
                   onPress={() => handleSelectLanguage(lang)}
                   style={[
                     styles.languageTab,
+                    isCompactSwitcher && styles.languageTabCompact,
                     selected && {
                       backgroundColor: colors.backgroundPaper,
                       shadowColor: colors.shadow,
@@ -701,16 +702,22 @@ export default function CameraLensScreen() {
                       elevation: 2,
                     },
                   ]}>
-                  <View style={styles.languageTabTop}>
+                  <View
+                    style={[
+                      styles.languageTabTop,
+                      isCompactSwitcher && styles.languageTabTopCompact,
+                    ]}>
                     <View
                       style={[
                         styles.langDot,
+                        isCompactSwitcher && styles.langDotCompact,
                         { backgroundColor: profile.accent, opacity: selected ? 1 : 0.45 },
                       ]}
                     />
                     <Text
                       style={[
                         styles.languageTabText,
+                        isCompactSwitcher && styles.languageTabTextCompact,
                         { color: selected ? colors.text : colors.textSecondary },
                       ]}
                       numberOfLines={1}>
@@ -720,6 +727,7 @@ export default function CameraLensScreen() {
                   <Text
                     style={[
                       styles.languageTabSubtext,
+                      isCompactSwitcher && styles.languageTabSubtextCompact,
                       { color: selected ? profile.accent : colors.textMuted },
                     ]}
                     numberOfLines={1}>
@@ -1460,23 +1468,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: Radius.sm + 2,
   },
+  languageTabCompact: {
+    paddingHorizontal: 3,
+    paddingVertical: 5,
+  },
   languageTabTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  languageTabTopCompact: {
+    gap: 3,
   },
   langDot: {
     width: 6,
     height: 6,
     borderRadius: Radius.pill,
   },
+  langDotCompact: {
+    width: 5,
+    height: 5,
+  },
   languageTabText: {
     fontSize: 12,
     fontWeight: '700',
   },
+  languageTabTextCompact: {
+    fontSize: 11,
+  },
   languageTabSubtext: {
     fontSize: 10,
     fontWeight: '600',
+  },
+  languageTabSubtextCompact: {
+    fontSize: 9.5,
   },
   subHeader: {
     flexDirection: 'row',

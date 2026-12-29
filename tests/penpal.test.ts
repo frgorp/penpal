@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  ALL_LANGUAGES,
+  BONUS_LANGUAGES,
+  CORE_LANGUAGES,
+  createSampleConversations,
+  DEFAULT_SETTINGS,
+  getVisibleLanguages,
+  PENPALS,
+  supportsRubyReadings,
+} from '../src/constants/penpals.ts';
+import {
   buildPenpalSystemInstruction,
   fallbackSegmentText,
   normalizeSegments,
@@ -167,11 +177,12 @@ test('parseGeminiTurnResponse omits redundant recast when identical to heardText
   assert.ok(parsed.penpalReplySegments.length >= 3);
 });
 
-test('buildPenpalSystemInstruction configures personas for Japanese, French, Traditional Chinese, and Henan dialect', () => {
+test('buildPenpalSystemInstruction configures personas for Japanese, French, Traditional Chinese, Henan dialect, and Street Chinese', () => {
   const jaPrompt = buildPenpalSystemInstruction('ja', 'seedling');
   const frPrompt = buildPenpalSystemInstruction('fr', 'conversational');
   const zhPrompt = buildPenpalSystemInstruction('zh-TW', 'growing');
   const henPrompt = buildPenpalSystemInstruction('zh-HEN', 'seedling');
+  const lmPrompt = buildPenpalSystemInstruction('zh-LM', 'growing');
 
   assert.match(jaPrompt, /Haru/);
   assert.match(jaPrompt, /hiragana/i);
@@ -183,9 +194,14 @@ test('buildPenpalSystemInstruction configures personas for Japanese, French, Tra
   assert.match(henPrompt, /Xiao Lei/);
   assert.match(henPrompt, /河南话/);
   assert.match(henPrompt, /弄啥嘞/);
+  assert.match(lmPrompt, /Fei/);
+  assert.match(lmPrompt, /飞哥/);
+  assert.match(lmPrompt, /流氓中文/);
+  assert.match(lmPrompt, /哥们儿/);
+  assert.match(lmPrompt, /Pinyin/i);
 });
 
-test('normalizeSegments keeps Pinyin on Traditional Chinese and Henan dialect characters', () => {
+test('normalizeSegments keeps Pinyin on Traditional Chinese, Henan dialect, and Street Chinese characters', () => {
   const twSegments = normalizeSegments(
     [
       { text: '夜市', reading: 'yèshì' },
@@ -219,9 +235,68 @@ test('normalizeSegments keeps Pinyin on Traditional Chinese and Henan dialect ch
     { text: '，' },
     { text: '真得劲', reading: 'zhēn déjìn' },
   ]);
+
+  const lmSegments = normalizeSegments(
+    [
+      { text: '哥们儿', reading: 'gēmenr' },
+      { text: ' BBQ ', reading: 'BBQ' },
+      { text: '撸串', reading: 'lūchuàn' },
+      { text: '！', reading: '!' },
+    ],
+    '哥们儿 BBQ 撸串！',
+    'zh-LM',
+  );
+
+  assert.deepEqual(lmSegments, [
+    { text: '哥们儿', reading: 'gēmenr' },
+    { text: ' BBQ ' },
+    { text: '撸串', reading: 'lūchuàn' },
+    { text: '！' },
+  ]);
 });
 
-test('pickSyncableSettings excludes geminiApiKey and applyRemoteSettings preserves local key', () => {
+test('bonus language visibility helpers, ruby support, and Fei (zh-LM) profile & sample work cleanly', () => {
+  assert.deepEqual(CORE_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN']);
+  assert.deepEqual(BONUS_LANGUAGES, ['zh-LM']);
+  assert.deepEqual(ALL_LANGUAGES, ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM']);
+  assert.deepEqual(getVisibleLanguages(false), ['ja', 'fr', 'zh-TW', 'zh-HEN']);
+  assert.deepEqual(getVisibleLanguages(true), ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM']);
+
+  assert.equal(supportsRubyReadings('ja'), true);
+  assert.equal(supportsRubyReadings('fr'), false);
+  assert.equal(supportsRubyReadings('zh-TW'), true);
+  assert.equal(supportsRubyReadings('zh-HEN'), true);
+  assert.equal(supportsRubyReadings('zh-LM'), true);
+
+  assert.equal(DEFAULT_SETTINGS.unlockBonusLanguages, false);
+  assert.equal(DEFAULT_SETTINGS.levels['zh-LM'], 'seedling');
+
+  const fei = PENPALS['zh-LM'];
+  assert.equal(fei.id, 'fei');
+  assert.equal(fei.name, 'Fei');
+  assert.equal(fei.nativeName, '飞哥');
+  assert.equal(fei.languageLabel, 'Street Chinese');
+  assert.equal(fei.nativeLanguageLabel, '流氓中文');
+  assert.equal(fei.city, 'Back-Alley BBQ');
+  assert.equal(fei.speechLocale, 'zh-CN');
+  assert.equal(fei.geminiVoiceName, 'Fenrir');
+  assert.equal(fei.accent, '#4E4A6E');
+  assert.equal(fei.monogram, '飞');
+  assert.equal(fei.greeting.segments.map((s) => s.text).join(''), fei.greeting.text);
+
+  const sample = createSampleConversations();
+  const lmSample = sample.conversations.find((c) => c.id === 'sample_zh_lm_skewer_night');
+  assert.ok(lmSample, 'Expected sample_zh_lm_skewer_night in createSampleConversations()');
+  assert.equal(lmSample.language, 'zh-LM');
+  assert.equal(lmSample.penpalId, 'fei');
+  assert.equal(lmSample.messages.length, 3);
+  assert.ok(lmSample.messages[1].mixedLanguageBridges?.length);
+  assert.ok(lmSample.messages[1].recast?.text.includes('撸串'));
+  assert.ok(lmSample.messages[1].pronunciationCue?.targetWord.includes('哥们儿'));
+  assert.ok(sample.phrases.some((p) => p.language === 'zh-LM'));
+});
+
+test('pickSyncableSettings excludes geminiApiKey, syncs unlockBonusLanguages, and applyRemoteSettings preserves local key', () => {
   const local = {
     geminiApiKey: 'secret-local-key',
     chatModel: 'gemini-2.5-flash',
@@ -232,34 +307,45 @@ test('pickSyncableSettings excludes geminiApiKey and applyRemoteSettings preserv
     showMeaningByDefault: false,
     showPronunciationTips: true,
     cameraLiveScanEnabled: true,
+    unlockBonusLanguages: false,
     levels: {
       ja: 'seedling' as const,
       fr: 'seedling' as const,
       'zh-TW': 'seedling' as const,
       'zh-HEN': 'seedling' as const,
+      'zh-LM': 'seedling' as const,
     },
     activeLanguage: 'ja' as const,
   };
 
   const syncable = pickSyncableSettings(local);
   assert.equal('geminiApiKey' in syncable, false);
+  assert.equal(syncable.unlockBonusLanguages, false);
 
   const merged = applyRemoteSettings(local, {
-    activeLanguage: 'zh-HEN',
+    activeLanguage: 'zh-LM',
     showFurigana: false,
+    unlockBonusLanguages: true,
     levels: {
       ja: 'growing',
       fr: 'seedling',
       'zh-TW': 'conversational',
       'zh-HEN': 'growing',
+      'zh-LM': 'conversational',
     },
   });
 
   assert.equal(merged.geminiApiKey, 'secret-local-key');
-  assert.equal(merged.activeLanguage, 'zh-HEN');
+  assert.equal(merged.activeLanguage, 'zh-LM');
   assert.equal(merged.showFurigana, false);
+  assert.equal(merged.unlockBonusLanguages, true);
   assert.equal(merged.levels.ja, 'growing');
   assert.equal(merged.levels['zh-TW'], 'conversational');
+  assert.equal(merged.levels['zh-LM'], 'conversational');
+
+  // Preserves local unlockBonusLanguages when remote payload omits it
+  const preservedUnlock = applyRemoteSettings(merged, { showFurigana: true });
+  assert.equal(preservedUnlock.unlockBonusLanguages, true);
 });
 
 test('sanitizeConversationForCloud strips local file/blob audio URIs and undefined fields', () => {

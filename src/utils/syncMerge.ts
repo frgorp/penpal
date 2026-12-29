@@ -24,6 +24,7 @@ export function pickSyncableSettings(settings: AppSettings): SyncableSettings {
     showMeaningByDefault: settings.showMeaningByDefault,
     showPronunciationTips: settings.showPronunciationTips,
     cameraLiveScanEnabled: settings.cameraLiveScanEnabled,
+    unlockBonusLanguages: settings.unlockBonusLanguages,
     levels: { ...settings.levels },
     activeLanguage: settings.activeLanguage,
     updatedAt: new Date().toISOString(),
@@ -63,6 +64,10 @@ export function applyRemoteSettings(
       typeof remote.cameraLiveScanEnabled === 'boolean'
         ? remote.cameraLiveScanEnabled
         : local.cameraLiveScanEnabled,
+    unlockBonusLanguages:
+      typeof remote.unlockBonusLanguages === 'boolean'
+        ? remote.unlockBonusLanguages
+        : local.unlockBonusLanguages,
     activeLanguage: remote.activeLanguage ?? local.activeLanguage,
     levels: {
       ...local.levels,

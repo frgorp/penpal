@@ -1465,6 +1465,437 @@ export const EVERYDAY_MOMENTS: Record<LanguageCode, EverydayMoment[]> = {
       ],
     },
   ],
+
+  'zh-LM': [
+    {
+      id: 'moment_zh_lm_skewer_stall',
+      language: 'zh-LM',
+      title: 'Late-Night Skewer Stall · 烧烤摊吹牛',
+      location: 'Back-Alley BBQ Stall',
+      settingSummary:
+        'Charcoal smoke curls into the midnight alley as Fei pulls out two plastic stools and starts bragging over sizzling lamb skewers.',
+      scenarioPrompt:
+        'You and the learner are posted up on low plastic stools at a buzzing back-alley midnight BBQ skewer stall (烧烤摊). Cumin-scented lamb skewers are sizzling over glowing charcoal, cold drinks are sweating on the table, and you are trading playful tall tales and cheeky street banter (哥们儿, 老铁, 撸串, 整两串, 吹牛, 别怂, 靠谱, 真牛批). Keep it hilarious, big-hearted, and completely safe.',
+      openingMessage: {
+        role: 'penpal',
+        text: '老铁快坐！今儿这羊肉串烤得贼香，咱俩整点儿撸串顺便吹吹牛。你别怂，先说想来几串，还是先整两瓶冰汽水？',
+        segments: [
+          { text: '老铁', reading: 'lǎotiě' },
+          { text: '快坐', reading: 'kuài zuò' },
+          { text: '！' },
+          { text: '今儿', reading: 'jīnr' },
+          { text: '这', reading: 'zhè' },
+          { text: '羊肉串', reading: 'yángròuchuàn' },
+          { text: '烤得', reading: 'kǎo de' },
+          { text: '贼香', reading: 'zéi xiāng' },
+          { text: '，' },
+          { text: '咱俩', reading: 'zánliǎ' },
+          { text: '整点儿', reading: 'zhěngdiǎnr' },
+          { text: '撸串', reading: 'lūchuàn' },
+          { text: '顺便', reading: 'shùnbiàn' },
+          { text: '吹吹牛', reading: 'chuī chui niú' },
+          { text: '。' },
+          { text: '你', reading: 'nǐ' },
+          { text: '别怂', reading: 'bié sóng' },
+          { text: '，' },
+          { text: '先说', reading: 'xiān shuō' },
+          { text: '想来', reading: 'xiǎng lái' },
+          { text: '几串', reading: 'jǐ chuàn' },
+          { text: '，' },
+          { text: '还是', reading: 'háishì' },
+          { text: '先整', reading: 'xiān zhěng' },
+          { text: '两瓶', reading: 'liǎng píng' },
+          { text: '冰汽水', reading: 'bīng qìshuǐ' },
+          { text: '？' },
+        ],
+        meaning:
+          "Grab a seat, iron bro! These lamb skewers smell insanely good tonight — let's feast on skewers and shoot the breeze. Don't be shy: how many skewers should we kick off with, or two ice-cold sodas first?",
+        keyPhrases: [
+          {
+            text: '贼香',
+            segments: [{ text: '贼香', reading: 'zéi xiāng' }],
+            meaning: 'insanely fragrant / ridiculously delicious',
+          },
+          {
+            text: '吹吹牛',
+            segments: [{ text: '吹吹牛', reading: 'chuī chui niú' }],
+            meaning: 'shoot the breeze / playfully brag',
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: '老板，先整十串羊肉串！',
+          segments: [
+            { text: '老板', reading: 'lǎobǎn' },
+            { text: '，' },
+            { text: '先整', reading: 'xiān zhěng' },
+            { text: '十串', reading: 'shí chuàn' },
+            { text: '羊肉串', reading: 'yángròuchuàn' },
+            { text: '！' },
+          ],
+          meaning: 'Boss, hit us with ten lamb skewers first!',
+        },
+        {
+          text: '哥们儿，你这主意真靠谱！',
+          segments: [
+            { text: '哥们儿', reading: 'gēmenr' },
+            { text: '，' },
+            { text: '你', reading: 'nǐ' },
+            { text: '这主意', reading: 'zhè zhǔyi' },
+            { text: '真靠谱', reading: 'zhēn kàopǔ' },
+            { text: '！' },
+          ],
+          meaning: 'Buddy, that idea of yours is seriously solid!',
+        },
+        {
+          text: '少吹牛了，今晚谁买单？',
+          segments: [
+            { text: '少吹牛了', reading: 'shǎo chuīniú le' },
+            { text: '，' },
+            { text: '今晚', reading: 'jīnwǎn' },
+            { text: '谁', reading: 'shuí' },
+            { text: '买单', reading: 'mǎidān' },
+            { text: '？' },
+          ],
+          meaning: "Quit bragging — who's picking up the tab tonight?",
+        },
+        {
+          text: '咱俩谁跟谁，我请客，别怂！',
+          segments: [
+            { text: '咱俩谁跟谁', reading: 'zánliǎ shuí gēn shuí' },
+            { text: '，' },
+            { text: '我请客', reading: 'wǒ qǐngkè' },
+            { text: '，' },
+            { text: '别怂', reading: 'bié sóng' },
+            { text: '！' },
+          ],
+          meaning: "Who are we to each other? It's on me, don't hold back!",
+        },
+      ],
+    },
+    {
+      id: 'moment_zh_lm_night_market_haggle',
+      language: 'zh-LM',
+      title: 'Night Market Haggling · 夜市砍价',
+      location: 'Lantern Night Market',
+      settingSummary:
+        'Neon bulbs buzz above a lively night-market clothing stall as Fei coaches you on cheekily talking the price down.',
+      scenarioPrompt:
+        'You and the learner spotted a cool retro jacket and sunglasses at a bustling night-market stall. The stall owner quoted an outrageous tourist price, and you are coaching your buddy through playful, cheeky haggling banter (别装蒜, 少来这套, 靠谱, 哥们儿, 便宜点儿, 扯淡). Keep it witty, bold, and lighthearted.',
+      openingMessage: {
+        role: 'penpal',
+        text: '哎哟，老板这价儿报得太扯淡了！哥们儿你别慌，看我的。待会儿咱跟他唠唠，给个靠谱价儿，你准备砍到多少？',
+        segments: [
+          { text: '哎哟', reading: 'āiyō' },
+          { text: '，' },
+          { text: '老板', reading: 'lǎobǎn' },
+          { text: '这价儿', reading: 'zhè jiàr' },
+          { text: '报得', reading: 'bào de' },
+          { text: '太扯淡了', reading: 'tài chědàn le' },
+          { text: '！' },
+          { text: '哥们儿', reading: 'gēmenr' },
+          { text: '你', reading: 'nǐ' },
+          { text: '别慌', reading: 'bié huāng' },
+          { text: '，' },
+          { text: '看我的', reading: 'kàn wǒ de' },
+          { text: '。' },
+          { text: '待会儿', reading: 'dāihuìr' },
+          { text: '咱', reading: 'zán' },
+          { text: '跟他', reading: 'gēn tā' },
+          { text: '唠唠', reading: 'làolao' },
+          { text: '，' },
+          { text: '给个', reading: 'gěi ge' },
+          { text: '靠谱', reading: 'kàopǔ' },
+          { text: '价儿', reading: 'jiàr' },
+          { text: '，' },
+          { text: '你', reading: 'nǐ' },
+          { text: '准备', reading: 'zhǔnbèi' },
+          { text: '砍到', reading: 'kǎn dào' },
+          { text: '多少', reading: 'duōshao' },
+          { text: '？' },
+        ],
+        meaning:
+          "Whoa, the price the boss quoted is total nonsense! Don't panic buddy, watch me. Let's chat him down to a fair price in a sec — how low are you aiming to haggle?",
+        keyPhrases: [
+          {
+            text: '太扯淡了',
+            segments: [{ text: '太扯淡了', reading: 'tài chědàn le' }],
+            meaning: 'total nonsense / way too ridiculous',
+          },
+          {
+            text: '给个靠谱价儿',
+            segments: [
+              { text: '给个', reading: 'gěi ge' },
+              { text: '靠谱', reading: 'kàopǔ' },
+              { text: '价儿', reading: 'jiàr' },
+            ],
+            meaning: 'give us a legit / fair price',
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: '老板少来这套，便宜点儿呗！',
+          segments: [
+            { text: '老板', reading: 'lǎobǎn' },
+            { text: '少来这套', reading: 'shǎo lái zhè tào' },
+            { text: '，' },
+            { text: '便宜点儿', reading: 'piányi diǎnr' },
+            { text: '呗', reading: 'bei' },
+            { text: '！' },
+          ],
+          meaning: 'Boss, cut that act — knock the price down a bit!',
+        },
+        {
+          text: '别装蒜了，对面摊儿才一半价！',
+          segments: [
+            { text: '别装蒜了', reading: 'bié zhuāngsuàn le' },
+            { text: '，' },
+            { text: '对面', reading: 'duìmiàn' },
+            { text: '摊儿', reading: 'tānr' },
+            { text: '才', reading: 'cái' },
+            { text: '一半价', reading: 'yíbàn jià' },
+            { text: '！' },
+          ],
+          meaning: 'Quit playing innocent, the stall across the lane is half price!',
+        },
+        {
+          text: '给个靠谱价儿，我直接拿走！',
+          segments: [
+            { text: '给个', reading: 'gěi ge' },
+            { text: '靠谱', reading: 'kàopǔ' },
+            { text: '价儿', reading: 'jiàr' },
+            { text: '，' },
+            { text: '我', reading: 'wǒ' },
+            { text: '直接', reading: 'zhíjiē' },
+            { text: '拿走', reading: 'názǒu' },
+            { text: '！' },
+          ],
+          meaning: "Give me a solid price and I'll grab it right now!",
+        },
+        {
+          text: '行，够意思，成交！',
+          segments: [
+            { text: '行', reading: 'xíng' },
+            { text: '，' },
+            { text: '够意思', reading: 'gòu yìsi' },
+            { text: '，' },
+            { text: '成交', reading: 'chéngjiāo' },
+            { text: '！' },
+          ],
+          meaning: 'Alright, now you’re talking — deal!',
+        },
+      ],
+    },
+    {
+      id: 'moment_zh_lm_mahjong_banter',
+      language: 'zh-LM',
+      title: 'Mahjong Table Banter · 麻将桌嘴炮',
+      location: 'Corner Tea & Mahjong Room',
+      settingSummary:
+        'Tiles clack furiously under a warm hanging lamp as Fei talks smack across the mahjong table and dares you not to fold.',
+      scenarioPrompt:
+        'You and the learner are deep into a hilarious late-evening round of mahjong at a neighborhood tea room. Tiles clack, tea steams, and everyone is playfully talking trash across the table (别得瑟, 有两下子, 不怂, 真牛批, 扯淡, 啥玩意儿) while keeping the mood electric and friendly.',
+      openingMessage: {
+        role: 'penpal',
+        text: '哈哈，刚胡了一把就得瑟上了？哥们儿别得意太早，这把牌飞哥可不怂！你手里攥着啥好牌呢，快出牌呗！',
+        segments: [
+          { text: '哈哈', reading: 'hāhā' },
+          { text: '，' },
+          { text: '刚', reading: 'gāng' },
+          { text: '胡了一把', reading: 'hú le yì bǎ' },
+          { text: '就', reading: 'jiù' },
+          { text: '得瑟上了', reading: 'dèse shàng le' },
+          { text: '？' },
+          { text: '哥们儿', reading: 'gēmenr' },
+          { text: '别得意', reading: 'bié déyì' },
+          { text: '太早', reading: 'tài zǎo' },
+          { text: '，' },
+          { text: '这把牌', reading: 'zhè bǎ pái' },
+          { text: '飞哥', reading: 'Fēigē' },
+          { text: '可不怂', reading: 'kě bù sóng' },
+          { text: '！' },
+          { text: '你', reading: 'nǐ' },
+          { text: '手里', reading: 'shǒulǐ' },
+          { text: '攥着', reading: 'zuànzhe' },
+          { text: '啥', reading: 'shá' },
+          { text: '好牌', reading: 'hǎopái' },
+          { text: '呢', reading: 'ne' },
+          { text: '，' },
+          { text: '快出牌', reading: 'kuài chūpái' },
+          { text: '呗', reading: 'bei' },
+          { text: '！' },
+        ],
+        meaning:
+          "Haha, won one hand and already flexing? Don't celebrate too early buddy, Brother Fei definitely isn't backing down this round! What killer tiles are you hiding in your hand — hurry up and discard!",
+        keyPhrases: [
+          {
+            text: '得瑟上了',
+            segments: [{ text: '得瑟上了', reading: 'dèse shàng le' }],
+            meaning: 'already getting cocky / flexing',
+          },
+          {
+            text: '可不怂',
+            segments: [{ text: '可不怂', reading: 'kě bù sóng' }],
+            meaning: 'definitely not backing down',
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: '别得瑟，这把看我的！',
+          segments: [
+            { text: '别得瑟', reading: 'bié dèse' },
+            { text: '，' },
+            { text: '这把', reading: 'zhè bǎ' },
+            { text: '看我的', reading: 'kàn wǒ de' },
+            { text: '！' },
+          ],
+          meaning: "Don't get cocky — watch me take this round!",
+        },
+        {
+          text: '哟，老铁有两下子啊！',
+          segments: [
+            { text: '哟', reading: 'yō' },
+            { text: '，' },
+            { text: '老铁', reading: 'lǎotiě' },
+            { text: '有两下子', reading: 'yǒu liǎng xiàzi' },
+            { text: '啊', reading: 'a' },
+            { text: '！' },
+          ],
+          meaning: "Whoa, iron bro, you've seriously got skills!",
+        },
+        {
+          text: '真牛批，这都能让你摸着！',
+          segments: [
+            { text: '真牛批', reading: 'zhēn niúpī' },
+            { text: '，' },
+            { text: '这都能', reading: 'zhè dōu néng' },
+            { text: '让你', reading: 'ràng nǐ' },
+            { text: '摸着', reading: 'mōzháo' },
+            { text: '！' },
+          ],
+          meaning: 'Totally insane — how did you even draw that tile?!',
+        },
+        {
+          text: '别扯淡了，快出牌！',
+          segments: [
+            { text: '别扯淡了', reading: 'bié chědàn le' },
+            { text: '，' },
+            { text: '快出牌', reading: 'kuài chūpái' },
+            { text: '！' },
+          ],
+          meaning: 'Quit talking smack and play your tile!',
+        },
+      ],
+    },
+    {
+      id: 'moment_zh_lm_defend_dish',
+      language: 'zh-LM',
+      title: 'Defending Your Dish · 夜市护食',
+      location: 'Sizzling Skewer Table',
+      settingSummary:
+        'One last sizzling cumin-crusted skewer sits on the metal tray, and Fei is already sneaking his chopsticks toward it.',
+      scenarioPrompt:
+        'You and the learner are finishing a glorious night-market feast, and only ONE last crispy cumin lamb skewer remains on the tray. You cheekily reach for it with your chopsticks while trading funny banter about guarding your favorite bite (啥玩意儿, 咱俩谁跟谁, 别装蒜, 摆烂, 吃瓜, 少来这套). Keep it hilarious and warmhearted.',
+      openingMessage: {
+        role: 'penpal',
+        text: '哎呀，盘子里还剩最后一串大羊肉串，你不吃我可替你解决了啊！别装蒜，咱俩谁跟谁啊，让我咬一口咋了？',
+        segments: [
+          { text: '哎呀', reading: 'āiya' },
+          { text: '，' },
+          { text: '盘子里', reading: 'pánzi lǐ' },
+          { text: '还剩', reading: 'hái shèng' },
+          { text: '最后一串', reading: 'zuìhòu yí chuàn' },
+          { text: '大羊肉串', reading: 'dà yángròuchuàn' },
+          { text: '，' },
+          { text: '你不吃', reading: 'nǐ bù chī' },
+          { text: '我可', reading: 'wǒ kě' },
+          { text: '替你', reading: 'tì nǐ' },
+          { text: '解决了', reading: 'jiějué le' },
+          { text: '啊', reading: 'a' },
+          { text: '！' },
+          { text: '别装蒜', reading: 'bié zhuāngsuàn' },
+          { text: '，' },
+          { text: '咱俩谁跟谁', reading: 'zánliǎ shuí gēn shuí' },
+          { text: '啊', reading: 'a' },
+          { text: '，' },
+          { text: '让我', reading: 'ràng wǒ' },
+          { text: '咬一口', reading: 'yǎo yì kǒu' },
+          { text: '咋了', reading: 'zǎ le' },
+          { text: '？' },
+        ],
+        meaning:
+          "Hey, there's one big lamb skewer left on the tray — if you don't eat it, I'm taking care of it for you! Quit playing innocent, who are we to each other anyway — what's wrong with letting me grab a bite?",
+        keyPhrases: [
+          {
+            text: '替你解决了',
+            segments: [
+              { text: '替你', reading: 'tì nǐ' },
+              { text: '解决了', reading: 'jiějué le' },
+            ],
+            meaning: 'take care of it for you (cheekily finish it)',
+          },
+          {
+            text: '别装蒜',
+            segments: [{ text: '别装蒜', reading: 'bié zhuāngsuàn' }],
+            meaning: "stop playing innocent / quit pretending",
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: '啥玩意儿？那是我的最后一串！',
+          segments: [
+            { text: '啥玩意儿', reading: 'shá wányìr' },
+            { text: '？' },
+            { text: '那是', reading: 'nà shì' },
+            { text: '我的', reading: 'wǒ de' },
+            { text: '最后一串', reading: 'zuìhòu yí chuàn' },
+            { text: '！' },
+          ],
+          meaning: "What on earth?! That's my very last skewer!",
+        },
+        {
+          text: '少来这套，手拿开！',
+          segments: [
+            { text: '少来这套', reading: 'shǎo lái zhè tào' },
+            { text: '，' },
+            { text: '手', reading: 'shǒu' },
+            { text: '拿开', reading: 'nákāi' },
+            { text: '！' },
+          ],
+          meaning: 'Spare me that act — hands off!',
+        },
+        {
+          text: '行吧行吧，咱俩一人一半！',
+          segments: [
+            { text: '行吧', reading: 'xíng ba' },
+            { text: '行吧', reading: 'xíng ba' },
+            { text: '，' },
+            { text: '咱俩', reading: 'zánliǎ' },
+            { text: '一人一半', reading: 'yì rén yí bàn' },
+            { text: '！' },
+          ],
+          meaning: 'Fine, fine — we split it fifty-fifty!',
+        },
+        {
+          text: '今晚彻底摆烂，再加一盘！',
+          segments: [
+            { text: '今晚', reading: 'jīnwǎn' },
+            { text: '彻底', reading: 'chèdǐ' },
+            { text: '摆烂', reading: 'bǎilàn' },
+            { text: '，' },
+            { text: '再加', reading: 'zài jiā' },
+            { text: '一盘', reading: 'yì pán' },
+            { text: '！' },
+          ],
+          meaning: "We're going full cheat-night — order another whole tray!",
+        },
+      ],
+    },
+  ],
 };
 
 export const CURATED_ECHO_ITEMS: Record<LanguageCode, EchoPracticeItem[]> = {
@@ -1753,6 +2184,92 @@ export const CURATED_ECHO_ITEMS: Record<LanguageCode, EchoPracticeItem[]> = {
       source: 'curated',
     },
   ],
+
+  'zh-LM': [
+    {
+      id: 'curated_zh_lm_1',
+      language: 'zh-LM',
+      text: '哥们儿，今儿咱去整点儿烧烤呗？',
+      segments: [
+        { text: '哥们儿', reading: 'gēmenr' },
+        { text: '，' },
+        { text: '今儿', reading: 'jīnr' },
+        { text: '咱去', reading: 'zán qù' },
+        { text: '整点儿', reading: 'zhěngdiǎnr' },
+        { text: '烧烤', reading: 'shāokǎo' },
+        { text: '呗', reading: 'bei' },
+        { text: '？' },
+      ],
+      meaning: 'Yo buddy, wanna go grab some BBQ skewers tonight?',
+      contextHint: 'Classic northern street invite loaded with breezy 儿化音 (erhua).',
+      source: 'curated',
+    },
+    {
+      id: 'curated_zh_lm_2',
+      language: 'zh-LM',
+      text: '少来这套，别跟我装蒜！',
+      segments: [
+        { text: '少来这套', reading: 'shǎo lái zhè tào' },
+        { text: '，' },
+        { text: '别跟我', reading: 'bié gēn wǒ' },
+        { text: '装蒜', reading: 'zhuāngsuàn' },
+        { text: '！' },
+      ],
+      meaning: "Cut that act — don't play innocent with me!",
+      contextHint: 'Punchy, playful comeback whenever a friend gives a cheeky excuse.',
+      source: 'curated',
+    },
+    {
+      id: 'curated_zh_lm_3',
+      language: 'zh-LM',
+      text: '老铁这事儿办得真靠谱，牛批！',
+      segments: [
+        { text: '老铁', reading: 'lǎotiě' },
+        { text: '这事儿', reading: 'zhè shìr' },
+        { text: '办得', reading: 'bàn de' },
+        { text: '真靠谱', reading: 'zhēn kàopǔ' },
+        { text: '，' },
+        { text: '牛批', reading: 'niúpī' },
+        { text: '！' },
+      ],
+      meaning: 'Iron bro, you handled that so solidly — totally badass!',
+      contextHint: 'High-energy street hype when your friend really comes through.',
+      source: 'curated',
+    },
+    {
+      id: 'curated_zh_lm_4',
+      language: 'zh-LM',
+      text: '别得瑟了，有两下子咱比划比划！',
+      segments: [
+        { text: '别得瑟了', reading: 'bié dèse le' },
+        { text: '，' },
+        { text: '有两下子', reading: 'yǒu liǎng xiàzi' },
+        { text: '咱', reading: 'zán' },
+        { text: '比划比划', reading: 'bǐhua bǐhua' },
+        { text: '！' },
+      ],
+      meaning: "Quit flexing — if you've got skills, let's go head-to-head!",
+      contextHint: 'Fun movie-style 江湖 banter over mahjong or friendly games.',
+      source: 'curated',
+    },
+    {
+      id: 'curated_zh_lm_5',
+      language: 'zh-LM',
+      text: '咱俩谁跟谁啊，别怂，直接整！',
+      segments: [
+        { text: '咱俩谁跟谁', reading: 'zánliǎ shuí gēn shuí' },
+        { text: '啊', reading: 'a' },
+        { text: '，' },
+        { text: '别怂', reading: 'bié sóng' },
+        { text: '，' },
+        { text: '直接整', reading: 'zhíjiē zhěng' },
+        { text: '！' },
+      ],
+      meaning: "Come on, we're practically family — don't chicken out, just go for it!",
+      contextHint: 'Fei’s signature warmhearted street pep talk when you hesitate.',
+      source: 'curated',
+    },
+  ],
 };
 
 export const OFFLINE_REPLY_SPARKS: Record<LanguageCode, ReplySpark[]> = {
@@ -1937,6 +2454,67 @@ export const OFFLINE_REPLY_SPARKS: Record<LanguageCode, ReplySpark[]> = {
       ],
       meaning: "I'm pretty free today, just felt like chatting with someone.",
       vibe: 'Share your day',
+    },
+  ],
+
+  'zh-LM': [
+    {
+      text: '行啊飞哥，这主意真靠谱！',
+      segments: [
+        { text: '行啊', reading: 'xíng a' },
+        { text: '飞哥', reading: 'Fēigē' },
+        { text: '，' },
+        { text: '这主意', reading: 'zhè zhǔyi' },
+        { text: '真靠谱', reading: 'zhēn kàopǔ' },
+        { text: '！' },
+      ],
+      meaning: 'Sounds solid Brother Fei, that idea is legit!',
+      vibe: 'Down for it',
+    },
+    {
+      text: '别扯淡了，你今儿干啥去了？',
+      segments: [
+        { text: '别扯淡了', reading: 'bié chědàn le' },
+        { text: '，' },
+        { text: '你', reading: 'nǐ' },
+        { text: '今儿', reading: 'jīnr' },
+        { text: '干啥', reading: 'gànshá' },
+        { text: '去了', reading: 'qù le' },
+        { text: '？' },
+      ],
+      meaning: 'Quit messing around — what did you actually get up to today?',
+      vibe: 'Cheeky ask back',
+    },
+    {
+      text: '真的假的？快展开讲讲，我要吃瓜！',
+      segments: [
+        { text: '真的假的', reading: 'zhēnde jiǎde' },
+        { text: '？' },
+        { text: '快', reading: 'kuài' },
+        { text: '展开讲讲', reading: 'zhǎnkāi jiǎngjiang' },
+        { text: '，' },
+        { text: '我要', reading: 'wǒ yào' },
+        { text: '吃瓜', reading: 'chīguā' },
+        { text: '！' },
+      ],
+      meaning: 'No way, seriously? Spill the details, I want the tea!',
+      vibe: 'Spill the tea',
+    },
+    {
+      text: '今儿就想摆烂，陪我整点儿串呗！',
+      segments: [
+        { text: '今儿', reading: 'jīnr' },
+        { text: '就想', reading: 'jiù xiǎng' },
+        { text: '摆烂', reading: 'bǎilàn' },
+        { text: '，' },
+        { text: '陪我', reading: 'péi wǒ' },
+        { text: '整点儿', reading: 'zhěngdiǎnr' },
+        { text: '串', reading: 'chuàn' },
+        { text: '呗', reading: 'bei' },
+        { text: '！' },
+      ],
+      meaning: 'I just wanna shamelessly chill today — grab some skewers with me!',
+      vibe: 'Chill vibe',
     },
   ],
 };
@@ -2190,6 +2768,36 @@ const OFFLINE_DEMO_BY_CURATED_ID: Record<
       },
     ],
   },
+  curated_zh_lm_1: {
+    warmFeedback:
+      'Haha, pure back-alley BBQ swagger! That sounded like pulling up a stool right next to Fei.',
+    rhythmTip: 'Keep 哥们儿 and 整点儿 breezy and connected so the sentence glides with effortless street rhythm.',
+    soundSpotlights: [
+      {
+        targetWord: '哥们儿 / 整点儿',
+        soundLabel: 'Northern 儿化音 (erhua curl)',
+        whatWasHeard:
+          'Super clear and lively! The 儿 ending on 哥们儿 and 整点儿 paused slightly like its own syllable.',
+        mouthFeelCue:
+          'Roll the tip of your tongue lazily back toward the roof of your mouth right as "men" or "diǎn" finishes — one smooth r-colored glide instead of a separate "ér" beat.',
+      },
+    ],
+  },
+  curated_zh_lm_2: {
+    warmFeedback:
+      'Bold and cheeky! You really nailed that playful street-banter attitude.',
+    rhythmTip: 'Land firmly on the falling 4th tones in 这套 and 蒜 to give the comeback its crisp punch.',
+    soundSpotlights: [
+      {
+        targetWord: '少来这套',
+        soundLabel: 'Punchy 4th-tone swagger',
+        whatWasHeard:
+          'Great energy! Your 这套 (zhè tào) stayed slightly level instead of dropping sharply for emphasis.',
+        mouthFeelCue:
+          'Let your pitch drop cleanly from high to low on 这 and 套 with a relaxed jaw — quick and confident, like tapping the table for playful emphasis.',
+      },
+    ],
+  },
 };
 
 const OFFLINE_DEMO_FALLBACK_BY_LANGUAGE: Record<
@@ -2257,6 +2865,21 @@ const OFFLINE_DEMO_FALLBACK_BY_LANGUAGE: Record<
           'Preview tip (offline mode): relaxed tone glides give Henan speech its cozy, neighborly feel.',
         mouthFeelCue:
           'Keep your jaw loose, curl your tongue tip comfortably back on "zh/sh", and let key words glide smoothly instead of clipping them too high or stiff.',
+      },
+    ],
+  }),
+  'zh-LM': (item) => ({
+    warmFeedback:
+      'Bold and full of swagger! That sounded right at home at a midnight back-alley skewer stall.',
+    rhythmTip: 'Let punchy 4th tones drop crisply while keeping trailing particles like 呗 or 啊 loose and breezy.',
+    soundSpotlights: [
+      {
+        targetWord: item.segments.find((s) => s.text.trim().length > 0)?.text ?? item.text,
+        soundLabel: 'Northern 儿化音 & punchy 4th tones',
+        whatWasHeard:
+          'Preview tip (offline mode): blending northern erhua smoothly into the vowel and snapping 4th tones gives street Mandarin its unmistakable attitude.',
+        mouthFeelCue:
+          'Keep your jaw relaxed and grin slightly — curl your tongue tip smoothly back on any 儿 ending (never a separate "ér" beat) and let falling 4th tones drop briskly and cleanly.',
       },
     ],
   }),
@@ -2505,6 +3128,7 @@ const DEFAULT_CLARIFICATION_WORD: Record<LanguageCode, TextSegment> = {
   fr: { text: 'ce mot' },
   'zh-TW': { text: '這個詞', reading: 'zhège cí' },
   'zh-HEN': { text: '这个词', reading: 'zhège cí' },
+  'zh-LM': { text: '这词儿', reading: 'zhè cír' },
 };
 
 function sanitizeWordForLanguage(
@@ -2716,10 +3340,60 @@ export function buildClarificationHints(
     ];
   }
 
-  const meaningText = `「${word.text}」是啥意思嘞？`;
+  if (language === 'zh-HEN') {
+    const meaningText = `「${word.text}」是啥意思嘞？`;
+    return [
+      {
+        id: 'clarify_zh_hen_meaning',
+        kind: 'meaning',
+        label: 'Ask what it means',
+        text: meaningText,
+        segments: [
+          { text: '「' },
+          word,
+          { text: '」' },
+          { text: '是', reading: 'shì' },
+          { text: '啥', reading: 'shá' },
+          { text: '意思', reading: 'yìsi' },
+          { text: '嘞', reading: 'lei' },
+          { text: '？' },
+        ],
+        meaning: meaningEnglish,
+      },
+      {
+        id: 'clarify_zh_hen_repeat',
+        kind: 'repeat',
+        label: 'Hear it again',
+        text: '能再说一遍不？',
+        segments: [
+          { text: '能', reading: 'néng' },
+          { text: '再说', reading: 'zài shuō' },
+          { text: '一遍', reading: 'yí biàn' },
+          { text: '不', reading: 'bu' },
+          { text: '？' },
+        ],
+        meaning: 'Could you say that one more time?',
+      },
+      {
+        id: 'clarify_zh_hen_slower',
+        kind: 'slower',
+        label: 'Ask to slow down',
+        text: '慢点儿说中不中？',
+        segments: [
+          { text: '慢点儿', reading: 'màndiǎnr' },
+          { text: '说', reading: 'shuō' },
+          { text: '中不中', reading: 'zhōng bu zhōng' },
+          { text: '？' },
+        ],
+        meaning: 'Could you speak a little more slowly?',
+      },
+    ];
+  }
+
+  const meaningText = `「${word.text}」啥玩意儿意思？`;
   return [
     {
-      id: 'clarify_zh_hen_meaning',
+      id: 'clarify_zh_lm_meaning',
       kind: 'meaning',
       label: 'Ask what it means',
       text: meaningText,
@@ -2727,40 +3401,37 @@ export function buildClarificationHints(
         { text: '「' },
         word,
         { text: '」' },
-        { text: '是', reading: 'shì' },
-        { text: '啥', reading: 'shá' },
+        { text: '啥玩意儿', reading: 'shá wányìr' },
         { text: '意思', reading: 'yìsi' },
-        { text: '嘞', reading: 'lei' },
         { text: '？' },
       ],
       meaning: meaningEnglish,
     },
     {
-      id: 'clarify_zh_hen_repeat',
+      id: 'clarify_zh_lm_repeat',
       kind: 'repeat',
       label: 'Hear it again',
-      text: '能再说一遍不？',
+      text: '再整一遍呗？',
       segments: [
-        { text: '能', reading: 'néng' },
-        { text: '再说', reading: 'zài shuō' },
+        { text: '再整', reading: 'zài zhěng' },
         { text: '一遍', reading: 'yí biàn' },
-        { text: '不', reading: 'bu' },
+        { text: '呗', reading: 'bei' },
         { text: '？' },
       ],
-      meaning: 'Could you say that one more time?',
+      meaning: 'Could you run that by me one more time?',
     },
     {
-      id: 'clarify_zh_hen_slower',
+      id: 'clarify_zh_lm_slower',
       kind: 'slower',
       label: 'Ask to slow down',
-      text: '慢点儿说中不中？',
+      text: '慢点儿唠中不？',
       segments: [
         { text: '慢点儿', reading: 'màndiǎnr' },
-        { text: '说', reading: 'shuō' },
-        { text: '中不中', reading: 'zhōng bu zhōng' },
+        { text: '唠', reading: 'lào' },
+        { text: '中不', reading: 'zhōng bu' },
         { text: '？' },
       ],
-      meaning: 'Could you speak a little more slowly?',
+      meaning: 'Could you slow down a bit while we chat?',
     },
   ];
 }

@@ -213,7 +213,9 @@ export async function synthesizePenpalSpeech(
   const dialectCue =
     params.language === 'zh-HEN'
       ? 'authentic warm Henan dialect (河南话 / Luoyang-Zhengzhou accent)'
-      : `natural ${penpal.languageLabel}`;
+      : params.language === 'zh-LM'
+        ? 'bold, expressive, cheeky northern urban street-slang Mandarin (流氓中文 / 江湖 street-banter tone with relaxed erhua 儿化音 and playful swagger)'
+        : `natural ${penpal.languageLabel}`;
   const pacePrompt = params.slow
     ? `Speak clearly and gently at a slightly slower, relaxed pace in ${dialectCue}:`
     : `Speak warmly and naturally like a friendly penpal in ${dialectCue}:`;

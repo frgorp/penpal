@@ -18,7 +18,12 @@ import { MomentBanner } from '@/components/MomentBanner';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
 import { ReplySparksDrawer } from '@/components/ReplySparksDrawer';
 import { TurnCard } from '@/components/TurnCard';
-import { LEVEL_DESCRIPTIONS, PENPALS } from '@/constants/penpals';
+import {
+  getVisibleLanguages,
+  LEVEL_DESCRIPTIONS,
+  PENPALS,
+  supportsRubyReadings,
+} from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,8 +41,6 @@ import { fallbackSegmentText } from '@/services/penpalPrompt';
 import { extractLetterTakeaways } from '@/services/practicePrompt';
 import { playAudioUri, speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode, PendingTalkPrompt, TurnMessage } from '@/types/penpal';
-
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
 export default function TalkScreen() {
   const router = useRouter();
@@ -68,6 +71,8 @@ export default function TalkScreen() {
   pendingTalkPromptRef.current = pendingTalkPrompt;
 
   const penpal = PENPALS[activeLanguage];
+  const visibleLanguages = getVisibleLanguages(settings.unlockBonusLanguages);
+  const isCompactSwitcher = visibleLanguages.length >= 5;
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
   const currentLevel = settings.levels[activeLanguage];
 
@@ -315,7 +320,7 @@ export default function TalkScreen() {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.pageShell}>
-          {/* Top 4-Way Penpal Switcher */}
+          {/* Top Penpal Switcher */}
           <View
             style={[
               styles.header,
@@ -329,7 +334,7 @@ export default function TalkScreen() {
                 styles.languageSwitcher,
                 { backgroundColor: colors.backgroundElement },
               ]}>
-              {LANGUAGES.map((lang) => {
+              {visibleLanguages.map((lang) => {
                 const profile = PENPALS[lang];
                 const selected = lang === activeLanguage;
                 return (
@@ -343,6 +348,7 @@ export default function TalkScreen() {
                     }}
                     style={[
                       styles.languageTab,
+                      isCompactSwitcher && styles.languageTabCompact,
                       selected && {
                         backgroundColor: colors.backgroundPaper,
                         shadowColor: colors.shadow,
@@ -352,16 +358,22 @@ export default function TalkScreen() {
                         elevation: 2,
                       },
                     ]}>
-                    <View style={styles.languageTabTop}>
+                    <View
+                      style={[
+                        styles.languageTabTop,
+                        isCompactSwitcher && styles.languageTabTopCompact,
+                      ]}>
                       <View
                         style={[
                           styles.langDot,
+                          isCompactSwitcher && styles.langDotCompact,
                           { backgroundColor: profile.accent, opacity: selected ? 1 : 0.45 },
                         ]}
                       />
                       <Text
                         style={[
                           styles.languageTabText,
+                          isCompactSwitcher && styles.languageTabTextCompact,
                           { color: selected ? colors.text : colors.textSecondary },
                         ]}
                         numberOfLines={1}>
@@ -371,6 +383,7 @@ export default function TalkScreen() {
                     <Text
                       style={[
                         styles.languageTabSubtext,
+                        isCompactSwitcher && styles.languageTabSubtextCompact,
                         { color: selected ? profile.accent : colors.textMuted },
                       ]}
                       numberOfLines={1}>
@@ -419,9 +432,7 @@ export default function TalkScreen() {
                 </Pressable>
               ) : null}
 
-              {activeLanguage === 'ja' ||
-              activeLanguage === 'zh-TW' ||
-              activeLanguage === 'zh-HEN' ? (
+              {supportsRubyReadings(activeLanguage) ? (
                 <Pressable
                   onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                   style={[
@@ -742,23 +753,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: Radius.sm + 2,
   },
+  languageTabCompact: {
+    paddingHorizontal: 3,
+    paddingVertical: 5,
+  },
   languageTabTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  languageTabTopCompact: {
+    gap: 3,
   },
   langDot: {
     width: 6,
     height: 6,
     borderRadius: Radius.pill,
   },
+  langDotCompact: {
+    width: 5,
+    height: 5,
+  },
   languageTabText: {
     fontSize: 12,
     fontWeight: '700',
   },
+  languageTabTextCompact: {
+    fontSize: 11,
+  },
   languageTabSubtext: {
     fontSize: 10,
     fontWeight: '600',
+  },
+  languageTabSubtextCompact: {
+    fontSize: 9.5,
   },
   headerActions: {
     flexDirection: 'row',

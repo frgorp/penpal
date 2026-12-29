@@ -27,6 +27,18 @@ export interface PenpalProfile {
   greeting: Omit<TurnMessage, 'id' | 'createdAt'>;
 }
 
+export const CORE_LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
+export const BONUS_LANGUAGES: LanguageCode[] = ['zh-LM'];
+export const ALL_LANGUAGES: LanguageCode[] = [...CORE_LANGUAGES, ...BONUS_LANGUAGES];
+
+export function getVisibleLanguages(unlockBonusLanguages: boolean): LanguageCode[] {
+  return unlockBonusLanguages ? ALL_LANGUAGES : CORE_LANGUAGES;
+}
+
+export function supportsRubyReadings(language: LanguageCode): boolean {
+  return language === 'ja' || language === 'zh-TW' || language === 'zh-HEN' || language === 'zh-LM';
+}
+
 export const PENPALS: Record<LanguageCode, PenpalProfile> = {
   ja: {
     id: 'haru',
@@ -287,6 +299,74 @@ export const PENPALS: Record<LanguageCode, PenpalProfile> = {
       ],
     },
   },
+  'zh-LM': {
+    id: 'fei',
+    language: 'zh-LM',
+    name: 'Fei',
+    nativeName: '飞哥',
+    languageLabel: 'Street Chinese',
+    nativeLanguageLabel: '流氓中文',
+    city: 'Back-Alley BBQ',
+    speechLocale: 'zh-CN',
+    geminiVoiceName: 'Fenrir',
+    accent: '#4E4A6E',
+    accentSoft: '#EEEAF7',
+    accentSoftDark: '#262236',
+    monogram: '飞',
+    bio: 'Holds court at a back-alley midnight skewer stall. Fluent in street bravado, 江湖 banter, and unexpectedly big-hearted pep talks.',
+    starterPromptHint: '别客气，随便整两句 — slip in English or textbook Chinese anytime, 飞哥 got your back.',
+    greeting: {
+      role: 'penpal',
+      text: '哟，哥们儿来了！叫我飞哥就行，天天在胡同口烧烤摊混。今儿整两句啥？卡壳了夹点英文也别怂，咱俩谁跟谁啊！',
+      segments: [
+        { text: '哟', reading: 'yō' },
+        { text: '，' },
+        { text: '哥们儿', reading: 'gēmenr' },
+        { text: '来了', reading: 'lái le' },
+        { text: '！' },
+        { text: '叫我', reading: 'jiào wǒ' },
+        { text: '飞哥', reading: 'Fēigē' },
+        { text: '就行', reading: 'jiù xíng' },
+        { text: '，' },
+        { text: '天天', reading: 'tiāntiān' },
+        { text: '在', reading: 'zài' },
+        { text: '胡同口', reading: 'hútòngkǒu' },
+        { text: '烧烤摊', reading: 'shāokǎotān' },
+        { text: '混', reading: 'hùn' },
+        { text: '。' },
+        { text: '今儿', reading: 'jīnr' },
+        { text: '整两句', reading: 'zhěng liǎng jù' },
+        { text: '啥', reading: 'shá' },
+        { text: '？' },
+        { text: '卡壳了', reading: 'kǎké le' },
+        { text: '夹点', reading: 'jiā diǎn' },
+        { text: '英文', reading: 'Yīngwén' },
+        { text: '也', reading: 'yě' },
+        { text: '别怂', reading: 'bié sóng' },
+        { text: '，' },
+        { text: '咱俩谁跟谁', reading: 'zánliǎ shuí gēn shuí' },
+        { text: '啊', reading: 'a' },
+        { text: '！' },
+      ],
+      meaning:
+        "Yo, buddy, you made it! Just call me Brother Fei — I hang out at the back-alley BBQ stall every night. Wanna toss a few lines today? Don't chicken out if you get stuck and mix in English, we're practically family!",
+      keyPhrases: [
+        {
+          text: '咱俩谁跟谁啊',
+          segments: [
+            { text: '咱俩谁跟谁', reading: 'zánliǎ shuí gēn shuí' },
+            { text: '啊', reading: 'a' },
+          ],
+          meaning: "Come on, we're practically family! (no need to be formal)",
+        },
+        {
+          text: '别怂',
+          segments: [{ text: '别怂', reading: 'bié sóng' }],
+          meaning: "Don't chicken out / don't be shy!",
+        },
+      ],
+    },
+  },
 };
 
 export const LEVEL_DESCRIPTIONS: Record<
@@ -323,11 +403,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showMeaningByDefault: false,
   showPronunciationTips: true,
   cameraLiveScanEnabled: true,
+  unlockBonusLanguages: false,
   levels: {
     ja: 'seedling',
     fr: 'seedling',
     'zh-TW': 'seedling',
     'zh-HEN': 'seedling',
+    'zh-LM': 'seedling',
   },
   activeLanguage: 'ja',
 };
@@ -370,6 +452,9 @@ export function createSampleConversations(): {
   const henTime1 = new Date(now - 1000 * 60 * 2).toISOString();
   const henTime2 = new Date(now - 1000 * 60 * 1.5).toISOString();
   const henTime3 = new Date(now - 1000 * 60 * 1).toISOString();
+  const lmTime1 = new Date(now - 1000 * 60 * 1).toISOString();
+  const lmTime2 = new Date(now - 1000 * 60 * 0.7).toISOString();
+  const lmTime3 = new Date(now - 1000 * 60 * 0.4).toISOString();
 
   const jaConversation: PenpalConversation = {
     id: 'sample_ja_coffee_walk',
@@ -907,6 +992,142 @@ export function createSampleConversations(): {
     ],
   };
 
+  const lmConversation: PenpalConversation = {
+    id: 'sample_zh_lm_skewer_night',
+    language: 'zh-LM',
+    penpalId: 'fei',
+    title: 'Late-night BBQ skewers & bragging',
+    createdAt: lmTime1,
+    updatedAt: lmTime3,
+    messages: [
+      {
+        ...PENPALS['zh-LM'].greeting,
+        id: 'sample_lm_m1',
+        createdAt: lmTime1,
+      },
+      {
+        id: 'sample_lm_m2',
+        role: 'user',
+        createdAt: lmTime2,
+        inputMode: 'voice',
+        durationMs: 4300,
+        text: '飞哥！我昨晚和朋友去吃 BBQ skewers，我们 bragging 了半天，真厉害！',
+        segments: [
+          { text: '飞哥', reading: 'Fēigē' },
+          { text: '！' },
+          { text: '我', reading: 'wǒ' },
+          { text: '昨晚', reading: 'zuówǎn' },
+          { text: '和', reading: 'hé' },
+          { text: '朋友', reading: 'péngyou' },
+          { text: '去吃', reading: 'qù chī' },
+          { text: ' BBQ skewers' },
+          { text: '，' },
+          { text: '我们', reading: 'wǒmen' },
+          { text: ' bragging ' },
+          { text: '了', reading: 'le' },
+          { text: '半天', reading: 'bàntiān' },
+          { text: '，' },
+          { text: '真厉害', reading: 'zhēn lìhai' },
+          { text: '！' },
+        ],
+        meaning:
+          'Brother Fei! Last night I went with friends to eat BBQ skewers and we bragged for ages, it was awesome!',
+        recast: {
+          text: '飞哥！昨晚跟哥们儿去撸串整点儿烧烤，吹了半天牛，真牛批！',
+          segments: [
+            { text: '飞哥', reading: 'Fēigē' },
+            { text: '！' },
+            { text: '昨晚', reading: 'zuówǎn' },
+            { text: '跟', reading: 'gēn' },
+            { text: '哥们儿', reading: 'gēmenr' },
+            { text: '去', reading: 'qù' },
+            { text: '撸串', reading: 'lūchuàn' },
+            { text: '整点儿', reading: 'zhěngdiǎnr' },
+            { text: '烧烤', reading: 'shāokǎo' },
+            { text: '，' },
+            { text: '吹了半天牛', reading: 'chuī le bàntiān niú' },
+            { text: '，' },
+            { text: '真牛批', reading: 'zhēn niúpī' },
+            { text: '！' },
+          ],
+          meaning:
+            'Brother Fei! Last night I hit up a skewer stall with the buddies for some BBQ and talked big for hours — totally badass!',
+          note: '撸串 (lūchuàn) is the iconic word for feasting on street BBQ skewers, and 吹牛 (chuīniú) is bragging & shooting the breeze with buddies!',
+        },
+        mixedLanguageBridges: [
+          {
+            english: 'BBQ skewers',
+            target: '撸串',
+            segments: [{ text: '撸串', reading: 'lūchuàn' }],
+          },
+          {
+            english: 'bragging',
+            target: '吹牛',
+            segments: [{ text: '吹牛', reading: 'chuīniú' }],
+          },
+        ],
+        pronunciationCue: {
+          targetWord: '哥们儿 / 整点儿',
+          soundLabel: 'Northern 儿化音 (erhua curl)',
+          whatWasHeard:
+            'Great energy and swagger! The 儿 ending on 哥们儿 and 整点儿 came out slightly separate instead of melting smoothly onto the syllable.',
+          mouthFeelCue:
+            'Right as you finish "men" or "diǎn", lazily curl the tip of your tongue back toward the roof of your mouth in one smooth glide — like blending a relaxed "r" straight into the vowel instead of adding a separate "ér" beat.',
+        },
+      },
+      {
+        id: 'sample_lm_m3',
+        role: 'penpal',
+        createdAt: lmTime3,
+        text: '哟呵，行啊老铁，有两下子！撸串吹牛哪能少了我？下次喊上飞哥，别一个人偷偷得瑟，点了多少羊肉串？',
+        segments: [
+          { text: '哟呵', reading: 'yōhe' },
+          { text: '，' },
+          { text: '行啊', reading: 'xíng a' },
+          { text: '老铁', reading: 'lǎotiě' },
+          { text: '，' },
+          { text: '有两下子', reading: 'yǒu liǎng xiàzi' },
+          { text: '！' },
+          { text: '撸串', reading: 'lūchuàn' },
+          { text: '吹牛', reading: 'chuīniú' },
+          { text: '哪能', reading: 'nǎ néng' },
+          { text: '少了我', reading: 'shǎo le wǒ' },
+          { text: '？' },
+          { text: '下次', reading: 'xiàcì' },
+          { text: '喊上', reading: 'hǎn shàng' },
+          { text: '飞哥', reading: 'Fēigē' },
+          { text: '，' },
+          { text: '别', reading: 'bié' },
+          { text: '一个人', reading: 'yí ge rén' },
+          { text: '偷偷', reading: 'tōutōu' },
+          { text: '得瑟', reading: 'dèse' },
+          { text: '，' },
+          { text: '点了', reading: 'diǎn le' },
+          { text: '多少', reading: 'duōshao' },
+          { text: '羊肉串', reading: 'yángròuchuàn' },
+          { text: '？' },
+        ],
+        meaning:
+          "Whoa, look at you, iron bro — you've got some skills! How could you eat skewers and shoot the breeze without me? Hit up Brother Fei next time instead of flexing solo — how many lamb skewers did you order?",
+        keyPhrases: [
+          {
+            text: '有两下子',
+            segments: [{ text: '有两下子', reading: 'yǒu liǎng xiàzi' }],
+            meaning: 'got some skills / pretty impressive',
+          },
+          {
+            text: '别得瑟',
+            segments: [
+              { text: '别', reading: 'bié' },
+              { text: '得瑟', reading: 'dèse' },
+            ],
+            meaning: "don't get cocky / stop showing off",
+          },
+        ],
+      },
+    ],
+  };
+
   const phrases: SavedPhrase[] = [
     {
       id: 'sample_phrase_ja_1',
@@ -973,10 +1194,35 @@ export function createSampleConversations(): {
       conversationId: henanConversation.id,
       createdAt: henTime2,
     },
+    {
+      id: 'sample_phrase_lm_1',
+      language: 'zh-LM',
+      text: '跟哥们儿去撸串，真牛批！',
+      segments: [
+        { text: '跟', reading: 'gēn' },
+        { text: '哥们儿', reading: 'gēmenr' },
+        { text: '去', reading: 'qù' },
+        { text: '撸串', reading: 'lūchuàn' },
+        { text: '，' },
+        { text: '真牛批', reading: 'zhēn niúpī' },
+        { text: '！' },
+      ],
+      meaning: 'Hit up BBQ skewers with the buddies — totally badass!',
+      note: 'From bragging about late-night skewers with Fei',
+      source: 'recast',
+      conversationId: lmConversation.id,
+      createdAt: lmTime2,
+    },
   ];
 
   return {
-    conversations: [jaConversation, frConversation, zhConversation, henanConversation],
+    conversations: [
+      jaConversation,
+      frConversation,
+      zhConversation,
+      henanConversation,
+      lmConversation,
+    ],
     phrases,
   };
 }

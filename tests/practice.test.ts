@@ -32,7 +32,7 @@ import {
 import type { LanguageCode, SavedPhrase, TextSegment, TurnMessage } from '../src/types/penpal.ts';
 import { applyRemoteSettings, pickSyncableSettings } from '../src/utils/syncMerge.ts';
 
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
+const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM'];
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
 const HIRAGANA_ONLY_REGEX = /^[\u3040-\u309fー]+$/;
 const PINYIN_TONE_MARK_REGEX = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i;
@@ -185,9 +185,34 @@ test('EVERYDAY_MOMENTS provides 4 cozy scenarios per language with valid reading
       `zh-HEN everyday moments should include authentic Henan expression "${marker}"`,
     );
   }
+
+  // Authentic Street Chinese (流氓中文) markers across zh-LM moments
+  const allLmMomentText = EVERYDAY_MOMENTS['zh-LM']
+    .flatMap((m) => [m.openingMessage.text, ...m.pocketPhrases.map((p) => p.text)])
+    .join(' ');
+  for (const marker of [
+    '老铁',
+    '哥们儿',
+    '撸串',
+    '别怂',
+    '靠谱',
+    '扯淡',
+    '别装蒜',
+    '得瑟',
+    '有两下子',
+    '啥玩意儿',
+    '摆烂',
+    '少来这套',
+    '咱俩谁跟谁',
+  ]) {
+    assert.ok(
+      allLmMomentText.includes(marker),
+      `zh-LM everyday moments should include authentic street expression "${marker}"`,
+    );
+  }
 });
 
-test('CURATED_ECHO_ITEMS and OFFLINE_REPLY_SPARKS cover all 4 languages with accurate readings', () => {
+test('CURATED_ECHO_ITEMS and OFFLINE_REPLY_SPARKS cover all 5 languages with accurate readings', () => {
   const seenEchoIds = new Set<string>();
 
   for (const lang of LANGUAGES) {
@@ -220,6 +245,17 @@ test('CURATED_ECHO_ITEMS and OFFLINE_REPLY_SPARKS cover all 4 languages with acc
     assert.ok(
       allHenanExtraText.includes(marker),
       `zh-HEN curated items & sparks should include "${marker}"`,
+    );
+  }
+
+  const allLmExtraText = [
+    ...CURATED_ECHO_ITEMS['zh-LM'].map((i) => i.text),
+    ...OFFLINE_REPLY_SPARKS['zh-LM'].map((s) => s.text),
+  ].join(' ');
+  for (const marker of ['哥们儿', '老铁', '靠谱', '牛批', '摆烂', '吃瓜', '别怂', '少来这套']) {
+    assert.ok(
+      allLmExtraText.includes(marker),
+      `zh-LM curated items & sparks should include "${marker}"`,
     );
   }
 });
@@ -349,6 +385,16 @@ test('buildEchoCoachPrompt and parseEchoCoachResponse handle echo/recall, fenced
   assert.match(recallPrompt, /Xiao Lei/);
   assert.match(recallPrompt, /Gentle Recall/);
   assert.match(recallPrompt, /河南话/);
+
+  const lmEchoPrompt = buildEchoCoachPrompt(
+    'zh-LM',
+    '哥们儿，今儿咱去整点儿烧烤呗？',
+    'Yo buddy, wanna go grab some BBQ skewers tonight?',
+    'echo',
+  );
+  assert.match(lmEchoPrompt, /Fei/);
+  assert.match(lmEchoPrompt, /流氓中文/);
+  assert.match(lmEchoPrompt, /儿化音/);
 
   assert.deepEqual(GEMINI_ECHO_COACH_SCHEMA.required, [
     'heardText',
@@ -878,7 +924,7 @@ test('buildEchoCoachPrompt and parseEchoCoachResponse handle soundSpotlights cle
   assert.deepEqual(broken.soundSpotlights, []);
 });
 
-test('getOfflineEchoDemoCoach provides warm language-tailored mouth-feel previews across all 4 languages', () => {
+test('getOfflineEchoDemoCoach provides warm language-tailored mouth-feel previews across all 5 languages', () => {
   for (const lang of LANGUAGES) {
     // Curated item preview
     const curatedPreview = getOfflineEchoDemoCoach(CURATED_ECHO_ITEMS[lang][0]);
@@ -1015,15 +1061,26 @@ test('extractClarificationWords extracts up to 5 clean, deduplicated words prior
   const zhHenWords = extractClarificationWords(zhHenMessage);
   assert.equal(zhHenWords[0].text, '弄啥嘞');
   assert.equal(zhHenWords[0].reading, 'nòng shá lei');
+
+  // zh-LM preserves authentic street expressions & Pinyin
+  const zhLmMessage: TurnMessage = {
+    ...PENPALS['zh-LM'].greeting,
+    id: 'zhlm_m',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const zhLmWords = extractClarificationWords(zhLmMessage);
+  assert.equal(zhLmWords[0].text, '咱俩谁跟谁啊');
+  assert.equal(zhLmWords[0].reading, 'zánliǎ shuí gēn shuí a');
 });
 
-test('buildClarificationHints builds 3 target-language clarification prompts with dynamic slotting across all 4 languages', () => {
+test('buildClarificationHints builds 3 target-language clarification prompts with dynamic slotting across all 5 languages', () => {
   // Fallback words when there is no prior penpal message
   const expectedFallbacks: Record<LanguageCode, string> = {
     ja: '「それ」ってどういう意味？',
     fr: 'Ça veut dire quoi, « ce mot » ?',
     'zh-TW': '「這個詞」是什麼意思？',
     'zh-HEN': '「这个词」是啥意思嘞？',
+    'zh-LM': '「这词儿」啥玩意儿意思？',
   };
 
   for (const lang of LANGUAGES) {
@@ -1086,6 +1143,20 @@ test('buildClarificationHints builds 3 target-language clarification prompts wit
   assert.equal(zhHenDefault[2].text, '慢点儿说中不中？');
   for (const hint of zhHenDefault) {
     assertSegmentsValid(hint.text, hint.segments, 'zh-HEN', `zhHenDefault.${hint.id}`);
+  }
+
+  // Authentic Street Chinese (流氓中文) hints & default extraction from greeting
+  const zhLmMsg: TurnMessage = {
+    ...PENPALS['zh-LM'].greeting,
+    id: 'zhlm_slot',
+    createdAt: '2026-12-29T00:00:00Z',
+  };
+  const zhLmDefault = buildClarificationHints('zh-LM', zhLmMsg);
+  assert.equal(zhLmDefault[0].text, '「咱俩谁跟谁啊」啥玩意儿意思？');
+  assert.equal(zhLmDefault[1].text, '再整一遍呗？');
+  assert.equal(zhLmDefault[2].text, '慢点儿唠中不？');
+  for (const hint of zhLmDefault) {
+    assertSegmentsValid(hint.text, hint.segments, 'zh-LM', `zhLmDefault.${hint.id}`);
   }
 });
 

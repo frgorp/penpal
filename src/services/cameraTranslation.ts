@@ -10,7 +10,7 @@ import { clampNormalizedBox } from '@/utils/cameraGeometry';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
-const SUPPORTED_LANGUAGES = new Set<string>(['ja', 'fr', 'zh-TW', 'zh-HEN']);
+const SUPPORTED_LANGUAGES = new Set<string>(['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM']);
 
 const NORMALIZED_BOX_SCHEMA = {
   type: 'OBJECT',
@@ -52,7 +52,7 @@ export const GEMINI_CAMERA_TRANSLATION_SCHEMA = {
   properties: {
     detectedLanguage: {
       type: 'STRING',
-      enum: ['ja', 'fr', 'zh-TW', 'zh-HEN', 'other'],
+      enum: ['ja', 'fr', 'zh-TW', 'zh-HEN', 'zh-LM', 'other'],
     },
     sceneSummary: { type: 'STRING' },
     fullTranslation: { type: 'STRING' },
@@ -108,6 +108,12 @@ export function buildCameraTranslationPrompt(
 - For EVERY segment or word containing Chinese characters, include clear tone-marked Pinyin in "reading" (e.g. "húlàtāng", "déjìn", "zhōng").
 - Omit "reading" for English words, numbers, or punctuation.
 - When a sign uses regional Henan expressions or local food names, share a warm everyday cultural note explaining the local flavor.`,
+    'zh-LM': `Preferred language: Street Chinese (流氓中文 / cheeky colloquial Mandarin, code "zh-LM").
+- Preserve cheeky urban street-slang expressions, night-stall BBQ menus, and playful posters (such as 撸串, 老铁, 哥们儿, 整两串, 别怂, 摆烂, 靠谱, 吃瓜, 别装蒜) in everyday Simplified Chinese characters.
+- Split "segments" into natural word/phrase chunks so each piece can be tapped to hear.
+- For EVERY segment or word containing Chinese characters, include clear tone-marked Pinyin in "reading" (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "lūchuàn").
+- Omit "reading" for English words, numbers, or punctuation.
+- Share a funny, culturally authentic street-slang "note" explaining the vibe and everyday usage (always playful and safe, zero slurs).`,
   };
 
   const modeGuidance =
@@ -138,7 +144,7 @@ Tone & Penpal philosophy:
 - Keep "note" warm, playful, and cultural (e.g. "Locals say 半糖微冰 for half sugar, light ice!").
 - NEVER use textbook grammar jargon (no "particle", "conjugation", "grammar error", "nominalizer", etc.).
 - Put extracted words inside each block's "words" array (you may leave top-level "words" empty to avoid repetition).
-- Set "detectedLanguage" to "ja", "fr", "zh-TW", "zh-HEN", or "other".
+- Set "detectedLanguage" to "ja", "fr", "zh-TW", "zh-HEN", "zh-LM", or "other".
 - If there is NO readable text in the image (or it is too blurry/dark to read), return "blocks": [], "words": [], "fullTranslation": "", and a warm friendly "sceneSummary" like "No clear text spotted yet — try moving a little closer."
 
 Return ONLY valid JSON matching the requested schema.`;
@@ -236,7 +242,8 @@ function sanitizeWordReading(
   if (!reading || reading === text) {
     return undefined;
   }
-  const supportsReading = language === 'ja' || language === 'zh-TW' || language === 'zh-HEN';
+  const supportsReading =
+    language === 'ja' || language === 'zh-TW' || language === 'zh-HEN' || language === 'zh-LM';
   if (!supportsReading || !CJK_IDEOGRAPH_REGEX.test(text)) {
     return undefined;
   }

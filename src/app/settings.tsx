@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -15,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_TTS_MODEL,
+  getVisibleLanguages,
   LEVEL_DESCRIPTIONS,
   PENPALS,
 } from '@/constants/penpals';
@@ -23,12 +25,12 @@ import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useTheme } from '@/hooks/use-theme';
 import { testGeminiConnection } from '@/services/gemini';
-import type { LanguageCode, ProficiencyLevel } from '@/types/penpal';
+import type { ProficiencyLevel } from '@/types/penpal';
 
 const LEVELS: ProficiencyLevel[] = ['seedling', 'growing', 'conversational'];
-const LANGUAGES: LanguageCode[] = ['ja', 'fr', 'zh-TW', 'zh-HEN'];
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { colors, isDark } = useTheme();
   const {
     firebaseConfigured,
@@ -40,6 +42,7 @@ export default function SettingsScreen() {
   } = useAuth();
   const {
     settings,
+    setActiveLanguage,
     updateSettings,
     setLanguageLevel,
     loadSampleJournal,
@@ -53,8 +56,49 @@ export default function SettingsScreen() {
   const [testingKey, setTestingKey] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [sampleLoadedNotice, setSampleLoadedNotice] = useState(false);
+  const [footerTaps, setFooterTaps] = useState(0);
+  const [bonusCardRevealed, setBonusCardRevealed] = useState(settings.unlockBonusLanguages);
 
+  useEffect(() => {
+    if (settings.unlockBonusLanguages) {
+      setBonusCardRevealed(true);
+    }
+  }, [settings.unlockBonusLanguages]);
+
+  const visibleLanguages = getVisibleLanguages(settings.unlockBonusLanguages);
+  const showBonusCard = bonusCardRevealed || settings.unlockBonusLanguages;
   const activeAccent = PENPALS[settings.activeLanguage].accent;
+  const fei = PENPALS['zh-LM'];
+
+  const handleFooterStampPress = () => {
+    if (showBonusCard) return;
+    const nextTaps = footerTaps + 1;
+    setFooterTaps(nextTaps);
+    if (nextTaps >= 5) {
+      setBonusCardRevealed(true);
+      updateSettings({ unlockBonusLanguages: true });
+    }
+  };
+
+  const handleKeyButtonPress = () => {
+    if (!showBonusCard) {
+      setBonusCardRevealed(true);
+      return;
+    }
+    if (!settings.unlockBonusLanguages) {
+      setBonusCardRevealed(false);
+      setFooterTaps(0);
+    }
+  };
+
+  const footerWhisper =
+    !showBonusCard && footerTaps === 2
+      ? "Someone's knocking at the back alley..."
+      : !showBonusCard && footerTaps === 3
+        ? '2 more taps...'
+        : !showBonusCard && footerTaps === 4
+          ? '1 more tap...'
+          : null;
 
   const handleTestKey = async () => {
     setTestingKey(true);
@@ -359,7 +403,7 @@ export default function SettingsScreen() {
               Each penpal adapts sentence length, vocabulary, and speaking pace organically.
             </Text>
 
-            {LANGUAGES.map((lang) => {
+            {visibleLanguages.map((lang) => {
               const penpal = PENPALS[lang];
               const current = settings.levels[lang];
               return (
@@ -592,7 +636,7 @@ export default function SettingsScreen() {
                 style={[styles.secondaryBtn, { backgroundColor: colors.backgroundElement }]}>
                 <Ionicons name="sparkles-outline" size={16} color={colors.text} />
                 <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                  Load sample chats for all 4 penpals
+                  Load sample chats for all {visibleLanguages.length} penpals
                 </Text>
               </Pressable>
               {sampleLoadedNotice ? (
@@ -601,6 +645,129 @@ export default function SettingsScreen() {
                 </Text>
               ) : null}
             </View>
+          </View>
+
+          {/* Hidden Back-Alley Bonus Card (revealed via 5 footer taps or discreet key icon) */}
+          {showBonusCard ? (
+            <View
+              style={[
+                styles.card,
+                styles.bonusCard,
+                {
+                  backgroundColor: isDark ? fei.accentSoftDark : fei.accentSoft,
+                  borderColor: `${fei.accent}66`,
+                },
+              ]}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.bonusTitleRow}>
+                  <Ionicons name="sparkles-outline" size={16} color={fei.accent} />
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                    Back-Alley Bonus
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.bonusBadge,
+                    {
+                      backgroundColor: settings.unlockBonusLanguages
+                        ? fei.accent
+                        : colors.backgroundPaper,
+                      borderColor: `${fei.accent}45`,
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.bonusBadgeText,
+                      { color: settings.unlockBonusLanguages ? '#FFFFFF' : fei.accent },
+                    ]}>
+                    {settings.unlockBonusLanguages ? 'Unlocked' : 'Hidden'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.switchRow}>
+                <View style={styles.switchCopy}>
+                  <Text style={[styles.switchLabel, { color: colors.text }]}>
+                    {fei.nativeLanguageLabel} · {fei.name} ({fei.nativeName})
+                  </Text>
+                  <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
+                    Late-night skewer-stall street banter & cheeky everyday slang — switch off
+                    anytime to hide Fei again
+                  </Text>
+                </View>
+                <Switch
+                  value={settings.unlockBonusLanguages}
+                  onValueChange={(val) => updateSettings({ unlockBonusLanguages: val })}
+                  trackColor={{ true: fei.accent }}
+                  accessibilityLabel="Unlock Street Chinese with Fei"
+                />
+              </View>
+
+              {settings.unlockBonusLanguages ? (
+                <View style={styles.bonusActionRow}>
+                  <Pressable
+                    onPress={() => {
+                      setActiveLanguage('zh-LM');
+                      router.navigate('/');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Chat with Fei"
+                    style={({ pressed }) => [
+                      styles.bonusChatBtn,
+                      {
+                        backgroundColor: fei.accent,
+                        opacity: pressed ? 0.88 : 1,
+                      },
+                    ]}>
+                    <Text style={styles.bonusChatBtnText}>Chat with Fei →</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Understated Stationery Footer Stamp + Discreet Secret Key */}
+          <View style={styles.footerStampWrap}>
+            <View style={styles.footerStampRow}>
+              <Pressable
+                onPress={handleFooterStampPress}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Penpal version stamp">
+                <Text style={[styles.footerStampText, { color: colors.textMuted }]}>
+                  Penpal · Crafted for organic conversation · v1.0
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleKeyButtonPress}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Secret bonus penpal key"
+                style={({ pressed }) => [
+                  styles.secretKeyBtn,
+                  {
+                    backgroundColor: showBonusCard
+                      ? isDark
+                        ? fei.accentSoftDark
+                        : fei.accentSoft
+                      : 'transparent',
+                    opacity: pressed ? 0.65 : 0.72,
+                  },
+                ]}>
+                <Ionicons
+                  name={showBonusCard ? 'sparkles-outline' : 'key-outline'}
+                  size={13}
+                  color={showBonusCard ? fei.accent : colors.textMuted}
+                />
+              </Pressable>
+            </View>
+
+            {footerWhisper ? (
+              <Text style={[styles.footerWhisperText, { color: fei.accent }]}>
+                {footerWhisper}
+              </Text>
+            ) : null}
           </View>
         </View>
       </ScrollView>
@@ -866,5 +1033,67 @@ const styles = StyleSheet.create({
   noticeText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+  bonusCard: {
+    borderWidth: 1.5,
+  },
+  bonusTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  bonusBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  bonusBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  bonusActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 2,
+  },
+  bonusChatBtn: {
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: Radius.pill,
+  },
+  bonusChatBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  footerStampWrap: {
+    alignItems: 'center',
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
+    gap: 6,
+  },
+  footerStampRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  footerStampText: {
+    fontSize: 11,
+    fontWeight: '500',
+    letterSpacing: 0.2,
+  },
+  secretKeyBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerWhisperText: {
+    fontSize: 11,
+    fontWeight: '600',
+    fontStyle: 'italic',
   },
 });

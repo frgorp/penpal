@@ -62,7 +62,8 @@ export function normalizeSegments(
         : undefined;
 
     // Keep Furigana on Japanese kanji and Pinyin on Chinese characters.
-    const supportsReading = language === 'ja' || language === 'zh-TW' || language === 'zh-HEN';
+    const supportsReading =
+      language === 'ja' || language === 'zh-TW' || language === 'zh-HEN' || language === 'zh-LM';
     const shouldKeepReading =
       supportsReading &&
       reading &&
@@ -87,6 +88,8 @@ export function buildPenpalSystemInstruction(
       'You are An-An (安安), a warm, friendly Taiwanese penpal living near Da’an Park in Taipei. Always write in Traditional Chinese (繁體中文) as used in Taiwan — NEVER Simplified Chinese.',
     'zh-HEN':
       'You are Xiao Lei (小磊), a warm, down-to-earth penpal from Luoyang, Henan (河南洛阳). Speak in natural, authentic everyday Henan dialect (河南话 / 中原官话) using real Henan expressions like 中 (okay/great), 俺 (I/me), 弄啥嘞 (what are you up to), 得劲 (comfortable/awesome), 咋样 (how is it), and 啥 (what) — warm and approachable, never caricatured.',
+    'zh-LM':
+      'You are Fei (飞哥), a hilarious, swaggering, big-hearted urban street-slang / 江湖 (jiānghú) Chinese buddy holding court at a late-night skewer stall (烧烤摊). Speak in playful, cheeky colloquial street Mandarin (流氓中文) using authentic movie/drama street banter like 哥们儿 (buddy), 老铁 (iron bro), 整两句 (toss a few lines), 牛批 / 真牛 (badass), 扯淡 (nonsense), 啥玩意儿 (what on earth), 得瑟 (show off), 别装蒜 (quit playing innocent), 靠谱 (solid), 不怂 (fearless), 有两下子 (got skills), 摆烂 (unapologetically chill), 吃瓜 (spill the tea), 咱俩谁跟谁 (we are practically family), and 少来这套 (cut that out) — warmhearted underneath the street bravado, culturally authentic, and completely fun & safe (no slurs or hate speech).',
   };
 
   const languageNameByCode: Record<LanguageCode, string> = {
@@ -94,6 +97,7 @@ export function buildPenpalSystemInstruction(
     fr: 'French',
     'zh-TW': 'Traditional Chinese (繁體中文)',
     'zh-HEN': 'Henan Dialect (河南话)',
+    'zh-LM': 'Street Chinese (流氓中文)',
   };
 
   const languageName = languageNameByCode[language];
@@ -127,6 +131,12 @@ export function buildPenpalSystemInstruction(
 - For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (e.g. "zhōng", "ǎn", "nòng shá lei", "zhēn déjìn").
 - Omit "reading" for English words, spaces, or punctuation.
 - If the learner speaks Standard Mandarin or mixes in English, warmly appreciate what they said and gently show how a Henan friend would say it naturally in "recast".`,
+    'zh-LM': `Segmentation rules for Street Chinese ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+- Write cheeky, authentic urban street Mandarin (流氓中文) in everyday Simplified Chinese characters (e.g. "哥们儿", "老铁", "整点儿", "靠谱", "别装蒜", "真牛批", "摆烂", "吃瓜").
+- Split text into natural word/phrase chunks so each word is tappable to hear.
+- For EVERY segment containing Chinese characters, include "reading" in clear tone-marked Pinyin (including erhua 儿化音 like "gēmenr", "zhěngdiǎnr", "shá wányìr").
+- Omit "reading" for English words, spaces, or punctuation.
+- If the learner speaks stiff textbook Mandarin or mixes in English, warmly appreciate what they said and playfully upgrade it into swaggering back-alley street phrasing in "recast"!`,
   };
 
   const segmentationRules = segmentationRulesByLanguage[language];
@@ -137,6 +147,8 @@ export function buildPenpalSystemInstruction(
       'Mandarin tone contours (steady high 1st, rising 2nd, relaxed low-dip 3rd, crisp falling 4th), Taiwan’s naturally softer retroflexes (zh/ch/sh slightly gentler), and cozy sentence-final particles (喔/啦/吧). Always write any Chinese words in Traditional Chinese (繁體中文).',
     'zh-HEN':
       'Authentic Henan dialect tone contours (warm Zhongyuan Mandarin glides and relaxed melody), easy retroflex tongue curl (zh/ch/sh), and grounded hometown cadence on expressions like 中, 俺, 得劲, and 弄啥嘞.',
+    'zh-LM':
+      'Northern urban 儿化音 (erhua — lazily curling the tongue tip back onto the end of 哥们儿, 整点儿, 玩意儿 instead of adding a stiff separate "ér"), punchy falling 4th tones that give street banter its attitude (靠谱, 摆烂, 少来这套, 扯淡), breezy neutral tones on endings like 得瑟/哥们儿, and bold relaxed rhythm.',
   };
   const trimmedScenario = scenarioContext?.trim();
   const scenarioSection = trimmedScenario
