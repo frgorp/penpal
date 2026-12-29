@@ -9,6 +9,7 @@ export type LanguageCode =
   | 'de'
   | 'en-US'
   | 'en-GB'
+  | 'en-CAJ'
   | 'zh-LM';
 
 export type NativeLanguageCode =
@@ -48,6 +49,7 @@ export type PenpalId =
   | 'lukas'
   | 'maya'
   | 'oliver'
+  | 'beau'
   | 'fei';
 
 export interface TextSegment {
