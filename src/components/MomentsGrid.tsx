@@ -8,6 +8,7 @@ import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { EVERYDAY_MOMENTS } from '@/constants/practiceData';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type { EverydayMoment } from '@/types/penpal';
@@ -15,6 +16,7 @@ import type { EverydayMoment } from '@/types/penpal';
 export function MomentsGrid() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { locale, ui } = useI18n();
   const { settings, activeLanguage, startScenarioConversation } = usePenpal();
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
 
@@ -56,10 +58,14 @@ export function MomentsGrid() {
     <View style={styles.container}>
       <View style={styles.introBlock}>
         <Text style={[styles.introTitle, { color: colors.text }]}>
-          Everyday moments in {penpal.city}
+          {locale === 'en'
+            ? `Everyday moments in ${penpal.city}`
+            : `${ui.practice.moments} · ${penpal.city}`}
         </Text>
         <Text style={[styles.introCopy, { color: colors.textSecondary }]}>
-          Tap any pocket phrase to hear it first, then step right into the scene with {penpal.name}.
+          {locale === 'en'
+            ? `Tap any pocket phrase to hear it first, then step right into the scene with ${penpal.name}.`
+            : `${ui.turnCard.keyPhrases} · ${ui.common.hear} → ${ui.tabs.talk} (${penpal.name})`}
         </Text>
       </View>
 
@@ -99,7 +105,9 @@ export function MomentsGrid() {
           {/* Pocket Phrases */}
           <View style={[styles.phrasesSection, { borderTopColor: colors.border }]}>
             <Text style={[styles.phrasesHeading, { color: colors.textMuted }]}>
-              POCKET PHRASES · TAP TO HEAR
+              {locale === 'en'
+                ? 'POCKET PHRASES · TAP TO HEAR'
+                : `${ui.turnCard.keyPhrases} · ${ui.common.hear}`}
             </Text>
             <View style={styles.phrasesList}>
               {moment.pocketPhrases.map((phrase, idx) => {
@@ -171,7 +179,9 @@ export function MomentsGrid() {
             ]}>
             <Ionicons name="chatbubbles-outline" size={16} color={onAccentText} />
             <Text style={[styles.stepButtonText, { color: onAccentText }]}>
-              Step into this moment
+              {locale === 'en'
+                ? 'Step into this moment'
+                : `${ui.tabs.talk} · ${penpal.name}`}
             </Text>
             <Ionicons name="arrow-forward" size={16} color={onAccentText} />
           </Pressable>

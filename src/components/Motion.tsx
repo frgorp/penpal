@@ -18,7 +18,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-export const SMOOTH_EASING = Easing.out(Easing.cubic);
+// Cubic-bezier equivalent of easeOutCubic — natively supported by Reanimated on both
+// iOS/Android (`withTiming` & layout animations) and Web CSS layout animations without
+// triggering "Selected easing is not currently supported on web" warnings.
+export const SMOOTH_EASING = Easing.bezier(0.33, 1, 0.68, 1);
+const WAVE_EASING = Easing.bezier(0.37, 0, 0.63, 1);
 
 export const LAYOUT_TRANSITION = LinearTransition.duration(220).easing(SMOOTH_EASING);
 
@@ -141,8 +145,8 @@ function WaveBar({
       delay,
       withRepeat(
         withSequence(
-          withTiming(max, { duration, easing: Easing.inOut(Easing.sin) }),
-          withTiming(min, { duration, easing: Easing.inOut(Easing.sin) }),
+          withTiming(max, { duration, easing: WAVE_EASING }),
+          withTiming(min, { duration, easing: WAVE_EASING }),
         ),
         -1,
         false,

@@ -576,13 +576,15 @@ export default function SettingsScreen() {
                   const translatedName = ui.levels[level] || info.shortLabel;
                   const levelTitle =
                     locale === 'en' ? info.label : `${index + 1} · ${translatedName}`;
+                  const levelDescription =
+                    ui.settings.levelDescriptions[level] || info.description;
                   return (
                     <Pressable
                       key={level}
                       onPress={() => setLanguageLevel(settings.activeLanguage, level)}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      accessibilityLabel={`${levelTitle}: ${info.description}`}
+                      accessibilityLabel={`${levelTitle}: ${levelDescription}`}
                       style={[
                         styles.levelOptionCard,
                         {
@@ -609,7 +611,7 @@ export default function SettingsScreen() {
                         ) : null}
                       </View>
                       <Text style={[styles.levelOptionDesc, { color: colors.textSecondary }]}>
-                        {info.description}
+                        {levelDescription}
                       </Text>
                     </Pressable>
                   );
@@ -698,11 +700,15 @@ export default function SettingsScreen() {
                             ]}
                             numberOfLines={1}>
                             {progress.conversationCount}{' '}
-                            {progress.conversationCount === 1 ? 'letter' : 'letters'} ·{' '}
-                            {progress.phraseCount}{' '}
-                            {progress.phraseCount === 1 ? 'phrase' : 'phrases'}
+                            {progress.conversationCount === 1
+                              ? ui.journal.letterSingular
+                              : ui.journal.letterPlural}{' '}
+                            · {progress.phraseCount}{' '}
+                            {progress.phraseCount === 1
+                              ? ui.journal.phraseSingular
+                              : ui.journal.phrasePlural}
                             {progress.naturalPhraseCount > 0
-                              ? ` · ${progress.naturalPhraseCount} natural`
+                              ? ` · ${progress.naturalPhraseCount} ${ui.journal.familiarityNatural.toLowerCase()}`
                               : ''}
                           </Text>
                         </View>
@@ -777,19 +783,17 @@ export default function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Save API quota
+                  {ui.settings.quotaSaverTitle}
                 </Text>
                 <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                  Disables auto-play speech, uses instant local glosses + device voice on word
-                  taps, and reserves studio Gemini regional voices for on-demand Listen &amp; Echo
-                  playback.
+                  {ui.settings.quotaSaverSubtitle}
                 </Text>
               </View>
               <Switch
                 value={Boolean(settings.quotaSaverMode)}
                 onValueChange={(val) => updateSettings({ quotaSaverMode: val })}
                 trackColor={{ true: activeAccent }}
-                accessibilityLabel="Save API quota"
+                accessibilityLabel={ui.settings.quotaSaverTitle}
               />
             </View>
 
@@ -1001,7 +1005,9 @@ export default function SettingsScreen() {
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.bonusTitleRow}>
                   <Ionicons name="sparkles-outline" size={16} color={feiAccent} />
-                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  <Text
+                    style={[styles.sectionTitle, styles.bonusSectionTitle, { color: colors.text }]}
+                    numberOfLines={1}>
                     {ui.settings.backAlleyBonus}
                   </Text>
                 </View>
@@ -1031,27 +1037,29 @@ export default function SettingsScreen() {
                 </View>
               </View>
 
-              <View style={styles.switchRow}>
-                <View style={styles.bonusAvatarStack}>
-                  <PenpalAvatar language="zh-LM" size={34} />
-                  <PenpalAvatar language="en-STR" size={34} />
-                  <PenpalAvatar language="en-MOB" size={34} />
-                </View>
-                <View style={styles.switchCopy}>
-                  <Text style={[styles.switchLabel, { color: colors.text }]}>
+              <View style={styles.bonusToggleBlock}>
+                <View style={styles.bonusHeaderRow}>
+                  <View style={styles.bonusAvatarStack}>
+                    <PenpalAvatar language="zh-LM" size={30} />
+                    <PenpalAvatar language="en-STR" size={30} />
+                    <PenpalAvatar language="en-MOB" size={30} />
+                  </View>
+                  <Text
+                    style={[styles.bonusNamesTitle, { color: colors.text }]}
+                    numberOfLines={1}>
                     {fei.name} · {trey.name} · {sal.name}
                   </Text>
-                  <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
-                    Street Chinese ({fei.nativeLanguageLabel}), Southside English (LA),
-                    &amp; Italian Mobster (Little Italy) — switch off anytime to hide all three
-                  </Text>
+                  <Switch
+                    value={settings.unlockBonusLanguages}
+                    onValueChange={(val) => updateSettings({ unlockBonusLanguages: val })}
+                    trackColor={{ true: feiAccent }}
+                    accessibilityLabel="Unlock hidden Back-Alley Bonus penpals"
+                  />
                 </View>
-                <Switch
-                  value={settings.unlockBonusLanguages}
-                  onValueChange={(val) => updateSettings({ unlockBonusLanguages: val })}
-                  trackColor={{ true: feiAccent }}
-                  accessibilityLabel="Unlock hidden Back-Alley Bonus penpals"
-                />
+
+                <Text style={[styles.bonusBodyText, { color: colors.textSecondary }]}>
+                  {ui.settings.bonusCardBody}
+                </Text>
               </View>
 
               {settings.unlockBonusLanguages ? (
@@ -1609,11 +1617,17 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   bonusTitleRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
+  bonusSectionTitle: {
+    flexShrink: 1,
+  },
   bonusBadge: {
+    flexShrink: 0,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: Radius.pill,
@@ -1623,10 +1637,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  bonusToggleBlock: {
+    gap: Spacing.sm,
+  },
+  bonusHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
   bonusAvatarStack: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 0,
+  },
+  bonusNamesTitle: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  bonusBodyText: {
+    fontSize: 12.5,
+    lineHeight: 18,
   },
   bonusActionRow: {
     flexDirection: 'row',

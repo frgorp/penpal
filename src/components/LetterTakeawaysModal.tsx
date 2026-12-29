@@ -13,6 +13,7 @@ import { FuriganaText } from '@/components/FuriganaText';
 import { AnimatedSheet } from '@/components/Motion';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { fallbackSegmentText } from '@/services/penpalPrompt';
 import type { LetterTakeaways } from '@/services/practicePrompt';
@@ -51,6 +52,7 @@ export function LetterTakeawaysModal({
   onClose,
 }: LetterTakeawaysModalProps) {
   const { colors, isDark } = useTheme();
+  const { ui, fmt } = useI18n();
   const penpal = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
@@ -160,7 +162,7 @@ export function LetterTakeawaysModal({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={handleClose}
-          accessibilityLabel="Close letter takeaways"
+          accessibilityLabel={ui.common.close}
         />
 
         <AnimatedSheet
@@ -178,16 +180,17 @@ export function LetterTakeawaysModal({
               <View style={[styles.kickerBadge, { backgroundColor: softAccentBg }]}>
                 <Ionicons name="bookmarks-outline" size={11} color={accent} />
                 <Text style={[styles.kickerText, { color: accent }]}>
-                  Letter Takeaways
+                  {ui.takeaways.title}
                 </Text>
               </View>
               <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
                 {letterTitle}
               </Text>
               <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-                {takeaways.totalCount}{' '}
-                {takeaways.totalCount === 1 ? 'expression' : 'expressions'} gathered with{' '}
-                {penpal.name} · tap any word to hear
+                {fmt(ui.takeaways.subtitle, {
+                  count: takeaways.totalCount,
+                  name: penpal.name,
+                })}
               </Text>
             </View>
 
@@ -195,7 +198,7 @@ export function LetterTakeawaysModal({
               onPress={handleClose}
               style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
               accessibilityRole="button"
-              accessibilityLabel="Close takeaways modal">
+              accessibilityLabel={ui.common.close}>
               <Ionicons name="close" size={18} color={colors.textSecondary} />
             </Pressable>
           </View>
@@ -205,13 +208,29 @@ export function LetterTakeawaysModal({
             style={styles.bodyScroll}
             contentContainerStyle={styles.bodyContent}
             showsVerticalScrollIndicator={false}>
+            {takeaways.totalCount === 0 ? (
+              <View
+                style={[
+                  styles.emptyBox,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <Ionicons name="bookmarks-outline" size={24} color={colors.textMuted} />
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                  {ui.takeaways.empty}
+                </Text>
+              </View>
+            ) : null}
+
             {/* Section 1: Words you bridged */}
             {takeaways.bridges.length > 0 ? (
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Ionicons name="swap-horizontal-outline" size={14} color={colors.amber} />
                   <Text style={[styles.sectionTitle, { color: colors.amber }]}>
-                    Words you bridged
+                    {ui.takeaways.bridgedWords}
                   </Text>
                 </View>
 
@@ -276,7 +295,7 @@ export function LetterTakeawaysModal({
                             }
                             style={styles.iconBtn}
                             accessibilityLabel={
-                              saved ? 'Remove from phrasebook' : 'Save to phrasebook'
+                              saved ? ui.takeaways.saved : ui.takeaways.savePhrase
                             }>
                             <Ionicons
                               name={saved ? 'bookmark' : 'bookmark-outline'}
@@ -298,7 +317,7 @@ export function LetterTakeawaysModal({
                 <View style={styles.sectionHeader}>
                   <Ionicons name="sparkles-outline" size={14} color={colors.sage} />
                   <Text style={[styles.sectionTitle, { color: colors.sage }]}>
-                    Natural phrasing
+                    {ui.takeaways.naturalPhrasing}
                   </Text>
                 </View>
 
@@ -361,7 +380,7 @@ export function LetterTakeawaysModal({
                             }
                             style={styles.iconBtn}
                             accessibilityLabel={
-                              saved ? 'Remove from phrasebook' : 'Save to phrasebook'
+                              saved ? ui.takeaways.saved : ui.takeaways.savePhrase
                             }>
                             <Ionicons
                               name={saved ? 'bookmark' : 'bookmark-outline'}
@@ -383,7 +402,7 @@ export function LetterTakeawaysModal({
                 <View style={styles.sectionHeader}>
                   <Ionicons name="bookmark-outline" size={14} color={accent} />
                   <Text style={[styles.sectionTitle, { color: accent }]}>
-                    Memorable phrases
+                    {ui.takeaways.memorablePhrases}
                   </Text>
                 </View>
 
@@ -438,7 +457,7 @@ export function LetterTakeawaysModal({
                             }
                             style={styles.iconBtn}
                             accessibilityLabel={
-                              saved ? 'Remove from phrasebook' : 'Save to phrasebook'
+                              saved ? ui.takeaways.saved : ui.takeaways.savePhrase
                             }>
                             <Ionicons
                               name={saved ? 'bookmark' : 'bookmark-outline'}
@@ -477,7 +496,9 @@ export function LetterTakeawaysModal({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Save all takeaways to phrasebook">
+              accessibilityLabel={
+                unsavedItems.length === 0 ? ui.takeaways.allSaved : ui.takeaways.saveAll
+              }>
               <Ionicons
                 name={unsavedItems.length === 0 ? 'checkmark-circle' : 'bookmarks-outline'}
                 size={15}
@@ -489,7 +510,7 @@ export function LetterTakeawaysModal({
                   { color: unsavedItems.length === 0 ? colors.sage : colors.text },
                 ]}
                 numberOfLines={1}>
-                {unsavedItems.length === 0 ? 'All saved' : 'Save all to phrasebook'}
+                {unsavedItems.length === 0 ? ui.takeaways.allSaved : ui.takeaways.saveAll}
               </Text>
             </Pressable>
 
@@ -497,10 +518,10 @@ export function LetterTakeawaysModal({
               onPress={handlePractice}
               style={[styles.primaryBtn, { backgroundColor: accent }]}
               accessibilityRole="button"
-              accessibilityLabel="Practice these phrases aloud">
+              accessibilityLabel={ui.takeaways.practiceAloud}>
               <Ionicons name="mic-outline" size={15} color={onAccentText} />
               <Text style={[styles.primaryBtnText, { color: onAccentText }]} numberOfLines={1}>
-                Practice aloud
+                {ui.takeaways.practiceAloud}
               </Text>
             </Pressable>
           </View>
@@ -584,6 +605,18 @@ const styles = StyleSheet.create({
   bodyContent: {
     padding: Spacing.lg,
     gap: Spacing.lg,
+  },
+  emptyBox: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  emptyText: {
+    fontSize: 13.5,
+    lineHeight: 19,
+    textAlign: 'center',
   },
   section: {
     gap: Spacing.sm,

@@ -16,6 +16,7 @@ import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
 import type {
@@ -59,6 +60,7 @@ export function WordInspectorCard({
 }: WordInspectorCardProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { ui, fmt } = useI18n();
   const {
     isPhraseSaved,
     toggleSavedPhrase,
@@ -137,7 +139,7 @@ export function WordInspectorCard({
     setPendingTalkPrompt({
       language,
       promptText: selectedWord.text,
-      contextLabel: 'Spotted with Lens',
+      contextLabel: ui.journal.sourceCamera,
       segments: selectedSegments,
       meaning: selectedWord.meaning,
     });
@@ -173,7 +175,7 @@ export function WordInspectorCard({
               { backgroundColor: softAccentBg },
             ]}>
             <Text style={[styles.countBadgeText, { color: accent }]}>
-              {result.words.length} {result.words.length === 1 ? 'word' : 'words'}
+              {fmt(ui.lens.wordsDetected, { count: result.words.length })}
             </Text>
           </View>
         ) : null}
@@ -181,36 +183,41 @@ export function WordInspectorCard({
 
       {/* Horizontal selectable word strip */}
       {result.words.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsRow}>
-          {result.words.map((word) => {
-            const active = selectedWord?.id === word.id;
-            return (
-              <Pressable
-                key={word.id}
-                onPress={() => handleChipPress(word)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.wordChip,
-                  {
-                    backgroundColor: active ? accent : colors.backgroundPaper,
-                    borderColor: active ? accent : colors.border,
-                  },
-                ]}>
-                <Text
+        <View style={styles.wordStripSection}>
+          <Text style={[styles.tapWordHint, { color: colors.textMuted }]}>
+            {ui.lens.tapWordHint}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsRow}>
+            {result.words.map((word) => {
+              const active = selectedWord?.id === word.id;
+              return (
+                <Pressable
+                  key={word.id}
+                  onPress={() => handleChipPress(word)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   style={[
-                    styles.wordChipText,
-                    { color: active ? onAccentText : colors.text },
+                    styles.wordChip,
+                    {
+                      backgroundColor: active ? accent : colors.backgroundPaper,
+                      borderColor: active ? accent : colors.border,
+                    },
                   ]}>
-                  {word.text}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                  <Text
+                    style={[
+                      styles.wordChipText,
+                      { color: active ? onAccentText : colors.text },
+                    ]}>
+                    {word.text}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       ) : null}
 
       {/* Selected Word Spotlight Card */}
@@ -257,7 +264,7 @@ export function WordInspectorCard({
                     styles.audioPillText,
                     { color: playingMode === 'normal' ? onAccentText : accent },
                   ]}>
-                  {playingMode === 'normal' ? 'Stop' : 'Listen'}
+                  {playingMode === 'normal' ? ui.common.stop : ui.common.listen}
                 </Text>
               </Pressable>
 
@@ -336,7 +343,7 @@ export function WordInspectorCard({
                   { color: saved ? accent : colors.text },
                 ]}
                 numberOfLines={1}>
-                {saved ? 'Saved' : 'Save phrase'}
+                {saved ? ui.common.saved : ui.common.save}
               </Text>
             </Pressable>
 
@@ -357,7 +364,7 @@ export function WordInspectorCard({
               <Text
                 style={[styles.actionBtnText, { color: onAccentText }]}
                 numberOfLines={1}>
-                Ask {penpal.name} about this
+                {fmt(ui.lens.askPenpal, { name: penpal.name })}
               </Text>
             </Pressable>
           </View>
@@ -503,6 +510,13 @@ const styles = StyleSheet.create({
   countBadgeText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  wordStripSection: {
+    gap: 5,
+  },
+  tapWordHint: {
+    fontSize: 11.5,
+    fontWeight: '500',
   },
   chipsRow: {
     gap: 8,

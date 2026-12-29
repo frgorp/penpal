@@ -1,6 +1,6 @@
 import type { NativeLanguageCode, ProficiencyLevel } from '@/types/penpal';
 
-export type UiLocale = 'en' | 'zh-TW' | 'zh-CN' | 'ja' | 'fr' | 'ko' | 'es' | 'de';
+export type UiLocale = 'en' | 'zh-TW' | 'zh-CN' | 'yue' | 'ja' | 'fr' | 'ko' | 'es' | 'de';
 
 export interface UiTranslations {
   tabs: {
@@ -34,6 +34,7 @@ export interface UiTranslations {
     synced: string;
     syncing: string;
     syncError: string;
+    translating: string;
   };
   talk: {
     newLetter: string;
@@ -92,11 +93,17 @@ export interface UiTranslations {
     expressionsTitle: string;
     literally: string;
     everyday: string;
+    tapWords: string;
+    keepPhrase: string;
+    expressionKinds: Record<'idiom' | 'concept' | 'dialect' | 'slang' | 'accent', string>;
   };
   dropdown: {
     yourPenpals: string;
     managePenpals: string;
     checkMyLevel: string;
+    chooseSubtitle: string;
+    swapSubtitle: string;
+    keepOneActive: string;
   };
   practice: {
     echo: string;
@@ -109,6 +116,9 @@ export interface UiTranslations {
     meaning: string;
     veil: string;
     nextPhrase: string;
+    accentAndFlow: string;
+    speakAndCheck: string;
+    focusingOn: string;
   };
   journal: {
     title: string;
@@ -135,6 +145,18 @@ export interface UiTranslations {
     readyToBegin: string;
     momentBadge: string;
     noMatchingLetters: string;
+    turnSingular: string;
+    turnPlural: string;
+    letterSingular: string;
+    letterPlural: string;
+    phraseSingular: string;
+    phrasePlural: string;
+    noMatchingLettersBody: string;
+    noMatchingPhrases: string;
+    noMatchingPhrasesBody: string;
+    noPhrasesBody: string;
+    loadSamples: string;
+    practiceAloud: string;
   };
   camera: {
     title: string;
@@ -146,6 +168,24 @@ export interface UiTranslations {
     pickPhoto: string;
     rescan: string;
   };
+  lens: {
+    wordsDetected: string;
+    tapWordHint: string;
+    askPenpal: string;
+  };
+  takeaways: {
+    title: string;
+    empty: string;
+    saved: string;
+    savePhrase: string;
+    subtitle: string;
+    bridgedWords: string;
+    naturalPhrasing: string;
+    memorablePhrases: string;
+    allSaved: string;
+    saveAll: string;
+    practiceAloud: string;
+  };
   settings: {
     title: string;
     subtitle: string;
@@ -155,11 +195,14 @@ export interface UiTranslations {
     dialectsSwapTitle: string;
     levelTitle: string;
     levelDesc: string;
+    levelDescriptions: Record<ProficiencyLevel, string>;
     checkLevelBtn: string;
     voiceAudioTitle: string;
     learningAidsTitle: string;
     autoPlayReply: string;
     autoPlayReplyDesc: string;
+    quotaSaverTitle: string;
+    quotaSaverSubtitle: string;
     echoBeforeReply: string;
     echoBeforeReplyDesc: string;
     geminiVoicesTitle: string;
@@ -188,6 +231,7 @@ export interface UiTranslations {
     saveKey: string;
     aboutTitle: string;
     backAlleyBonus: string;
+    bonusCardBody: string;
     unlocked: string;
     hidden: string;
   };
@@ -235,6 +279,7 @@ const EN: UiTranslations = {
     synced: 'Synced',
     syncing: 'Syncing...',
     syncError: 'Sync error',
+    translating: 'Translating...',
   },
   talk: {
     newLetter: 'New',
@@ -295,11 +340,23 @@ const EN: UiTranslations = {
     expressionsTitle: 'Expressions & local flavor',
     literally: 'Literally',
     everyday: 'Everyday',
+    tapWords: 'Tap any word',
+    keepPhrase: 'Keep a phrase',
+    expressionKinds: {
+      idiom: 'Idiom & Lore',
+      concept: 'Cultural Concept',
+      dialect: 'Local Expression',
+      slang: 'Street Slang',
+      accent: 'Accent & Phrasing',
+    },
   },
   dropdown: {
     yourPenpals: 'Your Penpals',
     managePenpals: 'Manage penpals',
     checkMyLevel: '1-min voice check-in',
+    chooseSubtitle: '{count} active · switch anytime',
+    swapSubtitle: 'Toggle dialects in or out — your letters & phrases always stay safe',
+    keepOneActive: 'keep 1 active',
   },
   practice: {
     echo: 'Echo',
@@ -312,6 +369,9 @@ const EN: UiTranslations = {
     meaning: 'Meaning',
     veil: 'Veil',
     nextPhrase: 'Next phrase',
+    accentAndFlow: 'Accent & Flow',
+    speakAndCheck: 'Speak & Check',
+    focusingOn: 'Focusing on',
   },
   journal: {
     title: 'Journal',
@@ -338,6 +398,21 @@ const EN: UiTranslations = {
     readyToBegin: 'Ready to begin',
     momentBadge: 'Moment',
     noMatchingLetters: 'No matching letters',
+    turnSingular: 'turn',
+    turnPlural: 'turns',
+    letterSingular: 'letter',
+    letterPlural: 'letters',
+    phraseSingular: 'phrase',
+    phrasePlural: 'phrases',
+    noMatchingLettersBody:
+      'Try another word or clear your search filter to see all your penpal letters.',
+    noMatchingPhrases: 'No matching phrases',
+    noMatchingPhrasesBody:
+      'Nothing matched your current search or filter. Clear filters to browse all saved phrases.',
+    noPhrasesBody:
+      'Bookmark any natural recast, camera sign, or phrase while talking with {names} to build your personal voice phrasebook.',
+    loadSamples: 'Load sample letters & phrases',
+    practiceAloud: 'Practice aloud',
   },
   camera: {
     title: 'Camera Lens',
@@ -349,6 +424,24 @@ const EN: UiTranslations = {
     pickPhoto: 'Pick photo',
     rescan: 'Re-scan',
   },
+  lens: {
+    wordsDetected: '{count} spotted',
+    tapWordHint: 'Tap any word to hear, inspect, or save',
+    askPenpal: 'Ask {name} about this',
+  },
+  takeaways: {
+    title: 'Letter Takeaways',
+    empty: 'No takeaways in this letter yet',
+    saved: 'Saved',
+    savePhrase: 'Save phrase',
+    subtitle: '{count} expressions with {name} · tap any word to hear',
+    bridgedWords: 'Words you bridged',
+    naturalPhrasing: 'Natural phrasing',
+    memorablePhrases: 'Memorable phrases',
+    allSaved: 'All saved',
+    saveAll: 'Save all to phrasebook',
+    practiceAloud: 'Practice aloud',
+  },
   settings: {
     title: 'Settings',
     subtitle: 'Personalize your penpals, voice & cloud sync',
@@ -358,11 +451,26 @@ const EN: UiTranslations = {
     dialectsSwapTitle: 'Languages & Dialects (Swap in/out)',
     levelTitle: 'Conversation Level',
     levelDesc: 'Each penpal adapts sentence length, vocabulary, and speaking pace organically.',
+    levelDescriptions: {
+      first_words:
+        'Ultra-short 1-line replies (3–6 words), basic survival words, gentle repetition, and slower voice.',
+      seedling:
+        '1–2 short, single-clause sentences with concrete daily words and an unhurried speaking pace.',
+      growing:
+        '2 relaxed sentences with simple connectors ("because", "but", "then") and friendly follow-ups.',
+      conversational:
+        '2–3 expressive sentences with richer tenses, nuance, common idioms, and natural rhythm.',
+      local:
+        'Unfiltered native flow: playful banter, regional slang, cultural shortcuts, and full local speed.',
+    },
     checkLevelBtn: '1-min voice check-in',
     voiceAudioTitle: 'Voice & Audio',
     learningAidsTitle: 'Learning Aids',
     autoPlayReply: 'Auto-play penpal voice',
     autoPlayReplyDesc: 'Hear your penpal speak as soon as they answer',
+    quotaSaverTitle: 'Save API quota',
+    quotaSaverSubtitle:
+      'Pause auto-play speech and use instant local glosses + device voice for word taps; keep Gemini voices for Listen & Echo.',
     echoBeforeReply: 'Echo before replying',
     echoBeforeReplyDesc: 'Speak your penpal’s sentence aloud before recording your own reply',
     geminiVoicesTitle: 'Gemini dialect voices',
@@ -394,6 +502,8 @@ const EN: UiTranslations = {
     saveKey: 'Save key',
     aboutTitle: 'About Penpal',
     backAlleyBonus: 'Back-Alley Bonus',
+    bonusCardBody:
+      'Street Chinese (流氓中文), Southside English (LA), & Italian Mobster (Little Italy) — switch off anytime to hide all three.',
     unlocked: 'Unlocked',
     hidden: 'Hidden',
   },
@@ -441,6 +551,7 @@ const ZH_TW: UiTranslations = {
     synced: '已同步',
     syncing: '同步中…',
     syncError: '同步失敗',
+    translating: '翻譯中…',
   },
   talk: {
     newLetter: '新信件',
@@ -500,11 +611,23 @@ const ZH_TW: UiTranslations = {
     expressionsTitle: '道地表達與文化風味',
     literally: '字面意思',
     everyday: '日常說法',
+    tapWords: '點單詞試聽',
+    keepPhrase: '收藏短語',
+    expressionKinds: {
+      idiom: '慣用語與典故',
+      concept: '文化概念',
+      dialect: '在地表達',
+      slang: '街頭俚語',
+      accent: '口音與語調',
+    },
   },
   dropdown: {
     yourPenpals: '你的筆友',
     managePenpals: '管理筆友',
     checkMyLevel: '1 分鐘語音程度小測',
+    chooseSubtitle: '已啟用 {count} 位 · 隨時切換',
+    swapSubtitle: '自由開啟或隱藏方言——你的信件與短語都會安全保留',
+    keepOneActive: '至少保留 1 位',
   },
   practice: {
     echo: '跟讀',
@@ -517,6 +640,9 @@ const ZH_TW: UiTranslations = {
     meaning: '意思',
     veil: '遮罩',
     nextPhrase: '下一句',
+    accentAndFlow: '口音與語流',
+    speakAndCheck: '開口檢查',
+    focusingOn: '本次重點',
   },
   journal: {
     title: '筆記本',
@@ -543,6 +669,18 @@ const ZH_TW: UiTranslations = {
     readyToBegin: '準備開始',
     momentBadge: '情境',
     noMatchingLetters: '找不到符合的信件',
+    turnSingular: '輪',
+    turnPlural: '輪',
+    letterSingular: '封信',
+    letterPlural: '封信',
+    phraseSingular: '條短語',
+    phrasePlural: '條短語',
+    noMatchingLettersBody: '試試其他關鍵字，或清除篩選查看所有筆友信件。',
+    noMatchingPhrases: '找不到符合的短語',
+    noMatchingPhrasesBody: '目前搜尋或篩選沒有結果，清除篩選即可瀏覽全部收藏短語。',
+    noPhrasesBody: '和 {names} 聊天時，隨時收藏道地改寫、鏡頭招牌或實用句，打造你的專屬語音短語本。',
+    loadSamples: '載入範例信件與短語',
+    practiceAloud: '大聲練習',
   },
   camera: {
     title: '實景鏡頭',
@@ -554,6 +692,24 @@ const ZH_TW: UiTranslations = {
     pickPhoto: '選取照片',
     rescan: '重新掃描',
   },
+  lens: {
+    wordsDetected: '找到 {count} 個詞',
+    tapWordHint: '點擊任一單詞即可試聽、查看或收藏',
+    askPenpal: '問問 {name} 這個詞',
+  },
+  takeaways: {
+    title: '信件筆記',
+    empty: '這封信目前還沒有可收藏的重點表達',
+    saved: '已收藏',
+    savePhrase: '收藏短語',
+    subtitle: '和 {name} 整理的 {count} 條表達 · 點擊單詞即可試聽',
+    bridgedWords: '你帶出的關鍵詞',
+    naturalPhrasing: '更道地的說法',
+    memorablePhrases: '值得記住的短語',
+    allSaved: '已全部收藏',
+    saveAll: '全部存進短語本',
+    practiceAloud: '大聲練習',
+  },
   settings: {
     title: '設定',
     subtitle: '自訂你的筆友、語音與雲端同步',
@@ -563,11 +719,21 @@ const ZH_TW: UiTranslations = {
     dialectsSwapTitle: '語言與方言（自由開關）',
     levelTitle: '對話程度',
     levelDesc: '每位筆友會自然調整句子長度、詞彙難度與語速。',
+    levelDescriptions: {
+      first_words: '超短 1 行回覆（3–6 詞）、基本生存詞彙、溫和重複與較慢語速。',
+      seedling: '1–2 句簡短單句，使用具體日常詞彙與從容不迫的語速。',
+      growing: '2 句輕鬆對話，加入「因為、但是、然後」等簡單連接詞與親切追問。',
+      conversational: '2–3 句生動表達，帶入豐富時態、細微語氣、常用慣用語與自然節奏。',
+      local: '原汁原味在地交流：幽默打趣、道地俚語、文化梗與完整本地語速。',
+    },
     checkLevelBtn: '1 分鐘語音程度小測',
     voiceAudioTitle: '語音與音訊',
     learningAidsTitle: '學習輔助',
     autoPlayReply: '自動播放筆友語音',
     autoPlayReplyDesc: '筆友回覆後立刻自動朗讀語音',
+    quotaSaverTitle: '節省 API 配額',
+    quotaSaverSubtitle:
+      '暫停自動播放語音，點擊單詞改用即時離線釋義與裝置語音；Gemini 語音保留給聆聽與跟讀。',
     echoBeforeReply: '回覆前先跟讀',
     echoBeforeReplyDesc: '先大聲跟讀筆友的句子，再錄製自己的回覆',
     geminiVoicesTitle: 'Gemini 方言語音',
@@ -596,6 +762,8 @@ const ZH_TW: UiTranslations = {
     saveKey: '儲存金鑰',
     aboutTitle: '關於 Penpal',
     backAlleyBonus: '巷弄隱藏彩蛋',
+    bonusCardBody:
+      '街頭中文（流氓中文）、南岸英語（洛杉磯）與小義大利英語——隨時關閉即可一鍵隱藏三位。',
     unlocked: '已解鎖',
     hidden: '隱藏中',
   },
@@ -643,6 +811,7 @@ const ZH_CN: UiTranslations = {
     synced: '已同步',
     syncing: '同步中…',
     syncError: '同步失败',
+    translating: '翻译中…',
   },
   talk: {
     newLetter: '新信件',
@@ -702,11 +871,23 @@ const ZH_CN: UiTranslations = {
     expressionsTitle: '地道表达与当地风味',
     literally: '字面意思',
     everyday: '日常说法',
+    tapWords: '点单词试听',
+    keepPhrase: '收藏短语',
+    expressionKinds: {
+      idiom: '惯用语与典故',
+      concept: '文化概念',
+      dialect: '当地表达',
+      slang: '街头俚语',
+      accent: '口音与语调',
+    },
   },
   dropdown: {
     yourPenpals: '你的笔友',
     managePenpals: '管理笔友',
     checkMyLevel: '1 分钟语音水平小测',
+    chooseSubtitle: '已启用 {count} 位 · 随时切换',
+    swapSubtitle: '自由开启或隐藏方言——你的信件与短语都会安全保留',
+    keepOneActive: '至少保留 1 位',
   },
   practice: {
     echo: '跟读',
@@ -719,6 +900,9 @@ const ZH_CN: UiTranslations = {
     meaning: '意思',
     veil: '遮罩',
     nextPhrase: '下一句',
+    accentAndFlow: '口音与语流',
+    speakAndCheck: '开口检查',
+    focusingOn: '本次重点',
   },
   journal: {
     title: '笔记本',
@@ -745,6 +929,18 @@ const ZH_CN: UiTranslations = {
     readyToBegin: '准备开始',
     momentBadge: '情境',
     noMatchingLetters: '找不到匹配的信件',
+    turnSingular: '轮',
+    turnPlural: '轮',
+    letterSingular: '封信',
+    letterPlural: '封信',
+    phraseSingular: '条短语',
+    phrasePlural: '条短语',
+    noMatchingLettersBody: '试试其他关键词，或清除筛选查看所有笔友信件。',
+    noMatchingPhrases: '找不到匹配的短语',
+    noMatchingPhrasesBody: '当前搜索或筛选没有结果，清除筛选即可浏览全部收藏短语。',
+    noPhrasesBody: '和 {names} 聊天时，随时收藏地道改写、镜头招牌或实用句，打造你的专属语音短语本。',
+    loadSamples: '加载示例信件与短语',
+    practiceAloud: '大声练习',
   },
   camera: {
     title: '实景镜头',
@@ -756,6 +952,24 @@ const ZH_CN: UiTranslations = {
     pickPhoto: '选择照片',
     rescan: '重新扫描',
   },
+  lens: {
+    wordsDetected: '找到 {count} 个词',
+    tapWordHint: '点击任一单词即可试听、查看或收藏',
+    askPenpal: '问问 {name} 这个词',
+  },
+  takeaways: {
+    title: '信件笔记',
+    empty: '这封信目前还没有可收藏的重点表达',
+    saved: '已收藏',
+    savePhrase: '收藏短语',
+    subtitle: '和 {name} 整理的 {count} 条表达 · 点击单词即可试听',
+    bridgedWords: '你带出的关键词',
+    naturalPhrasing: '更地道的说法',
+    memorablePhrases: '值得记住的短语',
+    allSaved: '已全部收藏',
+    saveAll: '全部存入短语本',
+    practiceAloud: '大声练习',
+  },
   settings: {
     title: '设置',
     subtitle: '自定义你的笔友、语音与云端同步',
@@ -765,11 +979,21 @@ const ZH_CN: UiTranslations = {
     dialectsSwapTitle: '语言与方言（自由开关）',
     levelTitle: '对话水平',
     levelDesc: '每位笔友会自然调整句子长度、词汇难度与语速。',
+    levelDescriptions: {
+      first_words: '超短 1 行回复（3–6 词）、基础常用词、温和重复与较慢语速。',
+      seedling: '1–2 句简短单句，使用具体日常词汇与从容不迫的语速。',
+      growing: '2 句轻松对话，加入“因为、但是、然后”等简单连接词与友好追问。',
+      conversational: '2–3 句生动表达，带入丰富时态、细腻语气、常用习语与自然节奏。',
+      local: '原汁原味本地交流：幽默调侃、地道俚语、文化梗与完整本地语速。',
+    },
     checkLevelBtn: '1 分钟语音水平小测',
     voiceAudioTitle: '语音与音频',
     learningAidsTitle: '学习辅助',
     autoPlayReply: '自动播放笔友语音',
     autoPlayReplyDesc: '笔友回复后立刻自动朗读语音',
+    quotaSaverTitle: '节省 API 配额',
+    quotaSaverSubtitle:
+      '暂停自动播放语音，点击单词改用即时本地释义与设备语音；Gemini 语音保留给聆听与跟读。',
     echoBeforeReply: '回复前先跟读',
     echoBeforeReplyDesc: '先大声跟读笔友的句子，再录制自己的回复',
     geminiVoicesTitle: 'Gemini 方言语音',
@@ -798,12 +1022,274 @@ const ZH_CN: UiTranslations = {
     saveKey: '保存密钥',
     aboutTitle: '关于 Penpal',
     backAlleyBonus: '胡同隐藏彩蛋',
+    bonusCardBody:
+      '街头中文（流氓中文）、南岸英语（洛杉矶）与小意大利英语——随时关闭即可一键隐藏三位。',
     unlocked: '已解锁',
     hidden: '隐藏中',
   },
   speechBanner: {
     designingVoice: '正在用 Gemini 设计 {name} 的声音…',
     generatingVoice: '正在用 Gemini 生成 {name} 的语音…',
+  },
+};
+
+const YUE: UiTranslations = {
+  tabs: {
+    talk: '傾偈',
+    practice: '練習',
+    lens: '鏡頭',
+    journal: '日記',
+    settings: '設定',
+  },
+  levels: {
+    first_words: '初入門',
+    seedling: '剛起步',
+    growing: '進階中',
+    conversational: '傾得流利',
+    local: '地道街坊',
+  },
+  common: {
+    listen: '聽下',
+    slow: '慢啲',
+    stop: '停',
+    hear: '聽發音',
+    practice: '練習',
+    save: '收藏',
+    saved: '已收藏',
+    done: '搞掂',
+    cancel: '取消',
+    close: '關閉',
+    all: '全部',
+    retry: '再試多次',
+    send: '寄出',
+    you: '你',
+    active: '用緊',
+    previous: '上一句',
+    next: '下一句',
+    shuffle: '隨機排',
+    clearFilters: '清除篩選',
+    synced: '已同步',
+    syncing: '同步緊…',
+    syncError: '同步出錯',
+    translating: '翻譯緊…',
+  },
+  talk: {
+    newLetter: '開新信',
+    echoFirst: '先跟讀',
+    accent: '口音',
+    accentGuideTitle: '{city} · {language} 口音貼士',
+    accentGuideAimFor: '口型同語調重點',
+    accentGuideFoot:
+      '隨便講或者跟讀任何一句——{name} 會留心聽呢啲細節，即時俾你口音貼士，仲可以 A/B 對照聽。',
+    step1EchoLine: '第 1 步（共 2 步）· 跟住讀上面 {name} 嗰句',
+    skipToReply: '跳過直接覆',
+    step2EchoNailed: '第 2 步（共 2 步）· 跟讀掂晒！而家用自己嘅話覆啦',
+    apiKeyNeededTitle: '入咗 Gemini API 密匙先可以即時傾偈',
+    apiKeyNeededBody: '去「設定」貼上免費嘅 Gemini API 密匙，或者載入離線範例信件試玩先。',
+    openSettings: '開設定',
+    loadSample: '載入範例',
+    levelCheckStarter: '啱啱開始？同 {name} 做個 1 分鐘語音程度測試',
+    listeningStatus: '{name} 聽緊你講乜，幫你記低緊…',
+    writingBackStatus: '{name} 覆緊你信…',
+    generatingVoiceStatus: '用緊 Gemini 整 {language} 語音…',
+    holdOrTapToSpeak: '長撳或者撳一下講嘢',
+    tapToStop: '撳一下停',
+    typeMessagePlaceholder: '打字留言…',
+    sparks: '靈感',
+    askPenpal: '問下 {name}',
+  },
+  feedback: {
+    echoBadge: '第 1 步（共 2 步）· 跟讀回饋',
+    replyBadge: '回覆語音回饋',
+    drillingBadge: '重點練 · {label}',
+    yours: '你嘅錄音',
+    target: '示範發音',
+    compareAB: '對照 A → B',
+    comparing: '對照播緊…',
+    replayYours: '重聽你嘅錄音',
+    heardEcho: '聽到你跟讀',
+    heardYouSay: '聽到你講',
+    moreNatural: '更地道嘅講法',
+    grammarNudge: '文法小貼士',
+    accentHint: '口音貼士',
+    retryEcho: '再試跟讀',
+    retryReply: '重新錄過',
+    backToFullReply: '返去成句回覆',
+    continueToReply: '繼續去覆',
+    sendToPenpal: '寄俾 {name}',
+    sayJustWord: '淨係讀呢個詞',
+    sayJustPhrase: '淨係讀呢句',
+    latestAttemptHeard: '啱啱聽到你讀',
+  },
+  turnCard: {
+    peekMeaning: '睇下意思',
+    hideMeaning: '收埋意思',
+    naturally: '更地道',
+    soundMoreLocal: '更似地道人',
+    tryFeeling: '試下感受',
+    keyPhrases: '實用詞句',
+    expressionsTitle: '地道表達同本地風味',
+    literally: '字面解',
+    everyday: '平時講法',
+    tapWords: '撳詞聽發音',
+    keepPhrase: '記低金句',
+    expressionKinds: {
+      idiom: '俗語與典故',
+      concept: '文化概念',
+      dialect: '地道講法',
+      slang: '街頭潮語',
+      accent: '口音與語氣',
+    },
+  },
+  dropdown: {
+    yourPenpals: '你嘅筆友',
+    managePenpals: '管理筆友',
+    checkMyLevel: '1 分鐘語音程度測試',
+    chooseSubtitle: '開咗 {count} 位 · 隨時轉人傾',
+    swapSubtitle: '隨意開關唔同方言——你嘅信件同語句全部穩陣留低',
+    keepOneActive: '最少留 1 位',
+  },
+  practice: {
+    echo: '跟讀',
+    cards: '生字卡',
+    moments: '日常場景',
+    recall: '記返起',
+    listen: '聽力',
+    freeChat: '隨意傾',
+    spokenReflex: '口語反應',
+    meaning: '意思',
+    veil: '遮住先',
+    nextPhrase: '下一句',
+    accentAndFlow: '口音與語流',
+    speakAndCheck: '開口試讀',
+    focusingOn: '今次重點',
+  },
+  journal: {
+    title: '日記',
+    subtitle: '你嘅信件同收藏嘅日常語句',
+    letters: '信件',
+    phrasebook: '語句簿',
+    searchLetters: '搵信件…',
+    searchPhrases: '搵收藏語句…',
+    newLetter: '開新信',
+    familiarityAll: '全部',
+    familiarityNew: '全新',
+    familiarityWarming: '練緊',
+    familiarityNatural: '好自然',
+    feelsNatural: '講得好自然',
+    sourceRecast: '地道改寫',
+    sourcePenpal: '筆友教嘅',
+    sourceSpoken: '你講過嘅話',
+    sourceCamera: '鏡頭影到',
+    sourcePractice: '練習學返嚟',
+    noLettersTitle: '暫時未有信件',
+    noPhrasesTitle: '暫時未有收藏語句',
+    continueLetter: '繼續傾落去',
+    openLetter: '開信睇下',
+    readyToBegin: '隨時開始傾',
+    momentBadge: '場景',
+    noMatchingLetters: '搵唔到啱嘅信件',
+    turnSingular: '句',
+    turnPlural: '句',
+    letterSingular: '封信',
+    letterPlural: '封信',
+    phraseSingular: '句語句',
+    phrasePlural: '句語句',
+    noMatchingLettersBody: '試下用第二個關鍵字，或者清除篩選睇晒全部筆友信件。',
+    noMatchingPhrases: '搵唔到啱嘅語句',
+    noMatchingPhrasesBody: '呢個搜尋或者篩選冇結果，清除篩選就可以睇晒全部收藏語句。',
+    noPhrasesBody: '同 {names} 傾偈嗰陣，隨時記低地道改寫、鏡頭招牌或者實用句，儲起你自己嘅語音語句簿。',
+    loadSamples: '載入範例信件同語句',
+    practiceAloud: '開口練習',
+  },
+  camera: {
+    title: '實景鏡頭',
+    snapMode: '影相',
+    liveMode: '即時',
+    sampleSigns: '範例招牌',
+    askInTalk: '喺傾偈問 {name}',
+    cameraBtn: '相機',
+    pickPhoto: '揀相',
+    rescan: '重新掃描',
+  },
+  lens: {
+    wordsDetected: '搵到 {count} 個詞',
+    tapWordHint: '撳任何一個詞就可以聽發音、睇解說或者收藏',
+    askPenpal: '問下 {name} 呢個詞',
+  },
+  takeaways: {
+    title: '信件重點',
+    empty: '呢封信暫時未有可收藏嘅重點語句',
+    saved: '已收藏',
+    savePhrase: '收藏語句',
+    subtitle: '同 {name} 記低咗 {count} 條表達 · 撳任何一詞即聽發音',
+    bridgedWords: '你帶出嘅關鍵詞',
+    naturalPhrasing: '地道改寫',
+    memorablePhrases: '值得記低嘅語句',
+    allSaved: '全部收齊',
+    saveAll: '全部存入語句簿',
+    practiceAloud: '開口練習',
+  },
+  settings: {
+    title: '設定',
+    subtitle: '自訂你嘅筆友、語音同雲端同步',
+    myLanguageTitle: '我嘅語言同介面文字',
+    myLanguageDesc: '同時切換 App 介面文字，以及全部筆友嘅翻譯同學習貼士語言。',
+    penpalsTitle: '開著嘅筆友',
+    dialectsSwapTitle: '語言與方言（隨時開關）',
+    levelTitle: '傾偈程度',
+    levelDesc: '每位筆友會自然就住你調整句子長短、詞彙深淺同語速。',
+    levelDescriptions: {
+      first_words: '超短 1 行回覆（3–6 個詞）、最基本實用字、溫和重複兼講得慢啲。',
+      seedling: '1–2 句簡單短句，用日常常見字詞，語速輕鬆唔趕急。',
+      growing: '2 句自然閒談，加入「因為、但係、跟住」呢類簡單連接詞同親切追問。',
+      conversational: '2–3 句生動表達，帶入豐富語氣、常見俗語同自然節奏。',
+      local: '原汁原味地道交流：講笑打趣、街頭潮語、文化梗同地道正常語速。',
+    },
+    checkLevelBtn: '1 分鐘語音程度測試',
+    voiceAudioTitle: '語音與音訊',
+    learningAidsTitle: '學習輔助',
+    autoPlayReply: '自動播筆友語音',
+    autoPlayReplyDesc: '筆友一覆你即刻自動讀出嚟',
+    quotaSaverTitle: '慳返 API 配額',
+    quotaSaverSubtitle:
+      '暫停自動播語音，撳詞改用即時離線解說同手機語音；Gemini 語音留返俾聽下同跟讀。',
+    echoBeforeReply: '覆之前先跟讀',
+    echoBeforeReplyDesc: '先大聲跟讀筆友嗰句，再錄自己嘅回覆',
+    geminiVoicesTitle: 'Gemini 方言語音',
+    geminiVoicesDesc: '長開——所有回覆、語句同撳詞都用 Gemini 3.8 地區語音並儲喺本機快取',
+    alwaysOn: '長開',
+    showRuby: '顯示標音（假名 / 拼音 / 粵拼）',
+    showRubyDesc: '喺日文漢字上面顯示假名、中文顯示拼音、粵語顯示粵拼',
+    showMeaningByDefault: '預設顯示意思',
+    showMeaningByDefaultDesc: '預設收埋，等你先靠語感估下意思再睇翻譯',
+    showAccentHints: '顯示口音貼士',
+    showAccentHintsDesc: '語音傾偈嗰陣俾你口型、舌位同聲調小提醒',
+    cameraLiveScan: '鏡頭即時掃描',
+    cameraLiveScanDesc: '喺相機畫面自動翻譯招牌；熄咗就改做影相先翻譯',
+    modelsPreviewTitle: '模型與範例',
+    chatModelLabel: '多模態傾偈與語音轉字模型',
+    ttsModelLabel: 'Gemini 語音合成模型',
+    loadSamplesBtn: '載入全部 {count} 位筆友嘅範例對話',
+    testConnection: '測試連線',
+    cloudSyncTitle: '雲端同步',
+    cloudSyncSignedInDesc: '你嘅信件、語句簿同程度會自動同步去 Firebase；Gemini API 密匙淨係留喺呢部機。',
+    cloudSyncSignedOutDesc: '用 Google 登入就可以跨裝置保留信件、語句同程度；Gemini API 密匙永遠只放本機。',
+    signInGoogle: '用 Google 登入',
+    signOut: '登出',
+    syncNow: '即刻同步',
+    geminiApiTitle: 'Gemini API 密匙',
+    saveKey: '儲存密匙',
+    aboutTitle: '關於 Penpal',
+    backAlleyBonus: '後巷彩蛋',
+    bonusCardBody:
+      '街頭中文（流氓中文）、南岸英語（洛杉磯）同小意大利英語——隨時熄咗就可以收埋晒三位。',
+    unlocked: '已解鎖',
+    hidden: '收埋咗',
+  },
+  speechBanner: {
+    designingVoice: '用緊 Gemini 設計 {name} 嘅把聲…',
+    generatingVoice: '用緊 Gemini 整緊 {name} 嘅語音…',
   },
 };
 
@@ -845,11 +1331,12 @@ const JA: UiTranslations = {
     synced: '同期済み',
     syncing: '同期中…',
     syncError: '同期エラー',
+    translating: '翻訳中…',
   },
   talk: {
     newLetter: '新規',
     echoFirst: 'まず復唱',
-    accent: 'なまり',
+    accent: 'アクセント',
     accentGuideTitle: '{city}・{language} のアクセント指針',
     accentGuideAimFor: '口の形・リズムのコツ',
     accentGuideFoot:
@@ -904,11 +1391,23 @@ const JA: UiTranslations = {
     expressionsTitle: '表現と地元のニュアンス',
     literally: '直訳',
     everyday: '日常表現',
+    tapWords: '単語をタップ',
+    keepPhrase: 'フレーズを保存',
+    expressionKinds: {
+      idiom: '慣用句・ことわざ',
+      concept: '文化キーワード',
+      dialect: '地元表現',
+      slang: 'くだけた表現',
+      accent: 'アクセント・言い回し',
+    },
   },
   dropdown: {
     yourPenpals: 'ペンパル一覧',
     managePenpals: 'ペンパルを管理',
     checkMyLevel: '1分間レベルチェック',
+    chooseSubtitle: '{count}人を表示中・いつでも切替',
+    swapSubtitle: '方言の表示を自由にオン／オフできます（手紙やフレーズは消えません）',
+    keepOneActive: '1人以上を表示',
   },
   practice: {
     echo: '復唱',
@@ -921,6 +1420,9 @@ const JA: UiTranslations = {
     meaning: '意味',
     veil: '隠す',
     nextPhrase: '次のフレーズ',
+    accentAndFlow: '発音とリズム',
+    speakAndCheck: '話してチェック',
+    focusingOn: '重点ポイント',
   },
   journal: {
     title: 'ノート',
@@ -947,6 +1449,18 @@ const JA: UiTranslations = {
     readyToBegin: '会話の準備OK',
     momentBadge: 'シーン',
     noMatchingLetters: '一致する手紙がありません',
+    turnSingular: '回',
+    turnPlural: '回',
+    letterSingular: '通の手紙',
+    letterPlural: '通の手紙',
+    phraseSingular: '件のフレーズ',
+    phrasePlural: '件のフレーズ',
+    noMatchingLettersBody: '別のキーワードを試すか、フィルタを解除してすべての手紙を表示してください。',
+    noMatchingPhrases: '一致するフレーズがありません',
+    noMatchingPhrasesBody: '条件に合うフレーズが見つかりませんでした。フィルタを解除するとすべて見られます。',
+    noPhrasesBody: '{names} との会話やレンズで見つけた自然な表現を保存して、自分だけの音声フレーズ帳を作りましょう。',
+    loadSamples: 'サンプルの手紙とフレーズを読込',
+    practiceAloud: '声に出して練習',
   },
   camera: {
     title: 'カメラレンズ',
@@ -958,6 +1472,24 @@ const JA: UiTranslations = {
     pickPhoto: '写真を選ぶ',
     rescan: '再スキャン',
   },
+  lens: {
+    wordsDetected: '{count}語を検出',
+    tapWordHint: '単語をタップして再生・確認・保存',
+    askPenpal: '{name} にこれを聞く',
+  },
+  takeaways: {
+    title: '手紙のまとめ',
+    empty: 'この手紙にはまだ保存できる表現がありません',
+    saved: '保存済み',
+    savePhrase: 'フレーズを保存',
+    subtitle: '{name} と集めた表現 {count}件・単語をタップして再生',
+    bridgedWords: '言い換えた言葉',
+    naturalPhrasing: '自然な言い方',
+    memorablePhrases: '覚えておきたい表現',
+    allSaved: 'すべて保存済み',
+    saveAll: 'すべてフレーズ帳へ保存',
+    practiceAloud: '声に出して練習',
+  },
   settings: {
     title: '設定',
     subtitle: 'ペンパル・音声・クラウド同期をカスタマイズ',
@@ -967,11 +1499,21 @@ const JA: UiTranslations = {
     dialectsSwapTitle: '言語と方言の切り替え',
     levelTitle: '会話レベル',
     levelDesc: '各ペンパルが文の長さ・語彙・話すスピードを自然に合わせます。',
+    levelDescriptions: {
+      first_words: '1行3〜6語の短い返事。基本表現とやさしい繰り返し、ゆっくりした音声で進みます。',
+      seedling: '短くシンプルな1〜2文。身近な日常単語と落ち着いたペースで話します。',
+      growing: '「でも」「だから」など簡単なつなぎ言葉を使った2文と、親しみやすい返し。',
+      conversational: '豊かな時制やニュアンス、よく使う慣用表現を交えた2〜3文の自然な会話。',
+      local: '地元のスラングやユーモア、ネイティブそのままのテンポで気軽に語り合います。',
+    },
     checkLevelBtn: '1分間レベルチェック',
     voiceAudioTitle: '音声とオーディオ',
     learningAidsTitle: '学習サポート',
     autoPlayReply: '返事の音声を自動再生',
     autoPlayReplyDesc: 'ペンパルが返事したらすぐに音声を再生します',
+    quotaSaverTitle: 'API クォータを節約',
+    quotaSaverSubtitle:
+      '自動再生を止め、単語タップは即時のローカル訳と端末音声に切り替え。Gemini ボイスは聴く・復唱に使います。',
     echoBeforeReply: '返信前にまず復唱',
     echoBeforeReplyDesc: '自分の返事を録音する前に、ペンパルの文を声に出して復唱します',
     geminiVoicesTitle: 'Gemini 方言ボイス',
@@ -1000,6 +1542,8 @@ const JA: UiTranslations = {
     saveKey: 'キーを保存',
     aboutTitle: 'Penpal について',
     backAlleyBonus: '路地裏ボーナス',
+    bonusCardBody:
+      '路地裏の中国語（流氓中文）・サウスサイド英語（LA）・リトルイタリー英語の3人。いつでもオフにして隠せます。',
     unlocked: '解放済み',
     hidden: '非表示',
   },
@@ -1038,7 +1582,7 @@ const FR: UiTranslations = {
     all: 'Tout',
     retry: 'Réessayer',
     send: 'Envoyer',
-    you: 'Vous',
+    you: 'Toi',
     active: 'Actif',
     previous: 'Précédent',
     next: 'Suivant',
@@ -1047,38 +1591,39 @@ const FR: UiTranslations = {
     synced: 'Synchronisé',
     syncing: 'Synchro…',
     syncError: 'Erreur synchro',
+    translating: 'Traduction…',
   },
   talk: {
     newLetter: 'Nouveau',
-    echoFirst: 'Écho 1er',
+    echoFirst: 'Écho d’abord',
     accent: 'Accent',
     accentGuideTitle: '{city} · Repères d’accent ({language})',
     accentGuideAimFor: 'Bouche, souffle et mélodie à viser',
     accentGuideFoot:
-      'Parlez ou répétez une phrase — {name} écoute ces nuances et donne des conseils d’accent comparables en A/B.',
-    step1EchoLine: 'Étape 1/2 · Répétez la phrase de {name} ci-dessus',
+      'Parle ou répète une phrase — {name} écoute ces nuances et te donne des conseils d’accent à comparer en A/B.',
+    step1EchoLine: 'Étape 1/2 · Répète la phrase de {name} ci-dessus',
     skipToReply: 'Passer à la réponse',
-    step2EchoNailed: 'Étape 2/2 · Écho réussi ! Répondez avec vos mots',
-    apiKeyNeededTitle: 'Ajoutez votre clé API Gemini pour parler',
+    step2EchoNailed: 'Étape 2/2 · Écho réussi ! Réponds avec tes mots',
+    apiKeyNeededTitle: 'Ajoute ta clé API Gemini pour parler',
     apiKeyNeededBody:
-      'Collez une clé Gemini dans les Réglages ou chargez des lettres d’exemple hors ligne.',
-    openSettings: 'Ouvrir les réglages',
-    loadSample: 'Charger des exemples',
+      'Colle une clé Gemini dans Réglages ou charge des lettres d’exemple hors ligne.',
+    openSettings: 'Réglages',
+    loadSample: 'Exemples',
     levelCheckStarter: 'Nouveau ici ? Bilan vocal de 1 min avec {name}',
-    listeningStatus: '{name} écoute et transcrit ce que vous dites…',
-    writingBackStatus: '{name} vous répond…',
+    listeningStatus: '{name} t’écoute et note ce que tu dis…',
+    writingBackStatus: '{name} te répond…',
     generatingVoiceStatus: 'Génération de la voix ({language}) avec Gemini…',
-    holdOrTapToSpeak: 'Maintenir ou toucher pour parler',
-    tapToStop: 'Toucher pour arrêter',
-    typeMessagePlaceholder: 'Écrire un message…',
+    holdOrTapToSpeak: 'Maintiens ou touche pour parler',
+    tapToStop: 'Touche pour arrêter',
+    typeMessagePlaceholder: 'Écris un message…',
     sparks: 'Idées',
     askPenpal: 'Demander à {name}',
   },
   feedback: {
     echoBadge: 'Étape 1/2 · Retour d’écho',
-    replyBadge: 'Retour sur votre réponse',
+    replyBadge: 'Retour sur ta réponse',
     drillingBadge: 'Exercice ciblé · {label}',
-    yours: 'Votre voix',
+    yours: 'Ta voix',
     target: 'Modèle',
     compareAB: 'Comparer A → B',
     comparing: 'Comparaison…',
@@ -1093,8 +1638,8 @@ const FR: UiTranslations = {
     backToFullReply: 'Retour à la réponse',
     continueToReply: 'Passer à la réponse',
     sendToPenpal: 'Envoyer à {name}',
-    sayJustWord: 'Dites seulement ce mot',
-    sayJustPhrase: 'Dites seulement cette phrase',
+    sayJustWord: 'Dis seulement ce mot',
+    sayJustPhrase: 'Dis seulement cette phrase',
     latestAttemptHeard: 'Dernier essai entendu',
   },
   turnCard: {
@@ -1102,16 +1647,28 @@ const FR: UiTranslations = {
     hideMeaning: 'Masquer le sens',
     naturally: 'Plus naturellement',
     soundMoreLocal: 'Plus local',
-    tryFeeling: 'Essayez de sentir',
+    tryFeeling: 'Essaie de sentir',
     keyPhrases: 'Expressions clés',
     expressionsTitle: 'Expressions et couleur locale',
     literally: 'Littéralement',
     everyday: 'Courant',
+    tapWords: 'Touche un mot',
+    keepPhrase: 'Garder une phrase',
+    expressionKinds: {
+      idiom: 'Expression & culture',
+      concept: 'Notion culturelle',
+      dialect: 'Tournure locale',
+      slang: 'Argot de rue',
+      accent: 'Accent & phrasé',
+    },
   },
   dropdown: {
-    yourPenpals: 'Vos correspondants',
-    managePenpals: 'Gérer les correspondants',
+    yourPenpals: 'Tes penpals',
+    managePenpals: 'Gérer',
     checkMyLevel: 'Bilan vocal de 1 min',
+    chooseSubtitle: '{count} actif(s) · change quand tu veux',
+    swapSubtitle: 'Active ou masque des dialectes — tes lettres et phrases restent toujours en sécurité',
+    keepOneActive: 'garde au moins 1 actif',
   },
   practice: {
     echo: 'Écho',
@@ -1123,33 +1680,50 @@ const FR: UiTranslations = {
     spokenReflex: 'Réflexe oral',
     meaning: 'Sens',
     veil: 'Masquer',
-    nextPhrase: 'Phrase suivante',
+    nextPhrase: 'Suivante',
+    accentAndFlow: 'Accent et rythme',
+    speakAndCheck: 'Parler et vérifier',
+    focusingOn: 'Focus',
   },
   journal: {
     title: 'Carnet',
-    subtitle: 'Vos lettres et expressions enregistrées',
+    subtitle: 'Tes lettres et expressions enregistrées',
     letters: 'Lettres',
     phrasebook: 'Expressions',
     searchLetters: 'Chercher une lettre…',
     searchPhrases: 'Chercher une expression…',
-    newLetter: 'Nouvelle lettre',
+    newLetter: 'Nouvelle',
     familiarityAll: 'Tout',
     familiarityNew: 'Nouveau',
     familiarityWarming: 'En cours',
     familiarityNatural: 'Naturel',
     feelsNatural: 'Naturel',
     sourceRecast: 'Reformulation',
-    sourcePenpal: 'Du correspondant',
-    sourceSpoken: 'Dit par vous',
+    sourcePenpal: 'De ton penpal',
+    sourceSpoken: 'Dit par toi',
     sourceCamera: 'Vu avec Objectif',
     sourcePractice: 'De la pratique',
     noLettersTitle: 'Aucune lettre pour l’instant',
     noPhrasesTitle: 'Aucune expression enregistrée',
-    continueLetter: 'Continuer la lettre',
-    openLetter: 'Ouvrir la lettre',
+    continueLetter: 'Continuer',
+    openLetter: 'Ouvrir',
     readyToBegin: 'Prêt à commencer',
     momentBadge: 'Scène',
     noMatchingLetters: 'Aucune lettre correspondante',
+    turnSingular: 'échange',
+    turnPlural: 'échanges',
+    letterSingular: 'lettre',
+    letterPlural: 'lettres',
+    phraseSingular: 'phrase',
+    phrasePlural: 'phrases',
+    noMatchingLettersBody: 'Essaie un autre mot ou efface le filtre pour voir toutes tes lettres.',
+    noMatchingPhrases: 'Aucune phrase correspondante',
+    noMatchingPhrasesBody:
+      'Rien ne correspond à ta recherche ou au filtre actuel. Efface les filtres pour tout afficher.',
+    noPhrasesBody:
+      'Enregistre une reformulation, un panneau ou une phrase en discutant avec {names} pour bâtir ton carnet vocal.',
+    loadSamples: 'Charger des exemples',
+    practiceAloud: 'Dire à voix haute',
   },
   camera: {
     title: 'Objectif Caméra',
@@ -1158,32 +1732,65 @@ const FR: UiTranslations = {
     sampleSigns: 'Panneaux d’exemple',
     askInTalk: 'Demander à {name}',
     cameraBtn: 'Caméra',
-    pickPhoto: 'Choisir photo',
+    pickPhoto: 'Photo',
     rescan: 'Rescanner',
+  },
+  lens: {
+    wordsDetected: 'Mots : {count}',
+    tapWordHint: 'Touche un mot pour l’écouter, l’explorer ou l’enregistrer',
+    askPenpal: 'Demander à {name}',
+  },
+  takeaways: {
+    title: 'Points clés de la lettre',
+    empty: 'Aucun point clé dans cette lettre pour l’instant',
+    saved: 'Enregistré',
+    savePhrase: 'Garder la phrase',
+    subtitle: '{count} expressions avec {name} · touche un mot pour écouter',
+    bridgedWords: 'Mots traduits en chemin',
+    naturalPhrasing: 'Tournures naturelles',
+    memorablePhrases: 'Phrases à retenir',
+    allSaved: 'Tout enregistré',
+    saveAll: 'Tout enregistrer',
+    practiceAloud: 'Dire à voix haute',
   },
   settings: {
     title: 'Réglages',
-    subtitle: 'Personnalisez vos correspondants, la voix et la synchro',
+    subtitle: 'Personnalise tes penpals, la voix et la synchro',
     myLanguageTitle: 'Ma langue et interface',
     myLanguageDesc: 'Définit la langue de l’interface et de toutes les explications.',
-    penpalsTitle: 'Correspondants actifs',
+    penpalsTitle: 'Penpals actifs',
     dialectsSwapTitle: 'Langues et dialectes (Activer / Masquer)',
     levelTitle: 'Niveau de conversation',
-    levelDesc: 'Chaque correspondant adapte naturellement longueur, vocabulaire et rythme.',
+    levelDesc: 'Chaque penpal adapte naturellement longueur, vocabulaire et rythme.',
+    levelDescriptions: {
+      first_words:
+        'Réponses très courtes en 1 ligne (3–6 mots), vocabulaire essentiel, répétition douce et voix lente.',
+      seedling:
+        '1 à 2 phrases simples du quotidien avec des mots concrets et un rythme posé.',
+      growing:
+        '2 phrases détendues avec des liens simples (« parce que », « mais », « puis ») et des relances amicales.',
+      conversational:
+        '2 à 3 phrases expressives avec temps variés, nuances, idiomes courants et rythme naturel.',
+      local:
+        'Parler natif sans filtre : humour, argot local, raccourcis culturels et vitesse réelle.',
+    },
     checkLevelBtn: 'Bilan vocal de 1 min',
     voiceAudioTitle: 'Voix et audio',
     learningAidsTitle: 'Aides à l’apprentissage',
     autoPlayReply: 'Lecture auto de la réponse',
-    autoPlayReplyDesc: 'Écoutez la voix de votre correspondant dès qu’il répond',
+    autoPlayReplyDesc: 'Écoute la voix de ton penpal dès qu’il répond',
+    quotaSaverTitle: 'Économiser le quota API',
+    quotaSaverSubtitle:
+      'Met en pause la lecture auto et utilise les définitions locales + voix de l’appareil au toucher ; garde Gemini pour Écouter et Écho.',
     echoBeforeReply: 'Répéter avant de répondre',
-    echoBeforeReplyDesc: 'Répétez la phrase à voix haute avant d’enregistrer votre réponse',
+    echoBeforeReplyDesc: 'Répète la phrase à voix haute avant d’enregistrer ta réponse',
     geminiVoicesTitle: 'Voix dialectales Gemini',
     geminiVoicesDesc: 'Toujours activé — chaque réponse et mot utilise les voix régionales Gemini 3.8',
     alwaysOn: 'Toujours actif',
     showRuby: 'Afficher les lectures (Furigana / Pinyin / Jyutping)',
     showRubyDesc: 'Affiche furigana, pinyin et jyutping au-dessus des caractères',
     showMeaningByDefault: 'Afficher le sens par défaut',
-    showMeaningByDefaultDesc: 'Désactivé par défaut pour assimiler le sens avant de jeter un œil',
+    showMeaningByDefaultDesc: 'Désactivé par défaut pour saisir le sens avant de jeter un œil',
     showAccentHints: 'Afficher les conseils d’accent',
     showAccentHintsDesc: 'Indique la position de la langue, des lèvres et des tons',
     cameraLiveScan: 'Scan en direct Objectif',
@@ -1191,18 +1798,20 @@ const FR: UiTranslations = {
     modelsPreviewTitle: 'Modèles et aperçu',
     chatModelLabel: 'Modèle conversation et transcription',
     ttsModelLabel: 'Modèle vocal Gemini TTS',
-    loadSamplesBtn: 'Charger les exemples pour les {count} correspondants',
+    loadSamplesBtn: 'Charger les exemples des {count} penpals',
     testConnection: 'Tester la connexion',
     cloudSyncTitle: 'Synchronisation Cloud',
-    cloudSyncSignedInDesc: 'Vos lettres, expressions et niveaux se synchronisent avec Firebase. Votre clé Gemini reste locale.',
-    cloudSyncSignedOutDesc: 'Connectez-vous avec Google pour conserver vos lettres et phrases sur tous vos appareils.',
-    signInGoogle: 'Se connecter avec Google',
-    signOut: 'Se déconnecter',
+    cloudSyncSignedInDesc: 'Tes lettres, expressions et niveaux se synchronisent avec Firebase. Ta clé Gemini reste locale.',
+    cloudSyncSignedOutDesc: 'Connecte-toi avec Google pour garder tes lettres et phrases sur tous tes appareils.',
+    signInGoogle: 'Connexion Google',
+    signOut: 'Déconnexion',
     syncNow: 'Synchroniser',
     geminiApiTitle: 'API Gemini',
-    saveKey: 'Enregistrer la clé',
+    saveKey: 'Enregistrer',
     aboutTitle: 'À propos de Penpal',
     backAlleyBonus: 'Bonus Coulisses',
+    bonusCardBody:
+      'Chinois de rue (流氓中文), anglais Southside (LA) et Little Italy — désactive quand tu veux pour masquer les trois.',
     unlocked: 'Débloqué',
     hidden: 'Masqué',
   },
@@ -1250,25 +1859,26 @@ const KO: UiTranslations = {
     synced: '동기화됨',
     syncing: '동기화 중…',
     syncError: '동기화 오류',
+    translating: '번역 중…',
   },
   talk: {
     newLetter: '새 편지',
-    echoFirst: '먼저 따라말하기',
+    echoFirst: '먼저 따라하기',
     accent: '억양',
     accentGuideTitle: '{city} · {language} 억양 팁',
     accentGuideAimFor: '입 모양과 억양 포인트',
     accentGuideFoot:
-      '말하거나 따라 읽으면 {name}가 이 포인트를 듣고 A/B 비교가 가능한 억양 팁을 알려줘요.',
+      '말하거나 따라 읽으면 {name} 님이 이 포인트를 듣고 A/B 비교가 가능한 억양 팁을 알려줘요.',
     step1EchoLine: '1/2단계 · 위 {name}의 문장을 따라 말해 보세요',
     skipToReply: '건너뛰고 답하기',
-    step2EchoNailed: '2/2단계 · 따라말하기 완료! 이제 내 말로 답해 보세요',
+    step2EchoNailed: '2/2단계 · 따라하기 완료! 이제 내 말로 답해 보세요',
     apiKeyNeededTitle: '실시간 대화를 위해 Gemini API 키를 입력하세요',
     apiKeyNeededBody: '설정에서 무료 Gemini 키를 넣거나 오프라인 샘플 편지로 먼저 둘러보세요.',
     openSettings: '설정 열기',
     loadSample: '샘플 불러오기',
-    levelCheckStarter: '처음이신가요? {name}와 1분 음성 레벨 체크',
-    listeningStatus: '{name}가 듣고 받아 적고 있어요…',
-    writingBackStatus: '{name}가 답장을 쓰고 있어요…',
+    levelCheckStarter: '처음이신가요? {name} 님과 1분 음성 레벨 체크',
+    listeningStatus: '{name} 님이 듣고 받아 적고 있어요…',
+    writingBackStatus: '{name} 님이 답장을 쓰고 있어요…',
     generatingVoiceStatus: 'Gemini로 {language} 음성을 생성 중…',
     holdOrTapToSpeak: '길게 누르거나 탭하여 말하기',
     tapToStop: '탭하여 중지',
@@ -1277,7 +1887,7 @@ const KO: UiTranslations = {
     askPenpal: '{name}에게 묻기',
   },
   feedback: {
-    echoBadge: '1/2단계 · 따라말하기 피드백',
+    echoBadge: '1/2단계 · 따라하기 피드백',
     replyBadge: '내 답변 피드백',
     drillingBadge: '집중 연습 · {label}',
     yours: '내 발음',
@@ -1285,12 +1895,12 @@ const KO: UiTranslations = {
     compareAB: '비교 A → B',
     comparing: '비교 재생 중…',
     replayYours: '내 녹음 듣기',
-    heardEcho: '들린 따라말하기',
+    heardEcho: '들린 따라하기',
     heardYouSay: '들린 내용',
     moreNatural: '더 자연스러운 표현',
     grammarNudge: '가벼운 문법 팁',
     accentHint: '억양 힌트',
-    retryEcho: '다시 따라말하기',
+    retryEcho: '다시 따라하기',
     retryReply: '다시 녹음',
     backToFullReply: '전체 답변으로',
     continueToReply: '답변하러 가기',
@@ -1309,14 +1919,26 @@ const KO: UiTranslations = {
     expressionsTitle: '현지 표현 & 뉘앙스',
     literally: '직역',
     everyday: '일상 표현',
+    tapWords: '단어 탭하기',
+    keepPhrase: '표현 저장하기',
+    expressionKinds: {
+      idiom: '관용구 · 유래',
+      concept: '문화 키워드',
+      dialect: '지역 표현',
+      slang: '거리 슬랭',
+      accent: '억양 · 말투',
+    },
   },
   dropdown: {
     yourPenpals: '내 펜팔',
     managePenpals: '펜팔 관리',
     checkMyLevel: '1분 음성 레벨 체크',
+    chooseSubtitle: '{count}명 활성 · 언제든 전환',
+    swapSubtitle: '방언을 자유롭게 켜고 끌 수 있어요 — 편지와 표현은 안전하게 보관됩니다',
+    keepOneActive: '최소 1명 유지',
   },
   practice: {
-    echo: '따라말하기',
+    echo: '따라하기',
     cards: '카드',
     moments: '상황극',
     recall: '떠올리기',
@@ -1326,6 +1948,9 @@ const KO: UiTranslations = {
     meaning: '뜻',
     veil: '가리기',
     nextPhrase: '다음 문장',
+    accentAndFlow: '억양과 흐름',
+    speakAndCheck: '말하고 확인',
+    focusingOn: '집중 포인트',
   },
   journal: {
     title: '노트',
@@ -1352,6 +1977,18 @@ const KO: UiTranslations = {
     readyToBegin: '시작할 준비 완료',
     momentBadge: '상황극',
     noMatchingLetters: '일치하는 편지가 없어요',
+    turnSingular: '대화',
+    turnPlural: '대화',
+    letterSingular: '통의 편지',
+    letterPlural: '통의 편지',
+    phraseSingular: '개의 표현',
+    phrasePlural: '개의 표현',
+    noMatchingLettersBody: '다른 단어로 검색하거나 필터를 초기화해 모든 편지를 확인해 보세요.',
+    noMatchingPhrases: '일치하는 표현이 없어요',
+    noMatchingPhrasesBody: '현재 검색이나 필터에 맞는 항목이 없어요. 필터를 초기화해 전체 표현을 확인해 보세요.',
+    noPhrasesBody: '{names} 님과 대화하며 자연스러운 다듬기, 렌즈 간판, 유용한 표현을 저장해 나만의 음성 표현장을 만들어 보세요.',
+    loadSamples: '샘플 편지 및 표현 불러오기',
+    practiceAloud: '소리 내어 연습',
   },
   camera: {
     title: '카메라 렌즈',
@@ -1363,6 +2000,24 @@ const KO: UiTranslations = {
     pickPhoto: '사진 선택',
     rescan: '다시 스캔',
   },
+  lens: {
+    wordsDetected: '{count}개 단어',
+    tapWordHint: '단어를 탭해 발음 듣기, 뜻 보기, 저장하기',
+    askPenpal: '{name}에게 물어보기',
+  },
+  takeaways: {
+    title: '편지 핵심 정리',
+    empty: '이 편지에는 아직 정리할 표현이 없어요',
+    saved: '저장됨',
+    savePhrase: '표현 저장',
+    subtitle: '{name} 님과 모은 표현 {count}개 · 단어를 탭해 들어보세요',
+    bridgedWords: '이어 준 단어',
+    naturalPhrasing: '자연스러운 표현',
+    memorablePhrases: '기억해 둘 문장',
+    allSaved: '모두 저장됨',
+    saveAll: '표현장에 모두 저장',
+    practiceAloud: '소리 내어 연습',
+  },
   settings: {
     title: '설정',
     subtitle: '펜팔, 음성, 클라우드 동기화 설정',
@@ -1372,12 +2027,22 @@ const KO: UiTranslations = {
     dialectsSwapTitle: '언어 및 방언 전환',
     levelTitle: '대화 수준',
     levelDesc: '각 펜팔이 문장 길이, 어휘, 말하기 속도를 자연스럽게 맞춰 줍니다.',
+    levelDescriptions: {
+      first_words: '아주 짧은 한 줄 답장(3~6단어), 기본 생존 어휘, 부드러운 반복과 느린 음성.',
+      seedling: '구체적인 일상 어휘로 된 짧은 1~2문장과 여유로운 말하기 속도.',
+      growing: '간단한 연결어("그래서", "하지만")가 담긴 편안한 2문장과 친근한 이어가기.',
+      conversational: '풍부한 시제와 뉘앙스, 자주 쓰는 관용 표현이 어우러진 2~3문장의 자연스러운 대화.',
+      local: '거침없는 원어민 호흡: 재치 있는 농담, 현지 슬랭, 문화적 표현과 실제 현지 속도.',
+    },
     checkLevelBtn: '1분 음성 레벨 체크',
     voiceAudioTitle: '음성 및 오디오',
     learningAidsTitle: '학습 도우미',
     autoPlayReply: '펜팔 음성 자동 재생',
     autoPlayReplyDesc: '펜팔이 답장하면 바로 음성을 들려줍니다',
-    echoBeforeReply: '답하기 전에 따라말하기',
+    quotaSaverTitle: 'API 할당량 절약',
+    quotaSaverSubtitle:
+      '자동 음성 재생을 끄고 단어 탭 시 로컬 뜻과 기기 음성을 사용해요. 듣기·따라하기에는 Gemini 음성을 유지합니다.',
+    echoBeforeReply: '답하기 전에 따라하기',
     echoBeforeReplyDesc: '내 답장을 녹음하기 전에 펜팔 문장을 먼저 소리 내어 따라 말합니다',
     geminiVoicesTitle: 'Gemini 방언 음성',
     geminiVoicesDesc: '항상 켜짐 — 모든 답장, 문구, 단어 탭에 Gemini 3.8 지역 음성을 사용합니다',
@@ -1405,6 +2070,8 @@ const KO: UiTranslations = {
     saveKey: '키 저장',
     aboutTitle: 'Penpal 정보',
     backAlleyBonus: '골목길 보너스',
+    bonusCardBody:
+      '거리 중국어(流氓中文), 사우스사이드 영어(LA), 리틀 이태리 영어 — 언제든 꺼서 세 명을 모두 숨길 수 있어요.',
     unlocked: '해제됨',
     hidden: '숨김',
   },
@@ -1452,10 +2119,11 @@ const ES: UiTranslations = {
     synced: 'Sincronizado',
     syncing: 'Sincronizando…',
     syncError: 'Error de sincro',
+    translating: 'Traduciendo…',
   },
   talk: {
     newLetter: 'Nueva',
-    echoFirst: 'Eco 1.º',
+    echoFirst: 'Eco primero',
     accent: 'Acento',
     accentGuideTitle: '{city} · Claves de acento ({language})',
     accentGuideAimFor: 'Boca, ritmo y melodía a buscar',
@@ -1512,11 +2180,23 @@ const ES: UiTranslations = {
     expressionsTitle: 'Expresiones y sabor local',
     literally: 'Literalmente',
     everyday: 'Cotidiano',
+    tapWords: 'Toca una palabra',
+    keepPhrase: 'Guardar frase',
+    expressionKinds: {
+      idiom: 'Modismo e historia',
+      concept: 'Concepto cultural',
+      dialect: 'Expresión local',
+      slang: 'Jerga callejera',
+      accent: 'Acento y fraseo',
+    },
   },
   dropdown: {
-    yourPenpals: 'Tus amigos por carta',
-    managePenpals: 'Gestionar amigos',
+    yourPenpals: 'Tus amigos',
+    managePenpals: 'Gestionar',
     checkMyLevel: 'Prueba vocal de 1 min',
+    chooseSubtitle: '{count} activos · cambia cuando quieras',
+    swapSubtitle: 'Activa u oculta dialectos: tus cartas y frases siempre quedan a salvo',
+    keepOneActive: 'mantén al menos 1',
   },
   practice: {
     echo: 'Eco',
@@ -1529,6 +2209,9 @@ const ES: UiTranslations = {
     meaning: 'Significado',
     veil: 'Ocultar',
     nextPhrase: 'Siguiente frase',
+    accentAndFlow: 'Acento y ritmo',
+    speakAndCheck: 'Hablar y revisar',
+    focusingOn: 'Enfoque',
   },
   journal: {
     title: 'Diario',
@@ -1555,6 +2238,20 @@ const ES: UiTranslations = {
     readyToBegin: 'Listo para empezar',
     momentBadge: 'Escena',
     noMatchingLetters: 'Sin cartas coincidentes',
+    turnSingular: 'turno',
+    turnPlural: 'turnos',
+    letterSingular: 'carta',
+    letterPlural: 'cartas',
+    phraseSingular: 'frase',
+    phrasePlural: 'frases',
+    noMatchingLettersBody: 'Prueba otra palabra o limpia el filtro para ver todas tus cartas.',
+    noMatchingPhrases: 'Sin frases coincidentes',
+    noMatchingPhrasesBody:
+      'Nada coincidió con tu búsqueda o filtro. Limpia los filtros para ver todas tus frases guardadas.',
+    noPhrasesBody:
+      'Guarda cualquier reformulación, cartel o frase al hablar con {names} para crear tu cuaderno de voz.',
+    loadSamples: 'Cargar cartas y frases de muestra',
+    practiceAloud: 'Practicar en voz alta',
   },
   camera: {
     title: 'Lente de Cámara',
@@ -1566,6 +2263,24 @@ const ES: UiTranslations = {
     pickPhoto: 'Elegir foto',
     rescan: 'Reescanear',
   },
+  lens: {
+    wordsDetected: 'Palabras: {count}',
+    tapWordHint: 'Toca cualquier palabra para oírla, verla o guardarla',
+    askPenpal: 'Preguntar a {name}',
+  },
+  takeaways: {
+    title: 'Resumen de la carta',
+    empty: 'Aún no hay expresiones guardables en esta carta',
+    saved: 'Guardado',
+    savePhrase: 'Guardar frase',
+    subtitle: '{count} expresiones con {name} · toca cualquier palabra para oírla',
+    bridgedWords: 'Palabras que conectaste',
+    naturalPhrasing: 'Frases más naturales',
+    memorablePhrases: 'Frases para recordar',
+    allSaved: 'Todo guardado',
+    saveAll: 'Guardar todo en Frases',
+    practiceAloud: 'Practicar en voz alta',
+  },
   settings: {
     title: 'Ajustes',
     subtitle: 'Personaliza tus amigos, voz y sincronización',
@@ -1575,11 +2290,26 @@ const ES: UiTranslations = {
     dialectsSwapTitle: 'Idiomas y dialectos (Activar / Ocultar)',
     levelTitle: 'Nivel de conversación',
     levelDesc: 'Cada amigo adapta de forma natural el vocabulario, la longitud y el ritmo.',
+    levelDescriptions: {
+      first_words:
+        'Respuestas muy breves de 1 línea (3–6 palabras), vocabulario básico, repetición suave y voz más lenta.',
+      seedling:
+        '1–2 frases cortas y sencillas con palabras cotidianas concretas y ritmo pausado.',
+      growing:
+        '2 frases relajadas con conectores simples ("porque", "pero", "luego") y preguntas cercanas.',
+      conversational:
+        '2–3 frases expresivas con tiempos variados, matices, modismos comunes y ritmo natural.',
+      local:
+        'Flujo nativo sin filtro: bromas, jerga regional, guiños culturales y velocidad real.',
+    },
     checkLevelBtn: 'Prueba vocal de 1 min',
     voiceAudioTitle: 'Voz y audio',
     learningAidsTitle: 'Ayudas de aprendizaje',
     autoPlayReply: 'Reproducir respuesta automáticamente',
     autoPlayReplyDesc: 'Escucha a tu amigo en cuanto responda',
+    quotaSaverTitle: 'Ahorrar cuota de API',
+    quotaSaverSubtitle:
+      'Pausa la reproducción automática y usa glosas locales + voz del dispositivo al tocar palabras; reserva Gemini para Escuchar y Eco.',
     echoBeforeReply: 'Repetir antes de responder',
     echoBeforeReplyDesc: 'Repite en voz alta la frase de tu amigo antes de grabar tu respuesta',
     geminiVoicesTitle: 'Voces dialectales Gemini',
@@ -1608,6 +2338,8 @@ const ES: UiTranslations = {
     saveKey: 'Guardar clave',
     aboutTitle: 'Acerca de Penpal',
     backAlleyBonus: 'Bonus Secreto',
+    bonusCardBody:
+      'Chino callejero (流氓中文), inglés Southside (LA) y Little Italy: desactívalo cuando quieras para ocultar los tres.',
     unlocked: 'Desbloqueado',
     hidden: 'Oculto',
   },
@@ -1628,7 +2360,7 @@ const DE: UiTranslations = {
   levels: {
     first_words: 'Erste Wörter',
     seedling: 'Einstieg',
-    growing: 'Wachsend',
+    growing: 'Aufbau',
     conversational: 'Fließend',
     local: 'Lokal',
   },
@@ -1655,6 +2387,7 @@ const DE: UiTranslations = {
     synced: 'Synchronisiert',
     syncing: 'Synchronisiere…',
     syncError: 'Sync-Fehler',
+    translating: 'Übersetze…',
   },
   talk: {
     newLetter: 'Neu',
@@ -1715,23 +2448,38 @@ const DE: UiTranslations = {
     expressionsTitle: 'Redewendungen & Lokalkolorit',
     literally: 'Wörtlich',
     everyday: 'Alltäglich',
+    tapWords: 'Wort antippen',
+    keepPhrase: 'Phrase merken',
+    expressionKinds: {
+      idiom: 'Redewendung & Herkunft',
+      concept: 'Kulturbegriff',
+      dialect: 'Lokaler Ausdruck',
+      slang: 'Straßenslang',
+      accent: 'Akzent & Satzmelodie',
+    },
   },
   dropdown: {
     yourPenpals: 'Deine Brieffreunde',
-    managePenpals: 'Brieffreunde verwalten',
+    managePenpals: 'Verwalten',
     checkMyLevel: '1-Minuten-Sprachcheck',
+    chooseSubtitle: '{count} aktiv · jederzeit wechseln',
+    swapSubtitle: 'Dialekte ein- oder ausblenden — deine Briefe und Phrasen bleiben sicher erhalten',
+    keepOneActive: 'mind. 1 aktiv',
   },
   practice: {
     echo: 'Echo',
     cards: 'Karten',
     moments: 'Szenen',
-    recall: 'Abruf',
+    recall: 'Erinnern',
     listen: 'Hören',
     freeChat: 'Freier Chat',
     spokenReflex: 'Sprechreflex',
     meaning: 'Bedeutung',
     veil: 'Verdecken',
     nextPhrase: 'Nächster Satz',
+    accentAndFlow: 'Akzent & Fluss',
+    speakAndCheck: 'Sprechen & prüfen',
+    focusingOn: 'Fokus',
   },
   journal: {
     title: 'Journal',
@@ -1758,6 +2506,20 @@ const DE: UiTranslations = {
     readyToBegin: 'Bereit zum Start',
     momentBadge: 'Szene',
     noMatchingLetters: 'Keine passenden Briefe',
+    turnSingular: 'Nachricht',
+    turnPlural: 'Nachrichten',
+    letterSingular: 'Brief',
+    letterPlural: 'Briefe',
+    phraseSingular: 'Phrase',
+    phrasePlural: 'Phrasen',
+    noMatchingLettersBody: 'Probier ein anderes Wort oder setze den Filter zurück, um alle Briefe zu sehen.',
+    noMatchingPhrases: 'Keine passenden Phrasen',
+    noMatchingPhrasesBody:
+      'Für deine Suche oder deinen Filter gab es keine Treffer. Setze die Filter zurück, um alle Phrasen zu sehen.',
+    noPhrasesBody:
+      'Merk dir natürliche Formulierungen, Schilder oder Sätze im Gespräch mit {names} für dein persönliches Phrasenbuch.',
+    loadSamples: 'Beispielbriefe & Phrasen laden',
+    practiceAloud: 'Laut üben',
   },
   camera: {
     title: 'Kamera-Linse',
@@ -1769,6 +2531,24 @@ const DE: UiTranslations = {
     pickPhoto: 'Foto wählen',
     rescan: 'Neu scannen',
   },
+  lens: {
+    wordsDetected: 'Erkannt: {count}',
+    tapWordHint: 'Tippe ein Wort an zum Anhören, Nachschauen oder Merken',
+    askPenpal: '{name} danach fragen',
+  },
+  takeaways: {
+    title: 'Brief-Highlights',
+    empty: 'In diesem Brief gibt es noch keine Highlights',
+    saved: 'Gemerkt',
+    savePhrase: 'Phrase merken',
+    subtitle: '{count} Ausdrücke mit {name} · tippe ein Wort zum Anhören',
+    bridgedWords: 'Überbrückte Wörter',
+    naturalPhrasing: 'Natürlicher formuliert',
+    memorablePhrases: 'Wichtige Phrasen',
+    allSaved: 'Alle gemerkt',
+    saveAll: 'Alle im Phrasenbuch merken',
+    practiceAloud: 'Laut üben',
+  },
   settings: {
     title: 'Optionen',
     subtitle: 'Brieffreunde, Stimme & Cloud-Sync anpassen',
@@ -1778,11 +2558,26 @@ const DE: UiTranslations = {
     dialectsSwapTitle: 'Sprachen & Dialekte (Ein-/Ausblenden)',
     levelTitle: 'Gesprächsniveau',
     levelDesc: 'Jeder Brieffreund passt Satzlänge, Wortschatz und Tempo organisch an.',
+    levelDescriptions: {
+      first_words:
+        'Ultrakurze 1-Zeilen-Antworten (3–6 Wörter), Grundwortschatz, sanfte Wiederholung und ruhige Stimme.',
+      seedling:
+        '1–2 kurze, einfache Sätze mit konkreten Alltagswörtern und entspanntem Sprechtempo.',
+      growing:
+        '2 lockere Sätze mit einfachen Verbindungen („weil“, „aber“, „dann“) und freundlichen Rückfragen.',
+      conversational:
+        '2–3 ausdrucksstarke Sätze mit vielfältigen Zeitformen, Nuancen, Redewendungen und natürlichem Fluss.',
+      local:
+        'Ungefilterter Originalton: lockerer Wortwitz, lokaler Slang, kulturelle Anspielungen und echtes Tempo.',
+    },
     checkLevelBtn: '1-Minuten-Sprachcheck',
     voiceAudioTitle: 'Stimme & Audio',
     learningAidsTitle: 'Lernhilfen',
     autoPlayReply: 'Antwort automatisch vorlesen',
     autoPlayReplyDesc: 'Höre die Antwort deines Brieffreunds sofort automatisch an',
+    quotaSaverTitle: 'API-Kontingent sparen',
+    quotaSaverSubtitle:
+      'Pausiert automatisches Vorlesen und nutzt beim Wort-Tippen lokale Kurzinfos + Gerätestimme; Gemini-Stimmen bleiben für Anhören & Echo.',
     echoBeforeReply: 'Vor dem Antworten nachsprechen',
     echoBeforeReplyDesc: 'Sprich den Satz laut nach, bevor du deine eigene Antwort aufnimmst',
     geminiVoicesTitle: 'Gemini-Dialektstimmen',
@@ -1811,6 +2606,8 @@ const DE: UiTranslations = {
     saveKey: 'Schlüssel speichern',
     aboutTitle: 'Über Penpal',
     backAlleyBonus: 'Hinterhof-Bonus',
+    bonusCardBody:
+      'Straßen-Chinesisch (流氓中文), Southside-Englisch (LA) & Little Italy — jederzeit abschaltbar, um alle drei zu verbergen.',
     unlocked: 'Freigeschaltet',
     hidden: 'Versteckt',
   },
@@ -1824,6 +2621,7 @@ export const UI_TRANSLATIONS: Record<UiLocale, UiTranslations> = {
   en: EN,
   'zh-TW': ZH_TW,
   'zh-CN': ZH_CN,
+  yue: YUE,
   ja: JA,
   fr: FR,
   ko: KO,
@@ -1832,13 +2630,10 @@ export const UI_TRANSLATIONS: Record<UiLocale, UiTranslations> = {
 };
 
 /**
- * Resolves a learner's `NativeLanguageCode` to its written UI locale.
- * Spoken dialects share their written script (e.g. `yue` -> `zh-TW` Traditional Chinese).
+ * Resolves a learner's `NativeLanguageCode` to its dedicated UI locale,
+ * including Hong Kong Cantonese (`yue`) as a first-class locale.
  */
 export function resolveUiLocale(nativeLanguage: NativeLanguageCode = 'en'): UiLocale {
-  if (nativeLanguage === 'yue') {
-    return 'zh-TW';
-  }
   if (Object.prototype.hasOwnProperty.call(UI_TRANSLATIONS, nativeLanguage)) {
     return nativeLanguage as UiLocale;
   }

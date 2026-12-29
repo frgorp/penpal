@@ -672,7 +672,7 @@ export function TurnCard({
                         styles.pronunciationHearText,
                         { color: playingCueWord ? '#FFFFFF' : cueAccent },
                       ]}>
-                      {playingCueWord ? 'Stop' : 'Hear 0.8×'}
+                      {playingCueWord ? ui.common.stop : `${ui.common.hear} 0.8×`}
                     </Text>
                   </Pressable>
                 </View>
@@ -771,7 +771,7 @@ export function TurnCard({
                 {penpal.name}
               </Text>
               <Text style={[styles.penpalCity, { color: colors.textMuted }]} numberOfLines={1}>
-                {penpal.city} · tap words
+                {penpal.city} · {ui.turnCard.tapWords}
               </Text>
             </View>
           </View>
@@ -876,6 +876,7 @@ export function TurnCard({
             <View style={styles.expressionPillsRow}>
               {message.expressionNotes.map((note: ExpressionNote, idx: number) => {
                 const meta = EXPRESSION_KIND_META[note.kind] ?? EXPRESSION_KIND_META.concept;
+                const kindLabel = ui.turnCard.expressionKinds[note.kind] ?? meta.label;
                 const isOpen = Boolean(expandedNotes[idx]);
                 return (
                   <Pressable
@@ -890,7 +891,7 @@ export function TurnCard({
                     ]}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: isOpen }}
-                    accessibilityLabel={`${isOpen ? 'Hide' : 'Show'} ${meta.label} note for ${note.expression}`}>
+                    accessibilityLabel={`${isOpen ? 'Hide' : 'Show'} ${kindLabel} note for ${note.expression}`}>
                     <Ionicons
                       name={meta.icon}
                       size={12}
@@ -910,7 +911,7 @@ export function TurnCard({
                         { color: isOpen ? accent : colors.textMuted },
                       ]}
                       numberOfLines={1}>
-                      · {meta.label}
+                      · {kindLabel}
                     </Text>
                     <Ionicons
                       name={isOpen ? 'chevron-up' : 'chevron-down'}
@@ -925,6 +926,7 @@ export function TurnCard({
             {message.expressionNotes.map((note: ExpressionNote, idx: number) => {
               if (!expandedNotes[idx]) return null;
               const meta = EXPRESSION_KIND_META[note.kind] ?? EXPRESSION_KIND_META.concept;
+              const kindLabel = ui.turnCard.expressionKinds[note.kind] ?? meta.label;
               const noteSegments =
                 note.segments && note.segments.length > 0
                   ? note.segments
@@ -946,7 +948,7 @@ export function TurnCard({
                     <View style={[styles.expressionKindBadge, { backgroundColor: softAccentBg }]}>
                       <Ionicons name={meta.icon} size={11} color={accent} />
                       <Text style={[styles.expressionKindBadgeText, { color: accent }]}>
-                        {meta.label}
+                        {kindLabel}
                       </Text>
                     </View>
 
@@ -974,7 +976,7 @@ export function TurnCard({
                             styles.upgradeListenText,
                             { color: isPlaying ? onAccentText : accent },
                           ]}>
-                          {isPlaying ? 'Stop' : 'Listen'}
+                          {isPlaying ? ui.common.stop : ui.common.listen}
                         </Text>
                       </Pressable>
 
@@ -1017,7 +1019,7 @@ export function TurnCard({
 
                   {note.literalMeaning ? (
                     <Text style={[styles.expressionLiteral, { color: colors.textMuted }]}>
-                      Literally “
+                      {ui.turnCard.literally} “
                       {note.literalMeaning
                         .trim()
                         .replace(/^literally:?\s*/i, '')
@@ -1040,7 +1042,7 @@ export function TurnCard({
                         },
                       ]}>
                       <Text style={[styles.expressionEquivLabel, { color: colors.textMuted }]}>
-                        Everyday equivalent
+                        {ui.turnCard.everyday}
                       </Text>
                       <Text style={[styles.expressionEquivText, { color: colors.text }]}>
                         {note.everydayEquivalent}
@@ -1056,7 +1058,7 @@ export function TurnCard({
         {message.keyPhrases && message.keyPhrases.length > 0 ? (
           <View style={[styles.keyPhrasesSection, { borderTopColor: colors.border }]}>
             <Text style={[styles.keyPhrasesHeading, { color: colors.textMuted }]}>
-              Keep a phrase
+              {ui.turnCard.keepPhrase}
             </Text>
             <View style={styles.keyPhrasesList}>
               {message.keyPhrases.map((phrase: KeyPhrase, idx: number) => {

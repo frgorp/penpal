@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 
-import { EXPAND_ENTERING, RecordingWaveform } from '@/components/Motion';
+import { EXPAND_ENTERING, RecordingWaveform, SMOOTH_EASING } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
@@ -112,17 +112,18 @@ export function PushToTalkDock({
     updateElapsed();
     const interval = setInterval(updateElapsed, 150);
 
+    const useNativeDriver = Platform.OS !== 'web';
     const pulseLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
           toValue: 1.18,
           duration: 650,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
         Animated.timing(pulseAnim, {
           toValue: 1,
           duration: 650,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
       ]),
     );
@@ -131,12 +132,12 @@ export function PushToTalkDock({
         Animated.timing(rippleAnim, {
           toValue: 1,
           duration: 1300,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
         Animated.timing(rippleAnim, {
           toValue: 0,
           duration: 0,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
       ]),
     );
@@ -293,7 +294,9 @@ export function PushToTalkDock({
       ) : null}
 
       {showKeyboard ? (
-        <Reanimated.View entering={FadeIn.duration(180)} style={styles.textInputRow}>
+        <Reanimated.View
+          entering={FadeIn.duration(180).easing(SMOOTH_EASING)}
+          style={styles.textInputRow}>
           <Pressable
             onPress={() => setShowKeyboard(false)}
             style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
@@ -336,7 +339,9 @@ export function PushToTalkDock({
           </Pressable>
         </Reanimated.View>
       ) : (
-        <Reanimated.View entering={FadeIn.duration(180)} style={styles.voiceDockContent}>
+        <Reanimated.View
+          entering={FadeIn.duration(180).easing(SMOOTH_EASING)}
+          style={styles.voiceDockContent}>
           <View style={styles.sideSlot}>
             {isRecording ? (
               <Pressable

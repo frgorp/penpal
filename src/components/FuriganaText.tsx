@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { AnimatedExpand } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
+import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getLanguagePack } from '@/languages/registry';
 import { speakWithDeviceVoice } from '@/services/speech';
@@ -70,6 +71,7 @@ export function FuriganaText({
   showTranslationOnTap = true,
 }: FuriganaTextProps) {
   const { colors } = useTheme();
+  const { ui } = useI18n();
   const { settings } = usePenpal();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [tappedWord, setTappedWord] = useState<TappedWordState | null>(null);
@@ -357,7 +359,7 @@ export function FuriganaText({
               <View style={styles.loadingRow}>
                 <ActivityIndicator size="small" color={resolvedAccent} />
                 <Text style={[styles.translationMeaning, { color: colors.textMuted }]}>
-                  Translating...
+                  {ui.common.translating}
                 </Text>
               </View>
             ) : tappedWord.translation ? (

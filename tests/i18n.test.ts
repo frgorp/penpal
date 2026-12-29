@@ -43,13 +43,26 @@ test('UI_TRANSLATIONS provides complete non-empty written-language tables for ev
     }
   }
 
-  // Spoken Cantonese maps to Traditional Chinese written UI (not duplicated per dialect)
-  assert.equal(resolveUiLocale('yue'), 'zh-TW');
-  assert.equal(getTranslations('yue'), UI_TRANSLATIONS['zh-TW']);
+  // All 9 native languages resolve 1:1 to dedicated UI locales (including HK Cantonese `yue`)
+  const expectedLocales: UiLocale[] = [
+    'en',
+    'zh-TW',
+    'zh-CN',
+    'yue',
+    'ja',
+    'fr',
+    'ko',
+    'es',
+    'de',
+  ];
+  assert.deepEqual(Object.keys(UI_TRANSLATIONS).sort(), [...expectedLocales].sort());
+  assert.equal(resolveUiLocale('yue'), 'yue');
+  assert.equal(getTranslations('yue'), UI_TRANSLATIONS.yue);
 
   // Every configured native language resolves cleanly to a written UI locale
   for (const option of NATIVE_LANGUAGES) {
     const resolved = resolveUiLocale(option.code);
+    assert.equal(resolved, option.code, `${option.code} should resolve to its dedicated UI locale`);
     assert.ok(UI_TRANSLATIONS[resolved], `${option.code} must resolve to a valid UI locale`);
   }
 
@@ -66,6 +79,123 @@ test('UI_TRANSLATIONS provides complete non-empty written-language tables for ev
     formatTemplate(getTranslations('zh-TW').feedback.sendToPenpal, { name: 'An' }),
     '送給 An',
   );
+  assert.equal(
+    formatTemplate(getTranslations('yue').feedback.sendToPenpal, { name: 'Wing' }),
+    '寄俾 Wing',
+  );
+});
+
+test('Milestone 3 i18n invariants across all 9 locales (HK yue, ja, ko, fr, es, de & screen keys)', () => {
+  const allLocales = Object.keys(UI_TRANSLATIONS) as UiLocale[];
+  assert.equal(allLocales.length, 9);
+
+  // 1. Dedicated Hong Kong Cantonese (`yue`) locale: authentic Traditional HK copy, zero Simplified chars
+  const yue = UI_TRANSLATIONS.yue;
+  assert.equal(yue.tabs.talk, '傾偈');
+  assert.equal(yue.settings.backAlleyBonus, '後巷彩蛋');
+  assert.equal(yue.settings.geminiApiTitle, 'Gemini API 密匙');
+  assert.ok(
+    yue.settings.cloudSyncSignedInDesc.includes('API 密匙'),
+    'yue cloud sync copy should use HK Cantonese API 密匙',
+  );
+
+  const SIMPLIFIED_ONLY_CHARS =
+    /[这为说来时们么个国点进过还对会里发关开见经动现后头实长体电学车书门问间谢请边儿俩啥咱语练习镜笔记设听让试选扫载测连键隐单词标释译录复读欢畅简总双给结网线义气风无粤机云写显仅离转声调额换图画条号码错误败满够备帮护证认识谈论讨评价资讯页项题类级组织统计数据库储编变寻滤筛顺随态应该须当历达运递择频视觉观览阅讲响韵缓准确难杂丰轻松紧张热闹温暖亲爱乐兴质验惯谚汇传统艺术创构制产务账钥锁私权许签断闭启暂继续获导传报议警联区奖励积]/;
+  const yueLeaves = collectLeafStrings(yue as unknown as Record<string, unknown>);
+  for (const [key, val] of Object.entries(yueLeaves)) {
+    assert.equal(
+      SIMPLIFIED_ONLY_CHARS.test(val),
+      false,
+      `yue.${key} must be 100% Traditional HK Cantonese, found Simplified char in "${val}"`,
+    );
+  }
+
+  // 2. Japanese (`ja`): natural pitch/accent label (`アクセント`), never dialectal `なまり`
+  const ja = UI_TRANSLATIONS.ja;
+  assert.equal(ja.talk.accent, 'アクセント');
+  const jaLeaves = collectLeafStrings(ja as unknown as Record<string, unknown>);
+  for (const [key, val] of Object.entries(jaLeaves)) {
+    assert.equal(
+      val.includes('なまり'),
+      false,
+      `ja.${key} must not use "なまり" (found "${val}")`,
+    );
+  }
+
+  // 3. Korean (`ko`): zero broken raw 받침 templates `{name}가`/`{name}와` & natural echoFirst label
+  const ko = UI_TRANSLATIONS.ko;
+  assert.equal(ko.talk.echoFirst, '먼저 따라하기');
+  const koLeaves = collectLeafStrings(ko as unknown as Record<string, unknown>);
+  for (const [key, val] of Object.entries(koLeaves)) {
+    assert.equal(
+      /\{names?\}[가와]/.test(val),
+      false,
+      `ko.${key} must not contain broken batchim template "{name}가" or "{name}와" (found "${val}")`,
+    );
+  }
+
+  // 4. European locales (`fr`, `es`, `de`): noun turn labels (never tab verb) + natural M3 labels
+  assert.notEqual(UI_TRANSLATIONS.fr.journal.turnSingular, UI_TRANSLATIONS.fr.tabs.talk);
+  assert.notEqual(UI_TRANSLATIONS.fr.journal.turnSingular, 'Parler');
+  assert.equal(UI_TRANSLATIONS.fr.journal.turnSingular, 'échange');
+  assert.equal(UI_TRANSLATIONS.fr.talk.echoFirst, 'Écho d’abord');
+
+  assert.notEqual(UI_TRANSLATIONS.es.journal.turnSingular, UI_TRANSLATIONS.es.tabs.talk);
+  assert.notEqual(UI_TRANSLATIONS.es.journal.turnSingular, 'Hablar');
+  assert.equal(UI_TRANSLATIONS.es.journal.turnSingular, 'turno');
+  assert.equal(UI_TRANSLATIONS.es.talk.echoFirst, 'Eco primero');
+
+  assert.notEqual(UI_TRANSLATIONS.de.journal.turnSingular, UI_TRANSLATIONS.de.tabs.talk);
+  assert.notEqual(UI_TRANSLATIONS.de.journal.turnSingular, 'Sprechen');
+  assert.equal(UI_TRANSLATIONS.de.journal.turnSingular, 'Nachricht');
+  assert.equal(UI_TRANSLATIONS.de.levels.growing, 'Aufbau');
+
+  // 5. All 9 locales populate every M3 screen & component translation key
+  const levels = ['first_words', 'seedling', 'growing', 'conversational', 'local'] as const;
+  const expressionKinds = ['idiom', 'concept', 'dialect', 'slang', 'accent'] as const;
+
+  for (const locale of allLocales) {
+    const t = UI_TRANSLATIONS[locale];
+    const required: [string, string][] = [
+      ['common.translating', t.common.translating],
+      ['journal.turnSingular', t.journal.turnSingular],
+      ['journal.turnPlural', t.journal.turnPlural],
+      ['settings.quotaSaverTitle', t.settings.quotaSaverTitle],
+      ['settings.quotaSaverSubtitle', t.settings.quotaSaverSubtitle],
+      ['settings.bonusCardBody', t.settings.bonusCardBody],
+      ['turnCard.tapWords', t.turnCard.tapWords],
+      ['turnCard.keepPhrase', t.turnCard.keepPhrase],
+      ['practice.accentAndFlow', t.practice.accentAndFlow],
+      ['practice.speakAndCheck', t.practice.speakAndCheck],
+      ['practice.focusingOn', t.practice.focusingOn],
+      ['lens.wordsDetected', t.lens.wordsDetected],
+      ['lens.tapWordHint', t.lens.tapWordHint],
+      ['lens.askPenpal', t.lens.askPenpal],
+      ['takeaways.title', t.takeaways.title],
+      ['takeaways.empty', t.takeaways.empty],
+      ['takeaways.saved', t.takeaways.saved],
+      ['takeaways.savePhrase', t.takeaways.savePhrase],
+    ];
+    for (const level of levels) {
+      required.push([`settings.levelDescriptions.${level}`, t.settings.levelDescriptions[level]]);
+    }
+    for (const kind of expressionKinds) {
+      required.push([`turnCard.expressionKinds.${kind}`, t.turnCard.expressionKinds[kind]]);
+    }
+
+    for (const [label, value] of required) {
+      assert.equal(typeof value, 'string', `${locale}.${label} must be a string`);
+      assert.ok(value.trim().length > 0, `${locale}.${label} must be non-empty`);
+    }
+    assert.ok(
+      t.lens.wordsDetected.includes('{count}'),
+      `${locale}.lens.wordsDetected must preserve {count} placeholder`,
+    );
+    assert.ok(
+      t.lens.askPenpal.includes('{name}'),
+      `${locale}.lens.askPenpal must preserve {name} placeholder`,
+    );
+  }
 });
 
 test('inferNativeLanguageFromLocale maps Android, iOS, and BCP-47 system locales cleanly', () => {

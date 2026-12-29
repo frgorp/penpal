@@ -68,7 +68,7 @@ export function PenpalDropdown({
   onOpenLevelCheck,
 }: PenpalDropdownProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
-  const { ui } = useI18n();
+  const { ui, fmt } = useI18n();
   const { settings, toggleLanguageEnabled, getDialectProgress } = usePenpal();
 
   const [open, setOpen] = useState(false);
@@ -198,8 +198,8 @@ export function PenpalDropdown({
                   </Text>
                   <Text style={[styles.sheetSubtitle, { color: colors.textSecondary }]}>
                     {view === 'choose'
-                      ? `${visibleEnabledCodes.length} active ${visibleEnabledCodes.length === 1 ? 'penpal' : 'penpals'} · switch anytime`
-                      : 'Toggle dialects in or out — your letters & phrases always stay safe'}
+                      ? fmt(ui.dropdown.chooseSubtitle, { count: visibleEnabledCodes.length })
+                      : ui.dropdown.swapSubtitle}
                   </Text>
                 </View>
 
@@ -207,7 +207,7 @@ export function PenpalDropdown({
                   onPress={handleClose}
                   style={[styles.closeBtn, { backgroundColor: colors.backgroundElement }]}
                   accessibilityRole="button"
-                  accessibilityLabel="Close penpal menu">
+                  accessibilityLabel={ui.common.close}>
                   <Ionicons name="close" size={18} color={colors.textSecondary} />
                 </Pressable>
               </View>
@@ -338,7 +338,7 @@ export function PenpalDropdown({
                                     <Text
                                       style={[styles.bonusPillText, { color: packAccent }]}
                                       numberOfLines={1}>
-                                      Back-Alley Bonus
+                                      {ui.settings.backAlleyBonus}
                                     </Text>
                                   </View>
                                 ) : null}
@@ -370,7 +370,9 @@ export function PenpalDropdown({
                                   style={[styles.phraseCountText, { color: colors.textMuted }]}
                                   numberOfLines={1}>
                                   {progress.phraseCount}{' '}
-                                  {progress.phraseCount === 1 ? 'phrase' : 'phrases'}
+                                  {progress.phraseCount === 1
+                                    ? ui.journal.phraseSingular
+                                    : ui.journal.phrasePlural}
                                 </Text>
                               </View>
                             </View>
@@ -446,7 +448,7 @@ export function PenpalDropdown({
                                     <Text
                                       style={[styles.bonusPillText, { color: packAccent }]}
                                       numberOfLines={1}>
-                                      Back-Alley Bonus
+                                      {ui.settings.backAlleyBonus}
                                     </Text>
                                   </View>
                                 ) : null}
@@ -456,8 +458,10 @@ export function PenpalDropdown({
                                 style={[styles.packCityLine, { color: colors.textSecondary }]}
                                 numberOfLines={1}>
                                 {pack.profile.city} · {progress.phraseCount}{' '}
-                                {progress.phraseCount === 1 ? 'phrase' : 'phrases'}
-                                {isLastActive ? ' · keep 1 active' : ''}
+                                {progress.phraseCount === 1
+                                  ? ui.journal.phraseSingular
+                                  : ui.journal.phrasePlural}
+                                {isLastActive ? ` · ${ui.dropdown.keepOneActive}` : ''}
                               </Text>
                             </View>
 
@@ -492,7 +496,7 @@ export function PenpalDropdown({
                 <Pressable
                   onPress={handleTriggerLevelCheck}
                   accessibilityRole="button"
-                  accessibilityLabel={`Quick 1-minute voice level check for ${activeProfile.name}`}
+                  accessibilityLabel={`${ui.dropdown.checkMyLevel} · ${activeProfile.name}`}
                   style={({ pressed }) => [
                     styles.levelCheckPill,
                     {
@@ -505,7 +509,7 @@ export function PenpalDropdown({
                   <Text
                     style={[styles.levelCheckPillText, { color: activeAccent }]}
                     numberOfLines={2}>
-                    Quick 1-min voice level check for {activeProfile.name}
+                    {ui.dropdown.checkMyLevel} · {activeProfile.name}
                   </Text>
                   <Ionicons name="chevron-forward" size={15} color={activeAccent} />
                 </Pressable>
