@@ -11,6 +11,7 @@ import Animated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { DRAWER_ENTERING, TactilePressable } from '@/components/Motion';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
@@ -406,6 +407,13 @@ export function VoiceFeedbackCard({
         ? fallbackSegmentText(focusedDrillAttempt.heardText, language)
         : undefined;
 
+  const isPlayingNative = playingKey !== 'none' && playingKey !== 'user';
+  const avatarExpression = isPlayingNative
+    ? 'talking'
+    : pronunciationCue
+      ? 'surprised'
+      : 'happy';
+
   return (
     <Animated.View
       entering={DRAWER_ENTERING}
@@ -418,6 +426,11 @@ export function VoiceFeedbackCard({
       ]}>
       {/* Top Header Row */}
       <View style={styles.headerRow}>
+        <PenpalAvatar
+          language={language}
+          expression={avatarExpression}
+          size={44}
+        />
         <View style={styles.headerLeft}>
           <View style={[styles.badge, { backgroundColor: softAccentBg }]}>
             <Ionicons
@@ -1204,6 +1217,7 @@ export function VoiceFeedbackCard({
             {onExitFocusedDrill ? (
               <TactilePressable
                 pressedScale={0.95}
+                haptic="selection"
                 onPress={() => {
                   void stopPlayback();
                   onExitFocusedDrill();
@@ -1227,7 +1241,8 @@ export function VoiceFeedbackCard({
             ) : null}
 
             <TactilePressable
-              pressedScale={0.95}
+              depth="chunky"
+              haptic="light"
               onPress={() => {
                 void stopPlayback();
                 onExitFocusedDrill?.();
@@ -1252,6 +1267,7 @@ export function VoiceFeedbackCard({
 
           <TactilePressable
             pressedScale={0.96}
+            haptic="selection"
             onPress={() => {
               void stopPlayback();
               handleCommit();
@@ -1279,6 +1295,7 @@ export function VoiceFeedbackCard({
         <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
           <TactilePressable
             pressedScale={0.95}
+            haptic="selection"
             onPress={() => {
               void stopPlayback();
               onRetry();
@@ -1299,7 +1316,8 @@ export function VoiceFeedbackCard({
           </TactilePressable>
 
           <TactilePressable
-            pressedScale={0.95}
+            depth="chunky"
+            haptic="light"
             onPress={() => {
               void stopPlayback();
               handleCommit();

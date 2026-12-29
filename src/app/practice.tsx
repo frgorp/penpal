@@ -156,6 +156,7 @@ export default function PracticeScreen() {
           <View style={styles.headerActions}>
             <TactilePressable
               pressedScale={0.95}
+              haptic="selection"
               onPress={() => {
                 void stopAllAudioPlayback();
                 setLevelCheckOpen(true);
@@ -180,6 +181,7 @@ export default function PracticeScreen() {
             {supportsRuby && rubyLabel ? (
               <TactilePressable
                 pressedScale={0.95}
+                haptic="selection"
                 onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                 style={[
                   styles.rubyPill,
@@ -244,6 +246,7 @@ export default function PracticeScreen() {
               return (
                 <TactilePressable
                   key={item.key}
+                  haptic="selection"
                   onPress={() => handleSelectMode(item.key)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}

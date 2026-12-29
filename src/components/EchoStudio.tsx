@@ -7,6 +7,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,11 +20,17 @@ import {
 import Reanimated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { CARD_ENTERING, TactilePressable } from '@/components/Motion';
+import {
+  AnimatedProgressBar,
+  CARD_ENTERING,
+  DirectionalCardSlide,
+  RoundCompletePostcard,
+  TactilePressable,
+} from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, getPaperCardShadow, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -120,22 +127,24 @@ export function PracticeCoachingCard({
     }).catch(() => setSpeakingRecast(false));
   };
 
+  const coachingExpression: PenpalExpression =
+    speakingSpotlightKey !== null || speakingRecast ? 'talking' : expression;
+
   return (
     <Reanimated.View
       entering={CARD_ENTERING}
       style={[
         coachingStyles.card,
+        getPaperCardShadow(isDark),
         {
           backgroundColor: colors.backgroundPaper,
           borderColor: colors.border,
           borderLeftColor: accent,
-          shadowColor: '#23201D',
-          shadowOpacity: isDark ? 0.24 : 0.06,
         },
       ]}>
       <View style={coachingStyles.headerRow}>
         <View style={coachingStyles.headerLeft}>
-          <PenpalAvatar language={language} size={36} expression={expression} />
+          <PenpalAvatar language={language} size={44} expression={coachingExpression} />
           <Text style={[coachingStyles.headerTitle, { color: colors.text }]}>
             {fmt(ui.echo.penpalsEar, { name: penpal.name })}
           </Text>
@@ -383,6 +392,7 @@ export function PracticeCoachingCard({
 
           {onNext ? (
             <TactilePressable
+              haptic="selection"
               onPress={() => {
                 void stopAllAudioPlayback();
                 onNext();
@@ -417,6 +427,7 @@ export function EchoStudio({
   practiceDeck,
   adaptiveKey,
 }: EchoStudioProps) {
+  const router = useRouter();
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
   const {
@@ -457,6 +468,8 @@ export function EchoStudio({
     liveDeck.map((item) => phraseKey(item.text)),
   );
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [roundComplete, setRoundComplete] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<-1 | 0 | 1>(0);
   const lastAdaptiveKeyRef = useRef<string>(resolvedAdaptiveKey);
 
   const liveByKey = useMemo(() => {
@@ -476,6 +489,8 @@ export function EchoStudio({
         ? liveDeck.findIndex((item) => item.phraseId === initialPhraseId)
         : -1;
       setCurrentIndex(focusedIdx >= 0 ? focusedIdx : 0);
+      setSlideDirection(0);
+      setRoundComplete(false);
       return;
     }
 
@@ -510,6 +525,8 @@ export function EchoStudio({
     const matchIdx = deck.findIndex((item) => item.phraseId === initialPhraseId);
     if (matchIdx >= 0) {
       setCurrentIndex(matchIdx);
+      setSlideDirection(0);
+      setRoundComplete(false);
       onConsumedInitialPhrase?.();
     } else if (!phrases.some((p) => p.id === initialPhraseId)) {
       onConsumedInitialPhrase?.();
@@ -823,13 +840,35 @@ export function EchoStudio({
   };
 
   const handleStep = async (delta: number) => {
-    if (deck.length <= 1) return;
     if (isRecording) {
       await stopRecording(true);
     }
     await stopAllAudioPlayback();
+    if (delta > 0 && safeIndex >= deck.length - 1) {
+      setRoundComplete(true);
+      return;
+    }
+    if (deck.length <= 1) return;
+    setSlideDirection(delta > 0 ? 1 : -1);
     setCurrentIndex((prev) => (prev + delta + deck.length) % deck.length);
   };
+
+  const { warmedUpCount, naturalCount } = useMemo(() => {
+    let warmed = 0;
+    let natural = 0;
+    for (const item of deck) {
+      const matched = item.phraseId
+        ? phrases.find((p) => p.id === item.phraseId)
+        : phrases.find(
+            (p) =>
+              p.language === activeLanguage &&
+              p.text.trim() === item.text.trim(),
+          );
+      if (matched?.familiarity === 'warming_up') warmed += 1;
+      else if (matched?.familiarity === 'natural') natural += 1;
+    }
+    return { warmedUpCount: warmed, naturalCount: natural };
+  }, [activeLanguage, deck, phrases]);
 
   if (!currentItem) {
     return null;
@@ -839,65 +878,107 @@ export function EchoStudio({
   const naturalVariantSaved = coachResponse?.naturalVariant
     ? isPhraseSaved(activeLanguage, coachResponse.naturalVariant.text)
     : false;
+  const deckProgress = roundComplete
+    ? 1
+    : deck.length > 0
+      ? (safeIndex + 1) / deck.length
+      : 0;
 
   return (
     <View style={styles.container}>
-      {/* Top Phrase Meta + Counter */}
-      <View style={styles.metaRow}>
-        <View
-          style={[
-            styles.sourcePill,
-            {
-              backgroundColor:
-                currentItem.source === 'phrasebook'
-                  ? isDark
-                    ? penpal.accentSoftDark
-                    : penpal.accentSoft
-                  : colors.backgroundElement,
-            },
-          ]}>
-          <Ionicons
-            name={currentItem.source === 'phrasebook' ? 'bookmark' : 'leaf-outline'}
-            size={12}
-            color={currentItem.source === 'phrasebook' ? accent : colors.textSecondary}
-          />
-          <Text
+      {/* Top Phrase Meta + Animated Progress Bar */}
+      <View style={styles.progressHeader}>
+        <View style={styles.metaRow}>
+          <View
             style={[
-              styles.sourcePillText,
+              styles.sourcePill,
               {
-                color: currentItem.source === 'phrasebook' ? accent : colors.textSecondary,
+                backgroundColor:
+                  currentItem.source === 'phrasebook'
+                    ? isDark
+                      ? penpal.accentSoftDark
+                      : penpal.accentSoft
+                    : colors.backgroundElement,
               },
             ]}>
-            {currentItem.source === 'phrasebook'
-              ? ui.echo.fromPhrasebook
-              : ui.echo.everydayExpression}
-          </Text>
-        </View>
-
-        <Text style={[styles.counterText, { color: colors.textMuted }]}>
-          {fmt(ui.practice.counterOf, { current: safeIndex + 1, total: deck.length })}
-        </Text>
-      </View>
-
-      {/* Unified Calm Stationery Stage: Target Phrase + Listen + Mic */}
-      <View
-        style={[
-          styles.stageCard,
-          {
-            backgroundColor: colors.backgroundPaper,
-            borderColor: colors.border,
-            borderLeftColor: accent,
-            shadowColor: '#23201D',
-            shadowOpacity: isDark ? 0.24 : 0.06,
-          },
-        ]}>
-        <View style={styles.phraseCardHeader}>
-          <View style={styles.phraseCardIdentity}>
-            <PenpalAvatar language={activeLanguage} size={28} expression={echoExpression} />
-            <Text style={[styles.cardEyebrow, { color: colors.textMuted }]} numberOfLines={1}>
-              {ui.echo.cardEyebrow}
+            <Ionicons
+              name={currentItem.source === 'phrasebook' ? 'bookmark' : 'leaf-outline'}
+              size={12}
+              color={currentItem.source === 'phrasebook' ? accent : colors.textSecondary}
+            />
+            <Text
+              style={[
+                styles.sourcePillText,
+                {
+                  color: currentItem.source === 'phrasebook' ? accent : colors.textSecondary,
+                },
+              ]}>
+              {currentItem.source === 'phrasebook'
+                ? ui.echo.fromPhrasebook
+                : ui.echo.everydayExpression}
             </Text>
           </View>
+
+          <Text style={[styles.counterText, { color: colors.textMuted }]}>
+            {fmt(ui.practice.counterOf, {
+              current: roundComplete ? deck.length : safeIndex + 1,
+              total: deck.length,
+            })}
+          </Text>
+        </View>
+        <AnimatedProgressBar
+          progress={deckProgress}
+          color={accent}
+          trackColor={colors.backgroundElement}
+        />
+      </View>
+
+      {roundComplete ? (
+        <RoundCompletePostcard
+          language={activeLanguage}
+          penpalName={penpal.name}
+          accent={accent}
+          count={deck.length}
+          warmedUpCount={warmedUpCount}
+          naturalCount={naturalCount}
+          onChatWithPenpal={() => {
+            void stopAllAudioPlayback();
+            router.navigate('/');
+          }}
+          onAnotherRound={() => {
+            void stopAllAudioPlayback();
+            setSlideDirection(0);
+            setCurrentIndex(0);
+            setRoundComplete(false);
+          }}
+        />
+      ) : (
+        <>
+          {/* Unified Calm Stationery Stage: Target Phrase + Listen + Mic */}
+          <DirectionalCardSlide
+            cardKey={`${activeLanguage}:${currentItemKey}`}
+            direction={slideDirection}>
+            <View
+              style={[
+                styles.stageCard,
+                getPaperCardShadow(isDark),
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                  borderLeftColor: accent,
+                },
+              ]}>
+              <View style={styles.phraseCardHeader}>
+                <View style={styles.phraseCardIdentity}>
+                  <PenpalAvatar
+                    language={activeLanguage}
+                    size={44}
+                    expression={echoExpression}
+                  />
+                  <Text style={[styles.cardEyebrow, { color: colors.textMuted }]} numberOfLines={1}>
+                    {ui.echo.cardEyebrow}
+                  </Text>
+                </View>
           {!matchedSavedPhrase ? (
             <TactilePressable
               onPress={() =>
@@ -1045,7 +1126,8 @@ export function EchoStudio({
                 />
               ) : null}
               <TactilePressable
-                pressedScale={0.94}
+                depth="chunky"
+                haptic="light"
                 onPress={handleToggleMic}
                 disabled={isEvaluating}
                 accessibilityRole="button"
@@ -1182,7 +1264,8 @@ export function EchoStudio({
             </View>
           ) : null}
         </View>
-      </View>
+            </View>
+          </DirectionalCardSlide>
 
       {/* Error Banner */}
       {errorBanner ? (
@@ -1268,6 +1351,7 @@ export function EchoStudio({
               return (
                 <TactilePressable
                   key={opt.value}
+                  haptic="selection"
                   onPress={() => updatePhraseFamiliarity(matchedSavedPhrase.id, opt.value)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
@@ -1293,6 +1377,7 @@ export function EchoStudio({
 
         <View style={styles.stepperRow}>
           <TactilePressable
+            haptic="selection"
             onPress={() => void handleStep(-1)}
             accessibilityRole="button"
             style={[
@@ -1313,6 +1398,7 @@ export function EchoStudio({
           </Text>
 
           <TactilePressable
+            haptic="selection"
             onPress={() => void handleStep(1)}
             accessibilityRole="button"
             style={[
@@ -1329,6 +1415,8 @@ export function EchoStudio({
           </TactilePressable>
         </View>
       </View>
+        </>
+      )}
     </View>
   );
 }
@@ -1555,6 +1643,9 @@ const coachingStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   container: {
     gap: Spacing.sm + 2,
+  },
+  progressHeader: {
+    gap: 6,
   },
   metaRow: {
     flexDirection: 'row',

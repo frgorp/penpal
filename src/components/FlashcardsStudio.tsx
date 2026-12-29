@@ -7,6 +7,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,9 +21,17 @@ import {
 import Reanimated from 'react-native-reanimated';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { EXPAND_ENTERING, EXPAND_EXITING, TactilePressable } from '@/components/Motion';
+import {
+  AnimatedProgressBar,
+  DirectionalCardSlide,
+  EXPAND_ENTERING,
+  EXPAND_EXITING,
+  RoundCompletePostcard,
+  TactilePressable,
+} from '@/components/Motion';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { ACCENT_DRILL_CARDS, getOfflineEchoDemoCoach } from '@/constants/practiceData';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, getPaperCardShadow, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -45,6 +54,7 @@ import type {
   EchoCoachResponse,
   EchoPracticeItem,
   LanguageCode,
+  PenpalExpression,
   PhraseFamiliarity,
   SavedPhrase,
   TextSegment,
@@ -382,6 +392,7 @@ function buildOfflineSpokenCheckDemo(
 }
 
 export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioProps = {}) {
+  const router = useRouter();
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
   const {
@@ -473,6 +484,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   const [conjIndex, setConjIndex] = useState(0);
 
   const [isFlipped, setIsFlipped] = useState(false);
+  const [roundComplete, setRoundComplete] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<-1 | 0 | 1>(0);
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [sessionToast, setSessionToast] = useState<string | null>(null);
 
@@ -639,6 +652,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       setConjQueue(conjIds);
       setConjIndex(0);
       setIsFlipped(false);
+      setSlideDirection(0);
+      setRoundComplete(false);
       setSessionToast(null);
       void cancelActiveAudioAndRecording();
       return;
@@ -795,27 +810,49 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   const getCardFamiliarity = (cardId: string): PhraseFamiliarity | undefined =>
     cardFamMap[cardId];
 
-  const vocabNaturalCount = useMemo(() => {
-    let count = 0;
+  const { vocabWarmedUpCount, vocabNaturalCount } = useMemo(() => {
+    let warmed = 0;
+    let natural = 0;
     for (const card of orderedVocabDeck) {
       const fam = card.phraseId
         ? phrases.find((p) => p.id === card.phraseId)?.familiarity ??
           (card.curatedId ? cardFamMap[card.curatedId] : undefined)
         : cardFamMap[card.cardId];
-      if (fam === 'natural') count += 1;
+      if (fam === 'warming_up') warmed += 1;
+      else if (fam === 'natural') natural += 1;
     }
-    return count;
+    return { vocabWarmedUpCount: warmed, vocabNaturalCount: natural };
   }, [cardFamMap, orderedVocabDeck, phrases]);
+
+  const accentWarmedUpCount = useMemo(
+    () => orderedAccentDeck.filter((card) => cardFamMap[card.id] === 'warming_up').length,
+    [cardFamMap, orderedAccentDeck],
+  );
 
   const accentNaturalCount = useMemo(
     () => orderedAccentDeck.filter((card) => cardFamMap[card.id] === 'natural').length,
     [cardFamMap, orderedAccentDeck],
   );
 
+  const conjWarmedUpCount = useMemo(
+    () => orderedConjDeck.filter((card) => cardFamMap[card.id] === 'warming_up').length,
+    [cardFamMap, orderedConjDeck],
+  );
+
   const conjNaturalCount = useMemo(
     () => orderedConjDeck.filter((card) => cardFamMap[card.id] === 'natural').length,
     [cardFamMap, orderedConjDeck],
   );
+
+  const isPlayingNative = Boolean(playingKey && playingKey !== 'user-clip');
+  const liveExpression: PenpalExpression =
+    isRecording || isEvaluatingSpeech
+      ? 'listening'
+      : isPlayingNative
+        ? 'talking'
+        : speechCoach
+          ? 'surprised'
+          : 'happy';
 
   const showToast = (message: string) => {
     if (toastTimerRef.current) {
@@ -829,15 +866,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     }, 2200);
   };
 
-  const triggerFlipAnimation = () => {
+  const resetFlipInstant = () => {
     flipRotateAnim.setValue(0);
-    flipAnim.setValue(0.95);
-    Animated.spring(flipAnim, {
-      toValue: 1,
-      friction: 8,
-      tension: 130,
-      useNativeDriver: true,
-    }).start();
+    flipAnim.setValue(1);
   };
 
   const flipCardAnimatedStyle = {
@@ -1187,7 +1218,10 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
     if (next === activeSubDeck) return;
     void cancelActiveAudioAndRecording();
     setIsFlipped(false);
+    setSlideDirection(0);
+    setRoundComplete(false);
     setSessionToast(null);
+    resetFlipInstant();
     setSubDeck(next);
   };
 
@@ -1200,24 +1234,42 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
   const handleStep = (delta: number) => {
     void cancelActiveAudioAndRecording();
     setIsFlipped(false);
+    resetFlipInstant();
     if (activeSubDeck === 'vocab') {
+      if (delta > 0 && safeVocabIndex >= orderedVocabDeck.length - 1) {
+        setRoundComplete(true);
+        return;
+      }
       if (orderedVocabDeck.length <= 1) return;
+      setSlideDirection(delta > 0 ? 1 : -1);
       setVocabIndex((prev) => (prev + delta + orderedVocabDeck.length) % orderedVocabDeck.length);
     } else if (activeSubDeck === 'accent') {
+      if (delta > 0 && safeAccentIndex >= orderedAccentDeck.length - 1) {
+        setRoundComplete(true);
+        return;
+      }
       if (orderedAccentDeck.length <= 1) return;
+      setSlideDirection(delta > 0 ? 1 : -1);
       setAccentIndex(
         (prev) => (prev + delta + orderedAccentDeck.length) % orderedAccentDeck.length,
       );
     } else {
+      if (delta > 0 && safeConjIndex >= orderedConjDeck.length - 1) {
+        setRoundComplete(true);
+        return;
+      }
       if (orderedConjDeck.length <= 1) return;
+      setSlideDirection(delta > 0 ? 1 : -1);
       setConjIndex((prev) => (prev + delta + orderedConjDeck.length) % orderedConjDeck.length);
     }
-    triggerFlipAnimation();
   };
 
   const handleShuffle = () => {
     void cancelActiveAudioAndRecording();
     setIsFlipped(false);
+    setSlideDirection(0);
+    setRoundComplete(false);
+    resetFlipInstant();
     if (activeSubDeck === 'vocab') {
       setVocabQueue(shuffleStrings(orderedVocabDeck.map((c) => c.key)));
       setVocabIndex(0);
@@ -1229,7 +1281,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       setConjIndex(0);
     }
     showToast(ui.flashcards.toastShuffled);
-    triggerFlipAnimation();
   };
 
   const requeueTwoAhead = (
@@ -1255,14 +1306,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
   const handleConfidenceAction = (action: 'again' | 'getting' | 'got') => {
     void cancelActiveAudioAndRecording();
-
-    if (Platform.OS !== 'web') {
-      void Haptics.impactAsync(
-        action === 'got'
-          ? Haptics.ImpactFeedbackStyle.Light
-          : Haptics.ImpactFeedbackStyle.Soft,
-      ).catch(() => {});
-    }
+    resetFlipInstant();
 
     if (activeSubDeck === 'vocab' && currentVocabCard) {
       const existingFam = getVocabFamiliarity(currentVocabCard);
@@ -1284,6 +1328,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         persistVocabFamiliarity('new');
         const currentKeys = orderedVocabDeck.map((c) => c.key);
         const { nextQueue, nextIndex } = requeueTwoAhead(currentKeys, safeVocabIndex);
+        setSlideDirection(1);
         setVocabQueue(nextQueue);
         setVocabIndex(nextIndex);
         setIsFlipped(false);
@@ -1292,19 +1337,20 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             ? ui.flashcards.toastRequeued
             : ui.flashcards.toastKeepLooping,
         );
-        triggerFlipAnimation();
         return;
       }
 
       persistVocabFamiliarity(action === 'got' ? 'natural' : 'warming_up');
-      if (orderedVocabDeck.length > 1) {
-        setVocabIndex((prev) => (prev + 1) % orderedVocabDeck.length);
-      }
       setIsFlipped(false);
+      if (safeVocabIndex >= orderedVocabDeck.length - 1) {
+        setRoundComplete(true);
+        return;
+      }
+      setSlideDirection(1);
+      setVocabIndex((prev) => prev + 1);
       showToast(
         action === 'got' ? ui.flashcards.toastMarkedNatural : ui.flashcards.toastMarkedWarming,
       );
-      triggerFlipAnimation();
       return;
     }
 
@@ -1318,6 +1364,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         }
         const currentIds = orderedConjDeck.map((c) => c.id);
         const { nextQueue, nextIndex } = requeueTwoAhead(currentIds, safeConjIndex);
+        setSlideDirection(1);
         setConjQueue(nextQueue);
         setConjIndex(nextIndex);
         setIsFlipped(false);
@@ -1326,7 +1373,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             ? ui.flashcards.toastRequeued
             : ui.flashcards.toastKeepLooping,
         );
-        triggerFlipAnimation();
         return;
       }
 
@@ -1335,27 +1381,21 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       if (nextFam) {
         updateCardFamiliarity(language, currentConjCard.id, nextFam);
       }
-      if (orderedConjDeck.length > 1) {
-        setConjIndex((prev) => (prev + 1) % orderedConjDeck.length);
-      }
       setIsFlipped(false);
+      if (safeConjIndex >= orderedConjDeck.length - 1) {
+        setRoundComplete(true);
+        return;
+      }
+      setSlideDirection(1);
+      setConjIndex((prev) => prev + 1);
       showToast(
         action === 'got' ? ui.flashcards.toastFeelsNatural : ui.flashcards.toastGettingRhythm,
       );
-      triggerFlipAnimation();
     }
   };
 
   const handleAccentFamiliarity = (requested: PhraseFamiliarity) => {
     if (!currentAccentCard) return;
-
-    if (Platform.OS !== 'web') {
-      void Haptics.impactAsync(
-        requested === 'natural'
-          ? Haptics.ImpactFeedbackStyle.Light
-          : Haptics.ImpactFeedbackStyle.Soft,
-      ).catch(() => {});
-    }
 
     const existing = getCardFamiliarity(currentAccentCard.id);
     const nextFam = getNonRegressingFamiliarity(existing, requested);
@@ -1431,6 +1471,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
           <Animated.View style={[styles.speakBtnWrap, { transform: [{ scale: pulseAnim }] }]}>
             <TactilePressable
+              depth="chunky"
+              haptic="light"
               onPress={handleSpeakCheckFallbackPress}
               onPressIn={handleSpeakCheckPressIn}
               onPressOut={handleSpeakCheckPressOut}
@@ -1677,9 +1719,16 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             {speechCoach ? (
               <View style={styles.coachBody}>
                 <View style={styles.coachHeaderRow}>
-                  <Text style={[styles.coachTitle, { color: accent }]}>
-                    {fmt(ui.echo.penpalsEar, { name: penpal.name })}
-                  </Text>
+                  <View style={styles.coachHeaderIdentity}>
+                    <PenpalAvatar
+                      language={language}
+                      size={44}
+                      expression={liveExpression}
+                    />
+                    <Text style={[styles.coachTitle, { color: accent }]} numberOfLines={1}>
+                      {fmt(ui.echo.penpalsEar, { name: penpal.name })}
+                    </Text>
+                  </View>
                   {isOfflineCoachPreview ? (
                     <View
                       style={[
@@ -1839,6 +1888,23 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
       : activeSubDeck === 'accent'
         ? accentNaturalCount
         : conjNaturalCount;
+  const warmedUpCount =
+    activeSubDeck === 'vocab'
+      ? vocabWarmedUpCount
+      : activeSubDeck === 'accent'
+        ? accentWarmedUpCount
+        : conjWarmedUpCount;
+  const deckProgress = roundComplete
+    ? 1
+    : deckCount > 0
+      ? (activeIndex + 1) / deckCount
+      : 0;
+  const activeCardSlideKey =
+    activeSubDeck === 'vocab'
+      ? `vocab:${language}:${currentVocabCard?.key ?? safeVocabIndex}`
+      : activeSubDeck === 'accent'
+        ? `accent:${language}:${currentAccentCard?.id ?? safeAccentIndex}`
+        : `conj:${language}:${currentConjCard?.id ?? safeConjIndex}`;
 
   const currentVocabSaved = currentVocabCard
     ? isPhraseSaved(language, currentVocabCard.frontText)
@@ -1863,6 +1929,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             { backgroundColor: colors.backgroundElement },
           ]}>
           <TactilePressable
+            haptic="selection"
             onPress={() => handleSwitchSubDeck('vocab')}
             accessibilityRole="tab"
             accessibilityState={{ selected: activeSubDeck === 'vocab' }}
@@ -1897,6 +1964,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
           {hasAccentDeck ? (
             <TactilePressable
+              haptic="selection"
               onPress={() => handleSwitchSubDeck('accent')}
               accessibilityRole="tab"
               accessibilityState={{ selected: activeSubDeck === 'accent' }}
@@ -1932,6 +2000,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
           {hasConjugationDeck ? (
             <TactilePressable
+              haptic="selection"
               onPress={() => handleSwitchSubDeck('conjugation')}
               accessibilityRole="tab"
               accessibilityState={{ selected: activeSubDeck === 'conjugation' }}
@@ -1970,42 +2039,80 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         </View>
       ) : null}
 
-      {/* Top Progress + Direction Control (Vocab only) */}
-      <View style={styles.controlsRow}>
-        <Text style={[styles.progressText, { color: colors.textSecondary }]} numberOfLines={1}>
-          {fmt(ui.flashcards.cardProgress, {
-            current: deckCount > 0 ? activeIndex + 1 : 0,
-            total: deckCount,
-            natural: naturalCount,
-          })}
-        </Text>
+      {/* Top Progress + Direction Control (Vocab only) + Animated Progress Bar */}
+      <View style={styles.progressHeader}>
+        <View style={styles.controlsRow}>
+          <Text style={[styles.progressText, { color: colors.textSecondary }]} numberOfLines={1}>
+            {fmt(ui.flashcards.cardProgress, {
+              current: roundComplete ? deckCount : deckCount > 0 ? activeIndex + 1 : 0,
+              total: deckCount,
+              natural: naturalCount,
+            })}
+          </Text>
 
-        {activeSubDeck === 'vocab' ? (
-          <TactilePressable
-            onPress={handleToggleDirection}
-            accessibilityRole="button"
-            accessibilityLabel={
-              direction === 'target-first'
-                ? ui.flashcards.dirTargetFirst
-                : ui.flashcards.dirMeaningFirst
-            }
-            style={[
-              styles.directionPill,
-              {
-                backgroundColor: colors.backgroundPaper,
-                borderColor: colors.border,
-              },
-            ]}>
-            <Ionicons name="swap-horizontal" size={13} color={accent} />
-            <Text style={[styles.directionPillText, { color: colors.text }]} numberOfLines={1}>
-              {direction === 'target-first'
-                ? ui.flashcards.dirTargetFirst
-                : ui.flashcards.dirMeaningFirst}
-            </Text>
-          </TactilePressable>
-        ) : null}
+          {activeSubDeck === 'vocab' && !roundComplete ? (
+            <TactilePressable
+              haptic="selection"
+              onPress={handleToggleDirection}
+              accessibilityRole="button"
+              accessibilityLabel={
+                direction === 'target-first'
+                  ? ui.flashcards.dirTargetFirst
+                  : ui.flashcards.dirMeaningFirst
+              }
+              style={[
+                styles.directionPill,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Ionicons name="swap-horizontal" size={13} color={accent} />
+              <Text style={[styles.directionPillText, { color: colors.text }]} numberOfLines={1}>
+                {direction === 'target-first'
+                  ? ui.flashcards.dirTargetFirst
+                  : ui.flashcards.dirMeaningFirst}
+              </Text>
+            </TactilePressable>
+          ) : null}
+        </View>
+        <AnimatedProgressBar
+          progress={deckProgress}
+          color={accent}
+          trackColor={colors.backgroundElement}
+        />
       </View>
 
+      {roundComplete ? (
+        <RoundCompletePostcard
+          language={language}
+          penpalName={penpal.name}
+          accent={accent}
+          count={deckCount}
+          warmedUpCount={warmedUpCount}
+          naturalCount={naturalCount}
+          onChatWithPenpal={() => {
+            void cancelActiveAudioAndRecording();
+            router.navigate('/');
+          }}
+          onAnotherRound={() => {
+            void cancelActiveAudioAndRecording();
+            setSlideDirection(0);
+            setIsFlipped(false);
+            resetFlipInstant();
+            if (activeSubDeck === 'vocab') {
+              setVocabIndex(0);
+            } else if (activeSubDeck === 'accent') {
+              setAccentIndex(0);
+            } else {
+              setConjIndex(0);
+            }
+            setRoundComplete(false);
+          }}
+        />
+      ) : (
+        <>
+          <DirectionalCardSlide cardKey={activeCardSlideKey} direction={slideDirection}>
       {/* 1. VOCAB FLIP CARD */}
       {activeSubDeck === 'vocab' && currentVocabCard ? (
         <Animated.View style={flipCardAnimatedStyle}>
@@ -2019,47 +2126,50 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             }
             style={[
               styles.paperCard,
+              getPaperCardShadow(isDark),
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: isFlipped ? `${accent}50` : colors.border,
                 borderTopColor: accent,
-                shadowColor: '#23201D',
-                shadowOpacity: isDark ? 0.24 : 0.06,
               },
             ]}>
             {/* Card Header */}
             <View style={styles.cardTopRow}>
-              <View
-                style={[
-                  styles.sourceBadge,
-                  {
-                    backgroundColor:
-                      currentVocabCard.source === 'phrasebook'
-                        ? accentSoft
-                        : colors.backgroundElement,
-                  },
-                ]}>
-                <Ionicons
-                  name={
-                    currentVocabCard.source === 'phrasebook' ? 'bookmark' : 'sparkles-outline'
-                  }
-                  size={11}
-                  color={
-                    currentVocabCard.source === 'phrasebook' ? accent : colors.textSecondary
-                  }
-                />
-                <Text
+              <View style={styles.cardHeaderIdentity}>
+                <PenpalAvatar language={language} size={32} expression={liveExpression} />
+                <View
                   style={[
-                    styles.sourceBadgeText,
+                    styles.sourceBadge,
                     {
-                      color:
-                        currentVocabCard.source === 'phrasebook' ? accent : colors.textSecondary,
+                      backgroundColor:
+                        currentVocabCard.source === 'phrasebook'
+                          ? accentSoft
+                          : colors.backgroundElement,
                     },
                   ]}>
-                  {currentVocabCard.source === 'phrasebook'
-                    ? ui.flashcards.sourcePhrasebook
-                    : fmt(ui.flashcards.sourceCurated, { name: penpal.name })}
-                </Text>
+                  <Ionicons
+                    name={
+                      currentVocabCard.source === 'phrasebook' ? 'bookmark' : 'sparkles-outline'
+                    }
+                    size={11}
+                    color={
+                      currentVocabCard.source === 'phrasebook' ? accent : colors.textSecondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.sourceBadgeText,
+                      {
+                        color:
+                          currentVocabCard.source === 'phrasebook' ? accent : colors.textSecondary,
+                      },
+                    ]}
+                    numberOfLines={1}>
+                    {currentVocabCard.source === 'phrasebook'
+                      ? ui.flashcards.sourcePhrasebook
+                      : fmt(ui.flashcards.sourceCurated, { name: penpal.name })}
+                  </Text>
+                </View>
               </View>
 
               {renderFamiliarityBadge(currentVocabFam)}
@@ -2503,21 +2613,23 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             style={[
               styles.paperCard,
               styles.accentPaperCard,
+              getPaperCardShadow(isDark),
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: colors.border,
                 borderTopColor: accent,
-                shadowColor: '#23201D',
-                shadowOpacity: isDark ? 0.24 : 0.06,
               },
             ]}>
-            {/* Top Row: focusLabel badge + familiarity badge */}
+            {/* Top Row: PenpalAvatar + focusLabel badge + familiarity badge */}
             <View style={styles.conjTopRow}>
-              <View style={[styles.focusLabelPill, { backgroundColor: accentSoft }]}>
-                <Ionicons name="ear-outline" size={12} color={accent} />
-                <Text style={[styles.focusLabelText, { color: accent }]}>
-                  {currentAccentCard.focusLabel}
-                </Text>
+              <View style={styles.cardHeaderIdentity}>
+                <PenpalAvatar language={language} size={32} expression={liveExpression} />
+                <View style={[styles.focusLabelPill, { backgroundColor: accentSoft }]}>
+                  <Ionicons name="ear-outline" size={12} color={accent} />
+                  <Text style={[styles.focusLabelText, { color: accent }]} numberOfLines={2}>
+                    {currentAccentCard.focusLabel}
+                  </Text>
+                </View>
               </View>
               {renderFamiliarityBadge(currentAccentFam)}
             </View>
@@ -2668,12 +2780,11 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           <View
             style={[
               styles.paperCard,
+              getPaperCardShadow(isDark),
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: isFlipped ? `${accent}50` : colors.border,
                 borderTopColor: accent,
-                shadowColor: '#23201D',
-                shadowOpacity: isDark ? 0.24 : 0.06,
               },
             ]}>
             <TactilePressable
@@ -2687,18 +2798,21 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   : ui.flashcards.tapAboveSeePattern
               }
               style={styles.conjFlipZone}>
-              {/* Top Infinitive + Tense + Familiarity Row */}
+              {/* Top PenpalAvatar + Infinitive + Tense + Familiarity Row */}
               <View style={styles.conjTopRow}>
-                <View style={styles.conjMetaPills}>
-                  <View style={[styles.infinitivePill, { backgroundColor: accentSoft }]}>
-                    <Text style={[styles.infinitivePillText, { color: accent }]}>
-                      {currentConjCard.infinitive}
-                    </Text>
-                  </View>
-                  <View style={[styles.tenseBadge, { backgroundColor: colors.amberSoft }]}>
-                    <Text style={[styles.tenseBadgeText, { color: colors.amber }]}>
-                      {currentConjCard.tenseLabel}
-                    </Text>
+                <View style={styles.cardHeaderIdentity}>
+                  <PenpalAvatar language={language} size={32} expression={liveExpression} />
+                  <View style={styles.conjMetaPills}>
+                    <View style={[styles.infinitivePill, { backgroundColor: accentSoft }]}>
+                      <Text style={[styles.infinitivePillText, { color: accent }]}>
+                        {currentConjCard.infinitive}
+                      </Text>
+                    </View>
+                    <View style={[styles.tenseBadge, { backgroundColor: colors.amberSoft }]}>
+                      <Text style={[styles.tenseBadgeText, { color: colors.amber }]}>
+                        {currentConjCard.tenseLabel}
+                      </Text>
+                    </View>
                   </View>
                 </View>
                 {renderFamiliarityBadge(currentConjFam)}
@@ -2955,6 +3069,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           </View>
         </Animated.View>
       ) : null}
+          </DirectionalCardSlide>
 
       {/* Gentle Toast Feedback */}
       {sessionToast ? (
@@ -3011,6 +3126,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               return (
                 <TactilePressable
                   key={opt.value}
+                  haptic="selection"
                   onPress={() => handleAccentFamiliarity(opt.value)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
@@ -3042,6 +3158,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         ) : (
           <View style={styles.confidenceRow}>
             <TactilePressable
+              haptic="selection"
               onPress={() => handleConfidenceAction('again')}
               accessibilityRole="button"
               accessibilityLabel={ui.flashcards.againSoon}
@@ -3058,6 +3175,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             </TactilePressable>
 
             <TactilePressable
+              haptic="selection"
               onPress={() => handleConfidenceAction('getting')}
               accessibilityRole="button"
               accessibilityLabel={ui.flashcards.gettingIt}
@@ -3074,6 +3192,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
             </TactilePressable>
 
             <TactilePressable
+              haptic="selection"
               onPress={() => handleConfidenceAction('got')}
               accessibilityRole="button"
               accessibilityLabel={ui.flashcards.gotIt}
@@ -3094,6 +3213,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         {/* Slim Prev / Shuffle / Next Navigation */}
         <View style={styles.stepperRow}>
           <TactilePressable
+            haptic="selection"
             onPress={() => handleStep(-1)}
             accessibilityRole="button"
             accessibilityLabel={ui.common.previous}
@@ -3111,6 +3231,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           </TactilePressable>
 
           <TactilePressable
+            haptic="selection"
             onPress={handleShuffle}
             accessibilityRole="button"
             accessibilityLabel={ui.common.shuffle}
@@ -3128,6 +3249,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           </TactilePressable>
 
           <TactilePressable
+            haptic="selection"
             onPress={() => handleStep(1)}
             accessibilityRole="button"
             accessibilityLabel={ui.common.next}
@@ -3145,6 +3267,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           </TactilePressable>
         </View>
       </View>
+        </>
+      )}
     </View>
   );
 }
@@ -3152,6 +3276,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 const styles = StyleSheet.create({
   container: {
     gap: Spacing.sm + 2,
+  },
+  progressHeader: {
+    gap: 6,
   },
   subDeckBar: {
     flexDirection: 'row',
@@ -3231,6 +3358,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.sm,
   },
+  cardHeaderIdentity: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
   sourceBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3238,6 +3372,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radius.pill,
+    flexShrink: 1,
   },
   sourceBadgeText: {
     fontSize: 11,
@@ -3558,10 +3693,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.sm,
   },
+  coachHeaderIdentity: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
   coachTitle: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '800',
     fontFamily: Fonts?.serif,
+    flexShrink: 1,
   },
   offlinePill: {
     paddingHorizontal: 8,

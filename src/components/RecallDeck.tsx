@@ -7,6 +7,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,10 +20,16 @@ import {
 
 import { PracticeCoachingCard } from '@/components/EchoStudio';
 import { FuriganaText } from '@/components/FuriganaText';
-import { TactilePressable } from '@/components/Motion';
+import {
+  AnimatedProgressBar,
+  DirectionalCardSlide,
+  RoundCompletePostcard,
+  TactilePressable,
+} from '@/components/Motion';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS, supportsRubyReadings } from '@/constants/penpals';
 import { buildPracticeDeck, getOfflineEchoDemoCoach } from '@/constants/practiceData';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, getPaperCardShadow, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,6 +43,7 @@ import type {
   PhraseFamiliarity,
   TextSegment,
 } from '@/types/penpal';
+import { inferLivePenpalExpression } from '@/utils/avatarExpression';
 
 const NON_SPOKEN_REGEX = /^[\s.,!?;:¿¡()«»「」『』、。！？…—–-]+$/;
 
@@ -90,6 +98,7 @@ export function RecallDeck({
   practiceDeck,
   adaptiveKey,
 }: RecallDeckProps = {}) {
+  const router = useRouter();
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
   const {
@@ -129,6 +138,8 @@ export function RecallDeck({
     liveDeck.map((item) => phraseKey(item.text)),
   );
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [roundComplete, setRoundComplete] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<-1 | 0 | 1>(0);
   const [localFamiliarity, setLocalFamiliarity] = useState<Record<string, PhraseFamiliarity>>({});
   const lastAdaptiveKeyRef = useRef<string>(resolvedAdaptiveKey);
 
@@ -146,6 +157,8 @@ export function RecallDeck({
       lastAdaptiveKeyRef.current = resolvedAdaptiveKey;
       setOrderedKeys(liveKeys);
       setCurrentIndex(0);
+      setSlideDirection(0);
+      setRoundComplete(false);
       return;
     }
 
@@ -203,6 +216,17 @@ export function RecallDeck({
   const isRecording = isRecordingLocal || recorderState.isRecording;
   const isRecordingRef = useRef(false);
   isRecordingRef.current = isRecording;
+
+  const recallExpression = useMemo(
+    () =>
+      inferLivePenpalExpression({
+        isRecording,
+        isProcessing: isEvaluating,
+        isPlayingAudio: playingMode === 'penpal' || playingMode === 'slow',
+        spottedWord: Boolean(coachResponse),
+      }),
+    [coachResponse, isEvaluating, isRecording, playingMode],
+  );
 
   const isMountedRef = useRef(true);
   const recordingStartRef = useRef(0);
@@ -336,7 +360,17 @@ export function RecallDeck({
     setRevealStage('hint');
     const hintText = hintSegments.map((s) => s.text).join('').trim();
     if (hintText) {
-      void speakWithDeviceVoice(hintText, activeLanguage, { rate: 0.84 });
+      setPlayingMode('penpal');
+      void speakWithDeviceVoice(hintText, activeLanguage, {
+        rate: 0.84,
+        onFinish: () => {
+          if (isMountedRef.current) {
+            setPlayingMode((prev) => (prev === 'penpal' ? 'none' : prev));
+          }
+        },
+      }).catch(() => {
+        if (isMountedRef.current) setPlayingMode('none');
+      });
     }
   };
 
@@ -482,13 +516,37 @@ export function RecallDeck({
   };
 
   const handleStep = async (delta: number) => {
-    if (deck.length <= 1) return;
     if (isRecording) {
       await stopRecording(true);
     }
     await stopAllAudioPlayback();
+    if (delta > 0 && safeIndex >= deck.length - 1) {
+      setRoundComplete(true);
+      return;
+    }
+    if (deck.length <= 1) return;
+    setSlideDirection(delta > 0 ? 1 : -1);
     setCurrentIndex((prev) => (prev + delta + deck.length) % deck.length);
   };
+
+  const { warmedUpCount, naturalCount } = useMemo(() => {
+    let warmed = 0;
+    let natural = 0;
+    for (const item of deck) {
+      const key = phraseKey(item.text);
+      const matched = item.phraseId
+        ? phrases.find((p) => p.id === item.phraseId)
+        : phrases.find(
+            (p) =>
+              p.language === activeLanguage &&
+              p.text.trim() === item.text.trim(),
+          );
+      const fam = matched?.familiarity ?? localFamiliarity[key];
+      if (fam === 'warming_up') warmed += 1;
+      else if (fam === 'natural') natural += 1;
+    }
+    return { warmedUpCount: warmed, naturalCount: natural };
+  }, [activeLanguage, deck, localFamiliarity, phrases]);
 
   if (!currentItem) {
     return null;
@@ -500,47 +558,95 @@ export function RecallDeck({
   const naturalVariantSaved = coachResponse?.naturalVariant
     ? isPhraseSaved(activeLanguage, coachResponse.naturalVariant.text)
     : false;
+  const deckProgress = roundComplete
+    ? 1
+    : deck.length > 0
+      ? (safeIndex + 1) / deck.length
+      : 0;
 
   return (
     <View style={styles.container}>
-      {/* Meta Row */}
-      <View style={styles.metaRow}>
-        <View
-          style={[
-            styles.eyebrowPill,
-            { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
-          ]}>
-          <Ionicons name="bulb-outline" size={12} color={accent} />
-          <Text style={[styles.eyebrowPillText, { color: accent }]}>
-            {ui.recall.badge}
+      {/* Meta Row + Animated Progress Bar */}
+      <View style={styles.progressHeader}>
+        <View style={styles.metaRow}>
+          <View
+            style={[
+              styles.eyebrowPill,
+              { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+            ]}>
+            <Ionicons name="bulb-outline" size={12} color={accent} />
+            <Text style={[styles.eyebrowPillText, { color: accent }]}>
+              {ui.recall.badge}
+            </Text>
+          </View>
+          <Text style={[styles.counterText, { color: colors.textMuted }]}>
+            {fmt(ui.practice.counterOf, {
+              current: roundComplete ? deck.length : safeIndex + 1,
+              total: deck.length,
+            })}
           </Text>
         </View>
-        <Text style={[styles.counterText, { color: colors.textMuted }]}>
-          {fmt(ui.practice.counterOf, { current: safeIndex + 1, total: deck.length })}
-        </Text>
+        <AnimatedProgressBar
+          progress={deckProgress}
+          color={accent}
+          trackColor={colors.backgroundElement}
+        />
       </View>
 
-      {/* English Cue Card */}
-      <View
-        style={[
-          styles.cueCard,
-          {
-            backgroundColor: colors.backgroundPaper,
-            borderColor: colors.border,
-            borderLeftColor: accent,
-          },
-        ]}>
-        <Text style={[styles.cueHeading, { color: colors.textMuted }]}>
-          {fmt(ui.recall.promptHeading, { name: penpal.name })}
-        </Text>
+      {roundComplete ? (
+        <RoundCompletePostcard
+          language={activeLanguage}
+          penpalName={penpal.name}
+          accent={accent}
+          count={deck.length}
+          warmedUpCount={warmedUpCount}
+          naturalCount={naturalCount}
+          onChatWithPenpal={() => {
+            void stopAllAudioPlayback();
+            router.navigate('/');
+          }}
+          onAnotherRound={() => {
+            void stopAllAudioPlayback();
+            setSlideDirection(0);
+            setCurrentIndex(0);
+            setRoundComplete(false);
+          }}
+        />
+      ) : (
+        <>
+          {/* English Cue Card */}
+          <DirectionalCardSlide
+            cardKey={`${activeLanguage}:${currentItemKey}`}
+            direction={slideDirection}>
+            <View
+              style={[
+                styles.cueCard,
+                getPaperCardShadow(isDark),
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                  borderLeftColor: accent,
+                },
+              ]}>
+              <View style={styles.cueHeaderRow}>
+                <PenpalAvatar
+                  language={activeLanguage}
+                  size={44}
+                  expression={recallExpression}
+                />
+                <View style={styles.cueHeaderCopy}>
+                  <Text style={[styles.cueHeading, { color: colors.textMuted }]}>
+                    {fmt(ui.recall.promptHeading, { name: penpal.name })}
+                  </Text>
+                  <Text style={[styles.englishMeaning, { color: colors.text }]}>
+                    “{currentItem.meaning}”
+                  </Text>
+                </View>
+              </View>
 
-        <Text style={[styles.englishMeaning, { color: colors.text }]}>
-          “{currentItem.meaning}”
-        </Text>
-
-        <Text style={[styles.contextHint, { color: colors.textSecondary }]}>
-          {currentItem.contextHint}
-        </Text>
+              <Text style={[styles.contextHint, { color: colors.textSecondary }]}>
+                {currentItem.contextHint}
+              </Text>
 
         {/* Veiled / Hint / Revealed Target Phrase Area */}
         <View
@@ -705,7 +811,8 @@ export function RecallDeck({
             </TactilePressable>
           </View>
         ) : null}
-      </View>
+            </View>
+          </DirectionalCardSlide>
 
       {/* Error Banner */}
       {errorBanner ? (
@@ -734,6 +841,7 @@ export function RecallDeck({
       <View
         style={[
           styles.recorderCard,
+          getPaperCardShadow(isDark),
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: colors.border,
@@ -767,7 +875,8 @@ export function RecallDeck({
                 />
               ) : null}
               <TactilePressable
-                pressedScale={0.94}
+                depth="chunky"
+                haptic="light"
                 onPress={() => {
                   if (isEvaluating) return;
                   if (isRecording) {
@@ -878,6 +987,7 @@ export function RecallDeck({
           coach={coachResponse}
           language={activeLanguage}
           showFurigana={settings.showFurigana}
+          expression={recallExpression}
           isOfflinePreview={isOfflinePreview}
           isNaturalVariantSaved={naturalVariantSaved}
           onSaveNaturalVariant={
@@ -942,6 +1052,7 @@ export function RecallDeck({
             return (
               <TactilePressable
                 key={opt.value}
+                haptic="selection"
                 onPress={() => handleSelectFamiliarity(opt.value)}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -969,6 +1080,7 @@ export function RecallDeck({
       {/* Prev / Next Navigation */}
       <View style={styles.stepperRow}>
         <TactilePressable
+          haptic="selection"
           onPress={() => void handleStep(-1)}
           accessibilityRole="button"
           style={[
@@ -989,6 +1101,7 @@ export function RecallDeck({
         </Text>
 
         <TactilePressable
+          haptic="selection"
           onPress={() => void handleStep(1)}
           accessibilityRole="button"
           style={[
@@ -1004,6 +1117,8 @@ export function RecallDeck({
           <Ionicons name="chevron-forward" size={16} color={colors.text} />
         </TactilePressable>
       </View>
+        </>
+      )}
     </View>
   );
 }
@@ -1011,6 +1126,9 @@ export function RecallDeck({
 const styles = StyleSheet.create({
   container: {
     gap: Spacing.md,
+  },
+  progressHeader: {
+    gap: 6,
   },
   metaRow: {
     flexDirection: 'row',
@@ -1040,6 +1158,16 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     padding: Spacing.lg,
     gap: Spacing.md,
+  },
+  cueHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+  },
+  cueHeaderCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
   },
   cueHeading: {
     fontSize: 10,

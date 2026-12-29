@@ -5,9 +5,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { TactilePressable } from '@/components/Motion';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { EVERYDAY_MOMENTS } from '@/constants/practiceData';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, getPaperCardShadow, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -71,33 +72,36 @@ export function MomentsGrid() {
           key={moment.id}
           style={[
             styles.momentCard,
+            getPaperCardShadow(isDark),
             {
               backgroundColor: colors.backgroundPaper,
               borderColor: colors.border,
               borderTopColor: accent,
             },
           ]}>
-          {/* Location Pill */}
-          <View
-            style={[
-              styles.locationPill,
-              {
-                backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-              },
-            ]}>
-            <Ionicons name="location-outline" size={13} color={accent} />
-            <Text style={[styles.locationText, { color: accent }]} numberOfLines={1}>
-              {moment.location}
-            </Text>
+          {/* Postcard Header: Warm Penpal Avatar + Location & Serif Title */}
+          <View style={styles.postcardHeaderRow}>
+            <PenpalAvatar language={activeLanguage} size={40} expression="happy" />
+            <View style={styles.postcardHeaderMeta}>
+              <View
+                style={[
+                  styles.locationPill,
+                  {
+                    backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
+                  },
+                ]}>
+                <Ionicons name="location-outline" size={13} color={accent} />
+                <Text style={[styles.locationText, { color: accent }]} numberOfLines={1}>
+                  {moment.location}
+                </Text>
+              </View>
+              <Text style={[styles.momentTitle, { color: colors.text }]}>{moment.title}</Text>
+            </View>
           </View>
 
-          {/* Serif Title & Summary */}
-          <View style={styles.headerBlock}>
-            <Text style={[styles.momentTitle, { color: colors.text }]}>{moment.title}</Text>
-            <Text style={[styles.settingSummary, { color: colors.textSecondary }]}>
-              {moment.settingSummary}
-            </Text>
-          </View>
+          <Text style={[styles.settingSummary, { color: colors.textSecondary }]}>
+            {moment.settingSummary}
+          </Text>
 
           {/* Pocket Phrases */}
           <View style={[styles.phrasesSection, { borderTopColor: colors.border }]}>
@@ -166,6 +170,8 @@ export function MomentsGrid() {
 
           {/* Step into this moment CTA */}
           <TactilePressable
+            depth="chunky"
+            haptic="light"
             onPress={() => handleStepIntoMoment(moment)}
             accessibilityRole="button"
             accessibilityLabel={`${ui.moments.stepIntoMoment} · ${moment.title}`}
@@ -211,21 +217,28 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     gap: Spacing.md,
   },
+  postcardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 2,
+  },
+  postcardHeaderMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
   locationPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: Radius.pill,
   },
   locationText: {
     fontSize: 11,
     fontWeight: '700',
-  },
-  headerBlock: {
-    gap: 5,
   },
   momentTitle: {
     fontSize: 19,

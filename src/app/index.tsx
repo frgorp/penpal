@@ -884,6 +884,7 @@ export default function TalkScreen() {
             <View style={styles.headerActions}>
               <TactilePressable
                 pressedScale={0.95}
+                haptic="selection"
                 onPress={() => {
                   void stopAllAudioPlayback();
                   setLevelCheckOpen(true);
@@ -906,6 +907,7 @@ export default function TalkScreen() {
 
               <TactilePressable
                 pressedScale={0.94}
+                haptic="selection"
                 onPress={() => {
                   void stopAllAudioPlayback();
                   setSparksOpen(false);
@@ -930,6 +932,7 @@ export default function TalkScreen() {
               {takeaways.totalCount >= 1 ? (
                 <TactilePressable
                   pressedScale={0.95}
+                  haptic="selection"
                   onPress={() => {
                     void stopAllAudioPlayback();
                     setTakeawaysOpen(true);
@@ -953,6 +956,7 @@ export default function TalkScreen() {
 
               <TactilePressable
                 pressedScale={0.94}
+                haptic="selection"
                 onPress={() => setControlsOpen((prev) => !prev)}
                 style={[
                   styles.tuneButton,
@@ -1002,6 +1006,7 @@ export default function TalkScreen() {
               <View style={styles.controlsPillsRow}>
                 <TactilePressable
                   pressedScale={0.95}
+                  haptic="selection"
                   onPress={() => {
                     void stopAllAudioPlayback();
                     updateSettings({ echoBeforeReply: !settings.echoBeforeReply });
@@ -1035,6 +1040,7 @@ export default function TalkScreen() {
 
                 <TactilePressable
                   pressedScale={0.95}
+                  haptic="selection"
                   onPress={() => setAccentGuideOpen((prev) => !prev)}
                   style={[
                     styles.controlPill,
@@ -1066,6 +1072,7 @@ export default function TalkScreen() {
                 {supportsRubyReadings(activeLanguage) ? (
                   <TactilePressable
                     pressedScale={0.95}
+                    haptic="selection"
                     onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
                     style={[
                       styles.controlPill,
@@ -1267,6 +1274,7 @@ export default function TalkScreen() {
                 </Text>
                 <TactilePressable
                   pressedScale={0.95}
+                  haptic="selection"
                   onPress={() => router.push('/settings')}
                   accessibilityRole="button"
                   accessibilityLabel={ui.talk.openSettings}
@@ -1312,7 +1320,8 @@ export default function TalkScreen() {
                 </Text>
                 <View style={styles.setupBannerButtons}>
                   <TactilePressable
-                    pressedScale={0.95}
+                    depth="chunky"
+                    haptic="light"
                     onPress={() => router.push('/settings')}
                     accessibilityRole="button"
                     accessibilityLabel={ui.talk.openSettings}
@@ -1323,6 +1332,7 @@ export default function TalkScreen() {
                   </TactilePressable>
                   <TactilePressable
                     pressedScale={0.95}
+                    haptic="selection"
                     onPress={() => {
                       loadSampleJournal();
                       setSetupBannerState('collapsed');
@@ -1456,6 +1466,7 @@ export default function TalkScreen() {
                       ]}>
                       <TactilePressable
                         pressedScale={0.97}
+                        haptic="selection"
                         onPress={() => {
                           void stopAllAudioPlayback();
                           setLevelCheckOpen(true);
@@ -1985,6 +1996,7 @@ const styles = StyleSheet.create({
   setupBannerButtons: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Spacing.sm,
   },
   setupBannerCompact: {

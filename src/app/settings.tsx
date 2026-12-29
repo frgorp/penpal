@@ -101,6 +101,7 @@ export default function SettingsScreen() {
   );
 
   const showBonusCard = bonusCardRevealed || settings.unlockBonusLanguages;
+  const hasGeminiKey = settings.geminiApiKey.trim().length > 0;
   const activePenpal = PENPALS[settings.activeLanguage];
   const activeLevel = settings.levels[settings.activeLanguage];
   const activeLanguageName = ui.languageNames[settings.activeLanguage];
@@ -278,6 +279,7 @@ export default function SettingsScreen() {
                   <View style={styles.accountActions}>
                     <TactilePressable
                       pressedScale={0.96}
+                      haptic="selection"
                       onPress={() => void syncNow()}
                       disabled={cloudSyncStatus === 'syncing'}
                       style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
@@ -312,7 +314,8 @@ export default function SettingsScreen() {
                   </Text>
 
                   <TactilePressable
-                    pressedScale={0.96}
+                    depth="chunky"
+                    haptic="light"
                     onPress={() => void signInWithGoogle()}
                     disabled={signingIn}
                     style={[
@@ -375,6 +378,7 @@ export default function SettingsScreen() {
                   <TactilePressable
                     key={option.code}
                     pressedScale={0.96}
+                    haptic="selection"
                     onPress={() => updateSettings({ nativeLanguage: option.code })}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -450,6 +454,7 @@ export default function SettingsScreen() {
                     <TactilePressable
                       key={level}
                       pressedScale={0.95}
+                      haptic="selection"
                       onPress={() => setLanguageLevel(settings.activeLanguage, level)}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
@@ -496,6 +501,7 @@ export default function SettingsScreen() {
 
               <TactilePressable
                 pressedScale={0.96}
+                haptic="selection"
                 onPress={() => setLevelCheckOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel={`${ui.settings.checkLevelBtn} · ${activePenpal.name}`}
@@ -518,6 +524,7 @@ export default function SettingsScreen() {
             {/* Single Clean Manage Penpals Row opening PenpalDropdown in Manage Mode */}
             <TactilePressable
               pressedScale={0.98}
+              haptic="selection"
               onPress={() => setManagePenpalsOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={fmt(ui.settings.managePenpalsCta, {
@@ -609,16 +616,17 @@ export default function SettingsScreen() {
 
             <View style={styles.testRow}>
               <TactilePressable
-                pressedScale={0.96}
+                depth={hasGeminiKey ? 'chunky' : 'flat'}
+                haptic={hasGeminiKey ? 'light' : 'selection'}
                 onPress={handleTestKey}
-                disabled={testingKey || !settings.geminiApiKey.trim()}
+                disabled={testingKey || !hasGeminiKey}
                 style={[
                   styles.primaryBtn,
                   {
-                    backgroundColor:
-                      settings.geminiApiKey.trim() && !testingKey
-                        ? activeAccent
-                        : colors.backgroundSelected,
+                    backgroundColor: hasGeminiKey
+                      ? activeAccent
+                      : colors.backgroundSelected,
+                    opacity: testingKey ? 0.72 : 1,
                   },
                 ]}>
                 {testingKey ? (
@@ -628,10 +636,9 @@ export default function SettingsScreen() {
                     style={[
                       styles.primaryBtnText,
                       {
-                        color:
-                          settings.geminiApiKey.trim() && !testingKey
-                            ? primaryTextOnAccent
-                            : colors.textMuted,
+                        color: hasGeminiKey
+                          ? primaryTextOnAccent
+                          : colors.textMuted,
                       },
                     ]}>
                     {ui.settings.testConnection}
@@ -890,6 +897,7 @@ export default function SettingsScreen() {
             <View style={styles.previewRow}>
               <TactilePressable
                 pressedScale={0.96}
+                haptic="selection"
                 onPress={() => {
                   loadSampleJournal();
                   setSampleLoadedNotice(true);
@@ -934,6 +942,7 @@ export default function SettingsScreen() {
             <View
               style={[
                 styles.card,
+                paperShadow,
                 styles.bonusCard,
                 {
                   backgroundColor: isDark ? fei.accentSoftDark : fei.accentSoft,

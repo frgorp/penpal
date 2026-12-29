@@ -1,13 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { TactilePressable } from '@/components/Motion';
+import {
+  AnimatedProgressBar,
+  DirectionalCardSlide,
+  RoundCompletePostcard,
+  TactilePressable,
+} from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { buildPracticeDeck } from '@/constants/practiceData';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, getPaperCardShadow, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,6 +33,7 @@ export function ListenCatchCard({
   practiceDeck,
   adaptiveKey,
 }: ListenCatchCardProps = {}) {
+  const router = useRouter();
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
   const {
@@ -64,6 +71,8 @@ export function ListenCatchCard({
     liveDeck.map((item) => phraseKey(item.text)),
   );
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [roundComplete, setRoundComplete] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<-1 | 0 | 1>(0);
   const lastAdaptiveKeyRef = useRef<string>(resolvedAdaptiveKey);
 
   const liveByKey = useMemo(() => {
@@ -80,6 +89,8 @@ export function ListenCatchCard({
       lastAdaptiveKeyRef.current = resolvedAdaptiveKey;
       setOrderedKeys(liveKeys);
       setCurrentIndex(0);
+      setSlideDirection(0);
+      setRoundComplete(false);
       return;
     }
 
@@ -150,50 +161,113 @@ export function ListenCatchCard({
   };
 
   const handleStep = async (delta: number) => {
-    if (deck.length <= 1) return;
     await stopAllAudioPlayback();
+    if (delta > 0 && safeIndex >= deck.length - 1) {
+      setRoundComplete(true);
+      return;
+    }
+    if (deck.length <= 1) return;
+    setSlideDirection(delta > 0 ? 1 : -1);
     setCurrentIndex((prev) => (prev + delta + deck.length) % deck.length);
   };
+
+  const { warmedUpCount, naturalCount } = useMemo(() => {
+    let warmed = 0;
+    let natural = 0;
+    for (const item of deck) {
+      const matched = item.phraseId
+        ? phrases.find((p) => p.id === item.phraseId)
+        : phrases.find(
+            (p) =>
+              p.language === activeLanguage &&
+              p.text.trim() === item.text.trim(),
+          );
+      if (matched?.familiarity === 'warming_up') warmed += 1;
+      else if (matched?.familiarity === 'natural') natural += 1;
+    }
+    return { warmedUpCount: warmed, naturalCount: natural };
+  }, [activeLanguage, deck, phrases]);
 
   if (!currentItem) {
     return null;
   }
 
   const saved = isPhraseSaved(activeLanguage, currentItem.text);
+  const deckProgress = roundComplete
+    ? 1
+    : deck.length > 0
+      ? (safeIndex + 1) / deck.length
+      : 0;
 
   const listenExpression: PenpalExpression =
     playingMode !== 'none' ? 'talking' : revealed ? 'happy' : 'listening';
 
   return (
     <View style={styles.container}>
-      {/* Top Meta Row */}
-      <View style={styles.metaRow}>
-        <View
-          style={[
-            styles.eyebrowPill,
-            { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
-          ]}>
-          <Ionicons name="ear-outline" size={12} color={accent} />
-          <Text style={[styles.eyebrowPillText, { color: accent }]}>
-            {ui.listen.badge}
+      {/* Top Meta Row + Animated Progress Bar */}
+      <View style={styles.progressHeader}>
+        <View style={styles.metaRow}>
+          <View
+            style={[
+              styles.eyebrowPill,
+              { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+            ]}>
+            <Ionicons name="ear-outline" size={12} color={accent} />
+            <Text style={[styles.eyebrowPillText, { color: accent }]}>
+              {ui.listen.badge}
+            </Text>
+          </View>
+          <Text style={[styles.counterText, { color: colors.textMuted }]}>
+            {fmt(ui.practice.counterOf, {
+              current: roundComplete ? deck.length : safeIndex + 1,
+              total: deck.length,
+            })}
           </Text>
         </View>
-        <Text style={[styles.counterText, { color: colors.textMuted }]}>
-          {fmt(ui.practice.counterOf, { current: safeIndex + 1, total: deck.length })}
-        </Text>
+        <AnimatedProgressBar
+          progress={deckProgress}
+          color={accent}
+          trackColor={colors.backgroundElement}
+        />
       </View>
 
-      {/* Large Audio Controls Card */}
-      <View
-        style={[
-          styles.audioHeroCard,
-          {
-            backgroundColor: colors.backgroundPaper,
-            borderColor: colors.border,
-          },
-        ]}>
-        <View style={styles.penpalRow}>
-          <PenpalAvatar language={activeLanguage} size={42} expression={listenExpression} />
+      {roundComplete ? (
+        <RoundCompletePostcard
+          language={activeLanguage}
+          penpalName={penpal.name}
+          accent={accent}
+          count={deck.length}
+          warmedUpCount={warmedUpCount}
+          naturalCount={naturalCount}
+          onChatWithPenpal={() => {
+            void stopAllAudioPlayback();
+            router.navigate('/');
+          }}
+          onAnotherRound={() => {
+            void stopAllAudioPlayback();
+            setSlideDirection(0);
+            setCurrentIndex(0);
+            setRoundComplete(false);
+          }}
+        />
+      ) : (
+        <>
+          <DirectionalCardSlide
+            cardKey={`${activeLanguage}:${currentItemKey}`}
+            direction={slideDirection}
+            style={styles.slideStage}>
+            {/* Large Audio Controls Card */}
+            <View
+              style={[
+                styles.audioHeroCard,
+                getPaperCardShadow(isDark),
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <View style={styles.penpalRow}>
+                <PenpalAvatar language={activeLanguage} size={44} expression={listenExpression} />
           <View style={styles.penpalCopy}>
             <Text style={[styles.audioTitle, { color: colors.text }]}>
               {fmt(ui.listen.title, { name: penpal.name })}
@@ -286,6 +360,7 @@ export function ListenCatchCard({
       <View
         style={[
           styles.paperCard,
+          getPaperCardShadow(isDark),
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: revealed ? `${accent}45` : colors.border,
@@ -417,52 +492,63 @@ export function ListenCatchCard({
             </View>
           </View>
         )}
-      </View>
+          </View>
+          </DirectionalCardSlide>
 
-      {/* Prev / Next Navigation */}
-      <View style={styles.stepperRow}>
-        <TactilePressable
-          onPress={() => void handleStep(-1)}
-          accessibilityRole="button"
-          style={[
-            styles.stepperBtn,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Ionicons name="chevron-back" size={16} color={colors.text} />
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
-            {ui.common.previous}
-          </Text>
-        </TactilePressable>
+          {/* Prev / Next Navigation */}
+          <View style={styles.stepperRow}>
+            <TactilePressable
+              haptic="selection"
+              onPress={() => void handleStep(-1)}
+              accessibilityRole="button"
+              style={[
+                styles.stepperBtn,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Ionicons name="chevron-back" size={16} color={colors.text} />
+              <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+                {ui.common.previous}
+              </Text>
+            </TactilePressable>
 
-        <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
-          {safeIndex + 1} / {deck.length}
-        </Text>
+            <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
+              {safeIndex + 1} / {deck.length}
+            </Text>
 
-        <TactilePressable
-          onPress={() => void handleStep(1)}
-          accessibilityRole="button"
-          style={[
-            styles.stepperBtn,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
-            {ui.common.next}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.text} />
-        </TactilePressable>
-      </View>
+            <TactilePressable
+              haptic="selection"
+              onPress={() => void handleStep(1)}
+              accessibilityRole="button"
+              style={[
+                styles.stepperBtn,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+                {ui.common.next}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.text} />
+            </TactilePressable>
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    gap: Spacing.md,
+  },
+  progressHeader: {
+    gap: 6,
+  },
+  slideStage: {
     gap: Spacing.md,
   },
   metaRow: {

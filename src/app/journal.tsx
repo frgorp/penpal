@@ -13,8 +13,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { AnimatedExpand, AnimatedSection, TactilePressable } from '@/components/Motion';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PENPALS } from '@/constants/penpals';
-import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { Fonts, getPaperCardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
@@ -312,6 +313,7 @@ export default function JournalScreen() {
           <View style={[styles.segmentedBar, { backgroundColor: colors.backgroundElement }]}>
             <TactilePressable
               pressedScale={0.96}
+              haptic="selection"
               onPress={() => setSection('letters')}
               style={[
                 styles.segmentBtn,
@@ -327,6 +329,7 @@ export default function JournalScreen() {
             </TactilePressable>
             <TactilePressable
               pressedScale={0.96}
+              haptic="selection"
               onPress={() => setSection('phrases')}
               style={[
                 styles.segmentBtn,
@@ -405,6 +408,7 @@ export default function JournalScreen() {
                 <TactilePressable
                   key={item.key}
                   pressedScale={0.96}
+                  haptic="selection"
                   onPress={() => setFilter(item.key)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
@@ -480,6 +484,7 @@ export default function JournalScreen() {
                   <TactilePressable
                     key={key}
                     pressedScale={0.96}
+                    haptic="selection"
                     onPress={() => setFamiliarityFilter(key)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
@@ -572,45 +577,44 @@ export default function JournalScreen() {
                   onPress={() => handleOpenLetter(item)}
                   style={[
                     styles.card,
+                    getPaperCardShadow(isDark),
                     {
                       backgroundColor: colors.backgroundPaper,
                       borderColor: colors.border,
                     },
                   ]}>
                   <View style={styles.cardTopRow}>
-                    <View style={styles.cardIdentity}>
-                      <View
-                        style={[
-                          styles.badge,
-                          {
-                            backgroundColor: isDark
-                              ? penpal.accentSoftDark
-                              : penpal.accentSoft,
-                          },
-                        ]}>
-                        <Text style={[styles.badgeText, { color: accent }]}>
-                          {penpal.name} · {penpal.nativeLanguageLabel}
+                    <View style={styles.letterSenderRow}>
+                      <PenpalAvatar language={item.language} expression="happy" size={36} />
+                      <View style={styles.letterSenderCopy}>
+                        <View style={styles.letterSenderMetaRow}>
+                          <Text
+                            style={[styles.letterSenderName, { color: accent }]}
+                            numberOfLines={1}>
+                            {penpal.name} · {penpal.nativeLanguageLabel}
+                          </Text>
+                          {item.scenarioTitle ? (
+                            <View
+                              style={[
+                                styles.momentBadge,
+                                { backgroundColor: colors.amberSoft },
+                              ]}>
+                              <Ionicons name="compass-outline" size={11} color={colors.amber} />
+                              <Text style={[styles.momentBadgeText, { color: colors.amber }]}>
+                                {ui.journal.momentBadge}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={[styles.dateText, { color: colors.textMuted }]}>
+                          {formatRelativeDate(item.updatedAt)}
                         </Text>
                       </View>
-                      {item.scenarioTitle ? (
-                        <View
-                          style={[
-                            styles.momentBadge,
-                            { backgroundColor: colors.amberSoft },
-                          ]}>
-                          <Ionicons name="compass-outline" size={11} color={colors.amber} />
-                          <Text style={[styles.momentBadgeText, { color: colors.amber }]}>
-                            {ui.journal.momentBadge}
-                          </Text>
-                        </View>
-                      ) : null}
-                      <Text style={[styles.dateText, { color: colors.textMuted }]}>
-                        {formatRelativeDate(item.updatedAt)}
-                      </Text>
                     </View>
 
                     <TactilePressable
                       pressedScale={0.92}
+                      haptic="selection"
                       onPress={() => deleteConversation(item.id)}
                       hitSlop={10}
                       accessibilityRole="button"
@@ -724,6 +728,7 @@ export default function JournalScreen() {
                 <View
                   style={[
                     styles.card,
+                    getPaperCardShadow(isDark),
                     {
                       backgroundColor: colors.backgroundPaper,
                       borderColor: colors.border,
@@ -812,6 +817,7 @@ export default function JournalScreen() {
                     ]}>
                     <TactilePressable
                       pressedScale={0.96}
+                      haptic="selection"
                       onPress={() =>
                         updatePhraseFamiliarity(item.id, getNextFamiliarity(familiarity))
                       }
@@ -1044,6 +1050,29 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.sm,
+  },
+  letterSenderRow: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 2,
+  },
+  letterSenderCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  letterSenderMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  letterSenderName: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   badge: {
     paddingHorizontal: 10,

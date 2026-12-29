@@ -170,6 +170,7 @@ export function PenpalDropdown({
       {!hideTrigger ? (
         <TactilePressable
           pressedScale={0.96}
+          haptic="selection"
           onPress={handleOpen}
           accessibilityRole="button"
           accessibilityLabel={`${ui.dropdown.yourPenpals}: ${activeProfile.name} · ${ui.languageNames[activeLanguage]}`}
@@ -238,6 +239,7 @@ export function PenpalDropdown({
             ]}>
             <TactilePressable
               pressedScale={0.96}
+              haptic="selection"
               onPress={() => setView('choose')}
               accessibilityRole="button"
               accessibilityState={{ selected: view === 'choose' }}
@@ -268,6 +270,7 @@ export function PenpalDropdown({
 
             <TactilePressable
               pressedScale={0.96}
+              haptic="selection"
               onPress={() => setView('swap')}
               accessibilityRole="button"
               accessibilityState={{ selected: view === 'swap' }}
@@ -323,6 +326,7 @@ export function PenpalDropdown({
                       <TactilePressable
                         key={pack.code}
                         pressedScale={0.98}
+                        haptic="selection"
                         onPress={() => handleChooseLanguage(pack.code)}
                         accessibilityRole="button"
                         accessibilityState={{ selected: isSelected }}
@@ -520,6 +524,7 @@ export function PenpalDropdown({
             ]}>
             <TactilePressable
               pressedScale={0.96}
+              haptic="selection"
               onPress={handleTriggerLevelCheck}
               accessibilityRole="button"
               accessibilityLabel={`${ui.dropdown.checkMyLevel} · ${activeProfile.name}`}

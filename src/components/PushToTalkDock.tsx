@@ -18,13 +18,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Reanimated, { FadeIn } from 'react-native-reanimated';
+import Reanimated, {
+  cancelAnimation,
+  FadeIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import {
+  darkenHexColor,
   EXPAND_ENTERING,
   RecordingWaveform,
   SMOOTH_EASING,
   TactilePressable,
+  WAVE_EASING,
 } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
@@ -92,6 +102,56 @@ export function PushToTalkDock({
   const rippleAnim = useRef(new Animated.Value(0)).current;
 
   const isRecording = isRecordingLocal || recorderState.isRecording;
+  const isMicIdle = !showKeyboard && !isRecording && !isProcessing && !disabled;
+
+  const idleHaloScale = useSharedValue(1);
+  const idleHaloOpacity = useSharedValue(0.14);
+
+  useEffect(() => {
+    if (!isMicIdle) {
+      cancelAnimation(idleHaloScale);
+      cancelAnimation(idleHaloOpacity);
+      idleHaloScale.value = 1;
+      idleHaloOpacity.value = 0;
+      return;
+    }
+
+    idleHaloScale.value = 1;
+    idleHaloOpacity.value = 0.14;
+    idleHaloScale.value = withRepeat(
+      withSequence(
+        withTiming(1.08, { duration: 1500, easing: WAVE_EASING }),
+        withTiming(1.0, { duration: 1500, easing: WAVE_EASING }),
+      ),
+      -1,
+      false,
+    );
+    idleHaloOpacity.value = withRepeat(
+      withSequence(
+        withTiming(0.32, { duration: 1500, easing: WAVE_EASING }),
+        withTiming(0.14, { duration: 1500, easing: WAVE_EASING }),
+      ),
+      -1,
+      false,
+    );
+
+    return () => {
+      cancelAnimation(idleHaloScale);
+      cancelAnimation(idleHaloOpacity);
+    };
+  }, [idleHaloOpacity, idleHaloScale, isMicIdle]);
+
+  const idleHaloStyle = useAnimatedStyle(() => ({
+    opacity: idleHaloOpacity.value,
+    transform: [{ scale: idleHaloScale.value }],
+  }));
+
+  const micBgColor = isRecording
+    ? colors.danger
+    : isProcessing || disabled
+      ? colors.backgroundSelected
+      : accent;
+  const micLipColor = darkenHexColor(micBgColor, 0.24);
 
   useEffect(() => {
     onRecordingChange?.(isRecording);
@@ -409,6 +469,15 @@ export function PushToTalkDock({
                     ]}
                   />
                 </>
+              ) : isMicIdle ? (
+                <Reanimated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.idleHaloRing,
+                    { backgroundColor: accent },
+                    idleHaloStyle,
+                  ]}
+                />
               ) : null}
 
               <Pressable
@@ -421,17 +490,21 @@ export function PushToTalkDock({
                     ? ui.dock.a11yStopAndSend
                     : fmt(ui.dock.a11yTalkTo, { name: penpal.name })
                 }
-                style={({ pressed }) => [
-                  styles.micButton,
-                  {
-                    backgroundColor: isRecording
-                      ? colors.danger
-                      : isProcessing || disabled
-                        ? colors.backgroundSelected
-                        : accent,
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
-                  },
-                ]}>
+                style={({ pressed }) => {
+                  const isDepressed = pressed && !isProcessing && !disabled;
+                  return [
+                    styles.micButton,
+                    {
+                      backgroundColor: micBgColor,
+                      borderBottomWidth: 4,
+                      borderBottomColor: micLipColor,
+                      transform: [
+                        { translateY: isDepressed ? 2 : 0 },
+                        { scale: isDepressed ? 0.96 : 1 },
+                      ],
+                    },
+                  ];
+                }}>
                 <Ionicons
                   name={isRecording ? 'stop' : 'mic'}
                   size={28}
@@ -556,6 +629,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 76,
     height: 76,
+    borderRadius: Radius.pill,
+  },
+  idleHaloRing: {
+    position: 'absolute',
+    width: 74,
+    height: 74,
     borderRadius: Radius.pill,
   },
   micButton: {

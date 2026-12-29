@@ -316,6 +316,7 @@ export function TurnCard({
             {message.audioUri ? (
               <TactilePressable
                 pressedScale={0.95}
+                haptic="selection"
                 onPress={() => handlePlayMessage(false)}
                 accessibilityRole="button"
                 accessibilityLabel={playingMode !== 'none' ? ui.common.stop : ui.common.listen}
@@ -395,6 +396,7 @@ export function TurnCard({
                 <TactilePressable
                   key={`${bridge.english}-${idx}`}
                   pressedScale={0.95}
+                  haptic="selection"
                   onPress={() => speakWithDeviceVoice(bridge.target, language, { rate: 0.85 })}
                   accessibilityRole="button"
                   accessibilityLabel={`${ui.common.hear} ${bridge.target}`}
@@ -436,6 +438,7 @@ export function TurnCard({
                 <View style={styles.recastActions}>
                   <TactilePressable
                     pressedScale={0.94}
+                    haptic="selection"
                     onPress={() =>
                       speakWithDeviceVoice(message.recast!.text, language, { rate: 0.88 })
                     }
@@ -446,6 +449,7 @@ export function TurnCard({
                   </TactilePressable>
                   <TactilePressable
                     pressedScale={0.94}
+                    haptic="selection"
                     onPress={() =>
                       onToggleSavePhrase({
                         text: message.recast!.text,
@@ -504,6 +508,7 @@ export function TurnCard({
                 {message.grammarTip.naturalSnippet ? (
                   <TactilePressable
                     pressedScale={0.94}
+                    haptic="selection"
                     onPress={() =>
                       speakWithDeviceVoice(message.grammarTip!.naturalSnippet!, language, {
                         rate: 0.86,
@@ -574,6 +579,7 @@ export function TurnCard({
                 <View style={styles.recastActions}>
                   <TactilePressable
                     pressedScale={0.95}
+                    haptic="selection"
                     onPress={() => void handleSpeakUpgrade(upgradeSuggestion.text)}
                     style={[
                       styles.upgradeListenPill,
@@ -603,6 +609,7 @@ export function TurnCard({
 
                   <TactilePressable
                     pressedScale={0.94}
+                    haptic="selection"
                     onPress={() =>
                       onToggleSavePhrase({
                         text: upgradeSuggestion.text,
@@ -666,6 +673,7 @@ export function TurnCard({
                 ]}>
                 <TactilePressable
                   pressedScale={0.98}
+                  haptic="selection"
                   onPress={() => setPronunciationExpanded(false)}
                   style={styles.pronunciationHeader}
                   accessibilityRole="button"
@@ -688,6 +696,7 @@ export function TurnCard({
                   </Text>
                   <TactilePressable
                     pressedScale={0.95}
+                    haptic="selection"
                     onPress={() => void handleSpeakCueWord(pronunciationCue.targetWord)}
                     style={[
                       styles.pronunciationHearBtn,
@@ -734,6 +743,7 @@ export function TurnCard({
             ) : (
               <TactilePressable
                 pressedScale={0.96}
+                haptic="selection"
                 onPress={() => setPronunciationExpanded(true)}
                 style={[
                   styles.pronunciationCollapsedPill,
@@ -819,6 +829,7 @@ export function TurnCard({
           <View style={styles.audioControls}>
             <TactilePressable
               pressedScale={0.95}
+              haptic="selection"
               onPress={() => handlePlayMessage(false)}
               accessibilityRole="button"
               accessibilityLabel={playingMode === 'normal' ? ui.common.stop : ui.common.listen}
@@ -853,6 +864,7 @@ export function TurnCard({
 
             <TactilePressable
               pressedScale={0.95}
+              haptic="selection"
               onPress={() => handlePlayMessage(true)}
               accessibilityRole="button"
               accessibilityLabel={playingMode === 'slow' ? ui.common.stop : `${ui.common.slow} 0.75×`}
@@ -896,6 +908,7 @@ export function TurnCard({
           <View style={styles.meaningSection}>
             <TactilePressable
               pressedScale={0.96}
+              haptic="selection"
               onPress={() => setMeaningVisible((v) => !v)}
               style={styles.meaningToggle}
               accessibilityRole="button"
@@ -932,6 +945,7 @@ export function TurnCard({
                   <TactilePressable
                     key={`${note.expression}-${idx}`}
                     pressedScale={0.95}
+                    haptic="selection"
                     onPress={() => toggleNoteExpanded(idx)}
                     style={[
                       styles.expressionPill,
@@ -1005,6 +1019,7 @@ export function TurnCard({
                     <View style={styles.recastActions}>
                       <TactilePressable
                         pressedScale={0.95}
+                        haptic="selection"
                         onPress={() => void handleSpeakNote(idx, note.expression)}
                         style={[
                           styles.upgradeListenPill,
@@ -1032,6 +1047,7 @@ export function TurnCard({
 
                       <TactilePressable
                         pressedScale={0.94}
+                        haptic="selection"
                         onPress={() =>
                           onToggleSavePhrase({
                             text: note.expression,
@@ -1107,6 +1123,7 @@ export function TurnCard({
           <View style={[styles.keyPhrasesSection, { borderTopColor: colors.border }]}>
             <TactilePressable
               pressedScale={0.97}
+              haptic="selection"
               onPress={() => setKeyPhrasesExpanded((prev) => !prev)}
               style={styles.keyPhrasesToggle}
               accessibilityRole="button"
@@ -1147,6 +1164,7 @@ export function TurnCard({
                       ]}>
                       <TactilePressable
                         pressedScale={0.97}
+                        haptic="selection"
                         onPress={() => speakWithDeviceVoice(phrase.text, language, { rate: 0.85 })}
                         accessibilityRole="button"
                         accessibilityLabel={`${ui.common.hear} ${phrase.text}`}
@@ -1160,6 +1178,7 @@ export function TurnCard({
                       </TactilePressable>
                       <TactilePressable
                         pressedScale={0.94}
+                        haptic="selection"
                         onPress={() =>
                           onToggleSavePhrase({
                             text: phrase.text,

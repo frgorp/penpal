@@ -20,7 +20,11 @@ import {
 } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
-import { AnimatedModal, TactilePressable } from '@/components/Motion';
+import {
+  AnimatedModal,
+  AnimatedProgressBar,
+  TactilePressable,
+} from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PROFICIENCY_LEVELS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -733,6 +737,8 @@ export function LevelCheckModal({
 
             {/* Primary CTA */}
             <TactilePressable
+              depth="chunky"
+              haptic="light"
               onPress={() => handleApplyLevel(assessment.recommendedLevel)}
               accessibilityRole="button"
               accessibilityLabel={fmt(ui.levelCheck.useLevelCta, {
@@ -806,42 +812,9 @@ export function LevelCheckModal({
         ) : currentPrompt ? (
           /* Active Prompt Step */
           <View style={styles.stepWrap}>
-            {/* 3–5 step gentle progress indicator */}
-            <View style={styles.progressRow}>
-              <View style={styles.progressDots}>
-                {prompts.map((p, idx) => {
-                  const entry = entries[p.id];
-                  const answered = Boolean(
-                    entry?.audioUri || entry?.spokenText?.trim(),
-                  );
-                  const skipped = Boolean(entry?.skipped && !answered);
-                  const isCurrent = idx === safeStepIndex;
-                  return (
-                    <View
-                      key={p.id}
-                      style={[
-                        styles.progressDot,
-                        {
-                          backgroundColor: isCurrent
-                            ? accent
-                            : answered
-                              ? colors.sage
-                              : skipped
-                                ? colors.amber
-                                : colors.borderStrong,
-                          width: isCurrent
-                            ? prompts.length >= 5
-                              ? 18
-                              : 22
-                            : 8,
-                        },
-                      ]}
-                    />
-                  );
-                })}
-              </View>
-
-              <View style={styles.stepCounterGroup}>
+            {/* 3–5 step animated progress indicator */}
+            <View style={styles.progressWrap}>
+              <View style={styles.progressRow}>
                 <Text
                   style={[styles.stepCounter, { color: colors.textMuted }]}
                   numberOfLines={1}>
@@ -858,6 +831,12 @@ export function LevelCheckModal({
                   </Text>
                 </View>
               </View>
+              <AnimatedProgressBar
+                progress={prompts.length > 0 ? (safeStepIndex + 1) / prompts.length : 0}
+                color={accent}
+                trackColor={colors.backgroundElement}
+                height={6}
+              />
             </View>
 
             {errorBanner ? (
@@ -1032,6 +1011,8 @@ export function LevelCheckModal({
 
                 <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
                   <TactilePressable
+                    depth="chunky"
+                    haptic="light"
                     onPress={handleToggleMic}
                     accessibilityRole="button"
                     accessibilityLabel={
@@ -1351,29 +1332,15 @@ const styles = StyleSheet.create({
   stepWrap: {
     gap: Spacing.md,
   },
+  progressWrap: {
+    gap: 7,
+  },
   progressRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: Spacing.sm,
-  },
-  progressDots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 0,
-  },
-  progressDot: {
-    height: 8,
-    borderRadius: Radius.pill,
-  },
-  stepCounterGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 1,
-    minWidth: 0,
   },
   stepCounter: {
     fontSize: 11.5,
