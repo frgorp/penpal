@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 
 export const Colors = {
   light: {
@@ -79,3 +79,13 @@ export const Radius = {
 } as const;
 
 export const MaxContentWidth = 680;
+
+export function getPaperCardShadow(isDark: boolean): ViewStyle {
+  return {
+    shadowColor: '#23201D',
+    shadowOpacity: isDark ? 0.24 : 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  };
+}

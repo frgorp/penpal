@@ -7,7 +7,6 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -130,6 +129,8 @@ export function PracticeCoachingCard({
           backgroundColor: colors.backgroundPaper,
           borderColor: colors.border,
           borderLeftColor: accent,
+          shadowColor: '#23201D',
+          shadowOpacity: isDark ? 0.24 : 0.06,
         },
       ]}>
       <View style={coachingStyles.headerRow}>
@@ -144,7 +145,7 @@ export function PracticeCoachingCard({
           <View
             style={[
               coachingStyles.previewPill,
-              { backgroundColor: colors.amberSoft, borderColor: `${colors.amber}35` },
+              { backgroundColor: colors.amberSoft },
             ]}>
             <Ionicons name="sparkles-outline" size={11} color={colors.amber} />
             <Text style={[coachingStyles.previewPillText, { color: colors.amber }]}>
@@ -184,7 +185,6 @@ export function PracticeCoachingCard({
             coachingStyles.rhythmBox,
             {
               backgroundColor: colors.amberSoft,
-              borderColor: `${colors.amber}30`,
             },
           ]}>
           <Ionicons name="musical-notes-outline" size={15} color={colors.amber} />
@@ -214,7 +214,6 @@ export function PracticeCoachingCard({
                   coachingStyles.spotlightCard,
                   {
                     backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                    borderColor: `${accent}35`,
                   },
                 ]}>
                 <View style={coachingStyles.spotlightTopRow}>
@@ -236,7 +235,6 @@ export function PracticeCoachingCard({
                       coachingStyles.hearWordButton,
                       {
                         backgroundColor: isSpeaking ? accent : colors.backgroundPaper,
-                        borderColor: `${accent}45`,
                       },
                     ]}
                     accessibilityRole="button"
@@ -292,7 +290,6 @@ export function PracticeCoachingCard({
             coachingStyles.recastBox,
             {
               backgroundColor: colors.sageSoft,
-              borderColor: `${colors.sage}30`,
             },
           ]}>
           <View style={coachingStyles.recastHeader}>
@@ -420,7 +417,6 @@ export function EchoStudio({
   practiceDeck,
   adaptiveKey,
 }: EchoStudioProps) {
-  const router = useRouter();
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
   const {
@@ -883,20 +879,22 @@ export function EchoStudio({
         </Text>
       </View>
 
-      {/* Main Phrase Stationery Card */}
+      {/* Unified Calm Stationery Stage: Target Phrase + Listen + Mic */}
       <View
         style={[
-          styles.phraseCard,
+          styles.stageCard,
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: colors.border,
             borderLeftColor: accent,
+            shadowColor: '#23201D',
+            shadowOpacity: isDark ? 0.24 : 0.06,
           },
         ]}>
         <View style={styles.phraseCardHeader}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-            <PenpalAvatar language={activeLanguage} size={30} expression={echoExpression} />
-            <Text style={[styles.cardEyebrow, { color: colors.textMuted, flexShrink: 1 }]}>
+          <View style={styles.phraseCardIdentity}>
+            <PenpalAvatar language={activeLanguage} size={28} expression={echoExpression} />
+            <Text style={[styles.cardEyebrow, { color: colors.textMuted }]} numberOfLines={1}>
               {ui.echo.cardEyebrow}
             </Text>
           </View>
@@ -1017,55 +1015,23 @@ export function EchoStudio({
             </Text>
           </TactilePressable>
         </View>
-      </View>
 
-      {/* Error Banner */}
-      {errorBanner ? (
-        <View
-          style={[
-            styles.errorBanner,
-            {
-              backgroundColor: colors.dangerSoft,
-              borderColor: `${colors.danger}45`,
-            },
-          ]}>
-          <Ionicons name="alert-circle-outline" size={17} color={colors.danger} />
-          <Text style={[styles.errorBannerText, { color: colors.danger }]}>{errorBanner}</Text>
-          <TactilePressable
-            pressedScale={0.94}
-            onPress={() => setErrorBanner(null)}
-            accessibilityRole="button"
-            accessibilityLabel={ui.common.close}
-            hitSlop={8}>
-            <Ionicons name="close" size={17} color={colors.danger} />
-          </TactilePressable>
-        </View>
-      ) : null}
+        {/* Soft Divider + Integrated Echo Mic Action */}
+        <View style={[styles.micStageDivider, { borderTopColor: colors.border }]}>
+          <View style={styles.recorderRow}>
+            <View style={styles.recorderSideLeft}>
+              {isRecording ? (
+                <TactilePressable
+                  pressedScale={0.94}
+                  onPress={() => void stopRecording(true)}
+                  style={[styles.cancelBtn, { backgroundColor: colors.dangerSoft }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.dock.a11yCancelRecording}>
+                  <Ionicons name="close" size={20} color={colors.danger} />
+                </TactilePressable>
+              ) : null}
+            </View>
 
-      {/* Echo Mic Recorder + Side-by-Side Comparison Card */}
-      <View
-        style={[
-          styles.recorderCard,
-          {
-            backgroundColor: colors.backgroundPaper,
-            borderColor: colors.border,
-          },
-        ]}>
-        <View style={styles.recorderRow}>
-          <View style={styles.recorderSideSlot}>
-            {isRecording ? (
-              <TactilePressable
-                pressedScale={0.94}
-                onPress={() => void stopRecording(true)}
-                style={[styles.cancelBtn, { backgroundColor: colors.dangerSoft }]}
-                accessibilityRole="button"
-                accessibilityLabel={ui.dock.a11yCancelRecording}>
-                <Ionicons name="close" size={20} color={colors.danger} />
-              </TactilePressable>
-            ) : null}
-          </View>
-
-          <View style={styles.micCenter}>
             <View style={styles.micHaloWrapper}>
               {isRecording ? (
                 <Animated.View
@@ -1103,141 +1069,142 @@ export function EchoStudio({
                 ) : (
                   <Ionicons
                     name={isRecording ? 'stop' : 'mic'}
-                    size={26}
+                    size={24}
                     color={isRecording ? '#FFFFFF' : onAccentText}
                   />
                 )}
               </TactilePressable>
             </View>
 
-            <Text
-              style={[
-                styles.micHint,
-                { color: isRecording ? colors.danger : colors.textSecondary },
-              ]}>
-              {isRecording
-                ? fmt(ui.echo.listeningTimer, { time: formatTimer(elapsedMs) })
-                : isEvaluating
-                  ? fmt(ui.talk.echoListeningStatus, { name: penpal.name })
-                  : userRecordingUri
-                    ? ui.echo.tapAnotherEcho
-                    : fmt(ui.echo.tapToEchoBeside, { name: penpal.name })}
-            </Text>
+            <View style={styles.recorderSideRight}>
+              {!hasApiKey && !isRecording && !coachResponse ? (
+                <TactilePressable
+                  pressedScale={0.95}
+                  onPress={handlePreviewOfflineCoach}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.echo.previewCoaching}
+                  style={[
+                    styles.demoPill,
+                    { backgroundColor: colors.backgroundElement },
+                  ]}>
+                  <Ionicons name="sparkles-outline" size={13} color={accent} />
+                  <Text
+                    style={[styles.demoPillText, { color: colors.textSecondary }]}
+                    numberOfLines={1}>
+                    {ui.flashcards.demo}
+                  </Text>
+                </TactilePressable>
+              ) : null}
+            </View>
           </View>
 
-          <View style={styles.recorderSideSlot} />
+          <Text
+            style={[
+              styles.micHint,
+              { color: isRecording ? colors.danger : colors.textSecondary },
+            ]}>
+            {isRecording
+              ? fmt(ui.echo.listeningTimer, { time: formatTimer(elapsedMs) })
+              : isEvaluating
+                ? fmt(ui.talk.echoListeningStatus, { name: penpal.name })
+                : userRecordingUri
+                  ? ui.echo.tapAnotherEcho
+                  : fmt(ui.echo.tapToEchoBeside, { name: penpal.name })}
+          </Text>
+
+          {/* Side-by-side voice comparison once recorded */}
+          {userRecordingUri ? (
+            <View style={[styles.compareBox, { borderTopColor: colors.border }]}>
+              <Text style={[styles.compareLabel, { color: colors.textMuted }]}>
+                {ui.echo.compareSideBySide}
+              </Text>
+              <View style={styles.compareRow}>
+                <TactilePressable
+                  onPress={() => void handlePlayUserRecording()}
+                  accessibilityRole="button"
+                  style={[
+                    styles.compareBtn,
+                    {
+                      backgroundColor:
+                        playingMode === 'user' ? accent : colors.backgroundElement,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={playingMode === 'user' ? 'stop' : 'play'}
+                    size={15}
+                    color={playingMode === 'user' ? onAccentText : colors.text}
+                  />
+                  <Text
+                    style={[
+                      styles.compareBtnText,
+                      { color: playingMode === 'user' ? onAccentText : colors.text },
+                    ]}
+                    numberOfLines={1}>
+                    {playingMode === 'user'
+                      ? ui.echo.stopYours
+                      : userDurationMs
+                        ? fmt(ui.echo.replayYoursTimed, { time: formatTimer(userDurationMs) })
+                        : ui.echo.replayYours}
+                  </Text>
+                </TactilePressable>
+
+                <TactilePressable
+                  onPress={() => void handlePlayPenpal(false)}
+                  accessibilityRole="button"
+                  style={[
+                    styles.compareBtn,
+                    {
+                      backgroundColor:
+                        playingMode === 'penpal'
+                          ? accent
+                          : isDark
+                            ? penpal.accentSoftDark
+                            : penpal.accentSoft,
+                    },
+                  ]}>
+                  <Ionicons
+                    name={playingMode === 'penpal' ? 'stop' : 'volume-high'}
+                    size={15}
+                    color={playingMode === 'penpal' ? onAccentText : accent}
+                  />
+                  <Text
+                    style={[
+                      styles.compareBtnText,
+                      { color: playingMode === 'penpal' ? onAccentText : accent },
+                    ]}
+                    numberOfLines={1}>
+                    {playingMode === 'penpal'
+                      ? ui.common.stop
+                      : fmt(ui.echo.penpalsVoice, { name: penpal.name })}
+                  </Text>
+                </TactilePressable>
+              </View>
+            </View>
+          ) : null}
         </View>
-
-        {/* Side-by-side voice comparison once recorded */}
-        {userRecordingUri ? (
-          <View style={[styles.compareBox, { borderTopColor: colors.border }]}>
-            <Text style={[styles.compareLabel, { color: colors.textMuted }]}>
-              {ui.echo.compareSideBySide}
-            </Text>
-            <View style={styles.compareRow}>
-              <TactilePressable
-                onPress={() => void handlePlayUserRecording()}
-                accessibilityRole="button"
-                style={[
-                  styles.compareBtn,
-                  {
-                    backgroundColor:
-                      playingMode === 'user' ? accent : colors.backgroundElement,
-                    borderColor:
-                      playingMode === 'user' ? accent : colors.borderStrong,
-                  },
-                ]}>
-                <Ionicons
-                  name={playingMode === 'user' ? 'stop' : 'play'}
-                  size={15}
-                  color={playingMode === 'user' ? onAccentText : colors.text}
-                />
-                <Text
-                  style={[
-                    styles.compareBtnText,
-                    { color: playingMode === 'user' ? onAccentText : colors.text },
-                  ]}
-                  numberOfLines={1}>
-                  {playingMode === 'user'
-                    ? ui.echo.stopYours
-                    : userDurationMs
-                      ? fmt(ui.echo.replayYoursTimed, { time: formatTimer(userDurationMs) })
-                      : ui.echo.replayYours}
-                </Text>
-              </TactilePressable>
-
-              <TactilePressable
-                onPress={() => void handlePlayPenpal(false)}
-                accessibilityRole="button"
-                style={[
-                  styles.compareBtn,
-                  {
-                    backgroundColor:
-                      playingMode === 'penpal'
-                        ? accent
-                        : isDark
-                          ? penpal.accentSoftDark
-                          : penpal.accentSoft,
-                    borderColor: `${accent}40`,
-                  },
-                ]}>
-                <Ionicons
-                  name={playingMode === 'penpal' ? 'stop' : 'volume-high'}
-                  size={15}
-                  color={playingMode === 'penpal' ? onAccentText : accent}
-                />
-                <Text
-                  style={[
-                    styles.compareBtnText,
-                    { color: playingMode === 'penpal' ? onAccentText : accent },
-                  ]}
-                  numberOfLines={1}>
-                  {playingMode === 'penpal'
-                    ? ui.common.stop
-                    : fmt(ui.echo.penpalsVoice, { name: penpal.name })}
-                </Text>
-              </TactilePressable>
-            </View>
-          </View>
-        ) : null}
-
-        {/* Offline Preview CTA when no Gemini key is configured */}
-        {!hasApiKey ? (
-          <View style={[styles.offlineBox, { borderTopColor: colors.border }]}>
-            <Text style={[styles.offlineCopy, { color: colors.textSecondary }]}>
-              {ui.echo.offlineHint}
-            </Text>
-            <View style={styles.offlineActions}>
-              <TactilePressable
-                onPress={handlePreviewOfflineCoach}
-                accessibilityRole="button"
-                style={[
-                  styles.previewCoachBtn,
-                  {
-                    backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft,
-                    borderColor: `${accent}40`,
-                  },
-                ]}>
-                <Ionicons name="sparkles-outline" size={15} color={accent} />
-                <Text style={[styles.previewCoachBtnText, { color: accent }]}>
-                  {ui.echo.previewCoaching}
-                </Text>
-              </TactilePressable>
-              <TactilePressable
-                onPress={() => router.push('/settings')}
-                accessibilityRole="button"
-                style={[
-                  styles.settingsMiniBtn,
-                  { backgroundColor: colors.backgroundElement },
-                ]}>
-                <Text style={[styles.settingsMiniBtnText, { color: colors.textSecondary }]}>
-                  {ui.tabs.settings}
-                </Text>
-              </TactilePressable>
-            </View>
-          </View>
-        ) : null}
       </View>
+
+      {/* Error Banner */}
+      {errorBanner ? (
+        <View
+          style={[
+            styles.errorBanner,
+            {
+              backgroundColor: colors.dangerSoft,
+            },
+          ]}>
+          <Ionicons name="alert-circle-outline" size={17} color={colors.danger} />
+          <Text style={[styles.errorBannerText, { color: colors.danger }]}>{errorBanner}</Text>
+          <TactilePressable
+            pressedScale={0.94}
+            onPress={() => setErrorBanner(null)}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.close}
+            hitSlop={8}>
+            <Ionicons name="close" size={17} color={colors.danger} />
+          </TactilePressable>
+        </View>
+      ) : null}
 
       {/* Warm Coaching Card (live Gemini or offline preview) */}
       {coachResponse ? (
@@ -1271,19 +1238,9 @@ export function EchoStudio({
         />
       ) : null}
 
-      {/* Soft Organic Familiarity Selector (for saved phrasebook items) */}
-      {matchedSavedPhrase ? (
-        <View
-          style={[
-            styles.familiarityCard,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Text style={[styles.familiarityLabel, { color: colors.textSecondary }]}>
-            {ui.echo.howDoesPhraseFeel}
-          </Text>
+      {/* Compact Familiarity Selector + Stepper One-Thumb Footer */}
+      <View style={styles.footerStack}>
+        {matchedSavedPhrase ? (
           <View style={styles.familiarityRow}>
             {(
               [
@@ -1318,7 +1275,6 @@ export function EchoStudio({
                     styles.familiarityPill,
                     {
                       backgroundColor: selected ? activeBg : colors.backgroundElement,
-                      borderColor: selected ? `${activeFg}55` : 'transparent',
                     },
                   ]}>
                   <Text
@@ -1333,46 +1289,45 @@ export function EchoStudio({
               );
             })}
           </View>
+        ) : null}
+
+        <View style={styles.stepperRow}>
+          <TactilePressable
+            onPress={() => void handleStep(-1)}
+            accessibilityRole="button"
+            style={[
+              styles.stepperBtn,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="chevron-back" size={16} color={colors.text} />
+            <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+              {ui.common.previous}
+            </Text>
+          </TactilePressable>
+
+          <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
+            {safeIndex + 1} / {deck.length}
+          </Text>
+
+          <TactilePressable
+            onPress={() => void handleStep(1)}
+            accessibilityRole="button"
+            style={[
+              styles.stepperBtn,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+              {ui.common.next}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.text} />
+          </TactilePressable>
         </View>
-      ) : null}
-
-      {/* Phrase Stepper */}
-      <View style={styles.stepperRow}>
-        <TactilePressable
-          onPress={() => void handleStep(-1)}
-          accessibilityRole="button"
-          style={[
-            styles.stepperBtn,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Ionicons name="chevron-back" size={16} color={colors.text} />
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
-            {ui.common.previous}
-          </Text>
-        </TactilePressable>
-
-        <Text style={[styles.stepperCounter, { color: colors.textMuted }]}>
-          {safeIndex + 1} / {deck.length}
-        </Text>
-
-        <TactilePressable
-          onPress={() => void handleStep(1)}
-          accessibilityRole="button"
-          style={[
-            styles.stepperBtn,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
-            {ui.common.next}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.text} />
-        </TactilePressable>
       </View>
     </View>
   );
@@ -1385,6 +1340,9 @@ const coachingStyles = StyleSheet.create({
     borderLeftWidth: 4,
     padding: Spacing.lg,
     gap: Spacing.md,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   headerRow: {
     flexDirection: 'row',
@@ -1421,7 +1379,6 @@ const coachingStyles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   previewPillText: {
     fontSize: 11,
@@ -1447,7 +1404,6 @@ const coachingStyles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: Spacing.sm,
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
   },
   rhythmText: {
@@ -1470,7 +1426,6 @@ const coachingStyles = StyleSheet.create({
   },
   spotlightCard: {
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: Spacing.sm,
   },
@@ -1498,7 +1453,6 @@ const coachingStyles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   hearWordText: {
     fontSize: 12,
@@ -1526,7 +1480,6 @@ const coachingStyles = StyleSheet.create({
   },
   recastBox: {
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: 6,
   },
@@ -1601,7 +1554,7 @@ const coachingStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
   },
   metaRow: {
     flexDirection: 'row',
@@ -1614,7 +1567,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: Radius.pill,
   },
   sourcePillText: {
@@ -1625,12 +1578,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  phraseCard: {
+  stageCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderLeftWidth: 4,
-    padding: Spacing.lg,
+    padding: Spacing.md + 2,
     gap: Spacing.sm,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   phraseCardHeader: {
     flexDirection: 'row',
@@ -1638,11 +1594,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.sm,
   },
+  phraseCardIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
   cardEyebrow: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.6,
-    flex: 1,
+    flexShrink: 1,
   },
   savePill: {
     flexDirection: 'row',
@@ -1657,14 +1620,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   phraseBody: {
-    paddingVertical: Spacing.xs,
+    paddingVertical: 2,
   },
   contextHint: {
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   meaningSection: {
-    marginTop: 2,
     gap: 4,
   },
   meaningToggle: {
@@ -1686,7 +1648,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    marginTop: Spacing.xs,
+    marginTop: 2,
   },
   listenPrimaryBtn: {
     flex: 1,
@@ -1694,7 +1656,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 11,
+    paddingVertical: 9,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
   },
@@ -1707,7 +1669,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 11,
+    paddingVertical: 9,
     paddingHorizontal: Spacing.lg,
     borderRadius: Radius.pill,
   },
@@ -1715,11 +1677,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  micStageDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: Spacing.xs,
+    paddingTop: Spacing.md,
+    gap: 6,
+  },
   errorBanner: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
-    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
@@ -1730,20 +1697,19 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '500',
   },
-  recorderCard: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
   recorderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  recorderSideSlot: {
-    width: 44,
-    alignItems: 'center',
+  recorderSideLeft: {
+    width: 76,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  recorderSideRight: {
+    width: 76,
+    alignItems: 'flex-end',
     justifyContent: 'center',
   },
   cancelBtn: {
@@ -1753,34 +1719,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  micCenter: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
   micHaloWrapper: {
-    width: 72,
-    height: 72,
+    width: 66,
+    height: 66,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pulseRing: {
     position: 'absolute',
-    width: 72,
-    height: 72,
+    width: 66,
+    height: 66,
     borderRadius: Radius.pill,
   },
   micButton: {
-    width: 60,
-    height: 60,
+    width: 56,
+    height: 56,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: '#23201D',
     shadowOpacity: 0.14,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
+  },
+  demoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: Radius.pill,
+  },
+  demoPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   micHint: {
     fontSize: 12,
@@ -1790,8 +1763,9 @@ const styles = StyleSheet.create({
   },
   compareBox: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: Spacing.md,
-    gap: Spacing.sm,
+    marginTop: 4,
+    paddingTop: Spacing.sm + 2,
+    gap: Spacing.xs + 2,
   },
   compareLabel: {
     fontSize: 10,
@@ -1809,61 +1783,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   compareBtnText: {
     fontSize: 12,
     fontWeight: '700',
   },
-  offlineBox: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: Spacing.md,
+  footerStack: {
     gap: Spacing.sm,
-  },
-  offlineCopy: {
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  offlineActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  previewCoachBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  previewCoachBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  settingsMiniBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: Radius.pill,
-  },
-  settingsMiniBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  familiarityCard: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  familiarityLabel: {
-    fontSize: 12,
-    fontWeight: '600',
   },
   familiarityRow: {
     flexDirection: 'row',
@@ -1872,10 +1801,9 @@ const styles = StyleSheet.create({
   },
   familiarityPill: {
     flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: 6,
     borderRadius: Radius.pill,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1888,19 +1816,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    paddingTop: Spacing.xs,
   },
   stepperBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: 8,
     borderRadius: Radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   stepperBtnText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   stepperCounter: {

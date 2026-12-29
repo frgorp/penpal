@@ -17,6 +17,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -673,6 +674,26 @@ export default function CameraLensScreen() {
   const supportsRuby = supportsRubyReadings(activeLanguage);
 
   const capturedAspectRatio = clampAspectRatio(capturedPhoto?.width, capturedPhoto?.height);
+  const { width: windowWidth } = useWindowDimensions();
+  const availableFrozenWidth = Math.max(
+    200,
+    Math.min(windowWidth, MaxContentWidth) - Spacing.lg * 2,
+  );
+  const frozenAspectRatio =
+    viewMode === 'sample' ? currentSample.aspectRatio : capturedAspectRatio;
+  const isNarrowMobile = windowWidth < 480;
+  const maxFrozenHeight =
+    viewMode === 'sample'
+      ? isNarrowMobile
+        ? 310
+        : 380
+      : isNarrowMobile
+        ? 340
+        : 440;
+  const frozenFrameWidth = Math.min(
+    availableFrozenWidth,
+    Math.floor(maxFrozenHeight * frozenAspectRatio),
+  );
 
   return (
     <SafeAreaView
@@ -688,10 +709,12 @@ export default function CameraLensScreen() {
               backgroundColor: colors.background,
             },
           ]}>
-          <PenpalDropdown
-            activeLanguage={activeLanguage}
-            onSelectLanguage={handleSelectLanguage}
-          />
+          <View style={styles.dropdownSlot}>
+            <PenpalDropdown
+              activeLanguage={activeLanguage}
+              onSelectLanguage={handleSelectLanguage}
+            />
+          </View>
 
           <View style={styles.headerActions}>
             {supportsRuby && rubyLabel ? (
@@ -706,7 +729,6 @@ export default function CameraLensScreen() {
                         ? penpal.accentSoftDark
                         : penpal.accentSoft
                       : colors.backgroundElement,
-                    borderColor: settings.showFurigana ? `${activeAccent}45` : 'transparent',
                   },
                 ]}
                 accessibilityRole="button"
@@ -723,13 +745,6 @@ export default function CameraLensScreen() {
               </TactilePressable>
             ) : null}
           </View>
-        </View>
-
-        {/* Sub-header with Lens context title */}
-        <View style={styles.subHeader}>
-          <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
-            {ui.camera.title} · {penpal.name}
-          </Text>
         </View>
 
         {errorBanner ? (
@@ -1255,9 +1270,12 @@ export default function CameraLensScreen() {
               style={[
                 styles.frozenFrame,
                 {
-                  aspectRatio:
-                    viewMode === 'sample' ? currentSample.aspectRatio : capturedAspectRatio,
+                  width: frozenFrameWidth,
+                  maxHeight: maxFrozenHeight,
+                  aspectRatio: frozenAspectRatio,
+                  alignSelf: 'center',
                   backgroundColor: viewMode === 'sample' ? 'transparent' : '#1A1714',
+                  borderWidth: viewMode === 'sample' ? 0 : 1,
                   borderColor: colors.border,
                 },
               ]}>
@@ -1301,30 +1319,6 @@ export default function CameraLensScreen() {
                 </View>
               ) : null}
             </View>
-
-            {/* Non-occluding tap-to-inspect hint pill right below the frozen image */}
-            {!isAnalyzingCapture && activeResult && activeResult.words.length > 0 ? (
-              <View style={styles.tapHintRow}>
-                <View
-                  style={[
-                    styles.tapHintPill,
-                    {
-                      backgroundColor: colors.backgroundElement,
-                      borderColor: colors.border,
-                    },
-                  ]}>
-                  <Ionicons name="hand-left-outline" size={13} color={activeAccent} />
-                  <Text style={[styles.tapHintText, { color: colors.textSecondary }]}>
-                    {ui.camera.tapWordOnImage}
-                  </Text>
-                </View>
-                {viewMode === 'sample' ? (
-                  <Text style={[styles.sampleTagText, { color: colors.textMuted }]}>
-                    {ui.camera.offlineSample}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
 
             {/* Missing API key prompt on a real captured photo */}
             {viewMode === 'captured' && !hasApiKey && !activeResult ? (
@@ -1434,32 +1428,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Spacing.sm,
   },
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xs,
-    gap: Spacing.sm,
-  },
-  subTitle: {
+  dropdownSlot: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    fontFamily: Fonts?.serif,
+    minWidth: 0,
+    alignItems: 'flex-start',
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   iconPill: {
     height: 30,
     minWidth: 30,
     paddingHorizontal: 10,
     borderRadius: Radius.pill,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1757,9 +1741,9 @@ const styles = StyleSheet.create({
   },
   capturedScrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xs,
+    paddingTop: Spacing.sm,
     paddingBottom: Spacing.xxl,
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
   },
   actionBar: {
     flexDirection: 'row',
@@ -1777,7 +1761,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: Radius.pill,
     borderWidth: 1,
   },
@@ -1786,9 +1770,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   frozenFrame: {
-    width: '100%',
     borderRadius: Radius.lg,
-    borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -1813,29 +1795,6 @@ const styles = StyleSheet.create({
     color: '#FAF6F0',
     fontSize: 11,
     fontWeight: '700',
-  },
-  tapHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-  },
-  tapHintPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  tapHintText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  sampleTagText: {
-    fontSize: 11,
-    fontWeight: '600',
   },
   apiPromptCard: {
     borderRadius: Radius.lg,

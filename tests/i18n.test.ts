@@ -283,8 +283,8 @@ test('inferNativeLanguageFromLocale maps Android, iOS, and BCP-47 system locales
 test('Full 9-locale UI sweep covers all screens, modals, practice modes, sparks, lens, and speech notices', () => {
   const enLeaves = collectLeafStrings(UI_TRANSLATIONS.en as unknown as Record<string, unknown>);
   assert.ok(
-    Object.keys(enLeaves).length >= 523,
-    `Expected >= 523 leaf keys in UI_TRANSLATIONS.en, got ${Object.keys(enLeaves).length}`,
+    Object.keys(enLeaves).length >= 537,
+    `Expected >= 537 leaf keys in UI_TRANSLATIONS.en, got ${Object.keys(enLeaves).length}`,
   );
 
   const nonEnglishLocales: UiLocale[] = ['zh-TW', 'zh-CN', 'yue', 'ja', 'fr', 'ko', 'es', 'de'];
@@ -302,7 +302,20 @@ test('Full 9-locale UI sweep covers all screens, modals, practice modes, sparks,
     'lens.fullSignTranslation',
     'camera.livePointHint',
     'speechBanner.voiceUnavailable',
+    'speechBanner.timedOutFallback',
+    'speechBanner.timedOutStopped',
+    'talk.tuneControls',
+    'talk.offlineCompactNote',
+    'talk.phrasesToKeep',
+    'talk.phraseToKeepSingle',
     'settings.dialectsSwapDesc',
+    'settings.managePenpalsCta',
+    'settings.firebaseFooterNote',
+    'practice.roundCompleteTitle',
+    'practice.roundCompleteSubtitle',
+    'practice.chatWithUsingThese',
+    'practice.anotherRound',
+    'practice.warmedUpCount',
     'feedback.pronunciationFocus',
     'feedback.naturalPhrasing',
   ] as const;
@@ -320,8 +333,29 @@ test('Full 9-locale UI sweep covers all screens, modals, practice modes, sparks,
       );
     }
 
-    // Verify dynamic formatting with localized languageNames
+    // Verify Milestone A keys (including Spanish cognate `naturalCount`) interpolate cleanly
     const t = UI_TRANSLATIONS[locale];
+    assert.ok(
+      t.practice.naturalCount.includes('{count}'),
+      `${locale}.practice.naturalCount must preserve {count} placeholder`,
+    );
+    assert.equal(
+      formatTemplate(t.settings.managePenpalsCta, { count: 13 }).includes('{count}'),
+      false,
+      `${locale}.settings.managePenpalsCta failed interpolation`,
+    );
+    assert.equal(
+      formatTemplate(t.talk.phrasesToKeep, { count: 3 }).includes('{count}'),
+      false,
+      `${locale}.talk.phrasesToKeep failed interpolation`,
+    );
+    assert.equal(
+      formatTemplate(t.practice.chatWithUsingThese, { name: 'Haru' }).includes('{name}'),
+      false,
+      `${locale}.practice.chatWithUsingThese failed interpolation`,
+    );
+
+    // Verify dynamic formatting with localized languageNames
     const askJa = formatTemplate(t.sparks.askInLanguage, {
       language: t.languageNames.ja,
     });

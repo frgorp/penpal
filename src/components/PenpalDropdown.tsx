@@ -24,14 +24,22 @@ import {
 import type { LanguagePack } from '@/languages/types';
 import type { LanguageCode, LanguageFamily, PenpalExpression } from '@/types/penpal';
 
+export type PenpalDropdownView = 'choose' | 'swap';
+
 export interface PenpalDropdownProps {
   activeLanguage: LanguageCode;
   activeExpression?: PenpalExpression;
   onSelectLanguage: (language: LanguageCode) => void;
   onOpenLevelCheck?: () => void;
+  externalOpen?: boolean;
+  onExternalClose?: () => void;
+  initialView?: PenpalDropdownView;
+  hideTrigger?: boolean;
 }
 
-type DropdownView = 'choose' | 'swap';
+const WEB_SWITCH_PROPS = { activeThumbColor: '#FFFFFF' } as Record<string, unknown>;
+
+type DropdownView = PenpalDropdownView;
 
 interface PackGroup {
   family: LanguageFamily;
@@ -64,14 +72,26 @@ export function PenpalDropdown({
   activeExpression,
   onSelectLanguage,
   onOpenLevelCheck,
+  externalOpen,
+  onExternalClose,
+  initialView = 'choose',
+  hideTrigger = false,
 }: PenpalDropdownProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
   const { settings, toggleLanguageEnabled, getDialectProgress } = usePenpal();
 
-  const [open, setOpen] = useState(false);
-  const [view, setView] = useState<DropdownView>('choose');
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [view, setView] = useState<DropdownView>(initialView);
   const levelCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isControlled = typeof externalOpen === 'boolean';
+  const open = isControlled ? externalOpen : internalOpen;
+
+  useEffect(() => {
+    if (isControlled && externalOpen) {
+      setView(initialView);
+    }
+  }, [externalOpen, initialView, isControlled]);
 
   useEffect(() => {
     return () => {
@@ -110,16 +130,20 @@ export function PenpalDropdown({
   }, [settings.unlockBonusLanguages]);
 
   const handleOpen = () => {
-    setView('choose');
-    setOpen(true);
+    setView(initialView);
+    setInternalOpen(true);
   };
 
   const handleClose = () => {
-    setOpen(false);
+    if (isControlled) {
+      onExternalClose?.();
+    } else {
+      setInternalOpen(false);
+    }
   };
 
   const handleChooseLanguage = (code: LanguageCode) => {
-    setOpen(false);
+    handleClose();
     if (code !== activeLanguage) {
       onSelectLanguage(code);
     }
@@ -127,7 +151,7 @@ export function PenpalDropdown({
 
   const handleTriggerLevelCheck = () => {
     if (!onOpenLevelCheck) return;
-    setOpen(false);
+    handleClose();
     if (Platform.OS === 'ios') {
       if (levelCheckTimerRef.current) {
         clearTimeout(levelCheckTimerRef.current);
@@ -143,28 +167,30 @@ export function PenpalDropdown({
 
   return (
     <>
-      <TactilePressable
-        pressedScale={0.96}
-        onPress={handleOpen}
-        accessibilityRole="button"
-        accessibilityLabel={`${ui.dropdown.yourPenpals}: ${activeProfile.name} · ${ui.languageNames[activeLanguage]}`}
-        style={[
-          styles.triggerPill,
-          {
-            backgroundColor: colors.backgroundPaper,
-            borderColor: colors.border,
-            shadowColor: colors.shadow,
-          },
-        ]}>
-        <PenpalAvatar language={activeLanguage} size={26} expression={activeExpression} />
-        <Text
-          style={[styles.triggerLabel, { color: colors.text }]}
-          numberOfLines={1}
-          ellipsizeMode="tail">
-          {activeProfile.name} · {activeProfile.nativeLanguageLabel}
-        </Text>
-        <Ionicons name="chevron-down" size={15} color={colors.textSecondary} />
-      </TactilePressable>
+      {!hideTrigger ? (
+        <TactilePressable
+          pressedScale={0.96}
+          onPress={handleOpen}
+          accessibilityRole="button"
+          accessibilityLabel={`${ui.dropdown.yourPenpals}: ${activeProfile.name} · ${ui.languageNames[activeLanguage]}`}
+          style={[
+            styles.triggerPill,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+              shadowColor: colors.shadow,
+            },
+          ]}>
+          <PenpalAvatar language={activeLanguage} size={26} expression={activeExpression} />
+          <Text
+            style={[styles.triggerLabel, { color: colors.text }]}
+            numberOfLines={1}
+            ellipsizeMode="tail">
+            {activeProfile.name} · {activeProfile.nativeLanguageLabel}
+          </Text>
+          <Ionicons name="chevron-down" size={15} color={colors.textSecondary} />
+        </TactilePressable>
+      ) : null}
 
       <AnimatedModal
         visible={open}
@@ -416,7 +442,7 @@ export function PenpalDropdown({
                             backgroundColor: isEnabled
                               ? colors.backgroundElement
                               : colors.background,
-                            borderColor: isEnabled ? colors.border : colors.border,
+                            borderColor: colors.border,
                             opacity: isEnabled ? 1 : 0.78,
                           },
                         ]}>
@@ -465,7 +491,12 @@ export function PenpalDropdown({
                           onValueChange={(val) =>
                             toggleLanguageEnabled(pack.code, val)
                           }
-                          trackColor={{ true: packAccent }}
+                          trackColor={{
+                            false: colors.backgroundSelected,
+                            true: packAccent,
+                          }}
+                          thumbColor="#FFFFFF"
+                          {...WEB_SWITCH_PROPS}
                           accessibilityLabel={`${pack.profile.name} · ${ui.languageNames[pack.code]}`}
                         />
                       </View>

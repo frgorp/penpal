@@ -4,6 +4,7 @@ import {
   getDialectVoiceSpec,
   isGemini38TtsModel,
   resolveGeminiVoiceForLanguage,
+  VOICE_DESIGN_TIMEOUT_MS,
 } from '@/services/geminiVoices';
 import {
   buildConversationHistoryContext,
@@ -30,6 +31,8 @@ import { getVoiceCharacterCue } from '@/utils/voiceSelection';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
+export const TTS_ATTEMPT_TIMEOUT_MS = 12_000;
+export const TTS_TOTAL_DEADLINE_MS = 18_000;
 const CHAT_MAX_OUTPUT_TOKENS = 2048;
 const CHAT_RETRY_DELAY_MS = 900;
 const STICKY_TTS_TTL_MS = 10 * 60 * 1000;
@@ -74,6 +77,7 @@ interface CallGenerateContentOptions {
   timeoutMs?: number;
   maxRetries?: number;
   retryDelayMs?: number;
+  signal?: AbortSignal;
 }
 
 class GeminiApiError extends Error {
@@ -84,6 +88,12 @@ class GeminiApiError extends Error {
     this.name = 'GeminiApiError';
     this.status = status;
   }
+}
+
+function createAbortError(message = 'Request cancelled.'): Error {
+  const err = new Error(message);
+  err.name = 'AbortError';
+  return err;
 }
 
 function isRetryableStatus(status: number): boolean {
@@ -97,11 +107,19 @@ function isRetryableStatus(status: number): boolean {
   );
 }
 
-function isAbortError(err: unknown): boolean {
-  return (
-    err instanceof Error &&
-    (err.name === 'AbortError' || err.name === 'TimeoutError')
-  );
+export function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError';
+}
+
+export function isGeminiTimeoutError(err: unknown): boolean {
+  if (err instanceof GeminiApiError && err.status === 408) {
+    return true;
+  }
+  if (err instanceof Error) {
+    if (err.name === 'TimeoutError') return true;
+    if (/timed out|took too long/i.test(err.message)) return true;
+  }
+  return false;
 }
 
 function isModelNotFoundError(status: number, err: unknown): boolean {
@@ -111,8 +129,59 @@ function isModelNotFoundError(status: number, err: unknown): boolean {
   return /models\/|model\b.*\bnot found/i.test(err.message);
 }
 
-function sleepMs(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  if (ms <= 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(createAbortError());
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function raceWithAbortSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      reject(createAbortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
 }
 
 function buildApiErrorMessage(status: number, body: GeminiErrorBody | null): string {
@@ -151,17 +220,43 @@ async function callGenerateContent(
   const timeoutMs = options?.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   const maxRetries = options?.maxRetries ?? 1;
   const retryDelayMs = options?.retryDelayMs ?? CHAT_RETRY_DELAY_MS;
+  const callerSignal = options?.signal;
+  if (callerSignal?.aborted) {
+    throw createAbortError();
+  }
+
   const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(model.trim())}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
   const body = JSON.stringify(payload);
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    if (callerSignal?.aborted) {
+      throw createAbortError();
+    }
     if (attempt > 0) {
-      await sleepMs(retryDelayMs);
+      await sleepMs(retryDelayMs, callerSignal);
     }
 
     const controller =
       typeof AbortController !== 'undefined' ? new AbortController() : null;
     let timedOut = false;
+    let callerAborted = false;
+
+    const onCallerAbort = () => {
+      callerAborted = true;
+      try {
+        controller?.abort();
+      } catch {
+        // Ignore abort cleanup errors on older runtimes.
+      }
+    };
+
+    if (callerSignal) {
+      if (callerSignal.aborted) {
+        throw createAbortError();
+      }
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+
     const timer =
       controller && timeoutMs > 0
         ? setTimeout(() => {
@@ -175,18 +270,22 @@ async function callGenerateContent(
         : null;
 
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body,
-        ...(controller ? { signal: controller.signal } : {}),
-      });
+      const response = await raceWithAbortSignal(
+        fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body,
+          ...(controller ? { signal: controller.signal } : {}),
+        }),
+        controller?.signal,
+      );
 
-      const data = (await response.json().catch(() => null)) as
-        | GeminiGenerateContentResponse
-        | null;
+      const data = (await raceWithAbortSignal(
+        response.json().catch(() => null),
+        controller?.signal,
+      )) as GeminiGenerateContentResponse | null;
       if (!response.ok || !data) {
         const apiError = new GeminiApiError(
           response.status,
@@ -199,13 +298,16 @@ async function callGenerateContent(
       }
       return data;
     } catch (err) {
+      if (callerAborted || callerSignal?.aborted) {
+        throw createAbortError();
+      }
       if (err instanceof GeminiApiError) {
         if (attempt < maxRetries && isRetryableStatus(err.status)) {
           continue;
         }
         throw err;
       }
-      if (timedOut || isAbortError(err)) {
+      if (timedOut || isAbortError(err) || (err instanceof Error && err.name === 'TimeoutError')) {
         const timeoutErr = new GeminiApiError(
           408,
           'Gemini took too long to respond. Please try again.',
@@ -223,6 +325,7 @@ async function callGenerateContent(
       if (timer !== null) {
         clearTimeout(timer);
       }
+      callerSignal?.removeEventListener('abort', onCallerAbort);
     }
   }
 
@@ -369,6 +472,8 @@ export interface SynthesizeSpeechParams {
   text: string;
   slow?: boolean;
   onStageChange?: (stage: 'designing_voice' | 'generating') => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 function resolveLegacyPrebuiltVoiceName(
@@ -387,21 +492,56 @@ function resolveLegacyPrebuiltVoiceName(
  * Generates natural spoken audio via Gemini TTS using authentic regional & designed dialect voices.
  * On Gemini 3.8 TTS, keeps verbatim text separate from `speechMetadata.style` so regional prosody
  * stays natural and instructions are never spoken aloud.
+ *
+ * Enforces a per-attempt timeout (`TTS_ATTEMPT_TIMEOUT_MS = 12_000ms`) AND a hard total deadline
+ * across failover passes (`TTS_TOTAL_DEADLINE_MS = 18_000ms`, overridable via `timeoutMs`) plus
+ * immediate caller `AbortSignal` short-circuiting so Listen never hangs.
  */
 export async function synthesizePenpalSpeech(
   params: SynthesizeSpeechParams,
 ): Promise<Uint8Array> {
+  if (params.signal?.aborted) {
+    throw createAbortError();
+  }
+
+  const hasCustomTimeout =
+    typeof params.timeoutMs === 'number' &&
+    Number.isFinite(params.timeoutMs) &&
+    params.timeoutMs > 0;
+  const totalDeadlineMs = hasCustomTimeout ? params.timeoutMs! : TTS_TOTAL_DEADLINE_MS;
+  const perAttemptTimeoutMs = Math.min(TTS_ATTEMPT_TIMEOUT_MS, totalDeadlineMs);
+  const customDeadlineStart = hasCustomTimeout ? Date.now() + totalDeadlineMs : null;
+
   const pack = getLanguagePack(params.language);
-  const resolvedVoice = await resolveGeminiVoiceForLanguage({
-    apiKey: params.apiKey,
-    ttsModel: params.ttsModel,
-    language: params.language,
-    fallbackVoiceName: pack.profile.geminiVoiceName,
-    slow: params.slow,
-    gender: pack.profile.gender,
-    onDesigningVoice: () => params.onStageChange?.('designing_voice'),
-  });
+  const voiceTimeoutMs = hasCustomTimeout
+    ? Math.min(VOICE_DESIGN_TIMEOUT_MS, totalDeadlineMs)
+    : VOICE_DESIGN_TIMEOUT_MS;
+  const resolvedVoice = await resolveGeminiVoiceForLanguage(
+    {
+      apiKey: params.apiKey,
+      ttsModel: params.ttsModel,
+      language: params.language,
+      fallbackVoiceName: pack.profile.geminiVoiceName,
+      slow: params.slow,
+      gender: pack.profile.gender,
+      onDesigningVoice: () => params.onStageChange?.('designing_voice'),
+    },
+    {
+      signal: params.signal,
+      timeoutMs: voiceTimeoutMs,
+    },
+  );
+  if (params.signal?.aborted) {
+    throw createAbortError();
+  }
   params.onStageChange?.('generating');
+
+  const synthesisDeadline = customDeadlineStart ?? Date.now() + totalDeadlineMs;
+  const getAttemptTimeoutMs = (): number => {
+    const remainingMs = synthesisDeadline - Date.now();
+    if (remainingMs <= 0) return 0;
+    return Math.min(perAttemptTimeoutMs, remainingMs);
+  };
 
   const buildPayload = (
     model: string,
@@ -501,11 +641,36 @@ export async function synthesizePenpalSpeech(
   let lastError: unknown = null;
 
   for (let pass = 0; pass < 2 && !response; pass += 1) {
+    if (params.signal?.aborted) {
+      throw createAbortError();
+    }
     if (pass > 0) {
-      await sleepMs(1100);
+      const remainingBeforePass = synthesisDeadline - Date.now();
+      if (remainingBeforePass <= 1_250) {
+        break;
+      }
+      await sleepMs(1100, params.signal);
+      if (params.signal?.aborted) {
+        throw createAbortError();
+      }
     }
 
     for (const candidateModel of candidateModels) {
+      if (params.signal?.aborted) {
+        throw createAbortError();
+      }
+
+      const attemptTimeoutMs = getAttemptTimeoutMs();
+      if (attemptTimeoutMs <= 0) {
+        if (!lastError) {
+          lastError = new GeminiApiError(
+            408,
+            'Gemini took too long to respond. Please try again.',
+          );
+        }
+        break;
+      }
+
       const candidateIs38 = isGemini38TtsModel(candidateModel);
       const voiceForCandidate =
         candidateIs38 && !resolvedVoice.isGemini38
@@ -516,7 +681,7 @@ export async function synthesizePenpalSpeech(
           params.apiKey,
           candidateModel,
           buildPayload(candidateModel, voiceForCandidate),
-          { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+          { timeoutMs: attemptTimeoutMs, maxRetries: 0, signal: params.signal },
         );
         stickyTtsModelByLanguage.set(params.language, {
           model: candidateModel,
@@ -524,6 +689,9 @@ export async function synthesizePenpalSpeech(
         });
         break;
       } catch (err) {
+        if (params.signal?.aborted || isAbortError(err)) {
+          throw createAbortError();
+        }
         lastError = err;
         const status = err instanceof GeminiApiError ? err.status : 0;
 
@@ -540,13 +708,20 @@ export async function synthesizePenpalSpeech(
         ) {
           clearedDesignedVoice = true;
           await clearCachedDesignedVoice(params.language).catch(() => {});
+          if (params.signal?.aborted) {
+            throw createAbortError();
+          }
           activeVoiceName = resolvedVoice.regionalVoiceId || pack.profile.geminiVoiceName;
+          const retryTimeoutMs = getAttemptTimeoutMs();
+          if (retryTimeoutMs <= 0) {
+            break;
+          }
           try {
             response = await callGenerateContent(
               params.apiKey,
               candidateModel,
               buildPayload(candidateModel, activeVoiceName),
-              { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+              { timeoutMs: retryTimeoutMs, maxRetries: 0, signal: params.signal },
             );
             stickyTtsModelByLanguage.set(params.language, {
               model: candidateModel,
@@ -554,8 +729,14 @@ export async function synthesizePenpalSpeech(
             });
             break;
           } catch (retryErr) {
+            if (params.signal?.aborted || isAbortError(retryErr)) {
+              throw createAbortError();
+            }
             lastError = retryErr;
             const retryStatus = retryErr instanceof GeminiApiError ? retryErr.status : 0;
+            if (synthesisDeadline - Date.now() <= 0) {
+              break;
+            }
             if (isRetryableStatus(retryStatus) || retryStatus === 404 || retryStatus === 0) {
               continue;
             }
@@ -571,12 +752,16 @@ export async function synthesizePenpalSpeech(
           resolvedVoice.languageCode &&
           !(err instanceof Error && err.message.toLowerCase().includes('api key'))
         ) {
+          const retryTimeoutMs = getAttemptTimeoutMs();
+          if (retryTimeoutMs <= 0) {
+            break;
+          }
           try {
             response = await callGenerateContent(
               params.apiKey,
               candidateModel,
               buildPayload(candidateModel, activeVoiceName, false),
-              { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+              { timeoutMs: retryTimeoutMs, maxRetries: 0, signal: params.signal },
             );
             stickyTtsModelByLanguage.set(params.language, {
               model: candidateModel,
@@ -584,14 +769,24 @@ export async function synthesizePenpalSpeech(
             });
             break;
           } catch (legacyRetryErr) {
+            if (params.signal?.aborted || isAbortError(legacyRetryErr)) {
+              throw createAbortError();
+            }
             lastError = legacyRetryErr;
             const retryStatus =
               legacyRetryErr instanceof GeminiApiError ? legacyRetryErr.status : 0;
+            if (synthesisDeadline - Date.now() <= 0) {
+              break;
+            }
             if (isRetryableStatus(retryStatus) || retryStatus === 404 || retryStatus === 0) {
               continue;
             }
             throw legacyRetryErr;
           }
+        }
+
+        if (synthesisDeadline - Date.now() <= 0) {
+          break;
         }
 
         // Fail over to the next Gemini TTS model on transient rate-limit / timeout / high-demand
@@ -604,12 +799,24 @@ export async function synthesizePenpalSpeech(
         throw err;
       }
     }
+
+    if (synthesisDeadline - Date.now() <= 0) {
+      break;
+    }
+  }
+
+  if (params.signal?.aborted) {
+    throw createAbortError();
   }
 
   if (!response) {
-    throw lastError instanceof Error
-      ? lastError
-      : new Error('Gemini voice is temporarily unavailable. Tap Listen to try again.');
+    if (lastError instanceof Error) {
+      throw lastError;
+    }
+    if (synthesisDeadline - Date.now() <= 0) {
+      throw new GeminiApiError(408, 'Gemini took too long to respond. Please try again.');
+    }
+    throw new Error('Gemini voice is temporarily unavailable. Tap Listen to try again.');
   }
 
   const audioPart = response.candidates?.[0]?.content?.parts?.find(

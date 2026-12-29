@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { FuriganaText } from '@/components/FuriganaText';
 import { AnimatedExpand, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, getPaperCardShadow, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -127,6 +127,14 @@ function isRedundantIntraLingualMeaning(
   return normText.length > 0 && normText === normMeaning;
 }
 
+function normalizePhraseForDedupe(raw: string): string {
+  return raw
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\u3000.,!?。、！？「」『』'"’‘“”()（）·・\-—–~〜…]+/g, '')
+    .trim();
+}
+
 function getFluencyTierColor(tier: FluencyTier, accent: string, isDark: boolean): string {
   switch (tier) {
     case 1:
@@ -166,6 +174,24 @@ export function TurnCard({
   const [playingUpgrade, setPlayingUpgrade] = useState(false);
   const [expandedNotes, setExpandedNotes] = useState<Record<number, boolean>>({});
   const [playingNoteIndex, setPlayingNoteIndex] = useState<number | null>(null);
+  const [keyPhrasesExpanded, setKeyPhrasesExpanded] = useState(false);
+
+  const dedupedKeyPhrases = useMemo(() => {
+    if (!message.keyPhrases || message.keyPhrases.length === 0) return [];
+    const noteExpressions = new Set(
+      (message.expressionNotes ?? [])
+        .map((note) => normalizePhraseForDedupe(note.expression))
+        .filter(Boolean),
+    );
+    const seen = new Set<string>();
+    return message.keyPhrases.filter((phrase) => {
+      const normalized = normalizePhraseForDedupe(phrase.text);
+      if (!normalized) return true;
+      if (noteExpressions.has(normalized) || seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    });
+  }, [message.expressionNotes, message.keyPhrases]);
 
   useEffect(() => {
     setMeaningVisible(showMeaningByDefault);
@@ -177,6 +203,7 @@ export function TurnCard({
     setPlayingUpgrade(false);
     setExpandedNotes({});
     setPlayingNoteIndex(null);
+    setKeyPhrasesExpanded(false);
   }, [message.id]);
 
   const handlePlayMessage = async (slow = false) => {
@@ -225,7 +252,6 @@ export function TurnCard({
         ? message.pronunciationCue
         : undefined;
     const cueBg = isDark ? '#25202B' : '#F3EFF7';
-    const cueBorder = isDark ? '#3C3347' : '#DDD3E8';
     const cueAccent = isDark ? '#C3B1DC' : '#6B5785';
     const cuePillBg = isDark ? '#322B3B' : '#E7DFF1';
 
@@ -268,6 +294,7 @@ export function TurnCard({
         <View
           style={[
             styles.userCard,
+            getPaperCardShadow(isDark),
             {
               backgroundColor: colors.backgroundPaper,
               borderColor: colors.border,
@@ -329,7 +356,6 @@ export function TurnCard({
                 styles.fluencyRow,
                 {
                   backgroundColor: colors.backgroundElement,
-                  borderColor: colors.border,
                 },
               ]}
               accessibilityLabel={fmt(ui.turnCard.a11ySpeakingVibe, {
@@ -376,7 +402,6 @@ export function TurnCard({
                     styles.bridgePill,
                     {
                       backgroundColor: colors.amberSoft,
-                      borderColor: `${colors.amber}35`,
                     },
                   ]}>
                   <Text style={[styles.bridgeEnglish, { color: colors.amber }]}>
@@ -398,7 +423,6 @@ export function TurnCard({
                 styles.recastBox,
                 {
                   backgroundColor: colors.sageSoft,
-                  borderColor: `${colors.sage}30`,
                 },
               ]}>
               <View style={styles.recastHeader}>
@@ -467,7 +491,6 @@ export function TurnCard({
                 styles.grammarTipBox,
                 {
                   backgroundColor: colors.amberSoft,
-                  borderColor: `${colors.amber}38`,
                 },
               ]}>
               <View style={styles.recastHeader}>
@@ -518,7 +541,6 @@ export function TurnCard({
                         {
                           backgroundColor: colors.backgroundPaper,
                           color: colors.text,
-                          borderColor: `${colors.amber}45`,
                         },
                       ]}>
                       {message.grammarTip.naturalSnippet}
@@ -539,7 +561,6 @@ export function TurnCard({
                 styles.upgradeBox,
                 {
                   backgroundColor: softAccentBg,
-                  borderColor: `${accent}38`,
                 },
               ]}>
               <View style={styles.recastHeader}>
@@ -558,7 +579,6 @@ export function TurnCard({
                       styles.upgradeListenPill,
                       {
                         backgroundColor: playingUpgrade ? accent : colors.backgroundPaper,
-                        borderColor: `${accent}40`,
                       },
                     ]}
                     accessibilityRole="button"
@@ -642,7 +662,6 @@ export function TurnCard({
                   styles.pronunciationCard,
                   {
                     backgroundColor: cueBg,
-                    borderColor: cueBorder,
                   },
                 ]}>
                 <TactilePressable
@@ -702,7 +721,6 @@ export function TurnCard({
                     styles.mouthFeelBox,
                     {
                       backgroundColor: colors.backgroundPaper,
-                      borderColor: cueBorder,
                     },
                   ]}>
                   <Text style={[styles.mouthFeelLabel, { color: cueAccent }]}>
@@ -721,7 +739,6 @@ export function TurnCard({
                   styles.pronunciationCollapsedPill,
                   {
                     backgroundColor: cueBg,
-                    borderColor: cueBorder,
                   },
                 ]}
                 accessibilityRole="button"
@@ -765,11 +782,17 @@ export function TurnCard({
     setExpandedNotes((prev) => ({ ...prev, [index]: !prev[index] }));
   };
 
+  const keyPhraseToggleLabel =
+    dedupedKeyPhrases.length === 1
+      ? ui.talk.phraseToKeepSingle
+      : fmt(ui.talk.phrasesToKeep, { count: dedupedKeyPhrases.length });
+
   return (
     <View style={styles.penpalWrapper}>
       <View
         style={[
           styles.penpalCard,
+          getPaperCardShadow(isDark),
           {
             backgroundColor: colors.backgroundPaper,
             borderColor: colors.border,
@@ -914,7 +937,6 @@ export function TurnCard({
                       styles.expressionPill,
                       {
                         backgroundColor: isOpen ? softAccentBg : colors.backgroundElement,
-                        borderColor: isOpen ? `${accent}50` : colors.border,
                       },
                     ]}
                     accessibilityRole="button"
@@ -970,7 +992,6 @@ export function TurnCard({
                     styles.expressionCard,
                     {
                       backgroundColor: colors.backgroundElement,
-                      borderColor: `${accent}38`,
                     },
                   ]}>
                   <View style={styles.expressionCardHeader}>
@@ -989,7 +1010,6 @@ export function TurnCard({
                           styles.upgradeListenPill,
                           {
                             backgroundColor: isPlaying ? accent : colors.backgroundPaper,
-                            borderColor: `${accent}38`,
                           },
                         ]}
                         accessibilityRole="button"
@@ -1067,7 +1087,6 @@ export function TurnCard({
                         styles.expressionEquivBox,
                         {
                           backgroundColor: colors.backgroundPaper,
-                          borderColor: colors.border,
                         },
                       ]}>
                       <Text style={[styles.expressionEquivLabel, { color: colors.textMuted }]}>
@@ -1084,63 +1103,88 @@ export function TurnCard({
           </View>
         ) : null}
 
-        {message.keyPhrases && message.keyPhrases.length > 0 ? (
+        {dedupedKeyPhrases.length > 0 ? (
           <View style={[styles.keyPhrasesSection, { borderTopColor: colors.border }]}>
-            <Text style={[styles.keyPhrasesHeading, { color: colors.textMuted }]}>
-              {ui.turnCard.keepPhrase}
-            </Text>
-            <View style={styles.keyPhrasesList}>
-              {message.keyPhrases.map((phrase: KeyPhrase, idx: number) => {
-                const saved = isPhraseSaved(phrase.text);
-                return (
-                  <View
-                    key={`${phrase.text}-${idx}`}
-                    style={[
-                      styles.phraseChip,
-                      {
-                        backgroundColor: colors.backgroundElement,
-                        borderColor: saved ? `${accent}55` : 'transparent',
-                      },
-                    ]}>
-                    <TactilePressable
-                      pressedScale={0.97}
-                      onPress={() => speakWithDeviceVoice(phrase.text, language, { rate: 0.85 })}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${ui.common.hear} ${phrase.text}`}
-                      style={styles.phraseChipBody}>
-                      <Text style={[styles.phraseChipText, { color: colors.text }]}>
-                        {phrase.text}
-                      </Text>
-                      <Text style={[styles.phraseChipMeaning, { color: colors.textSecondary }]}>
-                        {phrase.meaning}
-                      </Text>
-                    </TactilePressable>
-                    <TactilePressable
-                      pressedScale={0.94}
-                      onPress={() =>
-                        onToggleSavePhrase({
-                          text: phrase.text,
-                          segments: phrase.segments,
-                          meaning: phrase.meaning,
-                          source: 'penpal',
-                        })
-                      }
-                      hitSlop={8}
-                      style={styles.phraseSaveBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        saved ? ui.takeaways.saved : ui.takeaways.savePhrase
-                      }>
-                      <Ionicons
-                        name={saved ? 'bookmark' : 'bookmark-outline'}
-                        size={16}
-                        color={saved ? accent : colors.textSecondary}
-                      />
-                    </TactilePressable>
-                  </View>
-                );
-              })}
-            </View>
+            <TactilePressable
+              pressedScale={0.97}
+              onPress={() => setKeyPhrasesExpanded((prev) => !prev)}
+              style={styles.keyPhrasesToggle}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: keyPhrasesExpanded }}
+              accessibilityLabel={keyPhraseToggleLabel}
+              hitSlop={6}>
+              <Ionicons
+                name={keyPhrasesExpanded ? 'bookmark' : 'bookmark-outline'}
+                size={13}
+                color={keyPhrasesExpanded ? accent : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.keyPhrasesToggleText,
+                  { color: keyPhrasesExpanded ? accent : colors.textMuted },
+                ]}>
+                {keyPhraseToggleLabel}
+              </Text>
+              <Ionicons
+                name={keyPhrasesExpanded ? 'chevron-up' : 'chevron-down'}
+                size={13}
+                color={keyPhrasesExpanded ? accent : colors.textMuted}
+              />
+            </TactilePressable>
+
+            {keyPhrasesExpanded ? (
+              <AnimatedExpand style={styles.keyPhrasesList}>
+                {dedupedKeyPhrases.map((phrase: KeyPhrase, idx: number) => {
+                  const saved = isPhraseSaved(phrase.text);
+                  return (
+                    <View
+                      key={`${phrase.text}-${idx}`}
+                      style={[
+                        styles.phraseChip,
+                        {
+                          backgroundColor: saved ? softAccentBg : colors.backgroundElement,
+                        },
+                      ]}>
+                      <TactilePressable
+                        pressedScale={0.97}
+                        onPress={() => speakWithDeviceVoice(phrase.text, language, { rate: 0.85 })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${ui.common.hear} ${phrase.text}`}
+                        style={styles.phraseChipBody}>
+                        <Text style={[styles.phraseChipText, { color: colors.text }]}>
+                          {phrase.text}
+                        </Text>
+                        <Text style={[styles.phraseChipMeaning, { color: colors.textSecondary }]}>
+                          {phrase.meaning}
+                        </Text>
+                      </TactilePressable>
+                      <TactilePressable
+                        pressedScale={0.94}
+                        onPress={() =>
+                          onToggleSavePhrase({
+                            text: phrase.text,
+                            segments: phrase.segments,
+                            meaning: phrase.meaning,
+                            source: 'penpal',
+                          })
+                        }
+                        hitSlop={8}
+                        style={styles.phraseSaveBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          saved ? ui.takeaways.saved : ui.takeaways.savePhrase
+                        }>
+                        <Ionicons
+                          name={saved ? 'bookmark' : 'bookmark-outline'}
+                          size={16}
+                          color={saved ? accent : colors.textSecondary}
+                        />
+                      </TactilePressable>
+                    </View>
+                  );
+                })}
+              </AnimatedExpand>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -1155,7 +1199,7 @@ const styles = StyleSheet.create({
   },
   userCard: {
     borderRadius: Radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.lg,
     gap: Spacing.sm,
   },
@@ -1165,7 +1209,7 @@ const styles = StyleSheet.create({
   },
   penpalCard: {
     borderRadius: Radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: 4,
     padding: Spacing.lg,
     gap: Spacing.sm,
@@ -1249,7 +1293,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   bridgeEnglish: {
     fontSize: 12,
@@ -1262,7 +1305,6 @@ const styles = StyleSheet.create({
   recastBox: {
     marginTop: Spacing.xs,
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: 6,
   },
@@ -1291,7 +1333,6 @@ const styles = StyleSheet.create({
   grammarTipBox: {
     marginTop: Spacing.xs,
     borderRadius: Radius.md,
-    borderWidth: 1,
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
     gap: 6,
@@ -1316,7 +1357,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Radius.sm,
-    borderWidth: 1,
     overflow: 'hidden',
   },
   grammarTipText: {
@@ -1333,7 +1373,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   pronunciationPillLabel: {
     fontSize: 12,
@@ -1343,7 +1382,6 @@ const styles = StyleSheet.create({
   pronunciationCard: {
     marginTop: Spacing.xs,
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: 8,
   },
@@ -1395,7 +1433,6 @@ const styles = StyleSheet.create({
   },
   mouthFeelBox: {
     borderRadius: Radius.sm + 2,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 3,
@@ -1433,13 +1470,17 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     paddingTop: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 6,
+    gap: 8,
   },
-  keyPhrasesHeading: {
-    fontSize: 11,
+  keyPhrasesToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+  },
+  keyPhrasesToggleText: {
+    fontSize: 12,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
   },
   keyPhrasesList: {
     gap: 6,
@@ -1449,7 +1490,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: Radius.md,
-    borderWidth: 1,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     gap: Spacing.sm,
@@ -1476,7 +1516,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   fluencyBars: {
     flexDirection: 'row',
@@ -1498,7 +1537,6 @@ const styles = StyleSheet.create({
   upgradeBox: {
     marginTop: Spacing.xs,
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: 6,
   },
@@ -1509,7 +1547,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   upgradeListenText: {
     fontSize: 11,
@@ -1539,7 +1576,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   expressionPillWord: {
     fontSize: 12,
@@ -1553,7 +1589,6 @@ const styles = StyleSheet.create({
   },
   expressionCard: {
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: 6,
   },
@@ -1589,7 +1624,6 @@ const styles = StyleSheet.create({
   expressionEquivBox: {
     marginTop: 2,
     borderRadius: Radius.sm + 2,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 10,
     paddingVertical: 6,
     gap: 2,

@@ -19,7 +19,7 @@ import {
   supportsRubyReadings,
 } from '@/constants/penpals';
 import { buildPracticeDeck } from '@/constants/practiceData';
-import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -133,7 +133,7 @@ export default function PracticeScreen() {
       edges={['top']}
       style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.pageShell}>
-        {/* Top Penpal Dropdown Header + Ruby Reading Pill */}
+        {/* Top Penpal Dropdown Header + Compact Level & Ruby Pills */}
         <View
           style={[
             styles.header,
@@ -153,60 +153,57 @@ export default function PracticeScreen() {
             />
           </View>
 
-          {supportsRuby && rubyLabel ? (
+          <View style={styles.headerActions}>
             <TactilePressable
-              onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
-              style={[
-                styles.rubyPill,
-                {
-                  backgroundColor: settings.showFurigana
-                    ? isDark
-                      ? penpal.accentSoftDark
-                      : penpal.accentSoft
-                    : colors.backgroundElement,
-                  borderColor: settings.showFurigana ? `${accent}45` : 'transparent',
-                },
-              ]}
+              pressedScale={0.95}
+              onPress={() => {
+                void stopAllAudioPlayback();
+                setLevelCheckOpen(true);
+              }}
               accessibilityRole="button"
-              accessibilityLabel={fmt(ui.common.a11yToggleRuby, { label: rubyLabel })}>
+              accessibilityLabel={ui.dropdown.checkMyLevel}
+              style={[
+                styles.levelChip,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Ionicons name="sparkles-outline" size={11} color={accent} />
               <Text
-                style={[
-                  styles.rubyPillText,
-                  {
-                    color: settings.showFurigana ? accent : colors.textSecondary,
-                  },
-                ]}
+                style={[styles.levelChipText, { color: colors.textSecondary }]}
                 numberOfLines={1}>
-                {rubyLabel}
+                {ui.levels[activeLevel]}
               </Text>
             </TactilePressable>
-          ) : null}
-        </View>
 
-        {/* Sub-header with Practice title & comfort level pill */}
-        <View style={styles.subHeader}>
-          <Text style={[styles.subTitle, { color: colors.text }]} numberOfLines={1}>
-            {ui.tabs.practice} · {penpal.name}
-          </Text>
-          <TactilePressable
-            onPress={() => {
-              void stopAllAudioPlayback();
-              setLevelCheckOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={ui.dropdown.checkMyLevel}
-            style={[
-              styles.levelChip,
-              {
-                backgroundColor: colors.backgroundElement,
-                borderColor: colors.border,
-              },
-            ]}>
-            <Ionicons name="sparkles-outline" size={11} color={accent} />
-            <Text style={[styles.levelChipText, { color: colors.textSecondary }]} numberOfLines={1}>
-              {ui.levels[activeLevel]}
-            </Text>
-          </TactilePressable>
+            {supportsRuby && rubyLabel ? (
+              <TactilePressable
+                pressedScale={0.95}
+                onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
+                style={[
+                  styles.rubyPill,
+                  {
+                    backgroundColor: settings.showFurigana
+                      ? softAccentBg
+                      : colors.backgroundElement,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={fmt(ui.common.a11yToggleRuby, { label: rubyLabel })}>
+                <Text
+                  style={[
+                    styles.rubyPillText,
+                    {
+                      color: settings.showFurigana ? accent : colors.textSecondary,
+                    },
+                  ]}
+                  numberOfLines={1}>
+                  {rubyLabel}
+                </Text>
+              </TactilePressable>
+            ) : null}
+          </View>
         </View>
 
         {/* Subtle Focus Chip when recent Talk accent feedback is active */}
@@ -217,7 +214,6 @@ export default function PracticeScreen() {
                 styles.focusChip,
                 {
                   backgroundColor: softAccentBg,
-                  borderColor: `${accent}35`,
                 },
               ]}>
               <Ionicons name="ear-outline" size={13} color={accent} />
@@ -351,41 +347,18 @@ const styles = StyleSheet.create({
     minWidth: 0,
     alignItems: 'flex-start',
   },
-  rubyPill: {
-    height: 32,
-    paddingHorizontal: 11,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  rubyPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  subHeader: {
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xs,
-    gap: Spacing.sm,
-  },
-  subTitle: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: Fonts?.serif,
+    gap: 6,
+    flexShrink: 0,
   },
   levelChip: {
+    height: 30,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 9,
-    paddingVertical: 4,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     flexShrink: 0,
@@ -394,18 +367,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
+  rubyPill: {
+    height: 30,
+    paddingHorizontal: 9,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  rubyPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
   focusChipWrap: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xs,
+    paddingTop: Spacing.xs + 2,
   },
   focusChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: Radius.pill,
-    borderWidth: 1,
     alignSelf: 'flex-start',
     maxWidth: '100%',
   },
@@ -426,8 +410,8 @@ const styles = StyleSheet.create({
   },
   modeBarWrap: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.sm,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs + 2,
   },
   modeBar: {
     flexDirection: 'row',

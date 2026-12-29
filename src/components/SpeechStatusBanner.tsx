@@ -15,9 +15,14 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import type { UiTranslations } from '@/i18n/translations';
-import { stopAllAudioPlayback, useSpeechStatus } from '@/services/speech';
+import {
+  SPEECH_TIMEOUT_FALLBACK_NOTICE,
+  SPEECH_TIMEOUT_STOPPED_NOTICE,
+  stopAllAudioPlayback,
+  useSpeechStatus,
+} from '@/services/speech';
 
-function localizeSpeechError(raw: string | undefined, ui: UiTranslations): string {
+export function localizeSpeechError(raw: string | undefined, ui: UiTranslations): string {
   const cleaned = raw?.trim();
   if (!cleaned) {
     return ui.speechBanner.voiceUnavailable;
@@ -33,8 +38,20 @@ function localizeSpeechError(raw: string | undefined, ui: UiTranslations): strin
       return ui.speechBanner.voiceErrorFallback;
     case 'Could not reach Gemini voice right now. Tap Listen again.':
       return ui.speechBanner.voiceUnavailable;
-    default:
+    case SPEECH_TIMEOUT_FALLBACK_NOTICE:
+      return ui.speechBanner.timedOutFallback;
+    case SPEECH_TIMEOUT_STOPPED_NOTICE:
+      return ui.speechBanner.timedOutStopped;
+    default: {
+      const lower = cleaned.toLowerCase();
+      if (lower.includes('voice took too long')) {
+        return ui.speechBanner.timedOutFallback;
+      }
+      if (lower.includes('voice timed out')) {
+        return ui.speechBanner.timedOutStopped;
+      }
       return cleaned;
+    }
   }
 }
 

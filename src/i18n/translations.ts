@@ -102,6 +102,10 @@ export interface UiTranslations {
     a11yEchoOff: string;
     a11yToggleAccentGuide: string;
     a11yViewTakeaways: string;
+    tuneControls: string;
+    offlineCompactNote: string;
+    phrasesToKeep: string;
+    phraseToKeepSingle: string;
   };
   feedback: {
     echoBadge: string;
@@ -206,6 +210,12 @@ export interface UiTranslations {
     counterOf: string;
     listen1x: string;
     listenSlow075: string;
+    roundCompleteTitle: string;
+    roundCompleteSubtitle: string;
+    chatWithUsingThese: string;
+    anotherRound: string;
+    warmedUpCount: string;
+    naturalCount: string;
   };
   echo: {
     penpalsEar: string;
@@ -524,6 +534,8 @@ export interface UiTranslations {
     easterEggWhisper1: string;
     easterEggWhisper2: string;
     easterEggWhisper3: string;
+    managePenpalsCta: string;
+    firebaseFooterNote: string;
   };
   speechBanner: {
     designingVoice: string;
@@ -533,6 +545,8 @@ export interface UiTranslations {
     apiKeyFallbackDevice: string;
     busyFallbackDevice: string;
     voiceErrorFallback: string;
+    timedOutFallback: string;
+    timedOutStopped: string;
   };
 }
 
@@ -676,6 +690,10 @@ const EN: UiTranslations = {
     a11yEchoOff: 'Echo before reply is off. Tap to turn on.',
     a11yToggleAccentGuide: 'Toggle {language} native accent hints',
     a11yViewTakeaways: 'View {count} letter takeaways',
+    tuneControls: 'Controls',
+    offlineCompactNote: 'Offline preview — add API key',
+    phrasesToKeep: '{count} phrases to keep',
+    phraseToKeepSingle: '1 phrase to keep',
   },
   feedback: {
     echoBadge: 'Step 1 of 2 · Echo feedback',
@@ -794,6 +812,12 @@ const EN: UiTranslations = {
     counterOf: '{current} of {total}',
     listen1x: '1.0× Listen',
     listenSlow075: '0.75× Slow',
+    roundCompleteTitle: 'Nice round!',
+    roundCompleteSubtitle: 'You practiced {count} phrases in this round.',
+    chatWithUsingThese: 'Chat with {name} using these',
+    anotherRound: 'Another round',
+    warmedUpCount: '{count} warmed up',
+    naturalCount: '{count} natural',
   },
   echo: {
     penpalsEar: '{name}’s ear',
@@ -1154,6 +1178,8 @@ const EN: UiTranslations = {
     easterEggWhisper1: 'Someone’s knocking at the back alley...',
     easterEggWhisper2: '2 more taps...',
     easterEggWhisper3: '1 more tap...',
+    managePenpalsCta: 'Manage {count} active penpals',
+    firebaseFooterNote: 'Cloud sync off — add Firebase keys in .env to enable Google sync.',
   },
   speechBanner: {
     designingVoice: 'Designing {name}’s voice with Gemini...',
@@ -1163,6 +1189,8 @@ const EN: UiTranslations = {
     apiKeyFallbackDevice: 'Gemini API key issue — playing with device voice.',
     busyFallbackDevice: 'Gemini voice is temporarily busy — playing with device voice.',
     voiceErrorFallback: 'Could not generate Gemini voice right now. Tap Listen to try again.',
+    timedOutFallback: 'Voice took too long — switched to device voice.',
+    timedOutStopped: 'Voice timed out — tap Listen to try again.',
   },
 };
 
@@ -1305,6 +1333,10 @@ const ZH_TW: UiTranslations = {
     a11yEchoOff: '回覆前先跟讀已關閉，點擊開啟',
     a11yToggleAccentGuide: '切換{language}母語口音提示',
     a11yViewTakeaways: '查看 {count} 條信件筆記',
+    tuneControls: '選項',
+    offlineCompactNote: '離線預覽 · 加入 API 金鑰',
+    phrasesToKeep: '{count} 句可收藏',
+    phraseToKeepSingle: '1 句可收藏',
   },
   feedback: {
     echoBadge: '步驟 1/2 · 跟讀回饋',
@@ -1420,6 +1452,12 @@ const ZH_TW: UiTranslations = {
     counterOf: '第 {current} / {total} 句',
     listen1x: '1.0× 聆聽',
     listenSlow075: '0.75× 慢速',
+    roundCompleteTitle: '這一輪很棒！',
+    roundCompleteSubtitle: '這一輪你練習了 {count} 句表達。',
+    chatWithUsingThese: '用這些和 {name} 聊聊',
+    anotherRound: '再練一輪',
+    warmedUpCount: '{count} 句熟悉中',
+    naturalCount: '{count} 句很自然',
   },
   echo: {
     penpalsEar: '{name} 的耳朵',
@@ -1762,6 +1800,8 @@ const ZH_TW: UiTranslations = {
     easterEggWhisper1: '巷弄深處好像有人在敲門…',
     easterEggWhisper2: '再點 2 下…',
     easterEggWhisper3: '再點 1 下…',
+    managePenpalsCta: '管理 {count} 位啟用中的筆友',
+    firebaseFooterNote: '雲端同步已關閉——在 .env 加入 Firebase 金鑰即可啟用 Google 同步。',
   },
   speechBanner: {
     designingVoice: '正在用 Gemini 設計 {name} 的聲音…',
@@ -1771,6 +1811,8 @@ const ZH_TW: UiTranslations = {
     apiKeyFallbackDevice: 'Gemini API 金鑰有狀況——暫時改用裝置語音播放。',
     busyFallbackDevice: 'Gemini 語音暫時忙碌——暫時改用裝置語音播放。',
     voiceErrorFallback: '暫時無法生成 Gemini 語音，請點「聆聽」再試一次。',
+    timedOutFallback: '語音回應逾時——已切換為裝置語音播放。',
+    timedOutStopped: '語音回應逾時——請點「聆聽」再試一次。',
   },
 };
 
@@ -1913,6 +1955,10 @@ const ZH_CN: UiTranslations = {
     a11yEchoOff: '回复前先跟读已关闭，点击开启',
     a11yToggleAccentGuide: '切换{language}母语口音提示',
     a11yViewTakeaways: '查看 {count} 条信件笔记',
+    tuneControls: '控制项',
+    offlineCompactNote: '离线预览 · 添加 API 密钥',
+    phrasesToKeep: '{count} 句可收藏',
+    phraseToKeepSingle: '1 句可收藏',
   },
   feedback: {
     echoBadge: '步骤 1/2 · 跟读反馈',
@@ -2028,6 +2074,12 @@ const ZH_CN: UiTranslations = {
     counterOf: '第 {current} / {total} 句',
     listen1x: '1.0× 聆听',
     listenSlow075: '0.75× 慢速',
+    roundCompleteTitle: '这一轮很棒！',
+    roundCompleteSubtitle: '这一轮你练习了 {count} 句表达。',
+    chatWithUsingThese: '用这些和 {name} 聊聊',
+    anotherRound: '再练一轮',
+    warmedUpCount: '{count} 句熟悉中',
+    naturalCount: '{count} 句很自然',
   },
   echo: {
     penpalsEar: '{name} 的耳朵',
@@ -2370,6 +2422,8 @@ const ZH_CN: UiTranslations = {
     easterEggWhisper1: '胡同深处好像有人在敲门…',
     easterEggWhisper2: '再点 2 下…',
     easterEggWhisper3: '再点 1 下…',
+    managePenpalsCta: '管理 {count} 位启用中的笔友',
+    firebaseFooterNote: '云端同步已关闭——在 .env 添加 Firebase 密钥即可开启 Google 同步。',
   },
   speechBanner: {
     designingVoice: '正在用 Gemini 设计 {name} 的声音…',
@@ -2379,6 +2433,8 @@ const ZH_CN: UiTranslations = {
     apiKeyFallbackDevice: 'Gemini API 密钥有状况——暂时改用设备语音播放。',
     busyFallbackDevice: 'Gemini 语音暂时忙碌——暂时改用设备语音播放。',
     voiceErrorFallback: '暂时无法生成 Gemini 语音，请点“聆听”再试一次。',
+    timedOutFallback: '语音响应超时——已切换为设备语音播放。',
+    timedOutStopped: '语音响应超时——请点“聆听”再试一次。',
   },
 };
 
@@ -2521,6 +2577,10 @@ const YUE: UiTranslations = {
     a11yEchoOff: '覆之前先跟讀而家熄咗，撳一下開返佢',
     a11yToggleAccentGuide: '切換{language}地道口音貼士',
     a11yViewTakeaways: '睇下 {count} 條信件重點',
+    tuneControls: '設定選項',
+    offlineCompactNote: '離線預覽 · 加 API 密匙',
+    phrasesToKeep: '{count} 句值得留低',
+    phraseToKeepSingle: '1 句值得留低',
   },
   feedback: {
     echoBadge: '第 1 步（共 2 步）· 跟讀回饋',
@@ -2636,6 +2696,12 @@ const YUE: UiTranslations = {
     counterOf: '第 {current} / {total} 句',
     listen1x: '1.0× 聽下',
     listenSlow075: '0.75× 慢啲',
+    roundCompleteTitle: '呢轉練得好好！',
+    roundCompleteSubtitle: '呢轉你練咗 {count} 句表達。',
+    chatWithUsingThese: '用呢啲同 {name} 傾偈',
+    anotherRound: '再練一轉',
+    warmedUpCount: '{count} 句練緊',
+    naturalCount: '{count} 句好自然',
   },
   echo: {
     penpalsEar: '{name} 幫你聽',
@@ -2975,6 +3041,8 @@ const YUE: UiTranslations = {
     easterEggWhisper1: '後巷好似有人敲緊門…',
     easterEggWhisper2: '再撳多 2 下…',
     easterEggWhisper3: '再撳多 1 下…',
+    managePenpalsCta: '管理 {count} 位使用緊嘅筆友',
+    firebaseFooterNote: '雲端同步未開——喺 .env 加返 Firebase 密匙就用到 Google 同步。',
   },
   speechBanner: {
     designingVoice: '用緊 Gemini 設計 {name} 嘅把聲…',
@@ -2984,6 +3052,8 @@ const YUE: UiTranslations = {
     apiKeyFallbackDevice: 'Gemini API 密匙有問題——暫時用手機語音播住先。',
     busyFallbackDevice: 'Gemini 語音暫時忙緊——暫時用手機語音播住先。',
     voiceErrorFallback: '暫時整唔到 Gemini 語音，撳「聽下」再試一次。',
+    timedOutFallback: '語音等得太耐——已轉用手機語音播住先。',
+    timedOutStopped: '語音逾時——再撳「聽下」試一次。',
   },
 };
 
@@ -3126,6 +3196,10 @@ const JA: UiTranslations = {
     a11yEchoOff: '返信前の復唱はオフです。タップでオンにします。',
     a11yToggleAccentGuide: '{language}のアクセント指針を切り替え',
     a11yViewTakeaways: '手紙のまとめ（{count}件）を見る',
+    tuneControls: '表示・設定',
+    offlineCompactNote: 'オフライン体験・API キー追加',
+    phrasesToKeep: '残したい表現 {count}件',
+    phraseToKeepSingle: '残したい表現 1件',
   },
   feedback: {
     echoBadge: 'ステップ 1/2・復唱フィードバック',
@@ -3241,6 +3315,12 @@ const JA: UiTranslations = {
     counterOf: '{current} / {total}',
     listen1x: '1.0× 聴く',
     listenSlow075: '0.75× ゆっくり',
+    roundCompleteTitle: 'おつかれさま！',
+    roundCompleteSubtitle: 'このラウンドで {count} 個の表現を練習しました。',
+    chatWithUsingThese: 'これらを使って {name} と話す',
+    anotherRound: 'もう1ラウンド',
+    warmedUpCount: '練習中 {count}件',
+    naturalCount: '自然 {count}件',
   },
   echo: {
     penpalsEar: '{name} の耳',
@@ -3583,6 +3663,8 @@ const JA: UiTranslations = {
     easterEggWhisper1: '路地裏から誰かがノックしている…',
     easterEggWhisper2: 'あと2回タップ…',
     easterEggWhisper3: 'あと1回タップ…',
+    managePenpalsCta: '有効なペンパル {count}人を管理',
+    firebaseFooterNote: 'クラウド同期オフ・.env に Firebase キーを追加すると Google 同期が使えます。',
   },
   speechBanner: {
     designingVoice: 'Gemini で {name} の声をデザイン中…',
@@ -3592,6 +3674,8 @@ const JA: UiTranslations = {
     apiKeyFallbackDevice: 'Gemini API キーの問題により端末音声で再生しています。',
     busyFallbackDevice: 'Gemini 音声が混み合っているため端末音声で再生しています。',
     voiceErrorFallback: 'Gemini 音声を生成できませんでした。「聴く」でもう一度お試しください。',
+    timedOutFallback: '音声の応答が遅いため端末音声に切り替えました。',
+    timedOutStopped: '音声がタイムアウトしました。「聴く」でもう一度お試しください。',
   },
 };
 
@@ -3735,6 +3819,10 @@ const FR: UiTranslations = {
     a11yEchoOff: 'Écho avant de répondre désactivé. Touche pour activer.',
     a11yToggleAccentGuide: 'Afficher ou masquer les repères d’accent ({language})',
     a11yViewTakeaways: 'Voir les {count} points clés de la lettre',
+    tuneControls: 'Réglages',
+    offlineCompactNote: 'Hors ligne — ajoute ta clé API',
+    phrasesToKeep: '{count} phrases à garder',
+    phraseToKeepSingle: '1 phrase à garder',
   },
   feedback: {
     echoBadge: 'Étape 1/2 · Retour d’écho',
@@ -3852,6 +3940,12 @@ const FR: UiTranslations = {
     counterOf: '{current} sur {total}',
     listen1x: '1.0× Écouter',
     listenSlow075: '0.75× Lent',
+    roundCompleteTitle: 'Belle série !',
+    roundCompleteSubtitle: 'Tu as pratiqué {count} phrases sur cette série.',
+    chatWithUsingThese: 'Discuter avec {name} avec ça',
+    anotherRound: 'Autre série',
+    warmedUpCount: '{count} en cours',
+    naturalCount: '{count} naturel',
   },
   echo: {
     penpalsEar: 'L’oreille de {name}',
@@ -4205,6 +4299,8 @@ const FR: UiTranslations = {
     easterEggWhisper1: 'Quelqu’un frappe dans la ruelle…',
     easterEggWhisper2: 'Encore 2 touches…',
     easterEggWhisper3: 'Encore 1 touche…',
+    managePenpalsCta: 'Gérer {count} correspondants actifs',
+    firebaseFooterNote: 'Synchro cloud désactivée — ajoute les clés Firebase dans .env pour activer Google.',
   },
   speechBanner: {
     designingVoice: 'Création de la voix de {name} avec Gemini…',
@@ -4214,6 +4310,8 @@ const FR: UiTranslations = {
     apiKeyFallbackDevice: 'Souci de clé Gemini — lecture avec la voix de l’appareil.',
     busyFallbackDevice: 'Voix Gemini momentanément occupée — lecture avec la voix de l’appareil.',
     voiceErrorFallback: 'Impossible de générer la voix Gemini. Touche Écouter pour réessayer.',
+    timedOutFallback: 'Voix trop lente — passage à la voix de l’appareil.',
+    timedOutStopped: 'Délai vocal dépassé — touche Écouter pour réessayer.',
   },
 };
 
@@ -4356,6 +4454,10 @@ const KO: UiTranslations = {
     a11yEchoOff: '먼저 따라하기 꺼짐. 탭하여 켜기.',
     a11yToggleAccentGuide: '{language} 현지 억양 팁 전환',
     a11yViewTakeaways: '편지 핵심 정리 {count}개 보기',
+    tuneControls: '컨트롤',
+    offlineCompactNote: '오프라인 미리보기 · API 키 추가',
+    phrasesToKeep: '저장할 표현 {count}개',
+    phraseToKeepSingle: '저장할 표현 1개',
   },
   feedback: {
     echoBadge: '1/2단계 · 따라하기 피드백',
@@ -4471,6 +4573,12 @@ const KO: UiTranslations = {
     counterOf: '{current} / {total}',
     listen1x: '1.0× 듣기',
     listenSlow075: '0.75× 천천히',
+    roundCompleteTitle: '멋진 라운드예요!',
+    roundCompleteSubtitle: '이번 라운드에서 표현 {count}개를 연습했어요.',
+    chatWithUsingThese: '{name} 님과 이 표현으로 대화하기',
+    anotherRound: '한 번 더 연습',
+    warmedUpCount: '익히는 중 {count}개',
+    naturalCount: '자연스러움 {count}개',
   },
   echo: {
     penpalsEar: '{name}의 귀',
@@ -4813,6 +4921,8 @@ const KO: UiTranslations = {
     easterEggWhisper1: '골목 뒤에서 누군가 똑똑 두드려요…',
     easterEggWhisper2: '2번 더 탭…',
     easterEggWhisper3: '1번 더 탭…',
+    managePenpalsCta: '활성 펜팔 {count}명 관리',
+    firebaseFooterNote: '클라우드 동기화 꺼짐 — Google 동기화를 켜려면 .env에 Firebase 키를 추가하세요.',
   },
   speechBanner: {
     designingVoice: 'Gemini로 {name}의 목소리를 디자인하는 중…',
@@ -4822,6 +4932,8 @@ const KO: UiTranslations = {
     apiKeyFallbackDevice: 'Gemini API 키 문제로 기기 음성으로 재생해요.',
     busyFallbackDevice: 'Gemini 음성이 잠시 바빠 기기 음성으로 재생해요.',
     voiceErrorFallback: '지금은 Gemini 음성을 생성할 수 없어요. 듣기를 다시 탭해 보세요.',
+    timedOutFallback: '음성 응답이 지연되어 기기 음성으로 전환했어요.',
+    timedOutStopped: '음성 시간이 초과되었어요. 듣기를 다시 탭해 주세요.',
   },
 };
 
@@ -4965,6 +5077,10 @@ const ES: UiTranslations = {
     a11yEchoOff: 'Eco primero desactivado. Toca para activar.',
     a11yToggleAccentGuide: 'Mostrar u ocultar pistas de acento ({language})',
     a11yViewTakeaways: 'Ver {count} expresiones clave de la carta',
+    tuneControls: 'Controles',
+    offlineCompactNote: 'Sin conexión — añade clave API',
+    phrasesToKeep: '{count} frases para guardar',
+    phraseToKeepSingle: '1 frase para guardar',
   },
   feedback: {
     echoBadge: 'Paso 1 de 2 · Revisión del eco',
@@ -5082,6 +5198,12 @@ const ES: UiTranslations = {
     counterOf: '{current} de {total}',
     listen1x: '1.0× Escuchar',
     listenSlow075: '0.75× Lento',
+    roundCompleteTitle: '¡Buena ronda!',
+    roundCompleteSubtitle: 'Practicaste {count} frases en esta ronda.',
+    chatWithUsingThese: 'Charlar con {name} usando esto',
+    anotherRound: 'Otra ronda',
+    warmedUpCount: '{count} en progreso',
+    naturalCount: '{count} natural',
   },
   echo: {
     penpalsEar: 'El oído de {name}',
@@ -5435,6 +5557,8 @@ const ES: UiTranslations = {
     easterEggWhisper1: 'Alguien llama en el callejón…',
     easterEggWhisper2: '2 toques más…',
     easterEggWhisper3: '1 toque más…',
+    managePenpalsCta: 'Gestionar {count} penpals activos',
+    firebaseFooterNote: 'Sincronización en la nube desactivada — añade claves Firebase en .env para activar Google.',
   },
   speechBanner: {
     designingVoice: 'Diseñando la voz de {name} con Gemini…',
@@ -5444,6 +5568,8 @@ const ES: UiTranslations = {
     apiKeyFallbackDevice: 'Problema con la clave Gemini — usando la voz del dispositivo.',
     busyFallbackDevice: 'La voz Gemini está ocupada — usando la voz del dispositivo.',
     voiceErrorFallback: 'No se pudo generar la voz Gemini. Toca Escuchar para reintentar.',
+    timedOutFallback: 'La voz tardó demasiado — cambiando a la voz del dispositivo.',
+    timedOutStopped: 'La voz agotó el tiempo — toca Escuchar para reintentar.',
   },
 };
 
@@ -5587,6 +5713,10 @@ const DE: UiTranslations = {
     a11yEchoOff: 'Erst Echo ist aus. Tippen zum Einschalten.',
     a11yToggleAccentGuide: 'Akzent-Tipps für {language} umschalten',
     a11yViewTakeaways: '{count} Brief-Highlights ansehen',
+    tuneControls: 'Optionen',
+    offlineCompactNote: 'Offline-Vorschau · API-Key fehlt',
+    phrasesToKeep: '{count} Sätze zum Merken',
+    phraseToKeepSingle: '1 Satz zum Merken',
   },
   feedback: {
     echoBadge: 'Schritt 1/2 · Echo-Feedback',
@@ -5704,6 +5834,12 @@ const DE: UiTranslations = {
     counterOf: '{current} von {total}',
     listen1x: '1.0× Anhören',
     listenSlow075: '0.75× Langsam',
+    roundCompleteTitle: 'Starke Runde!',
+    roundCompleteSubtitle: 'Du hast in dieser Runde {count} Sätze geübt.',
+    chatWithUsingThese: 'Damit mit {name} chatten',
+    anotherRound: 'Noch eine Runde',
+    warmedUpCount: '{count} am Üben',
+    naturalCount: '{count} natürlich',
   },
   echo: {
     penpalsEar: '{name}s Ohr',
@@ -6057,6 +6193,8 @@ const DE: UiTranslations = {
     easterEggWhisper1: 'Jemand klopft im Hinterhof…',
     easterEggWhisper2: 'Noch 2 Mal tippen…',
     easterEggWhisper3: 'Noch 1 Mal tippen…',
+    managePenpalsCta: '{count} aktive Penpals verwalten',
+    firebaseFooterNote: 'Cloud-Sync aus — füge Firebase-Schlüssel in .env hinzu, um Google-Sync zu aktivieren.',
   },
   speechBanner: {
     designingVoice: 'Entwerfe {name}s Stimme mit Gemini…',
@@ -6066,6 +6204,8 @@ const DE: UiTranslations = {
     apiKeyFallbackDevice: 'Problem mit dem Gemini-Schlüssel — spiele über Gerätestimme ab.',
     busyFallbackDevice: 'Gemini-Stimme gerade ausgelastet — spiele über Gerätestimme ab.',
     voiceErrorFallback: 'Gemini-Stimme konnte nicht erzeugt werden. Tippe nochmal auf Anhören.',
+    timedOutFallback: 'Stimme brauchte zu lange — wechsle zur Gerätestimme.',
+    timedOutStopped: 'Zeitüberschreitung bei der Stimme — tippe nochmal auf Anhören.',
   },
 };
 

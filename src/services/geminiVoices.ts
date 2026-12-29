@@ -6,6 +6,10 @@ const VOICE_DESIGN_MODEL = 'gemini-3.8-flash-tts';
 
 /** Cooldown after a failed Prompted Voice Design (`POST /v1beta/voices`) call before retrying. */
 export const VOICE_DESIGN_FAILURE_COOLDOWN_MS = 5 * 60 * 1000;
+/** Default timeout for on-demand Prompted Voice Design during Listen. */
+export const VOICE_DESIGN_TIMEOUT_MS = 15_000;
+/** Extended timeout for silent background voice pre-warming. */
+export const VOICE_DESIGN_PREWARM_TIMEOUT_MS = 25_000;
 
 interface VoiceCacheStorage {
   getItem: (key: string) => Promise<string | null>;
@@ -232,9 +236,68 @@ interface FailedVoiceDesignEntry {
   apiKeyHash: string;
 }
 
+interface InflightVoiceDesign {
+  promise: Promise<string | null>;
+  abort: () => void;
+  waiters: number;
+  hasUncancellableWaiter: boolean;
+}
+
 let memoryCache: DesignedVoiceCacheMap | null = null;
-const inflightCreations = new Map<string, Promise<string | null>>();
+const inflightCreations = new Map<string, InflightVoiceDesign>();
 const failedVoiceDesignByLanguage = new Map<LanguageCode, FailedVoiceDesignEntry>();
+
+function abortableSleepMs(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  if (ms <= 0) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (completed: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      resolve(completed);
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(true), ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    const err = new Error('Aborted');
+    err.name = 'AbortError';
+    return Promise.reject(err);
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      const err = new Error('Aborted');
+      err.name = 'AbortError';
+      reject(err);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
 
 export function simpleStringHash(input: string): string {
   let hash = 5381;
@@ -343,25 +406,89 @@ export async function clearCachedDesignedVoice(language: LanguageCode): Promise<
   }
 }
 
+type CreatePromptedVoiceResult =
+  | { status: 'created'; voice: CachedDesignedVoice }
+  | { status: 'aborted' }
+  | { status: 'failed' };
+
 async function createPromptedVoice(params: {
   apiKey: string;
   ttsModel: string;
   language: LanguageCode;
   spec: DialectVoiceSpec;
-}): Promise<CachedDesignedVoice | null> {
-  if (!params.spec.voiceDesignPrompt) return null;
+  signal?: AbortSignal;
+  timeoutMs: number;
+}): Promise<CreatePromptedVoiceResult> {
+  if (!params.spec.voiceDesignPrompt) return { status: 'failed' };
+  if (params.signal?.aborted) return { status: 'aborted' };
 
   const endpoint = `${GEMINI_API_BASE}/voices?key=${encodeURIComponent(params.apiKey.trim())}`;
   // Prompted Voice Design must target gemini-3.8-flash-tts; the resulting voice_... ID works
   // across both gemini-3.8-flash-lite-tts and gemini-3.8-flash-tts.
   const voiceCreationModel = VOICE_DESIGN_MODEL;
+  const effectiveTimeoutMs =
+    Number.isFinite(params.timeoutMs) && params.timeoutMs > 0
+      ? params.timeoutMs
+      : VOICE_DESIGN_TIMEOUT_MS;
+  const deadline = Date.now() + effectiveTimeoutMs;
+
   let response: Response | null = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (attempt > 0) {
-      await new Promise((resolve) => setTimeout(resolve, 900));
+    if (params.signal?.aborted) {
+      return { status: 'aborted' };
     }
+
+    if (attempt > 0) {
+      const remainingBeforeRetry = deadline - Date.now();
+      if (remainingBeforeRetry <= 1_100) {
+        return { status: 'failed' };
+      }
+      const slept = await abortableSleepMs(900, params.signal);
+      if (!slept || params.signal?.aborted) {
+        return { status: 'aborted' };
+      }
+    }
+
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      return { status: 'failed' };
+    }
+
+    const attemptController =
+      typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let callerAborted = false;
+    let timedOut = false;
+
+    const onCallerAbort = () => {
+      callerAborted = true;
+      try {
+        attemptController?.abort();
+      } catch {
+        // Ignore abort cleanup errors on older runtimes.
+      }
+    };
+
+    if (params.signal) {
+      if (params.signal.aborted) {
+        return { status: 'aborted' };
+      }
+      params.signal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+
+    const timer =
+      attemptController && remainingMs > 0
+        ? setTimeout(() => {
+            timedOut = true;
+            try {
+              attemptController.abort();
+            } catch {
+              // Ignore abort cleanup errors on older runtimes.
+            }
+          }, remainingMs)
+        : null;
+
     try {
-      response = await fetch(endpoint, {
+      const fetchPromise = fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -377,40 +504,64 @@ async function createPromptedVoice(params: {
             },
           },
         }),
+        ...(attemptController ? { signal: attemptController.signal } : {}),
       });
+      response = await raceWithSignal(fetchPromise, attemptController?.signal);
+
+      if (response.ok) {
+        const data = (await raceWithSignal(
+          response.json().catch(() => null),
+          attemptController?.signal,
+        )) as {
+          id?: string;
+          expire_time?: string;
+          expireTime?: string;
+        } | null;
+
+        if (!data?.id) {
+          return { status: 'failed' };
+        }
+
+        return {
+          status: 'created',
+          voice: {
+            voiceId: data.id,
+            model: voiceCreationModel,
+            promptHash: simpleStringHash(params.spec.voiceDesignPrompt),
+            expireTime: data.expire_time ?? data.expireTime,
+          },
+        };
+      }
     } catch {
-      return null;
+      if (callerAborted || params.signal?.aborted) {
+        return { status: 'aborted' };
+      }
+      if (timedOut) {
+        return { status: 'failed' };
+      }
+      return { status: 'failed' };
+    } finally {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+      params.signal?.removeEventListener('abort', onCallerAbort);
     }
-    if (response.ok || (response.status !== 429 && response.status < 500)) {
+
+    if (callerAborted || params.signal?.aborted) {
+      return { status: 'aborted' };
+    }
+    if (timedOut || (response.status !== 429 && response.status < 500)) {
       break;
     }
   }
 
-  if (!response || !response.ok) {
-    return null;
-  }
-
-  const data = (await response.json().catch(() => null)) as {
-    id?: string;
-    expire_time?: string;
-    expireTime?: string;
-  } | null;
-
-  if (!data?.id) {
-    return null;
-  }
-
-  return {
-    voiceId: data.id,
-    model: voiceCreationModel,
-    promptHash: simpleStringHash(params.spec.voiceDesignPrompt),
-    expireTime: data.expire_time ?? data.expireTime,
-  };
+  return { status: 'failed' };
 }
 
 /**
  * Shared cached + deduplicated Prompted Voice Design lookup/creation helper with a 5-minute
- * negative-cache cooldown on failed calls so repeat taps never burn failing retries.
+ * negative-cache cooldown on failed/timed-out calls so repeat taps never burn failing retries.
+ * External caller aborts bail cleanly without recording a failure cooldown.
  */
 async function getOrCreateDesignedVoiceId(params: {
   apiKey: string;
@@ -418,15 +569,20 @@ async function getOrCreateDesignedVoiceId(params: {
   language: LanguageCode;
   spec: DialectVoiceSpec;
   onDesigningVoice?: () => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<string | null> {
+  if (params.signal?.aborted) return null;
+
   const prompt = params.spec.voiceDesignPrompt;
   const trimmedKey = params.apiKey.trim();
   if (!prompt || !trimmedKey) return null;
 
   const promptHash = simpleStringHash(prompt);
   const cache = await loadCache();
-  const cached = cache[params.language];
+  if (params.signal?.aborted) return null;
 
+  const cached = cache[params.language];
   if (isCacheEntryValid(cached, params.ttsModel, promptHash) && cached) {
     return cached.voiceId;
   }
@@ -435,50 +591,133 @@ async function getOrCreateDesignedVoiceId(params: {
     return null;
   }
 
+  const callerTimeoutMs =
+    typeof params.timeoutMs === 'number' &&
+    Number.isFinite(params.timeoutMs) &&
+    params.timeoutMs > 0
+      ? params.timeoutMs
+      : VOICE_DESIGN_TIMEOUT_MS;
+
   params.onDesigningVoice?.();
   const apiKeyHash = simpleStringHash(trimmedKey);
   const dedupeKey = `${params.language}:${VOICE_DESIGN_MODEL}:${promptHash}:${apiKeyHash}`;
-  let pending = inflightCreations.get(dedupeKey);
-  if (!pending) {
-    pending = createPromptedVoice({
-      apiKey: trimmedKey,
-      ttsModel: VOICE_DESIGN_MODEL,
-      language: params.language,
-      spec: params.spec,
-    })
-      .then(async (created) => {
-        if (created) {
-          failedVoiceDesignByLanguage.delete(params.language);
-          const latest = await loadCache();
-          await persistCache({ ...latest, [params.language]: created });
-          return created.voiceId;
+  let entry = inflightCreations.get(dedupeKey);
+  const reusedExistingEntry = Boolean(entry);
+  if (!entry) {
+    const sharedController =
+      typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const createdEntry: InflightVoiceDesign = {
+      waiters: 0,
+      hasUncancellableWaiter: false,
+      abort: () => {
+        if (inflightCreations.get(dedupeKey) === createdEntry) {
+          inflightCreations.delete(dedupeKey);
         }
-        failedVoiceDesignByLanguage.set(params.language, {
-          failedAt: Date.now(),
-          apiKeyHash,
-        });
-        return null;
+        try {
+          sharedController?.abort();
+        } catch {
+          // Ignore abort cleanup errors.
+        }
+      },
+      promise: createPromptedVoice({
+        apiKey: trimmedKey,
+        ttsModel: VOICE_DESIGN_MODEL,
+        language: params.language,
+        spec: params.spec,
+        signal: sharedController?.signal,
+        timeoutMs: callerTimeoutMs,
       })
-      .catch(() => {
-        failedVoiceDesignByLanguage.set(params.language, {
-          failedAt: Date.now(),
-          apiKeyHash,
-        });
-        return null;
-      })
-      .finally(() => {
-        inflightCreations.delete(dedupeKey);
-      });
-    inflightCreations.set(dedupeKey, pending);
+        .then(async (result) => {
+          if (result.status === 'created') {
+            failedVoiceDesignByLanguage.delete(params.language);
+            const latest = await loadCache();
+            await persistCache({ ...latest, [params.language]: result.voice });
+            return result.voice.voiceId;
+          }
+          if (result.status === 'aborted') {
+            return null;
+          }
+          failedVoiceDesignByLanguage.set(params.language, {
+            failedAt: Date.now(),
+            apiKeyHash,
+          });
+          return null;
+        })
+        .catch(() => {
+          if (!sharedController?.signal.aborted) {
+            failedVoiceDesignByLanguage.set(params.language, {
+              failedAt: Date.now(),
+              apiKeyHash,
+            });
+          }
+          return null;
+        })
+        .finally(() => {
+          if (inflightCreations.get(dedupeKey) === createdEntry) {
+            inflightCreations.delete(dedupeKey);
+          }
+        }),
+    };
+    inflightCreations.set(dedupeKey, createdEntry);
+    entry = createdEntry;
   }
 
-  return pending;
+  const activeEntry = entry;
+  activeEntry.waiters += 1;
+  if (!params.signal) {
+    activeEntry.hasUncancellableWaiter = true;
+  }
+
+  return new Promise<string | null>((resolve) => {
+    let settled = false;
+    let waiterTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const finishWaiter = (value: string | null, reason: 'done' | 'aborted' | 'timeout') => {
+      if (settled) return;
+      settled = true;
+      if (waiterTimer !== null) {
+        clearTimeout(waiterTimer);
+        waiterTimer = null;
+      }
+      params.signal?.removeEventListener('abort', onCallerAbort);
+      activeEntry.waiters = Math.max(0, activeEntry.waiters - 1);
+      if (reason === 'aborted' && activeEntry.waiters === 0 && !activeEntry.hasUncancellableWaiter) {
+        activeEntry.abort();
+      }
+      resolve(value);
+    };
+
+    const onCallerAbort = () => finishWaiter(null, 'aborted');
+
+    if (params.signal) {
+      if (params.signal.aborted) {
+        finishWaiter(null, 'aborted');
+        return;
+      }
+      params.signal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+
+    // If this caller joined an existing slower background prewarm, bound its own wait cleanly.
+    // When this caller created the entry, createPromptedVoice enforces callerTimeoutMs directly
+    // so cooldown is guaranteed to be recorded before the caller resumes.
+    if (reusedExistingEntry) {
+      waiterTimer = setTimeout(() => {
+        finishWaiter(null, 'timeout');
+      }, callerTimeoutMs);
+    }
+
+    activeEntry.promise.then(
+      (voiceId) => finishWaiter(voiceId, 'done'),
+      () => finishWaiter(null, 'done'),
+    );
+  });
 }
 
 /**
  * Silently pre-warms and caches a Prompted Voice Design ID in the background when a learner
  * switches to a designed-voice dialect, eliminating the cold-start wait on the first Listen tap.
- * Deduplicated with active Listen taps, respects the 5-minute failure cooldown, and never throws.
+ * Deduplicated with active Listen taps, respects the 5-minute failure cooldown, uses a 25s timeout,
+ * and never throws.
  */
 export async function prewarmDesignedVoiceForLanguage(
   apiKey: string,
@@ -498,6 +737,7 @@ export async function prewarmDesignedVoiceForLanguage(
       ttsModel: effectiveModel,
       language,
       spec,
+      timeoutMs: VOICE_DESIGN_PREWARM_TIMEOUT_MS,
     });
   } catch {
     // Silent background pre-warm must never throw unhandled errors.
@@ -514,26 +754,39 @@ export interface ResolvedGeminiVoice {
   isGemini38: boolean;
 }
 
+export interface ResolveGeminiVoiceOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
 /**
  * Resolves the best authentic dialect voice for a Penpal language:
  * - On Gemini 3.8 TTS: uses cached Prompted Voice Design for regional dialects (Henan, Taiwan,
  *   Street/Classical Chinese, Cajun, Texas, Southside, Brooklyn) and Google's Extended Regional
  *   Library voices for Cantonese, Kansai Japanese, British English, French, Korean, Mexican Spanish, and German.
- * - On legacy TTS models or if Voice Design is unavailable: falls back smoothly to regional/prebuilt voices.
+ * - On legacy TTS models or if Voice Design is unavailable or times out: falls back smoothly to
+ *   regional/prebuilt voices without hanging.
  */
-export async function resolveGeminiVoiceForLanguage(params: {
-  apiKey: string;
-  ttsModel: string;
-  language: LanguageCode;
-  fallbackVoiceName: string;
-  slow?: boolean;
-  gender?: PenpalGender;
-  onDesigningVoice?: () => void;
-}): Promise<ResolvedGeminiVoice> {
+export async function resolveGeminiVoiceForLanguage(
+  params: {
+    apiKey: string;
+    ttsModel: string;
+    language: LanguageCode;
+    fallbackVoiceName: string;
+    slow?: boolean;
+    gender?: PenpalGender;
+    onDesigningVoice?: () => void;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  },
+  options?: ResolveGeminiVoiceOptions,
+): Promise<ResolvedGeminiVoice> {
   const spec = getDialectVoiceSpec(params.language);
   const ttsModel = params.ttsModel.trim();
   const is38 = isGemini38TtsModel(ttsModel);
   const deliveryStyle = params.slow ? spec.slowDeliveryStyle : spec.deliveryStyle;
+  const signal = options?.signal ?? params.signal;
+  const timeoutMs = options?.timeoutMs ?? params.timeoutMs ?? VOICE_DESIGN_TIMEOUT_MS;
 
   const voiceSeed = computeVoiceSeed(params.language);
 
@@ -551,13 +804,15 @@ export async function resolveGeminiVoiceForLanguage(params: {
 
   const regionalFallback = spec.regionalVoiceId || params.fallbackVoiceName;
 
-  if (spec.voiceDesignPrompt && params.apiKey.trim()) {
+  if (spec.voiceDesignPrompt && params.apiKey.trim() && !signal?.aborted) {
     const designedVoiceId = await getOrCreateDesignedVoiceId({
       apiKey: params.apiKey,
       ttsModel,
       language: params.language,
       spec,
       onDesigningVoice: params.onDesigningVoice,
+      signal,
+      timeoutMs,
     });
     if (designedVoiceId) {
       return {

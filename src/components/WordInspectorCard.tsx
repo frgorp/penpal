@@ -230,6 +230,8 @@ export function WordInspectorCard({
               backgroundColor: colors.backgroundPaper,
               borderColor: colors.border,
               borderLeftColor: accent,
+              shadowColor: '#23201D',
+              shadowOpacity: isDark ? 0.24 : 0.06,
             },
           ]}>
           <View style={styles.wordTopRow}>
@@ -238,7 +240,7 @@ export function WordInspectorCard({
                 segments={selectedSegments}
                 language={language}
                 showFurigana={showFurigana}
-                fontSize={25}
+                fontSize={23}
                 accentColor={accent}
               />
             </View>
@@ -305,7 +307,6 @@ export function WordInspectorCard({
                 styles.noteBox,
                 {
                   backgroundColor: colors.sageSoft,
-                  borderColor: `${colors.sage}30`,
                 },
               ]}>
               <Ionicons
@@ -440,7 +441,6 @@ export function WordInspectorCard({
                     styles.blockRow,
                     {
                       backgroundColor: colors.backgroundElement,
-                      borderColor: colors.border,
                     },
                   ]}>
                   <View style={styles.blockRowTop}>
@@ -485,7 +485,7 @@ export function WordInspectorCard({
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
   },
   sceneRow: {
     flexDirection: 'row',
@@ -516,32 +516,35 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   wordStripSection: {
-    gap: 5,
+    gap: 4,
   },
   tapWordHint: {
     fontSize: 11.5,
     fontWeight: '500',
   },
   chipsRow: {
-    gap: 8,
+    gap: 7,
     paddingVertical: 2,
   },
   wordChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: Radius.pill,
     borderWidth: 1,
   },
   wordChipText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   inspectorCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderLeftWidth: 4,
-    padding: Spacing.lg,
-    gap: Spacing.md,
+    padding: Spacing.md + 2,
+    gap: Spacing.sm + 2,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   wordTopRow: {
     flexDirection: 'row',
@@ -557,7 +560,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingTop: 4,
+    paddingTop: 2,
   },
   audioPill: {
     flexDirection: 'row',
@@ -572,8 +575,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   meaningText: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '600',
   },
   noteBox: {
@@ -581,17 +584,16 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 8,
     borderRadius: Radius.md,
-    borderWidth: 1,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
   },
   noteIcon: {
     marginTop: 2,
   },
   noteText: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
   actionRow: {
     flexDirection: 'row',
@@ -605,7 +607,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 13,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: Radius.pill,
     borderWidth: 1,
   },
@@ -677,7 +679,6 @@ const styles = StyleSheet.create({
   },
   blockRow: {
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     gap: 6,
   },

@@ -15,13 +15,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LevelCheckModal } from '@/components/LevelCheckModal';
 import { TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
+import { PenpalDropdown } from '@/components/PenpalDropdown';
 import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_TTS_MODEL,
   PENPALS,
   PROFICIENCY_LEVELS,
 } from '@/constants/penpals';
-import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import {
+  Fonts,
+  getPaperCardShadow,
+  MaxContentWidth,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
@@ -31,12 +38,12 @@ import {
   NATIVE_LANGUAGES,
 } from '@/languages/nativeLanguages';
 import {
-  ALL_LANGUAGE_PACKS,
   getPenpalAccent,
   getVisibleLanguages,
 } from '@/languages/registry';
 import { testGeminiConnection } from '@/services/gemini';
-import type { LanguageCode } from '@/types/penpal';
+
+const WEB_SWITCH_PROPS = { activeThumbColor: '#FFFFFF' } as Record<string, unknown>;
 
 function formatShortCheckedDate(iso?: string): string | null {
   if (!iso) return null;
@@ -62,8 +69,6 @@ export default function SettingsScreen() {
     setActiveLanguage,
     updateSettings,
     setLanguageLevel,
-    toggleLanguageEnabled,
-    getDialectProgress,
     loadSampleJournal,
     cloudSyncStatus,
     cloudSyncError,
@@ -78,6 +83,7 @@ export default function SettingsScreen() {
   const [footerTaps, setFooterTaps] = useState(0);
   const [bonusCardRevealed, setBonusCardRevealed] = useState(settings.unlockBonusLanguages);
   const [levelCheckOpen, setLevelCheckOpen] = useState(false);
+  const [managePenpalsOpen, setManagePenpalsOpen] = useState(false);
 
   useEffect(() => {
     if (settings.unlockBonusLanguages) {
@@ -89,24 +95,19 @@ export default function SettingsScreen() {
     () => getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages),
     [settings.enabledLanguages, settings.unlockBonusLanguages],
   );
-  const manageablePacks = useMemo(
-    () =>
-      ALL_LANGUAGE_PACKS.filter(
-        (pack) => !pack.hiddenByDefault || settings.unlockBonusLanguages,
-      ),
-    [settings.unlockBonusLanguages],
-  );
-  const enabledLanguageSet = useMemo(
-    () => new Set<LanguageCode>(visibleLanguages),
+  const previewStackLanguages = useMemo(
+    () => visibleLanguages.slice(0, 4),
     [visibleLanguages],
   );
 
   const showBonusCard = bonusCardRevealed || settings.unlockBonusLanguages;
   const activePenpal = PENPALS[settings.activeLanguage];
+  const activeLevel = settings.levels[settings.activeLanguage];
   const activeLanguageName = ui.languageNames[settings.activeLanguage];
   const activeAccent = getPenpalAccent(settings.activeLanguage, isDark);
   const activeSoftBg = isDark ? activePenpal.accentSoftDark : activePenpal.accentSoft;
   const primaryTextOnAccent = isDark ? '#161412' : '#FFFFFF';
+  const paperShadow = getPaperCardShadow(isDark);
   const selectedNativeOption = getNativeLanguageOption(settings.nativeLanguage);
   const checkedDateLabel = formatShortCheckedDate(
     settings.levelCheckedAt?.[settings.activeLanguage],
@@ -182,133 +183,134 @@ export default function SettingsScreen() {
             </Text>
           </View>
 
-          {/* Account & Firebase Cloud Sync */}
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.backgroundPaper,
-                borderColor: colors.border,
-              },
-            ]}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                {ui.settings.cloudSyncTitle}
-              </Text>
-              {user ? (
-                <View
-                  style={[
-                    styles.syncBadge,
-                    {
-                      backgroundColor:
-                        cloudSyncStatus === 'error'
-                          ? colors.dangerSoft
-                          : colors.sageSoft,
-                    },
-                  ]}>
-                  <Ionicons
-                    name={
-                      cloudSyncStatus === 'syncing'
-                        ? 'sync-outline'
-                        : cloudSyncStatus === 'error'
-                          ? 'cloud-offline-outline'
-                          : 'cloud-done-outline'
-                    }
-                    size={13}
-                    color={cloudSyncStatus === 'error' ? colors.danger : colors.sage}
-                  />
-                  <Text
-                    style={[
-                      styles.syncBadgeText,
-                      { color: cloudSyncStatus === 'error' ? colors.danger : colors.sage },
-                    ]}>
-                    {cloudSyncStatus === 'syncing'
-                      ? ui.common.syncing
-                      : cloudSyncStatus === 'error'
-                        ? ui.common.syncError
-                        : ui.common.synced}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            {user ? (
-              <View style={styles.accountSignedIn}>
-                <View style={styles.accountRow}>
+          {/* Account & Firebase Cloud Sync — shown near the top ONLY when configured */}
+          {firebaseConfigured ? (
+            <View
+              style={[
+                styles.card,
+                paperShadow,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  {ui.settings.cloudSyncTitle}
+                </Text>
+                {user ? (
                   <View
                     style={[
-                      styles.accountAvatar,
-                      { backgroundColor: colors.backgroundElement },
-                    ]}>
-                    <Text style={[styles.accountAvatarText, { color: activeAccent }]}>
-                      {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
-                    </Text>
-                  </View>
-                  <View style={styles.accountMeta}>
-                    <Text style={[styles.accountName, { color: colors.text }]} numberOfLines={1}>
-                      {user.displayName || ui.settings.googleAccountFallback}
-                    </Text>
-                    {user.email ? (
-                      <Text
-                        style={[styles.accountEmail, { color: colors.textSecondary }]}
-                        numberOfLines={1}>
-                        {user.email}
-                      </Text>
-                    ) : null}
-                    {lastSyncedAt ? (
-                      <Text style={[styles.accountSyncedAt, { color: colors.textMuted }]}>
-                        {fmt(ui.settings.lastSyncedAt, {
-                          time: new Date(lastSyncedAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }),
-                        })}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-
-                <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                  {ui.settings.cloudSyncSignedInDesc}
-                </Text>
-
-                <View style={styles.accountActions}>
-                  <TactilePressable
-                    pressedScale={0.96}
-                    onPress={() => void syncNow()}
-                    disabled={cloudSyncStatus === 'syncing'}
-                    style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
-                    {cloudSyncStatus === 'syncing' ? (
-                      <ActivityIndicator size="small" color={primaryTextOnAccent} />
-                    ) : (
-                      <Text style={[styles.primaryBtnText, { color: primaryTextOnAccent }]}>
-                        {ui.settings.syncNow}
-                      </Text>
-                    )}
-                  </TactilePressable>
-                  <TactilePressable
-                    pressedScale={0.96}
-                    onPress={() => void signOut()}
-                    style={[
-                      styles.outlineBtn,
+                      styles.syncBadge,
                       {
-                        backgroundColor: colors.backgroundElement,
-                        borderColor: colors.border,
+                        backgroundColor:
+                          cloudSyncStatus === 'error'
+                            ? colors.dangerSoft
+                            : colors.sageSoft,
                       },
                     ]}>
-                    <Text style={[styles.outlineBtnText, { color: colors.text }]}>
-                      {ui.settings.signOut}
+                    <Ionicons
+                      name={
+                        cloudSyncStatus === 'syncing'
+                          ? 'sync-outline'
+                          : cloudSyncStatus === 'error'
+                            ? 'cloud-offline-outline'
+                            : 'cloud-done-outline'
+                      }
+                      size={13}
+                      color={cloudSyncStatus === 'error' ? colors.danger : colors.sage}
+                    />
+                    <Text
+                      style={[
+                        styles.syncBadgeText,
+                        { color: cloudSyncStatus === 'error' ? colors.danger : colors.sage },
+                      ]}>
+                      {cloudSyncStatus === 'syncing'
+                        ? ui.common.syncing
+                        : cloudSyncStatus === 'error'
+                          ? ui.common.syncError
+                          : ui.common.synced}
                     </Text>
-                  </TactilePressable>
-                </View>
+                  </View>
+                ) : null}
               </View>
-            ) : (
-              <View style={styles.accountSignedOut}>
-                <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                  {ui.settings.cloudSyncSignedOutDesc}
-                </Text>
 
-                {firebaseConfigured ? (
+              {user ? (
+                <View style={styles.accountSignedIn}>
+                  <View style={styles.accountRow}>
+                    <View
+                      style={[
+                        styles.accountAvatar,
+                        { backgroundColor: colors.backgroundElement },
+                      ]}>
+                      <Text style={[styles.accountAvatarText, { color: activeAccent }]}>
+                        {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.accountMeta}>
+                      <Text style={[styles.accountName, { color: colors.text }]} numberOfLines={1}>
+                        {user.displayName || ui.settings.googleAccountFallback}
+                      </Text>
+                      {user.email ? (
+                        <Text
+                          style={[styles.accountEmail, { color: colors.textSecondary }]}
+                          numberOfLines={1}>
+                          {user.email}
+                        </Text>
+                      ) : null}
+                      {lastSyncedAt ? (
+                        <Text style={[styles.accountSyncedAt, { color: colors.textMuted }]}>
+                          {fmt(ui.settings.lastSyncedAt, {
+                            time: new Date(lastSyncedAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            }),
+                          })}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                    {ui.settings.cloudSyncSignedInDesc}
+                  </Text>
+
+                  <View style={styles.accountActions}>
+                    <TactilePressable
+                      pressedScale={0.96}
+                      onPress={() => void syncNow()}
+                      disabled={cloudSyncStatus === 'syncing'}
+                      style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
+                      {cloudSyncStatus === 'syncing' ? (
+                        <ActivityIndicator size="small" color={primaryTextOnAccent} />
+                      ) : (
+                        <Text style={[styles.primaryBtnText, { color: primaryTextOnAccent }]}>
+                          {ui.settings.syncNow}
+                        </Text>
+                      )}
+                    </TactilePressable>
+                    <TactilePressable
+                      pressedScale={0.96}
+                      onPress={() => void signOut()}
+                      style={[
+                        styles.outlineBtn,
+                        {
+                          backgroundColor: colors.backgroundElement,
+                          borderColor: colors.border,
+                        },
+                      ]}>
+                      <Text style={[styles.outlineBtnText, { color: colors.text }]}>
+                        {ui.settings.signOut}
+                      </Text>
+                    </TactilePressable>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.accountSignedOut}>
+                  <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                    {ui.settings.cloudSyncSignedOutDesc}
+                  </Text>
+
                   <TactilePressable
                     pressedScale={0.96}
                     onPress={() => void signInWithGoogle()}
@@ -331,39 +333,232 @@ export default function SettingsScreen() {
                       </>
                     )}
                   </TactilePressable>
-                ) : (
-                  <View
+                </View>
+              )}
+
+              {authError || cloudSyncError ? (
+                <Text style={[styles.testResultText, { color: colors.danger }]}>
+                  {authError || cloudSyncError}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Native / Explanation Language (Learner First) */}
+          <View
+            style={[
+              styles.card,
+              paperShadow,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                {ui.settings.myLanguageTitle}
+              </Text>
+              <View style={[styles.nativeBadge, { backgroundColor: activeSoftBg }]}>
+                <Text style={[styles.nativeBadgeText, { color: activeAccent }]}>
+                  {selectedNativeOption.nativeLabel}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+              {ui.settings.myLanguageDesc}
+            </Text>
+
+            <View style={styles.nativeChipsWrap}>
+              {NATIVE_LANGUAGES.map((option) => {
+                const selected = option.code === settings.nativeLanguage;
+                return (
+                  <TactilePressable
+                    key={option.code}
+                    pressedScale={0.96}
+                    onPress={() => updateSettings({ nativeLanguage: option.code })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${ui.settings.myLanguageTitle}: ${option.nativeLabel}`}
                     style={[
-                      styles.firebaseHintBox,
+                      styles.nativeChip,
                       {
-                        backgroundColor: colors.backgroundElement,
-                        borderColor: colors.border,
+                        backgroundColor: selected
+                          ? activeSoftBg
+                          : colors.backgroundElement,
                       },
                     ]}>
-                    <Ionicons
-                      name="cloud-outline"
-                      size={16}
-                      color={colors.textSecondary}
-                    />
-                    <Text style={[styles.firebaseHintText, { color: colors.textSecondary }]}>
-                      {ui.settings.firebaseNotConfigured}
+                    <Text
+                      style={[
+                        styles.nativeChipText,
+                        { color: selected ? activeAccent : colors.text },
+                      ]}>
+                      {option.nativeLabel}
                     </Text>
-                  </View>
-                )}
-              </View>
-            )}
+                    {option.nativeLabel !== option.label ? (
+                      <Text
+                        style={[
+                          styles.nativeChipSub,
+                          { color: selected ? activeAccent : colors.textMuted },
+                        ]}>
+                        {option.label}
+                      </Text>
+                    ) : null}
+                  </TactilePressable>
+                );
+              })}
+            </View>
+          </View>
 
-            {authError || cloudSyncError ? (
-              <Text style={[styles.testResultText, { color: colors.danger }]}>
-                {authError || cloudSyncError}
+          {/* Active Penpal Comfort Level (Compact 5-Step Selector + Manage Penpals CTA) */}
+          <View
+            style={[
+              styles.card,
+              paperShadow,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {ui.settings.levelTitle}
+            </Text>
+
+            <View style={styles.languageLevelBlock}>
+              <View style={styles.activeLangHeaderRow}>
+                <View style={styles.activeLangIdentity}>
+                  <PenpalAvatar language={settings.activeLanguage} size={40} />
+                  <View style={styles.activeLangCopy}>
+                    <Text style={[styles.langHeading, { color: activeAccent }]}>
+                      {activeLanguageName === activePenpal.nativeLanguageLabel
+                        ? `${activePenpal.name} · ${activeLanguageName}`
+                        : `${activePenpal.name} · ${activeLanguageName} (${activePenpal.nativeLanguageLabel})`}
+                    </Text>
+                    {checkedDateLabel ? (
+                      <Text style={[styles.checkedDateText, { color: colors.textMuted }]}>
+                        {fmt(ui.settings.voiceCheckInDate, { date: checkedDateLabel })}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+              </View>
+
+              {/* Compact 5-step Level Pill Selector */}
+              <View style={styles.levelPillsRow}>
+                {PROFICIENCY_LEVELS.map((level) => {
+                  const selected = activeLevel === level;
+                  return (
+                    <TactilePressable
+                      key={level}
+                      pressedScale={0.95}
+                      onPress={() => setLanguageLevel(settings.activeLanguage, level)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`${ui.levelFullLabels[level]}: ${ui.settings.levelDescriptions[level]}`}
+                      style={[
+                        styles.levelStepPill,
+                        {
+                          backgroundColor: selected
+                            ? activeAccent
+                            : colors.backgroundElement,
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.levelStepPillText,
+                          {
+                            color: selected
+                              ? primaryTextOnAccent
+                              : colors.textSecondary,
+                          },
+                        ]}>
+                        {ui.levels[level]}
+                      </Text>
+                    </TactilePressable>
+                  );
+                })}
+              </View>
+
+              {/* Single Calm Description Card for Currently Selected Level */}
+              <View
+                style={[
+                  styles.selectedLevelCard,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                  },
+                ]}>
+                <Text style={[styles.levelOptionTitle, { color: activeAccent }]}>
+                  {ui.levelFullLabels[activeLevel]}
+                </Text>
+                <Text style={[styles.levelOptionDesc, { color: colors.textSecondary }]}>
+                  {ui.settings.levelDescriptions[activeLevel]}
+                </Text>
+              </View>
+
+              <TactilePressable
+                pressedScale={0.96}
+                onPress={() => setLevelCheckOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`${ui.settings.checkLevelBtn} · ${activePenpal.name}`}
+                style={[
+                  styles.levelCheckBtn,
+                  {
+                    backgroundColor: activeSoftBg,
+                  },
+                ]}>
+                <Ionicons name="mic-outline" size={16} color={activeAccent} />
+                <Text style={[styles.levelCheckBtnText, { color: activeAccent }]}>
+                  {ui.settings.checkLevelBtn}
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={activeAccent} />
+              </TactilePressable>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            {/* Single Clean Manage Penpals Row opening PenpalDropdown in Manage Mode */}
+            <TactilePressable
+              pressedScale={0.98}
+              onPress={() => setManagePenpalsOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={fmt(ui.settings.managePenpalsCta, {
+                count: visibleLanguages.length,
+              })}
+              style={[
+                styles.managePenpalsRow,
+                {
+                  backgroundColor: colors.backgroundElement,
+                },
+              ]}>
+              <View style={styles.miniAvatarStack}>
+                {previewStackLanguages.map((code, idx) => (
+                  <View
+                    key={code}
+                    style={[
+                      styles.miniAvatarRing,
+                      {
+                        borderColor: colors.backgroundElement,
+                        marginLeft: idx === 0 ? 0 : -10,
+                        zIndex: previewStackLanguages.length - idx,
+                      },
+                    ]}>
+                    <PenpalAvatar language={code} size={26} />
+                  </View>
+                ))}
+              </View>
+              <Text
+                style={[styles.managePenpalsLabel, { color: colors.text }]}
+                numberOfLines={1}>
+                {fmt(ui.settings.managePenpalsCta, { count: visibleLanguages.length })}
               </Text>
-            ) : null}
+              <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+            </TactilePressable>
           </View>
 
           {/* Gemini API Section */}
           <View
             style={[
               styles.card,
+              paperShadow,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: colors.border,
@@ -456,289 +651,11 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          {/* Native / Explanation Language */}
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.backgroundPaper,
-                borderColor: colors.border,
-              },
-            ]}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                {ui.settings.myLanguageTitle}
-              </Text>
-              <View style={[styles.nativeBadge, { backgroundColor: activeSoftBg }]}>
-                <Text style={[styles.nativeBadgeText, { color: activeAccent }]}>
-                  {selectedNativeOption.nativeLabel}
-                </Text>
-              </View>
-            </View>
-            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-              {ui.settings.myLanguageDesc}
-            </Text>
-
-            <View style={styles.nativeChipsWrap}>
-              {NATIVE_LANGUAGES.map((option) => {
-                const selected = option.code === settings.nativeLanguage;
-                return (
-                  <TactilePressable
-                    key={option.code}
-                    pressedScale={0.96}
-                    onPress={() => updateSettings({ nativeLanguage: option.code })}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`${ui.settings.myLanguageTitle}: ${option.nativeLabel}`}
-                    style={[
-                      styles.nativeChip,
-                      {
-                        backgroundColor: selected
-                          ? activeSoftBg
-                          : colors.backgroundElement,
-                        borderColor: selected ? activeAccent : 'transparent',
-                      },
-                    ]}>
-                    <Text
-                      style={[
-                        styles.nativeChipText,
-                        { color: selected ? activeAccent : colors.text },
-                      ]}>
-                      {option.nativeLabel}
-                    </Text>
-                    {option.nativeLabel !== option.label ? (
-                      <Text
-                        style={[
-                          styles.nativeChipSub,
-                          { color: selected ? activeAccent : colors.textMuted },
-                        ]}>
-                        {option.label}
-                      </Text>
-                    ) : null}
-                  </TactilePressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Organic Comfort Level (Active Penpal Expanded + Compact Dialect Swap List) */}
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.backgroundPaper,
-                borderColor: colors.border,
-              },
-            ]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              {ui.settings.levelTitle}
-            </Text>
-            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-              {ui.settings.levelDesc}
-            </Text>
-
-            {/* Active Penpal Expanded Level Picker + 1-Min Voice Check-In */}
-            <View style={styles.languageLevelBlock}>
-              <View style={styles.activeLangHeaderRow}>
-                <View style={styles.activeLangIdentity}>
-                  <PenpalAvatar language={settings.activeLanguage} size={40} />
-                  <View style={styles.activeLangCopy}>
-                    <Text style={[styles.langHeading, { color: activeAccent }]}>
-                      {activeLanguageName === activePenpal.nativeLanguageLabel
-                        ? `${activePenpal.name} · ${activeLanguageName}`
-                        : `${activePenpal.name} · ${activeLanguageName} (${activePenpal.nativeLanguageLabel})`}
-                    </Text>
-                    {checkedDateLabel ? (
-                      <Text style={[styles.checkedDateText, { color: colors.textMuted }]}>
-                        {fmt(ui.settings.voiceCheckInDate, { date: checkedDateLabel })}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              </View>
-
-              <TactilePressable
-                pressedScale={0.96}
-                onPress={() => setLevelCheckOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`${ui.settings.checkLevelBtn} · ${activePenpal.name}`}
-                style={[
-                  styles.levelCheckBtn,
-                  {
-                    backgroundColor: activeSoftBg,
-                    borderColor: `${activeAccent}50`,
-                  },
-                ]}>
-                <Ionicons name="mic-outline" size={16} color={activeAccent} />
-                <Text style={[styles.levelCheckBtnText, { color: activeAccent }]}>
-                  {ui.settings.checkLevelBtn}
-                </Text>
-                <Ionicons name="chevron-forward" size={15} color={activeAccent} />
-              </TactilePressable>
-
-              <View style={styles.levelOptions}>
-                {PROFICIENCY_LEVELS.map((level) => {
-                  const selected = settings.levels[settings.activeLanguage] === level;
-                  const levelTitle = ui.levelFullLabels[level];
-                  const levelDescription = ui.settings.levelDescriptions[level];
-                  return (
-                    <TactilePressable
-                      key={level}
-                      pressedScale={0.98}
-                      onPress={() => setLanguageLevel(settings.activeLanguage, level)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={`${levelTitle}: ${levelDescription}`}
-                      style={[
-                        styles.levelOptionCard,
-                        {
-                          backgroundColor: selected
-                            ? activeSoftBg
-                            : colors.backgroundElement,
-                          borderColor: selected ? activeAccent : colors.border,
-                        },
-                      ]}>
-                      <View style={styles.levelOptionHeader}>
-                        <Text
-                          style={[
-                            styles.levelOptionTitle,
-                            { color: selected ? activeAccent : colors.text },
-                          ]}>
-                          {levelTitle}
-                        </Text>
-                        {selected ? (
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={18}
-                            color={activeAccent}
-                          />
-                        ) : null}
-                      </View>
-                      <Text style={[styles.levelOptionDesc, { color: colors.textSecondary }]}>
-                        {levelDescription}
-                      </Text>
-                    </TactilePressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-            {/* Compact Languages & Dialects Swap List (scales to 12+ languages) */}
-            <View style={styles.dialectsSection}>
-              <Text style={[styles.subsectionTitle, { color: colors.text }]}>
-                {ui.settings.dialectsSwapTitle}
-              </Text>
-              <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                {ui.settings.dialectsSwapDesc}
-              </Text>
-
-              <View style={styles.dialectList}>
-                {manageablePacks.map((pack) => {
-                  const packAccent = getPenpalAccent(pack.code, isDark);
-                  const packSoftBg = isDark
-                    ? pack.profile.accentSoftDark
-                    : pack.profile.accentSoft;
-                  const isEnabled = enabledLanguageSet.has(pack.code);
-                  const isFocused = pack.code === settings.activeLanguage;
-                  const isLastActive = isEnabled && visibleLanguages.length <= 1;
-                  const progress = getDialectProgress(pack.code);
-                  const localizedLangName = ui.languageNames[pack.code];
-
-                  return (
-                    <View
-                      key={pack.code}
-                      style={[
-                        styles.dialectRow,
-                        {
-                          backgroundColor: isFocused
-                            ? packSoftBg
-                            : colors.backgroundElement,
-                          borderColor: isFocused ? packAccent : 'transparent',
-                          opacity: isEnabled ? 1 : 0.72,
-                        },
-                      ]}>
-                      <TactilePressable
-                        pressedScale={0.98}
-                        onPress={() => {
-                          if (!isEnabled) {
-                            toggleLanguageEnabled(pack.code, true);
-                          }
-                          setActiveLanguage(pack.code);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${pack.profile.name} · ${localizedLangName}`}
-                        style={styles.dialectRowMain}>
-                        <PenpalAvatar language={pack.code} size={34} />
-
-                        <View style={styles.dialectRowMeta}>
-                          <View style={styles.dialectTitleRow}>
-                            <Text
-                              style={[styles.dialectName, { color: colors.text }]}
-                              numberOfLines={1}>
-                              {pack.profile.name} · {pack.profile.nativeLanguageLabel}
-                            </Text>
-                            <View
-                              style={[
-                                styles.dialectLevelPill,
-                                {
-                                  backgroundColor: colors.backgroundPaper,
-                                  borderColor: colors.border,
-                                },
-                              ]}>
-                              <Text
-                                style={[
-                                  styles.dialectLevelPillText,
-                                  { color: packAccent },
-                                ]}>
-                                {ui.levels[progress.level]}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <Text
-                            style={[
-                              styles.dialectProgressText,
-                              { color: colors.textSecondary },
-                            ]}
-                            numberOfLines={1}>
-                            {localizedLangName !== pack.profile.nativeLanguageLabel
-                              ? `${localizedLangName} · `
-                              : ''}
-                            {progress.conversationCount}{' '}
-                            {progress.conversationCount === 1
-                              ? ui.journal.letterSingular
-                              : ui.journal.letterPlural}{' '}
-                            · {progress.phraseCount}{' '}
-                            {progress.phraseCount === 1
-                              ? ui.journal.phraseSingular
-                              : ui.journal.phrasePlural}
-                            {progress.naturalPhraseCount > 0
-                              ? ` · ${progress.naturalPhraseCount} ${ui.journal.familiarityNatural.toLowerCase()}`
-                              : ''}
-                          </Text>
-                        </View>
-                      </TactilePressable>
-
-                      <Switch
-                        value={isEnabled}
-                        disabled={isLastActive}
-                        onValueChange={(val) => toggleLanguageEnabled(pack.code, val)}
-                        trackColor={{ true: packAccent }}
-                        accessibilityLabel={`${pack.profile.name} · ${localizedLangName}`}
-                      />
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          </View>
-
           {/* Organic Reading & Audio Aids */}
           <View
             style={[
               styles.card,
+              paperShadow,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: colors.border,
@@ -760,7 +677,9 @@ export default function SettingsScreen() {
               <Switch
                 value={settings.showFurigana}
                 onValueChange={(val) => updateSettings({ showFurigana: val })}
-                trackColor={{ true: activeAccent }}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
               />
             </View>
 
@@ -781,7 +700,9 @@ export default function SettingsScreen() {
                 value={settings.autoPlayReply && !settings.quotaSaverMode}
                 disabled={Boolean(settings.quotaSaverMode)}
                 onValueChange={(val) => updateSettings({ autoPlayReply: val })}
-                trackColor={{ true: activeAccent }}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
               />
             </View>
 
@@ -799,7 +720,9 @@ export default function SettingsScreen() {
               <Switch
                 value={Boolean(settings.quotaSaverMode)}
                 onValueChange={(val) => updateSettings({ quotaSaverMode: val })}
-                trackColor={{ true: activeAccent }}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
                 accessibilityLabel={ui.settings.quotaSaverTitle}
               />
             </View>
@@ -818,7 +741,9 @@ export default function SettingsScreen() {
               <Switch
                 value={settings.echoBeforeReply}
                 onValueChange={(val) => updateSettings({ echoBeforeReply: val })}
-                trackColor={{ true: activeAccent }}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
               />
             </View>
 
@@ -859,7 +784,9 @@ export default function SettingsScreen() {
               <Switch
                 value={settings.showMeaningByDefault}
                 onValueChange={(val) => updateSettings({ showMeaningByDefault: val })}
-                trackColor={{ true: activeAccent }}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
               />
             </View>
 
@@ -877,7 +804,9 @@ export default function SettingsScreen() {
               <Switch
                 value={settings.showPronunciationTips}
                 onValueChange={(val) => updateSettings({ showPronunciationTips: val })}
-                trackColor={{ true: activeAccent }}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
               />
             </View>
 
@@ -895,7 +824,9 @@ export default function SettingsScreen() {
               <Switch
                 value={settings.cameraLiveScanEnabled}
                 onValueChange={(val) => updateSettings({ cameraLiveScanEnabled: val })}
-                trackColor={{ true: activeAccent }}
+                trackColor={{ false: colors.backgroundSelected, true: activeAccent }}
+                thumbColor="#FFFFFF"
+                {...WEB_SWITCH_PROPS}
               />
             </View>
           </View>
@@ -904,6 +835,7 @@ export default function SettingsScreen() {
           <View
             style={[
               styles.card,
+              paperShadow,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: colors.border,
@@ -980,6 +912,7 @@ export default function SettingsScreen() {
           <View
             style={[
               styles.card,
+              paperShadow,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: colors.border,
@@ -1057,7 +990,9 @@ export default function SettingsScreen() {
                   <Switch
                     value={settings.unlockBonusLanguages}
                     onValueChange={(val) => updateSettings({ unlockBonusLanguages: val })}
-                    trackColor={{ true: feiAccent }}
+                    trackColor={{ false: colors.backgroundSelected, true: feiAccent }}
+                    thumbColor="#FFFFFF"
+                    {...WEB_SWITCH_PROPS}
                     accessibilityLabel={ui.settings.backAlleyBonus}
                   />
                 </View>
@@ -1157,6 +1092,16 @@ export default function SettingsScreen() {
             </View>
           ) : null}
 
+          {/* Discreet 1-line Cloud Sync Footer Note when Firebase is not configured */}
+          {!firebaseConfigured ? (
+            <View style={styles.firebaseFooterRow}>
+              <Ionicons name="cloud-outline" size={13} color={colors.textMuted} />
+              <Text style={[styles.firebaseFooterText, { color: colors.textMuted }]}>
+                {ui.settings.firebaseFooterNote}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Understated Stationery Footer Stamp + Discreet Secret Key */}
           <View style={styles.footerStampWrap}>
             <View style={styles.footerStampRow}>
@@ -1205,6 +1150,16 @@ export default function SettingsScreen() {
         </View>
       </ScrollView>
 
+      <PenpalDropdown
+        hideTrigger
+        externalOpen={managePenpalsOpen}
+        onExternalClose={() => setManagePenpalsOpen(false)}
+        initialView="swap"
+        activeLanguage={settings.activeLanguage}
+        onSelectLanguage={setActiveLanguage}
+        onOpenLevelCheck={() => setLevelCheckOpen(true)}
+      />
+
       <LevelCheckModal
         visible={levelCheckOpen}
         language={settings.activeLanguage}
@@ -1243,7 +1198,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: Radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.lg,
     gap: Spacing.md,
   },
@@ -1335,19 +1290,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  firebaseHintBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  firebaseHintText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-  },
   helperText: {
     fontSize: 13,
     lineHeight: 19,
@@ -1420,7 +1362,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: Radius.pill,
-    borderWidth: 1.25,
   },
   nativeChipText: {
     fontSize: 12.5,
@@ -1460,80 +1401,54 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: 11,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   levelCheckBtnText: {
     flex: 1,
     fontSize: 13,
     fontWeight: '700',
   },
-  dialectsSection: {
-    gap: Spacing.sm,
+  levelPillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  subsectionTitle: {
-    fontSize: 14,
+  levelStepPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: Radius.pill,
+  },
+  levelStepPillText: {
+    fontSize: 12,
     fontWeight: '700',
   },
-  dialectList: {
-    gap: Spacing.sm,
-  },
-  dialectRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 9,
+  selectedLevelCard: {
     borderRadius: Radius.md,
-    borderWidth: 1.25,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
+    gap: 3,
   },
-  dialectRowMain: {
-    flex: 1,
-    minWidth: 0,
+  managePenpalsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm + 2,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
+    borderRadius: Radius.md,
   },
-  dialectAvatarSmall: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.pill,
+  miniAvatarStack: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     flexShrink: 0,
   },
-  dialectMonogramSmall: {
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: Fonts?.serif,
+  miniAvatarRing: {
+    borderRadius: Radius.pill,
+    borderWidth: 2,
   },
-  dialectRowMeta: {
+  managePenpalsLabel: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
-  },
-  dialectTitleRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dialectName: {
     fontSize: 13.5,
     fontWeight: '700',
-    flexShrink: 1,
-  },
-  dialectLevelPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  dialectLevelPillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  dialectProgressText: {
-    fontSize: 11.5,
   },
   aboutHeaderRow: {
     flexDirection: 'row',
@@ -1544,25 +1459,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  levelOptions: {
-    gap: Spacing.sm,
-  },
-  levelOptionCard: {
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    padding: Spacing.md,
-    gap: 4,
-  },
-  levelOptionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-  },
   levelOptionTitle: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   levelOptionDesc: {
@@ -1684,6 +1582,20 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
+  },
+  firebaseFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.xs,
+  },
+  firebaseFooterText: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    textAlign: 'center',
+    flexShrink: 1,
   },
   footerStampWrap: {
     alignItems: 'center',

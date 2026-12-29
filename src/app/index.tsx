@@ -37,7 +37,13 @@ import {
   PENPALS,
   supportsRubyReadings,
 } from '@/constants/penpals';
-import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import {
+  Fonts,
+  getPaperCardShadow,
+  MaxContentWidth,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -124,15 +130,23 @@ export default function TalkScreen() {
     loadSampleJournal,
   } = usePenpal();
 
+  const hasLoadedSampleOrRealChats = useMemo(
+    () =>
+      activeConversation.messages.length > 1 ||
+      conversations.some((conv) => conv.messages.length > 1),
+    [activeConversation.messages.length, conversations],
+  );
+
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [setupBannerState, setSetupBannerState] = useState<'expanded' | 'collapsed' | 'dismissed'>(
-    'expanded',
+    () => (hasLoadedSampleOrRealChats ? 'collapsed' : 'expanded'),
   );
   const [sparksOpen, setSparksOpen] = useState(false);
   const [takeawaysOpen, setTakeawaysOpen] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [accentGuideOpen, setAccentGuideOpen] = useState(false);
   const [levelCheckOpen, setLevelCheckOpen] = useState(false);
   const [dismissedLevelCheck, setDismissedLevelCheck] = useState<
@@ -168,14 +182,9 @@ export default function TalkScreen() {
   const softAccentBg = isDark ? penpal.accentSoftDark : penpal.accentSoft;
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
-  const hasLoadedSampleOrRealChats = useMemo(
-    () =>
-      activeConversation.messages.length > 1 ||
-      conversations.some((conv) => conv.messages.length > 1),
-    [activeConversation.messages.length, conversations],
-  );
   const currentLevel = settings.levels[activeLanguage];
   const rubyLabel = getRubyLabel(activeLanguage);
+  const hasActiveControls = settings.echoBeforeReply || accentGuideOpen;
   const localizedLanguageName = ui.languageNames[activeLanguage];
   const defaultStarterTitle = `New chat with ${penpal.name}`;
   const displayConversationTitle =
@@ -239,8 +248,15 @@ export default function TalkScreen() {
   }, [activeLanguage, pendingTalkPrompt, setActiveLanguage]);
 
   useEffect(() => {
+    if (hasLoadedSampleOrRealChats && setupBannerState === 'expanded') {
+      setSetupBannerState('collapsed');
+    }
+  }, [hasLoadedSampleOrRealChats, setupBannerState]);
+
+  useEffect(() => {
     setSparksOpen(false);
     setTakeawaysOpen(false);
+    setControlsOpen(false);
     setAccentGuideOpen(false);
     setEchoedMessageId(null);
     setEchoReview(null);
@@ -904,78 +920,13 @@ export default function TalkScreen() {
             </View>
           </View>
 
-          {/* Two-row compact Sub-Header: Full-width Letter Title + Breathing Tool Pills */}
+          {/* Single-row sleek Title Bar: Letter Title + Takeaways (when > 0) + Tune Controls */}
           <View style={styles.subHeader}>
             <Text style={[styles.letterTitle, { color: colors.text }]} numberOfLines={1}>
               {displayConversationTitle}
             </Text>
 
             <View style={styles.subHeaderActions}>
-              <TactilePressable
-                pressedScale={0.95}
-                onPress={() => {
-                  void stopAllAudioPlayback();
-                  updateSettings({ echoBeforeReply: !settings.echoBeforeReply });
-                }}
-                style={[
-                  styles.echoTogglePill,
-                  {
-                    backgroundColor: settings.echoBeforeReply
-                      ? softAccentBg
-                      : colors.backgroundElement,
-                    borderColor: settings.echoBeforeReply ? `${accent}48` : 'transparent',
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: settings.echoBeforeReply }}
-                accessibilityLabel={
-                  settings.echoBeforeReply ? ui.talk.a11yEchoOn : ui.talk.a11yEchoOff
-                }>
-                <Ionicons
-                  name="repeat-outline"
-                  size={12}
-                  color={settings.echoBeforeReply ? accent : colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.echoToggleText,
-                    { color: settings.echoBeforeReply ? accent : colors.textSecondary },
-                  ]}>
-                  {ui.talk.echoFirst}
-                </Text>
-              </TactilePressable>
-
-              <TactilePressable
-                pressedScale={0.95}
-                onPress={() => setAccentGuideOpen((prev) => !prev)}
-                style={[
-                  styles.echoTogglePill,
-                  {
-                    backgroundColor: accentGuideOpen
-                      ? softAccentBg
-                      : colors.backgroundElement,
-                    borderColor: accentGuideOpen ? `${accent}45` : colors.border,
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: accentGuideOpen }}
-                accessibilityLabel={fmt(ui.talk.a11yToggleAccentGuide, {
-                  language: localizedLanguageName,
-                })}>
-                <Ionicons
-                  name="ear-outline"
-                  size={12}
-                  color={accentGuideOpen ? accent : colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.echoToggleText,
-                    { color: accentGuideOpen ? accent : colors.textSecondary },
-                  ]}>
-                  {ui.talk.accent}
-                </Text>
-              </TactilePressable>
-
               {takeaways.totalCount >= 1 ? (
                 <TactilePressable
                   pressedScale={0.95}
@@ -987,7 +938,6 @@ export default function TalkScreen() {
                     styles.takeawaysPill,
                     {
                       backgroundColor: softAccentBg,
-                      borderColor: `${accent}40`,
                     },
                   ]}
                   accessibilityRole="button"
@@ -1001,44 +951,164 @@ export default function TalkScreen() {
                 </TactilePressable>
               ) : null}
 
-              {supportsRubyReadings(activeLanguage) ? (
+              <TactilePressable
+                pressedScale={0.94}
+                onPress={() => setControlsOpen((prev) => !prev)}
+                style={[
+                  styles.tuneButton,
+                  {
+                    backgroundColor:
+                      controlsOpen || hasActiveControls
+                        ? softAccentBg
+                        : colors.backgroundElement,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: controlsOpen }}
+                accessibilityLabel={ui.talk.tuneControls}>
+                <Ionicons
+                  name="options-outline"
+                  size={15}
+                  color={
+                    controlsOpen || hasActiveControls ? accent : colors.textSecondary
+                  }
+                />
+                {hasActiveControls ? (
+                  <View
+                    style={[
+                      styles.controlsActiveDot,
+                      {
+                        backgroundColor: accent,
+                        borderColor: colors.background,
+                      },
+                    ]}
+                  />
+                ) : null}
+              </TactilePressable>
+            </View>
+          </View>
+
+          {/* Collapsible Tune Controls Panel (Echo 1st, Accent Guide, Reading Aid) */}
+          {controlsOpen ? (
+            <AnimatedExpand
+              style={[
+                styles.controlsPanel,
+                getPaperCardShadow(isDark),
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <View style={styles.controlsPillsRow}>
                 <TactilePressable
                   pressedScale={0.95}
-                  onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
+                  onPress={() => {
+                    void stopAllAudioPlayback();
+                    updateSettings({ echoBeforeReply: !settings.echoBeforeReply });
+                  }}
                   style={[
-                    styles.rubyPill,
+                    styles.controlPill,
                     {
-                      backgroundColor: settings.showFurigana
+                      backgroundColor: settings.echoBeforeReply
                         ? softAccentBg
                         : colors.backgroundElement,
                     },
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={fmt(ui.common.a11yToggleRuby, {
-                    label: rubyLabel ?? getCompactRubyBadge(activeLanguage),
-                  })}>
+                  accessibilityState={{ selected: settings.echoBeforeReply }}
+                  accessibilityLabel={
+                    settings.echoBeforeReply ? ui.talk.a11yEchoOn : ui.talk.a11yEchoOff
+                  }>
+                  <Ionicons
+                    name="repeat-outline"
+                    size={13}
+                    color={settings.echoBeforeReply ? accent : colors.textSecondary}
+                  />
                   <Text
                     style={[
-                      styles.furiganaPillText,
-                      {
-                        color: settings.showFurigana ? accent : colors.textSecondary,
-                      },
+                      styles.controlPillText,
+                      { color: settings.echoBeforeReply ? accent : colors.textSecondary },
                     ]}>
-                    {getCompactRubyBadge(activeLanguage)}
+                    {ui.talk.echoFirst}
                   </Text>
                 </TactilePressable>
-              ) : null}
-            </View>
-          </View>
 
-          {/* Native Accent Guide Card (toggleable via the Accent pill) */}
+                <TactilePressable
+                  pressedScale={0.95}
+                  onPress={() => setAccentGuideOpen((prev) => !prev)}
+                  style={[
+                    styles.controlPill,
+                    {
+                      backgroundColor: accentGuideOpen
+                        ? softAccentBg
+                        : colors.backgroundElement,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: accentGuideOpen }}
+                  accessibilityLabel={fmt(ui.talk.a11yToggleAccentGuide, {
+                    language: localizedLanguageName,
+                  })}>
+                  <Ionicons
+                    name="ear-outline"
+                    size={13}
+                    color={accentGuideOpen ? accent : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.controlPillText,
+                      { color: accentGuideOpen ? accent : colors.textSecondary },
+                    ]}>
+                    {ui.talk.accent}
+                  </Text>
+                </TactilePressable>
+
+                {supportsRubyReadings(activeLanguage) ? (
+                  <TactilePressable
+                    pressedScale={0.95}
+                    onPress={() => updateSettings({ showFurigana: !settings.showFurigana })}
+                    style={[
+                      styles.controlPill,
+                      {
+                        backgroundColor: settings.showFurigana
+                          ? softAccentBg
+                          : colors.backgroundElement,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: settings.showFurigana }}
+                    accessibilityLabel={fmt(ui.common.a11yToggleRuby, {
+                      label: rubyLabel ?? getCompactRubyBadge(activeLanguage),
+                    })}>
+                    <Ionicons
+                      name="text-outline"
+                      size={13}
+                      color={settings.showFurigana ? accent : colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.controlPillText,
+                        {
+                          color: settings.showFurigana ? accent : colors.textSecondary,
+                        },
+                      ]}>
+                      {rubyLabel ?? getCompactRubyBadge(activeLanguage)}
+                    </Text>
+                  </TactilePressable>
+                ) : null}
+              </View>
+            </AnimatedExpand>
+          ) : null}
+
+          {/* Native Accent Guide Card (toggleable via Controls -> Accent) */}
           {accentGuideOpen ? (
             <AnimatedExpand
               style={[
                 styles.accentGuideCard,
+                getPaperCardShadow(isDark),
                 {
                   backgroundColor: colors.backgroundPaper,
-                  borderColor: `${accent}45`,
+                  borderColor: colors.border,
                 },
               ]}>
               <View style={styles.accentGuideHeader}>
@@ -1065,7 +1135,6 @@ export default function TalkScreen() {
                   styles.accentGuideMouthBox,
                   {
                     backgroundColor: colors.backgroundElement,
-                    borderColor: colors.border,
                   },
                 ]}>
                 <Text style={[styles.accentGuideMouthLabel, { color: accent }]}>
@@ -1188,14 +1257,13 @@ export default function TalkScreen() {
                   styles.setupBannerCompact,
                   {
                     backgroundColor: softAccentBg,
-                    borderColor: `${accent}40`,
                   },
                 ]}>
                 <Ionicons name="key-outline" size={14} color={accent} />
                 <Text
                   style={[styles.setupBannerCompactText, { color: colors.text }]}
                   numberOfLines={1}>
-                  {ui.talk.apiKeyNeededTitle}
+                  {ui.talk.offlineCompactNote}
                 </Text>
                 <TactilePressable
                   pressedScale={0.95}
@@ -1204,7 +1272,7 @@ export default function TalkScreen() {
                   accessibilityLabel={ui.talk.openSettings}
                   style={[styles.compactMiniBtn, { backgroundColor: accent }]}>
                   <Text style={[styles.compactMiniBtnText, { color: onAccentText }]}>
-                    {ui.talk.openSettings}
+                    {ui.tabs.settings}
                   </Text>
                 </TactilePressable>
                 <TactilePressable
@@ -1223,24 +1291,21 @@ export default function TalkScreen() {
                   styles.setupBanner,
                   {
                     backgroundColor: softAccentBg,
-                    borderColor: `${accent}40`,
                   },
                 ]}>
                 <View style={styles.setupBannerHeader}>
                   <Text style={[styles.setupBannerTitle, { color: colors.text }]}>
                     {ui.talk.apiKeyNeededTitle}
                   </Text>
-                  {hasLoadedSampleOrRealChats ? (
-                    <TactilePressable
-                      pressedScale={0.94}
-                      onPress={() => setSetupBannerState('dismissed')}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={ui.common.close}
-                      style={styles.setupDismissBtn}>
-                      <Ionicons name="close" size={16} color={colors.textSecondary} />
-                    </TactilePressable>
-                  ) : null}
+                  <TactilePressable
+                    pressedScale={0.94}
+                    onPress={() => setSetupBannerState('collapsed')}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.common.close}
+                    style={styles.setupDismissBtn}>
+                    <Ionicons name="close" size={16} color={colors.textSecondary} />
+                  </TactilePressable>
                 </View>
                 <Text style={[styles.setupBannerText, { color: colors.textSecondary }]}>
                   {ui.talk.apiKeyNeededBody}
@@ -1268,7 +1333,6 @@ export default function TalkScreen() {
                       styles.secondaryMiniBtn,
                       {
                         backgroundColor: colors.backgroundPaper,
-                        borderColor: colors.border,
                       },
                     ]}>
                     <Text style={[styles.secondaryMiniBtnText, { color: colors.text }]}>
@@ -1388,7 +1452,6 @@ export default function TalkScreen() {
                         styles.levelCheckStarterBanner,
                         {
                           backgroundColor: softAccentBg,
-                          borderColor: `${accent}40`,
                         },
                       ]}>
                       <TactilePressable
@@ -1681,11 +1744,20 @@ const styles = StyleSheet.create({
     gap: 6,
     flexShrink: 0,
   },
+  subHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
+    gap: Spacing.sm,
+  },
   subHeaderActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 6,
+    flexShrink: 0,
   },
   iconPill: {
     height: 30,
@@ -1695,25 +1767,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rubyPill: {
-    height: 26,
-    minWidth: 34,
-    paddingHorizontal: 8,
+  tuneButton: {
+    position: 'relative',
+    width: 28,
+    height: 28,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  furiganaPillText: {
-    fontSize: 11,
-    fontWeight: '700',
+  controlsActiveDot: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 7,
+    height: 7,
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
   },
-  subHeader: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xs,
+  controlsPanel: {
+    marginHorizontal: Spacing.lg,
+    marginTop: 2,
+    marginBottom: Spacing.xs,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  controlsPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
   },
+  controlPill: {
+    height: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    borderRadius: Radius.pill,
+  },
+  controlPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   letterTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 15,
     fontWeight: '600',
     fontFamily: Fonts?.serif,
@@ -1730,30 +1830,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  echoTogglePill: {
-    height: 26,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  echoToggleText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
   takeawaysPill: {
-    height: 26,
+    height: 28,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   takeawaysCountText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   accentGuideCard: {
@@ -1763,7 +1849,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
     borderRadius: Radius.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 7,
   },
   accentGuideHeader: {
@@ -1786,7 +1872,6 @@ const styles = StyleSheet.create({
   },
   accentGuideMouthBox: {
     borderRadius: Radius.sm + 2,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 10,
     paddingVertical: 7,
     gap: 3,
@@ -1879,7 +1964,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.md,
-    borderWidth: 1,
     gap: Spacing.sm,
   },
   setupBannerHeader: {
@@ -1909,7 +1993,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: 7,
     borderRadius: Radius.md,
-    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
@@ -1948,7 +2031,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   secondaryMiniBtnText: {
     fontSize: 12,
@@ -1986,7 +2068,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: Radius.md,
-    borderWidth: 1,
   },
   levelCheckStarterBody: {
     flex: 1,

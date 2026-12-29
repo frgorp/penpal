@@ -1488,7 +1488,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 styles.demoCheckBtn,
                 {
                   backgroundColor: colors.backgroundElement,
-                  borderColor: colors.border,
                 },
               ]}>
               <Ionicons name="sparkles-outline" size={13} color={accent} />
@@ -1511,7 +1510,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               styles.speechErrorBox,
               {
                 backgroundColor: colors.dangerSoft,
-                borderColor: `${colors.danger}40`,
               },
             ]}>
             <Ionicons name="alert-circle-outline" size={15} color={colors.danger} />
@@ -1528,7 +1526,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               styles.voiceCheckCard,
               {
                 backgroundColor: colors.background,
-                borderColor: `${accent}35`,
               },
             ]}>
             {/* Compact A -> B Audio Comparison Controls */}
@@ -1700,7 +1697,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                   <View
                     style={[
                       styles.heardRow,
-                      { backgroundColor: colors.backgroundPaper, borderColor: colors.border },
+                      { backgroundColor: colors.backgroundPaper },
                     ]}>
                     <Text style={[styles.heardMicroLabel, { color: colors.textMuted }]}>
                       {ui.flashcards.heardLabel}
@@ -1744,7 +1741,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                             styles.spotlightBox,
                             {
                               backgroundColor: accentSoft,
-                              borderColor: `${accent}35`,
                             },
                           ]}>
                           <View style={styles.spotlightTop}>
@@ -1770,7 +1766,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                                   backgroundColor: isSpotPlaying
                                     ? accent
                                     : colors.backgroundPaper,
-                                  borderColor: `${accent}45`,
                                 },
                               ]}>
                               <Ionicons
@@ -1804,7 +1799,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       styles.naturalVariantBox,
                       {
                         backgroundColor: colors.sageSoft,
-                        borderColor: `${colors.sage}35`,
                       },
                     ]}>
                     <Text style={[styles.naturalVariantLabel, { color: colors.sage }]}>
@@ -1866,7 +1860,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         <View
           style={[
             styles.subDeckBar,
-            { backgroundColor: colors.backgroundElement, borderColor: colors.border },
+            { backgroundColor: colors.backgroundElement },
           ]}>
           <TactilePressable
             onPress={() => handleSwitchSubDeck('vocab')}
@@ -1976,7 +1970,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         </View>
       ) : null}
 
-      {/* Top Progress + Direction / Mode Badge */}
+      {/* Top Progress + Direction Control (Vocab only) */}
       <View style={styles.controlsRow}>
         <Text style={[styles.progressText, { color: colors.textSecondary }]} numberOfLines={1}>
           {fmt(ui.flashcards.cardProgress, {
@@ -2009,21 +2003,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 : ui.flashcards.dirMeaningFirst}
             </Text>
           </TactilePressable>
-        ) : activeSubDeck === 'accent' ? (
-          <View style={[styles.reflexPill, { backgroundColor: accentSoft }]}>
-            <Ionicons name="ear-outline" size={12} color={accent} />
-            <Text style={[styles.reflexPillText, { color: accent }]}>
-              {ui.flashcards.mouthFeelDrill}
-            </Text>
-          </View>
-        ) : (
-          <View style={[styles.reflexPill, { backgroundColor: accentSoft }]}>
-            <Ionicons name="mic-outline" size={12} color={accent} />
-            <Text style={[styles.reflexPillText, { color: accent }]}>
-              {ui.practice.spokenReflex}
-            </Text>
-          </View>
-        )}
+        ) : null}
       </View>
 
       {/* 1. VOCAB FLIP CARD */}
@@ -2043,7 +2023,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 backgroundColor: colors.backgroundPaper,
                 borderColor: isFlipped ? `${accent}50` : colors.border,
                 borderTopColor: accent,
-                shadowColor: colors.shadow,
+                shadowColor: '#23201D',
+                shadowOpacity: isDark ? 0.24 : 0.06,
               },
             ]}>
             {/* Card Header */}
@@ -2190,7 +2171,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                           styles.exampleBox,
                           {
                             backgroundColor: colors.background,
-                            borderColor: colors.border,
                           },
                         ]}>
                         <View style={styles.exampleHeader}>
@@ -2298,7 +2278,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                             backgroundColor: currentVocabSaved
                               ? accentSoft
                               : colors.backgroundElement,
-                            borderColor: currentVocabSaved ? `${accent}45` : 'transparent',
                           },
                         ]}>
                         <Ionicons
@@ -2385,7 +2364,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                       styles.exampleBox,
                       {
                         backgroundColor: colors.background,
-                        borderColor: colors.border,
                       },
                     ]}>
                     <View style={styles.exampleHeader}>
@@ -2484,7 +2462,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         backgroundColor: currentVocabSaved
                           ? accentSoft
                           : colors.backgroundElement,
-                        borderColor: currentVocabSaved ? `${accent}45` : 'transparent',
                       },
                     ]}>
                     <Ionicons
@@ -2525,11 +2502,13 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
           <View
             style={[
               styles.paperCard,
+              styles.accentPaperCard,
               {
                 backgroundColor: colors.backgroundPaper,
                 borderColor: colors.border,
                 borderTopColor: accent,
-                shadowColor: colors.shadow,
+                shadowColor: '#23201D',
+                shadowOpacity: isDark ? 0.24 : 0.06,
               },
             ]}>
             {/* Top Row: focusLabel badge + familiarity badge */}
@@ -2549,7 +2528,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 styles.contrastHighlightBox,
                 {
                   backgroundColor: colors.amberSoft,
-                  borderColor: `${colors.amber}35`,
                 },
               ]}>
               <Ionicons name="swap-horizontal" size={14} color={colors.amber} />
@@ -2568,7 +2546,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 }
                 language={language}
                 showFurigana={settings.showFurigana}
-                fontSize={22}
+                fontSize={21}
                 accentColor={accent}
               />
 
@@ -2578,7 +2556,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     styles.phoneticCueBadge,
                     {
                       backgroundColor: colors.backgroundElement,
-                      borderColor: colors.border,
                     },
                   ]}>
                   <Ionicons name="radio-outline" size={12} color={accent} />
@@ -2601,7 +2578,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 styles.mouthFeelCard,
                 {
                   backgroundColor: colors.background,
-                  borderColor: `${accent}35`,
                   borderLeftColor: accent,
                 },
               ]}>
@@ -2696,7 +2672,8 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 backgroundColor: colors.backgroundPaper,
                 borderColor: isFlipped ? `${accent}50` : colors.border,
                 borderTopColor: accent,
-                shadowColor: colors.shadow,
+                shadowColor: '#23201D',
+                shadowOpacity: isDark ? 0.24 : 0.06,
               },
             ]}>
             <TactilePressable
@@ -2760,7 +2737,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     <View
                       style={[
                         styles.answerPill,
-                        { backgroundColor: accentSoft, borderColor: `${accent}45` },
+                        { backgroundColor: accentSoft },
                       ]}>
                       <Text style={[styles.answerPronoun, { color: colors.textSecondary }]}>
                         {currentConjCard.pronoun}
@@ -2871,7 +2848,6 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                         styles.patternBox,
                         {
                           backgroundColor: colors.background,
-                          borderColor: colors.border,
                         },
                       ]}>
                       <View style={styles.patternHeader}>
@@ -2991,20 +2967,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
         </Reanimated.View>
       ) : null}
 
-      {/* Organic Non-Regressing Familiarity Actions */}
-      {activeSubDeck === 'accent' && currentAccentCard ? (
-        <View
-          style={[
-            styles.confidenceCard,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Text style={[styles.confidenceHeading, { color: colors.textSecondary }]}>
-            {ui.flashcards.howDoesSoundFeel}
-          </Text>
-
+      {/* Tight One-Thumb Footer: Inline Familiarity Row + Slim Stepper */}
+      <View style={styles.oneThumbFooter}>
+        {activeSubDeck === 'accent' && currentAccentCard ? (
           <View style={styles.confidenceRow}>
             {(
               [
@@ -3054,8 +3019,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                     styles.confidenceBtn,
                     {
                       backgroundColor: isSelected ? activeBg : colors.backgroundElement,
-                      borderColor: isSelected ? `${activeFg}55` : colors.border,
-                      opacity: isHigherAlready ? 0.6 : 1,
+                      opacity: isHigherAlready ? 0.55 : 1,
                     },
                   ]}>
                   <Ionicons
@@ -3075,20 +3039,7 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
               );
             })}
           </View>
-        </View>
-      ) : (
-        <View
-          style={[
-            styles.confidenceCard,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Text style={[styles.confidenceHeading, { color: colors.textSecondary }]}>
-            {isFlipped ? ui.flashcards.howDidThatFeel : ui.flashcards.tapToFlipOrMark}
-          </Text>
-
+        ) : (
           <View style={styles.confidenceRow}>
             <TactilePressable
               onPress={() => handleConfidenceAction('again')}
@@ -3098,10 +3049,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 styles.confidenceBtn,
                 {
                   backgroundColor: colors.backgroundElement,
-                  borderColor: colors.borderStrong,
                 },
               ]}>
-              <Ionicons name="refresh-outline" size={15} color={colors.text} />
+              <Ionicons name="refresh-outline" size={14} color={colors.text} />
               <Text style={[styles.confidenceBtnText, { color: colors.text }]} numberOfLines={1}>
                 {ui.flashcards.againSoon}
               </Text>
@@ -3115,10 +3065,9 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 styles.confidenceBtn,
                 {
                   backgroundColor: colors.amberSoft,
-                  borderColor: `${colors.amber}45`,
                 },
               ]}>
-              <Ionicons name="sunny-outline" size={15} color={colors.amber} />
+              <Ionicons name="sunny-outline" size={14} color={colors.amber} />
               <Text style={[styles.confidenceBtnText, { color: colors.amber }]} numberOfLines={1}>
                 {ui.flashcards.gettingIt}
               </Text>
@@ -3132,70 +3081,69 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
                 styles.confidenceBtn,
                 {
                   backgroundColor: colors.sageSoft,
-                  borderColor: `${colors.sage}50`,
                 },
               ]}>
-              <Ionicons name="checkmark-circle-outline" size={15} color={colors.sage} />
+              <Ionicons name="checkmark-circle-outline" size={14} color={colors.sage} />
               <Text style={[styles.confidenceBtnText, { color: colors.sage }]} numberOfLines={1}>
                 {ui.flashcards.gotIt}
               </Text>
             </TactilePressable>
           </View>
+        )}
+
+        {/* Slim Prev / Shuffle / Next Navigation */}
+        <View style={styles.stepperRow}>
+          <TactilePressable
+            onPress={() => handleStep(-1)}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.previous}
+            style={[
+              styles.stepperBtn,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="chevron-back" size={15} color={colors.text} />
+            <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+              {ui.common.previous}
+            </Text>
+          </TactilePressable>
+
+          <TactilePressable
+            onPress={handleShuffle}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.shuffle}
+            style={[
+              styles.shuffleBtn,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="shuffle-outline" size={14} color={colors.textSecondary} />
+            <Text style={[styles.shuffleBtnText, { color: colors.textSecondary }]}>
+              {ui.common.shuffle}
+            </Text>
+          </TactilePressable>
+
+          <TactilePressable
+            onPress={() => handleStep(1)}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.next}
+            style={[
+              styles.stepperBtn,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Text style={[styles.stepperBtnText, { color: colors.text }]}>
+              {ui.common.next}
+            </Text>
+            <Ionicons name="chevron-forward" size={15} color={colors.text} />
+          </TactilePressable>
         </View>
-      )}
-
-      {/* Subtle Prev / Shuffle / Next Navigation */}
-      <View style={styles.stepperRow}>
-        <TactilePressable
-          onPress={() => handleStep(-1)}
-          accessibilityRole="button"
-          accessibilityLabel={ui.common.previous}
-          style={[
-            styles.stepperBtn,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Ionicons name="chevron-back" size={16} color={colors.text} />
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
-            {ui.common.previous}
-          </Text>
-        </TactilePressable>
-
-        <TactilePressable
-          onPress={handleShuffle}
-          accessibilityRole="button"
-          accessibilityLabel={ui.common.shuffle}
-          style={[
-            styles.shuffleBtn,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Ionicons name="shuffle-outline" size={15} color={colors.textSecondary} />
-          <Text style={[styles.shuffleBtnText, { color: colors.textSecondary }]}>
-            {ui.common.shuffle}
-          </Text>
-        </TactilePressable>
-
-        <TactilePressable
-          onPress={() => handleStep(1)}
-          accessibilityRole="button"
-          accessibilityLabel={ui.common.next}
-          style={[
-            styles.stepperBtn,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-            },
-          ]}>
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>
-            {ui.common.next}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.text} />
-        </TactilePressable>
       </View>
     </View>
   );
@@ -3203,13 +3151,12 @@ export function FlashcardsStudio({ language: propLanguage }: FlashcardsStudioPro
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
   },
   subDeckBar: {
     flexDirection: 'row',
     padding: 3,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
     gap: 3,
   },
   subDeckPill: {
@@ -3219,14 +3166,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm + 2,
   },
   subDeckPillCompact: {
     gap: 4,
     paddingHorizontal: 5,
-    paddingVertical: 8,
+    paddingVertical: 7,
   },
   subDeckPillText: {
     fontSize: 12,
@@ -3252,23 +3199,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  directionPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  reflexPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  reflexPillText: {
+  directionPillText: {
     fontSize: 11,
     fontWeight: '700',
   },
@@ -3276,17 +3211,19 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderTopWidth: 4,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-    minHeight: 270,
+    padding: Spacing.md + 2,
+    gap: Spacing.sm + 2,
+    minHeight: 240,
     justifyContent: 'space-between',
-    shadowOpacity: 0.06,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
+  accentPaperCard: {
+    minHeight: 0,
+  },
   conjFlipZone: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -3361,7 +3298,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
   },
@@ -3374,7 +3311,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
   },
@@ -3383,12 +3320,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   backDetailsStack: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
     paddingTop: Spacing.xs,
   },
   exampleBox: {
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: Spacing.sm,
   },
@@ -3440,10 +3376,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   savePhraseBtnText: {
     fontSize: 12,
@@ -3467,7 +3402,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: Radius.pill,
     flexShrink: 1,
   },
@@ -3481,19 +3416,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: Radius.md,
-    borderWidth: 1,
   },
   contrastPairText: {
     flex: 1,
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
-    lineHeight: 19,
+    lineHeight: 18,
   },
   accentPhraseBlock: {
-    gap: Spacing.sm,
-    paddingVertical: 2,
+    gap: 6,
+    paddingVertical: 1,
   },
   phoneticCueBadge: {
     flexDirection: 'row',
@@ -3501,9 +3435,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
     maxWidth: '100%',
   },
   phoneticCueText: {
@@ -3513,10 +3446,10 @@ const styles = StyleSheet.create({
   },
   mouthFeelCard: {
     borderRadius: Radius.md,
-    borderWidth: 1,
     borderLeftWidth: 3,
-    padding: Spacing.md,
-    gap: 4,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    gap: 3,
   },
   mouthFeelEyebrow: {
     fontSize: 10,
@@ -3524,14 +3457,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   mouthFeelText: {
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19,
   },
   /* Inline Speak & Check + Compact A->B Voice Check */
   inlineSpeakSection: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: Spacing.md,
-    gap: Spacing.sm,
+    paddingTop: Spacing.sm + 2,
+    gap: 6,
   },
   speakActionRow: {
     flexDirection: 'row',
@@ -3539,8 +3472,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   cancelRecBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -3555,7 +3488,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    paddingVertical: 11,
+    paddingVertical: 10,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
   },
@@ -3568,9 +3501,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 10,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: Radius.pill,
-    borderWidth: 1,
     flexShrink: 0,
   },
   demoCheckBtnText: {
@@ -3587,7 +3519,6 @@ const styles = StyleSheet.create({
     gap: 6,
     padding: Spacing.sm + 2,
     borderRadius: Radius.md,
-    borderWidth: 1,
   },
   speechErrorText: {
     flex: 1,
@@ -3596,7 +3527,6 @@ const styles = StyleSheet.create({
   },
   voiceCheckCard: {
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: Spacing.sm + 2,
   },
@@ -3644,7 +3574,6 @@ const styles = StyleSheet.create({
   },
   heardRow: {
     borderRadius: Radius.sm + 2,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: Spacing.sm,
     gap: 3,
@@ -3676,7 +3605,6 @@ const styles = StyleSheet.create({
   },
   spotlightBox: {
     borderRadius: Radius.sm + 2,
-    borderWidth: 1,
     padding: Spacing.sm + 2,
     gap: 6,
   },
@@ -3699,7 +3627,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radius.pill,
-    borderWidth: 1,
     maxWidth: 170,
   },
   hearSpotBtnText: {
@@ -3713,7 +3640,6 @@ const styles = StyleSheet.create({
   },
   naturalVariantBox: {
     borderRadius: Radius.sm + 2,
-    borderWidth: 1,
     padding: Spacing.sm + 2,
     gap: 4,
   },
@@ -3808,7 +3734,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: Radius.pill,
-    borderWidth: 1,
     maxWidth: '100%',
   },
   answerPronoun: {
@@ -3824,13 +3749,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   conjBackMeaning: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13.5,
+    lineHeight: 19,
     fontStyle: 'italic',
   },
   patternBox: {
     borderRadius: Radius.md,
-    borderWidth: 1,
     padding: Spacing.md,
     gap: Spacing.sm,
   },
@@ -3862,7 +3786,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  /* Toast + Confidence + Stepper */
+  /* Toast + One-Thumb Footer (Familiarity + Stepper) */
   toastPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3870,22 +3794,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: Radius.pill,
   },
   toastText: {
     fontSize: 12,
     fontWeight: '600',
   },
-  confidenceCard: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
+  oneThumbFooter: {
     gap: Spacing.sm,
-  },
-  confidenceHeading: {
-    fontSize: 12,
-    fontWeight: '600',
   },
   confidenceRow: {
     flexDirection: 'row',
@@ -3899,10 +3816,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 6,
     borderRadius: Radius.pill,
-    borderWidth: 1,
   },
   confidenceBtnText: {
     fontSize: 12,
@@ -3913,19 +3829,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    paddingTop: Spacing.xs,
   },
   stepperBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: 8,
     borderRadius: Radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   stepperBtnText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   shuffleBtn: {
@@ -3933,9 +3848,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: Radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   shuffleBtnText: {
     fontSize: 12,
