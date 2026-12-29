@@ -6,6 +6,7 @@ import type {
   PhraseFamiliarity,
   ProficiencyLevel,
   SavedPhrase,
+  SyncableSettingField,
   TurnMessage,
 } from '@/types/penpal';
 
@@ -64,6 +65,100 @@ export type SyncableSettings = Omit<AppSettings, 'geminiApiKey'> & {
   updatedAt?: string;
 };
 
+export const SYNCABLE_SETTING_FIELDS: SyncableSettingField[] = [
+  'chatModel',
+  'ttsModel',
+  'autoPlayReply',
+  'showFurigana',
+  'showMeaningByDefault',
+  'showPronunciationTips',
+  'echoBeforeReply',
+  'cameraLiveScanEnabled',
+  'unlockBonusLanguages',
+  'nativeLanguage',
+  'enabledLanguages',
+  'activeLanguage',
+];
+
+export const MAX_SETTINGS_CLOCK_DRIFT_MS = 5 * 60 * 1000;
+
+export function parseUtcMillis(
+  iso?: string,
+  nowMs: number = Date.now(),
+): number | null {
+  if (!iso || typeof iso !== 'string') return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  if (ms > nowMs + MAX_SETTINGS_CLOCK_DRIFT_MS) {
+    return null;
+  }
+  return ms;
+}
+
+function shouldPreferRemoteSetting(
+  localTs: string | undefined,
+  remoteTs: string | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  const localMs = parseUtcMillis(localTs, nowMs);
+  const remoteMs = parseUtcMillis(remoteTs, nowMs);
+  if (localMs !== null && remoteMs !== null) {
+    return remoteMs >= localMs;
+  }
+  if (localMs !== null && remoteMs === null) {
+    return false;
+  }
+  // Either only remote has a valid timestamp, or neither has one (fresh device / legacy doc) -> prefer remote.
+  return true;
+}
+
+function sanitizeSettingUpdatedAt(
+  raw?: Partial<Record<SyncableSettingField, string>>,
+  nowMs: number = Date.now(),
+): Partial<Record<SyncableSettingField, string>> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Partial<Record<SyncableSettingField, string>> = {};
+  for (const field of SYNCABLE_SETTING_FIELDS) {
+    const ts = raw[field];
+    const parsed = parseUtcMillis(ts, nowMs);
+    if (parsed !== null) {
+      out[field] = new Date(parsed).toISOString();
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * Stamps UTC ISO-8601 timestamps on the specific settings fields being modified.
+ * Rejects/clamps future timestamps beyond the 5-minute clock-drift tolerance.
+ */
+export function stampUpdatedSettings(
+  prev: AppSettings,
+  next: AppSettings,
+  changedFields: SyncableSettingField[],
+  nowIso?: string,
+  nowMs: number = Date.now(),
+): AppSettings {
+  if (changedFields.length === 0) {
+    return next;
+  }
+  const parsedNow = nowIso ? parseUtcMillis(nowIso, nowMs) : null;
+  const utcNow = new Date(parsedNow ?? nowMs).toISOString();
+  const nextMap: Partial<Record<SyncableSettingField, string>> = {
+    ...(sanitizeSettingUpdatedAt(prev.settingUpdatedAt, nowMs) ?? {}),
+  };
+  for (const field of changedFields) {
+    nextMap[field] = utcNow;
+  }
+  const safePrevOverall =
+    parseUtcMillis(prev.settingsUpdatedAt, nowMs) !== null ? prev.settingsUpdatedAt : undefined;
+  return {
+    ...next,
+    settingUpdatedAt: nextMap,
+    settingsUpdatedAt: latestIso(safePrevOverall, utcNow) ?? utcNow,
+  };
+}
+
 const FAMILIARITY_RANK: Record<PhraseFamiliarity, number> = {
   new: 0,
   warming_up: 1,
@@ -120,7 +215,14 @@ function dedupeLanguageCodes(codes: LanguageCode[]): LanguageCode[] {
  * Extracts user preferences safe to sync to Firestore.
  * Intentionally excludes `geminiApiKey` so private API keys stay local on each device.
  */
-export function pickSyncableSettings(settings: AppSettings): SyncableSettings {
+export function pickSyncableSettings(
+  settings: AppSettings,
+  nowMs: number = Date.now(),
+): SyncableSettings {
+  const settingUpdatedAt = sanitizeSettingUpdatedAt(settings.settingUpdatedAt, nowMs);
+  const parsedOverall = parseUtcMillis(settings.settingsUpdatedAt, nowMs);
+  const effectiveUpdatedAt = new Date(parsedOverall ?? nowMs).toISOString();
+
   return {
     chatModel: settings.chatModel,
     ttsModel: settings.ttsModel,
@@ -141,69 +243,171 @@ export function pickSyncableSettings(settings: AppSettings): SyncableSettings {
       : {}),
     levels: { ...settings.levels },
     activeLanguage: settings.activeLanguage,
-    updatedAt: new Date().toISOString(),
+    ...(settingUpdatedAt ? { settingUpdatedAt } : {}),
+    settingsUpdatedAt: effectiveUpdatedAt,
+    updatedAt: effectiveUpdatedAt,
   };
 }
 
 /**
- * Merges synced cloud preferences into local settings while always keeping the local Gemini API key.
+ * Merges synced cloud preferences into local settings using per-setting UTC ISO timestamps
+ * so whichever device modified a setting most recently wins, while always preserving the local Gemini API key.
  */
 export function applyRemoteSettings(
   local: AppSettings,
   remote: Partial<SyncableSettings> | null | undefined,
+  nowMs: number = Date.now(),
 ): AppSettings {
   if (!remote) {
     return local;
+  }
+
+  const localFieldTs = sanitizeSettingUpdatedAt(local.settingUpdatedAt, nowMs) ?? {};
+  const remoteFieldTs = sanitizeSettingUpdatedAt(remote.settingUpdatedAt, nowMs) ?? {};
+  const hasLocalFieldMap = Object.keys(localFieldTs).length > 0;
+  const hasRemoteFieldMap = Object.keys(remoteFieldTs).length > 0;
+  const localFallbackTs =
+    !hasLocalFieldMap && parseUtcMillis(local.settingsUpdatedAt, nowMs) !== null
+      ? local.settingsUpdatedAt
+      : undefined;
+  const remoteFallbackTs =
+    !hasRemoteFieldMap && parseUtcMillis(remote.settingsUpdatedAt, nowMs) !== null
+      ? remote.settingsUpdatedAt
+      : !hasRemoteFieldMap && parseUtcMillis(remote.updatedAt, nowMs) !== null
+        ? remote.updatedAt
+        : undefined;
+
+  const mergedFieldTs: Partial<Record<SyncableSettingField, string>> = {};
+
+  function resolveField<T>(
+    field: SyncableSettingField,
+    localVal: T,
+    remoteVal: T | undefined,
+    hasRemoteVal: boolean,
+  ): T {
+    const lTs = localFieldTs[field] ?? localFallbackTs;
+    const rTs = remoteFieldTs[field] ?? remoteFallbackTs;
+    if (!hasRemoteVal) {
+      if (lTs) mergedFieldTs[field] = lTs;
+      return localVal;
+    }
+    const useRemote = shouldPreferRemoteSetting(lTs, rTs, nowMs);
+    const winnerTs = useRemote ? latestIso(rTs, lTs) : latestIso(lTs, rTs);
+    if (winnerTs) {
+      mergedFieldTs[field] = winnerTs;
+    }
+    return useRemote ? (remoteVal as T) : localVal;
   }
 
   const remoteEnabled = Array.isArray(remote.enabledLanguages)
     ? dedupeLanguageCodes(remote.enabledLanguages)
     : [];
 
+  const chatModel = migrateChatModel(
+    resolveField(
+      'chatModel',
+      local.chatModel,
+      typeof remote.chatModel === 'string' && remote.chatModel ? remote.chatModel : undefined,
+      typeof remote.chatModel === 'string' && remote.chatModel.length > 0,
+    ),
+  );
+  const ttsModel = migrateTtsModel(
+    resolveField(
+      'ttsModel',
+      local.ttsModel,
+      typeof remote.ttsModel === 'string' && remote.ttsModel ? remote.ttsModel : undefined,
+      typeof remote.ttsModel === 'string' && remote.ttsModel.length > 0,
+    ),
+  );
+  const autoPlayReply = resolveField(
+    'autoPlayReply',
+    local.autoPlayReply,
+    remote.autoPlayReply,
+    typeof remote.autoPlayReply === 'boolean',
+  );
+  const showFurigana = resolveField(
+    'showFurigana',
+    local.showFurigana,
+    remote.showFurigana,
+    typeof remote.showFurigana === 'boolean',
+  );
+  const showMeaningByDefault = resolveField(
+    'showMeaningByDefault',
+    local.showMeaningByDefault,
+    remote.showMeaningByDefault,
+    typeof remote.showMeaningByDefault === 'boolean',
+  );
+  const showPronunciationTips = resolveField(
+    'showPronunciationTips',
+    local.showPronunciationTips,
+    remote.showPronunciationTips,
+    typeof remote.showPronunciationTips === 'boolean',
+  );
+  const echoBeforeReply = resolveField(
+    'echoBeforeReply',
+    local.echoBeforeReply,
+    remote.echoBeforeReply,
+    typeof remote.echoBeforeReply === 'boolean',
+  );
+  const cameraLiveScanEnabled = resolveField(
+    'cameraLiveScanEnabled',
+    local.cameraLiveScanEnabled,
+    remote.cameraLiveScanEnabled,
+    typeof remote.cameraLiveScanEnabled === 'boolean',
+  );
+  const unlockBonusLanguages = resolveField(
+    'unlockBonusLanguages',
+    local.unlockBonusLanguages,
+    remote.unlockBonusLanguages,
+    typeof remote.unlockBonusLanguages === 'boolean',
+  );
+  const nativeLanguage = resolveField(
+    'nativeLanguage',
+    local.nativeLanguage,
+    remote.nativeLanguage,
+    typeof remote.nativeLanguage === 'string' && remote.nativeLanguage.length > 0,
+  );
+  const enabledLanguages = resolveField(
+    'enabledLanguages',
+    local.enabledLanguages,
+    remoteEnabled,
+    remoteEnabled.length > 0,
+  );
+  const activeLanguage = resolveField(
+    'activeLanguage',
+    local.activeLanguage,
+    remote.activeLanguage,
+    typeof remote.activeLanguage === 'string' && remote.activeLanguage.length > 0,
+  );
+
+  const mergedOverallTs = latestIso(
+    localFallbackTs,
+    remoteFallbackTs,
+    ...Object.values(mergedFieldTs),
+  );
+
   return {
     ...local,
-    chatModel: migrateChatModel(
-      typeof remote.chatModel === 'string' && remote.chatModel ? remote.chatModel : local.chatModel,
-    ),
-    ttsModel: migrateTtsModel(
-      typeof remote.ttsModel === 'string' && remote.ttsModel ? remote.ttsModel : local.ttsModel,
-    ),
+    chatModel,
+    ttsModel,
     useGeminiVoice: true,
-    autoPlayReply:
-      typeof remote.autoPlayReply === 'boolean' ? remote.autoPlayReply : local.autoPlayReply,
-    showFurigana:
-      typeof remote.showFurigana === 'boolean' ? remote.showFurigana : local.showFurigana,
-    showMeaningByDefault:
-      typeof remote.showMeaningByDefault === 'boolean'
-        ? remote.showMeaningByDefault
-        : local.showMeaningByDefault,
-    showPronunciationTips:
-      typeof remote.showPronunciationTips === 'boolean'
-        ? remote.showPronunciationTips
-        : local.showPronunciationTips,
-    echoBeforeReply:
-      typeof remote.echoBeforeReply === 'boolean'
-        ? remote.echoBeforeReply
-        : local.echoBeforeReply,
-    cameraLiveScanEnabled:
-      typeof remote.cameraLiveScanEnabled === 'boolean'
-        ? remote.cameraLiveScanEnabled
-        : local.cameraLiveScanEnabled,
-    unlockBonusLanguages:
-      typeof remote.unlockBonusLanguages === 'boolean'
-        ? remote.unlockBonusLanguages
-        : local.unlockBonusLanguages,
-    nativeLanguage:
-      typeof remote.nativeLanguage === 'string' && remote.nativeLanguage.length > 0
-        ? remote.nativeLanguage
-        : local.nativeLanguage,
-    enabledLanguages: remoteEnabled.length > 0 ? remoteEnabled : local.enabledLanguages,
+    autoPlayReply,
+    showFurigana,
+    showMeaningByDefault,
+    showPronunciationTips,
+    echoBeforeReply,
+    cameraLiveScanEnabled,
+    unlockBonusLanguages,
+    nativeLanguage,
+    enabledLanguages,
     levelCheckedAt: mergeLatestTimestampMap(local.levelCheckedAt, remote.levelCheckedAt),
-    activeLanguage: remote.activeLanguage ?? local.activeLanguage,
+    activeLanguage,
     levels: {
       ...local.levels,
       ...(remote.levels ?? {}),
     },
+    ...(Object.keys(mergedFieldTs).length > 0 ? { settingUpdatedAt: mergedFieldTs } : {}),
+    ...(mergedOverallTs ? { settingsUpdatedAt: mergedOverallTs } : {}),
     geminiApiKey: local.geminiApiKey,
   };
 }

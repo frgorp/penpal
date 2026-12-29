@@ -66,6 +66,7 @@ import {
   migrateTtsModel,
   pickSyncableSettings,
   sanitizeConversationForCloud,
+  stampUpdatedSettings,
   stripUndefinedDeep,
 } from '../src/utils/syncMerge.ts';
 
@@ -1502,4 +1503,95 @@ test('buildPenpalSystemInstruction enforces verbatim transcription and parseGemi
     'fr',
   );
   assert.equal(noTip.grammarTip, undefined);
+});
+
+test('per-setting UTC timestamps resolve settings sync conflicts cleanly without clobbering unrelated fields', () => {
+  const base = {
+    ...DEFAULT_SETTINGS,
+    geminiApiKey: 'local-only-key',
+    nativeLanguage: 'en' as const,
+    echoBeforeReply: false,
+    autoPlayReply: true,
+  };
+
+  const nowMs = Date.parse('2026-12-29T09:15:00.000Z');
+  // Device B changed echoBeforeReply later (09:05Z) and autoPlayReply earlier (08:50Z)
+  const localAfter1 = stampUpdatedSettings(
+    base,
+    { ...base, autoPlayReply: false },
+    ['autoPlayReply'],
+    '2026-12-29T08:50:00.000Z',
+    nowMs,
+  );
+  const local = stampUpdatedSettings(
+    localAfter1,
+    { ...localAfter1, echoBeforeReply: true },
+    ['echoBeforeReply'],
+    '2026-12-29T09:05:00.000Z',
+    nowMs,
+  );
+
+  // Remote (Device A) changed nativeLanguage at 09:00Z, echoBeforeReply earlier at 09:00Z, autoPlayReply later at 09:10Z
+  const remote = {
+    nativeLanguage: 'zh-TW' as const,
+    echoBeforeReply: false,
+    autoPlayReply: true,
+    settingUpdatedAt: {
+      nativeLanguage: '2026-12-29T09:00:00.000Z',
+      echoBeforeReply: '2026-12-29T09:00:00.000Z',
+      autoPlayReply: '2026-12-29T09:10:00.000Z',
+    },
+    updatedAt: '2026-12-29T09:10:00.000Z',
+  };
+
+  const merged = applyRemoteSettings(local, remote, nowMs);
+  assert.equal(merged.nativeLanguage, 'zh-TW', 'Remote nativeLanguage (09:00Z) wins over unset local');
+  assert.equal(merged.echoBeforeReply, true, 'Local echoBeforeReply (09:05Z) wins over older remote (09:00Z)');
+  assert.equal(merged.autoPlayReply, true, 'Remote autoPlayReply (09:10Z) wins over older local (08:50Z)');
+  assert.equal(merged.settingUpdatedAt?.echoBeforeReply, '2026-12-29T09:05:00.000Z');
+  assert.equal(merged.settingUpdatedAt?.nativeLanguage, '2026-12-29T09:00:00.000Z');
+  assert.equal(merged.settingUpdatedAt?.autoPlayReply, '2026-12-29T09:10:00.000Z');
+  assert.equal(merged.settingsUpdatedAt, '2026-12-29T09:10:00.000Z');
+  assert.equal(merged.geminiApiKey, 'local-only-key');
+
+  const cloudPayload = pickSyncableSettings(merged, nowMs);
+  assert.equal(cloudPayload.settingUpdatedAt?.echoBeforeReply, '2026-12-29T09:05:00.000Z');
+  assert.equal(cloudPayload.updatedAt, '2026-12-29T09:10:00.000Z');
+
+  // Future timestamps within +5 min drift tolerance (09:19Z vs 09:15Z now) ARE accepted,
+  // while future timestamps beyond +5 min (09:21Z or year 2035) are rejected and stripped!
+  const withFutureDrift = applyRemoteSettings(
+    local,
+    {
+      echoBeforeReply: false,
+      autoPlayReply: true,
+      settingUpdatedAt: {
+        echoBeforeReply: '2026-12-29T09:21:00.000Z', // +6m future -> REJECTED!
+        autoPlayReply: '2026-12-29T09:19:00.000Z', // +4m drift -> ACCEPTED!
+      },
+      updatedAt: '2035-01-01T00:00:00.000Z', // way in the future -> REJECTED!
+    },
+    nowMs,
+  );
+  assert.equal(
+    withFutureDrift.echoBeforeReply,
+    true,
+    'Future remote timestamp (+6m) must NOT overwrite valid local setting',
+  );
+  assert.equal(
+    withFutureDrift.settingUpdatedAt?.echoBeforeReply,
+    '2026-12-29T09:05:00.000Z',
+    'Rejected future timestamp must not be persisted',
+  );
+  assert.equal(
+    withFutureDrift.autoPlayReply,
+    true,
+    'Timestamp within +5m clock drift tolerance (+4m) is accepted',
+  );
+  assert.equal(withFutureDrift.settingUpdatedAt?.autoPlayReply, '2026-12-29T09:19:00.000Z');
+  assert.equal(
+    withFutureDrift.settingsUpdatedAt,
+    '2026-12-29T09:19:00.000Z',
+    'Year-2035 updatedAt must be rejected',
+  );
 });

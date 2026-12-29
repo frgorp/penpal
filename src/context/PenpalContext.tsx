@@ -60,6 +60,8 @@ import {
   mergeCardFamiliarity,
   mergeConversations,
   mergePhrases,
+  stampUpdatedSettings,
+  SYNCABLE_SETTING_FIELDS,
 } from '@/utils/syncMerge';
 
 export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
@@ -394,7 +396,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
 
   const setActiveLanguage = (language: LanguageCode) => {
     const snapshot = latestStateRef.current;
-    const next: AppSettings = { ...snapshot.settings, activeLanguage: language };
+    const next = stampUpdatedSettings(
+      snapshot.settings,
+      { ...snapshot.settings, activeLanguage: language },
+      ['activeLanguage'],
+    );
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
     syncSettingsIfSignedIn(next);
@@ -428,7 +434,15 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         : prev.levelCheckedAt,
     };
 
-    const next = sanitizeSettingsWithVisibility(mergedCandidate);
+    const changedFields = SYNCABLE_SETTING_FIELDS.filter(
+      (field) =>
+        Object.prototype.hasOwnProperty.call(patch, field) ||
+        (field === 'enabledLanguages' &&
+          patch.unlockBonusLanguages === true &&
+          !patch.enabledLanguages),
+    );
+    const stamped = stampUpdatedSettings(prev, mergedCandidate, changedFields);
+    const next = sanitizeSettingsWithVisibility(stamped);
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
 
@@ -498,11 +512,17 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       const nextActiveLanguage: LanguageCode =
         prev.activeLanguage === language ? remainingVisible[0] : prev.activeLanguage;
 
-      const next: AppSettings = {
-        ...prev,
-        enabledLanguages: remaining,
-        activeLanguage: nextActiveLanguage,
-      };
+      const next = stampUpdatedSettings(
+        prev,
+        {
+          ...prev,
+          enabledLanguages: remaining,
+          activeLanguage: nextActiveLanguage,
+        },
+        nextActiveLanguage !== prev.activeLanguage
+          ? ['enabledLanguages', 'activeLanguage']
+          : ['enabledLanguages'],
+      );
       latestStateRef.current = { ...snapshot, settings: next };
       setSettings(next);
       syncSettingsIfSignedIn(next);
@@ -513,11 +533,17 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     const nextEnabled = ALL_LANGUAGES.filter((code) => nextSet.has(code));
     const nextUnlockBonus = BONUS_LANGUAGES.includes(language) ? true : prev.unlockBonusLanguages;
 
-    const next: AppSettings = {
-      ...prev,
-      unlockBonusLanguages: nextUnlockBonus,
-      enabledLanguages: nextEnabled,
-    };
+    const next = stampUpdatedSettings(
+      prev,
+      {
+        ...prev,
+        unlockBonusLanguages: nextUnlockBonus,
+        enabledLanguages: nextEnabled,
+      },
+      nextUnlockBonus !== prev.unlockBonusLanguages
+        ? ['enabledLanguages', 'unlockBonusLanguages']
+        : ['enabledLanguages'],
+    );
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
     syncSettingsIfSignedIn(next);

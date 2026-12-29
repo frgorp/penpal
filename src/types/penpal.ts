@@ -238,6 +238,20 @@ export interface DialectProgress {
   updatedAt: string;
 }
 
+export type SyncableSettingField =
+  | 'chatModel'
+  | 'ttsModel'
+  | 'autoPlayReply'
+  | 'showFurigana'
+  | 'showMeaningByDefault'
+  | 'showPronunciationTips'
+  | 'echoBeforeReply'
+  | 'cameraLiveScanEnabled'
+  | 'unlockBonusLanguages'
+  | 'nativeLanguage'
+  | 'enabledLanguages'
+  | 'activeLanguage';
+
 export interface AppSettings {
   geminiApiKey: string;
   chatModel: string;
@@ -255,6 +269,10 @@ export interface AppSettings {
   levelCheckedAt?: Partial<Record<LanguageCode, string>>;
   levels: Record<LanguageCode, ProficiencyLevel>;
   activeLanguage: LanguageCode;
+  /** Per-setting UTC ISO-8601 timestamps (e.g. "2026-12-29T09:48:24.123Z") for conflict-free cloud sync. */
+  settingUpdatedAt?: Partial<Record<SyncableSettingField, string>>;
+  /** Overall UTC ISO-8601 timestamp of the most recent settings change. */
+  settingsUpdatedAt?: string;
 }
 
 export interface GeminiTurnResponse {

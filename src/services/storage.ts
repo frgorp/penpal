@@ -10,8 +10,14 @@ import type {
   PenpalConversation,
   PhraseFamiliarity,
   SavedPhrase,
+  SyncableSettingField,
 } from '@/types/penpal';
-import { migrateChatModel, migrateTtsModel } from '@/utils/syncMerge';
+import {
+  migrateChatModel,
+  migrateTtsModel,
+  parseUtcMillis,
+  SYNCABLE_SETTING_FIELDS,
+} from '@/utils/syncMerge';
 
 const STORAGE_KEYS = {
   settings: 'penpal.settings.v1',
@@ -91,6 +97,25 @@ function sanitizeCardFamiliarityByLanguage(raw: unknown): CardFamiliarityByLangu
   return result;
 }
 
+function sanitizeSettingUpdatedAt(
+  raw: unknown,
+): Partial<Record<SyncableSettingField, string>> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const nowMs = Date.now();
+  const result: Partial<Record<SyncableSettingField, string>> = {};
+  const record = raw as Record<string, unknown>;
+  for (const field of SYNCABLE_SETTING_FIELDS) {
+    const val = record[field];
+    const parsed = typeof val === 'string' ? parseUtcMillis(val, nowMs) : null;
+    if (parsed !== null) {
+      result[field] = new Date(parsed).toISOString();
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 export async function loadPersistedState(): Promise<PersistedAppState> {
   const [rawSettings, rawConversations, rawPhrases, rawCardFamiliarity] = await Promise.all([
     AsyncStorage.getItem(STORAGE_KEYS.settings),
@@ -109,6 +134,12 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
     try {
       const parsed = JSON.parse(rawSettings) as Partial<AppSettings>;
       const levelCheckedAt = sanitizeLevelCheckedAt(parsed.levelCheckedAt);
+      const settingUpdatedAt = sanitizeSettingUpdatedAt(parsed.settingUpdatedAt);
+      const parsedSettingsUpdatedAt = parseUtcMillis(parsed.settingsUpdatedAt);
+      const settingsUpdatedAt =
+        parsedSettingsUpdatedAt !== null
+          ? new Date(parsedSettingsUpdatedAt).toISOString()
+          : undefined;
       settings = {
         ...DEFAULT_SETTINGS,
         ...parsed,
@@ -136,6 +167,8 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
           : DEFAULT_SETTINGS.nativeLanguage,
         enabledLanguages: sanitizeEnabledLanguages(parsed.enabledLanguages),
         ...(levelCheckedAt ? { levelCheckedAt } : { levelCheckedAt: undefined }),
+        ...(settingUpdatedAt ? { settingUpdatedAt } : { settingUpdatedAt: undefined }),
+        ...(settingsUpdatedAt ? { settingsUpdatedAt } : { settingsUpdatedAt: undefined }),
         activeLanguage:
           typeof parsed.activeLanguage === 'string' &&
           isSupportedLanguageCode(parsed.activeLanguage)
