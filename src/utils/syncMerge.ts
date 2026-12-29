@@ -22,6 +22,7 @@ export function pickSyncableSettings(settings: AppSettings): SyncableSettings {
     autoPlayReply: settings.autoPlayReply,
     showFurigana: settings.showFurigana,
     showMeaningByDefault: settings.showMeaningByDefault,
+    showPronunciationTips: settings.showPronunciationTips,
     cameraLiveScanEnabled: settings.cameraLiveScanEnabled,
     levels: { ...settings.levels },
     activeLanguage: settings.activeLanguage,
@@ -54,6 +55,10 @@ export function applyRemoteSettings(
       typeof remote.showMeaningByDefault === 'boolean'
         ? remote.showMeaningByDefault
         : local.showMeaningByDefault,
+    showPronunciationTips:
+      typeof remote.showPronunciationTips === 'boolean'
+        ? remote.showPronunciationTips
+        : local.showPronunciationTips,
     cameraLiveScanEnabled:
       typeof remote.cameraLiveScanEnabled === 'boolean'
         ? remote.cameraLiveScanEnabled

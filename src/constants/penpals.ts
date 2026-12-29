@@ -321,6 +321,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoPlayReply: true,
   showFurigana: true,
   showMeaningByDefault: false,
+  showPronunciationTips: true,
   cameraLiveScanEnabled: true,
   levels: {
     ja: 'seedling',
@@ -432,6 +433,14 @@ export function createSampleConversations(): {
             segments: [{ text: '散歩', reading: 'さんぽ' }],
           },
         ],
+        pronunciationCue: {
+          targetWord: 'ちょっと',
+          soundLabel: "Small 'っ' bounce",
+          whatWasHeard:
+            'Your tone sounded warm and easygoing, and the little double-t pause in ちょっと glided by just a touch fast.',
+          mouthFeelCue:
+            'Rest the tip of your tongue lightly behind your top teeth for one tiny silent beat before releasing "to" — like a soft hop: cho-(hold)-to.',
+        },
       },
       {
         id: 'sample_ja_m3',
@@ -575,6 +584,14 @@ export function createSampleConversations(): {
             ],
           },
         ],
+        pronunciationCue: {
+          targetWord: 'Salut',
+          soundLabel: "French 'u' lip-round",
+          whatWasHeard:
+            'Warm, friendly flow! The "u" in Salut drifted slightly toward an English "oo" sound.',
+          mouthFeelCue:
+            'Keep the front of your tongue high and forward as if saying "ee", while rounding your lips tightly forward like you’re about to whistle — you’ll feel that crisp French "u" click into place.',
+        },
       },
       {
         id: 'sample_fr_m3',
@@ -723,6 +740,14 @@ export function createSampleConversations(): {
             segments: [{ text: '珍珠奶茶', reading: 'zhēnzhū nǎichá' }],
           },
         ],
+        pronunciationCue: {
+          targetWord: '買了',
+          soundLabel: 'Taiwan 3rd-tone low dip',
+          whatWasHeard:
+            'Super clear and natural! Your 買 (mǎi) dipped lightly and stayed just a touch high in the middle.',
+          mouthFeelCue:
+            'Relax your throat and let your voice settle into a soft, low hum on 買 before popping lightly into 了 — in everyday Taiwan speech it stays low and cozy without jumping up sharply.',
+        },
       },
       {
         id: 'sample_zh_m3',
@@ -829,6 +854,14 @@ export function createSampleConversations(): {
             segments: [{ text: '胡辣汤', reading: 'húlàtāng' }],
           },
         ],
+        pronunciationCue: {
+          targetWord: '真好喝',
+          soundLabel: 'Warm Henan tone glide',
+          whatWasHeard:
+            'Friendly and super clear! Your 真 (zhēn) stayed high and flat like standard Mandarin, and you can let it glide with a warmer Luoyang rhythm.',
+          mouthFeelCue:
+            'Curl the tip of your tongue gently back behind your upper ridge for "zh", then let your pitch glide warmly downward with an easy smile right into 好喝.',
+        },
       },
       {
         id: 'sample_hen_m3',

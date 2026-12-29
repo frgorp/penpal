@@ -33,6 +33,17 @@ export interface KeyPhrase {
   meaning: string;
 }
 
+export interface SoundSpotlight {
+  /** Specific word or sound focused on (e.g. "散歩", "boulangerie", "珍珠", "得劲"). */
+  targetWord: string;
+  /** Optional short sound focus label (e.g. "French 'u'", "Japanese tap 'r'", "3rd tone dip"). */
+  soundLabel: string;
+  /** Warm, plain observation of what Gemini heard in the audio (never harsh). */
+  whatWasHeard: string;
+  /** Concrete physical mouth/tongue/lip/breath/pitch cue the learner can feel immediately. */
+  mouthFeelCue: string;
+}
+
 export interface TurnMessage {
   id: string;
   role: 'user' | 'penpal';
@@ -48,6 +59,8 @@ export interface TurnMessage {
   mixedLanguageBridges?: LanguageBridge[];
   /** Memorable phrases from the exchange that can be saved to the phrasebook. */
   keyPhrases?: KeyPhrase[];
+  /** Gentle physical articulation/tone cue heard in a user voice recording (omitted when clear or typed). */
+  pronunciationCue?: SoundSpotlight;
   /** Local file URI (native) or data/blob URL (web) for replaying user or penpal audio. */
   audioUri?: string;
   durationMs?: number;
@@ -94,6 +107,7 @@ export interface AppSettings {
   autoPlayReply: boolean;
   showFurigana: boolean;
   showMeaningByDefault: boolean;
+  showPronunciationTips: boolean;
   cameraLiveScanEnabled: boolean;
   levels: Record<LanguageCode, ProficiencyLevel>;
   activeLanguage: LanguageCode;
@@ -109,6 +123,7 @@ export interface GeminiTurnResponse {
   penpalReplySegments: TextSegment[];
   penpalReplyMeaning: string;
   keyPhrases: KeyPhrase[];
+  pronunciationCue?: SoundSpotlight;
   letterTitle?: string;
 }
 
@@ -194,6 +209,8 @@ export interface EchoCoachResponse {
   rhythmTip?: string;
   /** Optional natural recast if the learner improvised or stumbled. */
   naturalVariant?: GentleRecast;
+  /** Up to 2 concrete physical tongue/lip/breath/tone cues heard in the recording (empty if already natural). */
+  soundSpotlights?: SoundSpotlight[];
 }
 
 export interface ReplySpark {

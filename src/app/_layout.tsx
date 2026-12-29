@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PENPALS } from '@/constants/penpals';
@@ -34,6 +35,13 @@ function PenpalTabsNavigator() {
           tabBarStyle: {
             backgroundColor: colors.backgroundPaper,
             borderTopColor: colors.border,
+            ...(Platform.OS === 'web'
+              ? {
+                  height: 58,
+                  paddingTop: 4,
+                  paddingBottom: 6,
+                }
+              : {}),
           },
           tabBarLabelStyle: {
             fontSize: 11,
@@ -47,6 +55,19 @@ function PenpalTabsNavigator() {
             tabBarIcon: ({ focused, size }) => (
               <Ionicons
                 name={focused ? 'mic' : 'mic-outline'}
+                size={size}
+                color={focused ? activeAccent : colors.textMuted}
+              />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="camera"
+          options={{
+            title: 'Lens',
+            tabBarIcon: ({ focused, size }) => (
+              <Ionicons
+                name={focused ? 'scan' : 'scan-outline'}
                 size={size}
                 color={focused ? activeAccent : colors.textMuted}
               />

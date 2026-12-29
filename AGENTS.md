@@ -2,6 +2,8 @@
 
 This document defines the product philosophy, architecture, and non-negotiable design decisions for **Penpal** so humans and LLMs can iterate on the codebase safely without accidentally breaking core design choices.
 
+> **Living Document Rule (Mandatory):** Treat `AGENTS.md` as a living source of truth. Whenever you make or change a product decision, UX invariant, architecture pattern, Expo module/permission, or key file, you **MUST** update `AGENTS.md` in the same change or milestone before finishing. Never edit inside the `<!-- BEGIN EXPO AGENT CLI MANAGED BLOCK -->` markers at the bottom.
+
 ---
 
 ## 1. Product Philosophy (Do Not Compromise)
@@ -33,17 +35,17 @@ Languages are defined by `LanguageCode = 'ja' | 'fr' | 'zh-TW' | 'zh-HEN'` in `s
 - **`zh-TW` must strictly use Traditional Chinese (繁體中文)** as used in Taiwan — **never Simplified Chinese** in prompts, sample data, or UI copy.
 - **`zh-HEN` must use authentic, warm Henan dialect (河南话 / 中原官话)** expressions (`中`, `俺`, `弄啥嘞`, `得劲`, etc.) written in everyday Simplified Chinese with Pinyin, and pass a Henan accent cue to Gemini TTS in `src/services/gemini.ts`.
 - Each language has an independent comfort level (`seedling`, `growing`, `conversational`) stored in `settings.levels[language]`.
-- Keep the **offline sample conversations** (`createSampleConversations()` in `src/constants/penpals.ts`) up to date for every supported language so users can preview the full UI without an API key.
+- Keep the **offline sample conversations** (`createSampleConversations()` in `src/constants/penpals.ts`) and **offline Camera Lens sample signs** (`CAMERA_SAMPLE_SIGNS` in `src/constants/cameraSamples.ts`) up to date for every supported language so users can preview the full UI without an API key.
 
 ### Checklist for Adding a New Language
 If asked to add another language later, update all of these together:
 1. `src/types/penpal.ts` (`LanguageCode`, `PenpalId`)
-2. `src/constants/penpals.ts` (`PENPALS`, `DEFAULT_SETTINGS.levels`, `createSampleConversations`)
-3. `src/services/penpalPrompt.ts` (`personaByLanguage`, `languageNameByCode`, `segmentationRulesByLanguage`, and `normalizeSegments` if ruby readings apply)
+2. `src/constants/penpals.ts` (`PENPALS`, `DEFAULT_SETTINGS.levels`, `createSampleConversations`) and `src/constants/cameraSamples.ts` (`CAMERA_SAMPLE_SIGNS`)
+3. `src/services/penpalPrompt.ts` (`personaByLanguage`, `languageNameByCode`, `segmentationRulesByLanguage`, and `normalizeSegments` if ruby readings apply) and `src/services/cameraTranslation.ts` (`buildCameraTranslationPrompt`, `GEMINI_CAMERA_TRANSLATION_SCHEMA`)
 4. `src/components/FuriganaText.tsx` (if the language displays ruby readings above characters)
 5. `src/context/PenpalContext.tsx` (starter conversations, `activeConversationIds`, `isDefaultTitle`, `loadSampleJournal`)
-6. `src/app/index.tsx`, `src/app/journal.tsx`, `src/app/settings.tsx` (`LANGUAGES` arrays, header ruby toggle if applicable, filter chips)
-7. `app.json` (microphone usage strings) and `tests/penpal.test.ts`
+6. `src/app/index.tsx`, `src/app/camera.tsx`, `src/app/journal.tsx`, `src/app/settings.tsx` (`LANGUAGES` arrays, header ruby toggle if applicable, filter chips)
+7. `app.json` (microphone/camera usage strings) and `tests/penpal.test.ts` / `tests/camera.test.ts`
 
 ---
 
@@ -64,11 +66,18 @@ If asked to add another language later, update all of these together:
 - **Dual push-to-talk gesture invariant:** `src/components/PushToTalkDock.tsx` intentionally supports **both** press-and-hold (`>= 400ms` sends on release) and tap-to-start / tap-to-stop, plus a cancel (`✕`) button and a compact keyboard fallback for quiet places. Do not remove either recording mode.
 - **Pure-TS binary/audio helpers:** `src/utils/audioWav.ts` implements base64 encode/decode and 16-bit PCM-to-WAV wrapping in pure TypeScript without Node's `Buffer` so it runs identically in Hermes (iOS/Android), Web browsers, and Node tests.
 
+### Camera Lens (`expo-camera` + `expo-image-picker`, Expo SDK 58)
+- **Lifecycle & focus invariant:** `CameraView` must only mount when the Lens screen is focused (`useIsFocused()`), in live mode, with camera permission granted and camera available — unmount cleanly on blur or whenever viewing a captured photo or sample sign.
+- **Serialized live scan & clean cancellation:** Live viewfinder translation must serialize requests (never overlap concurrent Gemini calls) and cancel cleanly via `AbortController` / mounted checks on tab blur or when the user taps Capture so stale live scans never clobber a captured photo.
+- **Pure-TS coordinate projection:** Normalized `0..1000` `[ymin, xmin, ymax, xmax]` clamping, `contain`/`cover` frame projection, and padded word hit-testing live in pure-TS `src/utils/cameraGeometry.ts`.
+- **Offline 4-language sample signs:** Maintain rich, authentic everyday signs/menus for all 4 languages in `src/constants/cameraSamples.ts` (`ja`, `fr`, strictly Traditional Chinese `zh-TW`, authentic Henan dialect `zh-HEN`) so Lens works immediately offline and on Web/simulators without camera access or an API key.
+
 ### Gemini AI Integration
 - **Client-direct BYOK:** The Gemini API key is stored locally via `AsyncStorage` (Settings) or pre-populated via `EXPO_PUBLIC_GEMINI_API_KEY` in `.env` (gitignored). Do **not** hardcode keys or introduce a mandatory backend server unless explicitly requested.
-- **Single-turn multimodal JSON contract:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`.
+- **Single-turn multimodal JSON contract:** `src/services/gemini.ts` sends recorded audio via `inlineData` + recent history (`slice(-8)`) to `settings.chatModel` (default `gemini-2.5-flash`) with `responseMimeType: "application/json"` and `GEMINI_TURN_RESPONSE_SCHEMA` from `src/services/penpalPrompt.ts`. Camera Lens uses the same REST endpoint pattern via `src/services/cameraTranslation.ts` with `GEMINI_CAMERA_TRANSLATION_SCHEMA`.
 - **TTS with graceful fallback:** `synthesizePenpalSpeech` calls `settings.ttsModel` (default `gemini-2.5-flash-preview-tts`) with `responseModalities: ["AUDIO"]`, wraps raw PCM into WAV via `pcm16ToWavBytes`, and persists it via `src/services/audioFiles.ts`. If Gemini TTS is disabled, rate-limited, or errors, the app **must** fall back seamlessly to `expo-speech` without failing the conversation turn.
-- **Keep pure logic testable in Node:** `src/services/penpalPrompt.ts`, `src/utils/audioWav.ts`, and `src/utils/syncMerge.ts` must stay free of React Native / Expo / Firebase runtime imports so `npm test` (`node --test`) can import and test them directly without mocks.
+- **Keep pure logic testable in Node (via `tests/ts-loader.mjs`):** Pure-TS engine modules (`src/services/penpalPrompt.ts`, `src/services/cameraTranslation.ts`, `src/utils/audioWav.ts`, `src/utils/syncMerge.ts`, `src/utils/cameraGeometry.ts`, `src/constants/cameraSamples.ts`) must stay free of React Native / Expo / Firebase runtime imports so `npm test` can import and test them directly without mocks.
+- **Node 24 test loader invariant:** `npm test` runs `node --import ./tests/ts-loader.mjs --test tests/*.test.ts`. `tests/ts-loader.mjs` uses Node 24's built-in `registerHooks` from `node:module` to resolve `@/*` → `src/*` and extensionless relative imports → `.ts`, so all `src/` files MUST keep standard extensionless `@/` imports cleanly compatible with both Metro and `node --test` (do not add `.ts` extensions to `src/` imports).
 
 ### Firebase Auth & Cloud Firestore Sync (Optional, Local-First)
 - **Local-first invariant:** The app must remain 100% usable without Firebase configured or without signing in. `src/services/firebase.ts` returns `null` cleanly when `EXPO_PUBLIC_FIREBASE_*` vars are absent, and `src/context/AuthContext.tsx` only mounts `<NativeGoogleAuthBridge>` when native Google OAuth client IDs are present (avoiding `expo-auth-session` `invariantClientId` errors).
@@ -98,24 +107,29 @@ If asked to add another language later, update all of these together:
 - `src/utils/syncMerge.ts` — Pure conversation/phrase/settings merge and sanitization helpers
 - `firestore.rules` — Per-user Firestore security rules
 - `src/constants/penpals.ts` — Penpal profiles, starter greetings, defaults, sample conversations
+- `src/constants/cameraSamples.ts` — Pure-TS 4-language offline Camera Lens sample signs with aligned 0..1000 boxes
 - `src/constants/theme.ts` — Warm stationery color tokens, typography, spacing
 - `src/services/gemini.ts` — Gemini REST client (multimodal audio/text + TTS + connection test)
+- `src/services/cameraTranslation.ts` — Pure-TS Gemini Vision camera translation schema, prompts, parser, and REST client
 - `src/services/penpalPrompt.ts` — System instructions, JSON schema, segment normalization, response parser
 - `src/services/audioFiles.ts` — Cross-platform base64 reading & local audio persistence
 - `src/services/speech.ts` — Unified playback coordinator (`expo-audio` + Web `Audio` + `expo-speech`)
 - `src/services/storage.ts` — `AsyncStorage` load/save helpers
 - `src/utils/audioWav.ts` — Pure-TS base64 & RIFF/WAVE header wrapping
-- `tests/penpal.test.ts` — Unit tests run via `node --test`
+- `src/utils/cameraGeometry.ts` — Pure-TS 0..1000 box clamping, `contain`/`cover` frame projection, and padded word hit-testing
+- `tests/ts-loader.mjs` — Node 24 `module.registerHooks` loader resolving `@/*` and extensionless `.ts` imports for `npm test`
+- `tests/penpal.test.ts` & `tests/camera.test.ts` — Unit tests run via `node --test`
 
 ---
 
 ## 5. Verification & Git Hygiene
 
 Before finishing any change:
-1. Run `npm run typecheck` (`tsc --noEmit`) — must pass with 0 errors. Note: `tests/` is excluded from `tsconfig.json` because it uses Node's built-in `node:test` runner and `.ts` relative specifiers.
-2. Run `npm test` (`node --test tests/*.test.ts`) — keep tests passing and add tests for any changes to prompt parsing, segmentation, or WAV/audio utilities.
+1. Run `npm run typecheck` (`tsc --noEmit`) — must pass with 0 errors. Note: `tests/` is excluded from `tsconfig.json` because it uses Node's built-in `node:test` runner.
+2. Run `npm test` (`node --import ./tests/ts-loader.mjs --test tests/*.test.ts`) — keep tests passing and add tests for any changes to prompt parsing, segmentation, camera geometry/translation, or WAV/audio utilities.
 3. When modifying routes, native plugins, or platform-specific code, verify bundling with `npx expo export -p web` (and `ios`/`android` where relevant).
-4. Never commit `.env` or real API keys. Keep `docs/screenshots/` updated if major UI changes ship.
+4. **Update `AGENTS.md` (Living Document):** Whenever a product decision, UX invariant, architecture pattern, Expo module/permission, or key file is added or changed, update `AGENTS.md` in the same change/milestone so this guide never goes stale.
+5. Never commit `.env` or real API keys. Keep `docs/screenshots/` updated if major UI changes ship.
 
 ---
 

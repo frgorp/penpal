@@ -1,0 +1,688 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { FuriganaText } from '@/components/FuriganaText';
+import { PENPALS } from '@/constants/penpals';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { usePenpal } from '@/context/PenpalContext';
+import { useTheme } from '@/hooks/use-theme';
+import { speakWithDeviceVoice, stopAllAudioPlayback } from '@/services/speech';
+import type {
+  CameraDetectedWord,
+  CameraTranslationResult,
+  LanguageCode,
+  TextSegment,
+} from '@/types/penpal';
+
+interface WordInspectorCardProps {
+  result: CameraTranslationResult;
+  language: LanguageCode;
+  selectedWord: CameraDetectedWord | null;
+  showFurigana: boolean;
+  onSelectWord: (word: CameraDetectedWord) => void;
+}
+
+function buildWordSegments(
+  word: CameraDetectedWord,
+  language: LanguageCode,
+): TextSegment[] {
+  if (language === 'fr') {
+    const tokens = word.text.split(/(\s+)/).filter((t) => t.length > 0);
+    return tokens.length > 0 ? tokens.map((text) => ({ text })) : [{ text: word.text }];
+  }
+
+  return [
+    {
+      text: word.text,
+      ...(word.reading ? { reading: word.reading } : {}),
+    },
+  ];
+}
+
+export function WordInspectorCard({
+  result,
+  language,
+  selectedWord,
+  showFurigana,
+  onSelectWord,
+}: WordInspectorCardProps) {
+  const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const {
+    isPhraseSaved,
+    toggleSavedPhrase,
+    setPendingTalkPrompt,
+    setActiveLanguage,
+  } = usePenpal();
+
+  const penpal = PENPALS[language];
+  const [playingMode, setPlayingMode] = useState<'none' | 'normal' | 'slow'>('none');
+  const [fullExpanded, setFullExpanded] = useState(result.words.length === 0);
+
+  useEffect(() => {
+    setPlayingMode('none');
+  }, [selectedWord?.id, language]);
+
+  useEffect(() => {
+    if (result.words.length === 0 && result.fullTranslation) {
+      setFullExpanded(true);
+    }
+  }, [result.fullTranslation, result.words.length]);
+
+  useEffect(() => {
+    return () => {
+      void stopAllAudioPlayback();
+    };
+  }, []);
+
+  const selectedSegments = useMemo(
+    () => (selectedWord ? buildWordSegments(selectedWord, language) : []),
+    [language, selectedWord],
+  );
+
+  const saved = selectedWord ? isPhraseSaved(language, selectedWord.text) : false;
+
+  const handleSpeakWord = async (slow = false) => {
+    if (!selectedWord) return;
+    const requested = slow ? 'slow' : 'normal';
+    if (playingMode === requested) {
+      await stopAllAudioPlayback();
+      setPlayingMode('none');
+      return;
+    }
+
+    setPlayingMode(requested);
+    try {
+      await speakWithDeviceVoice(selectedWord.text, language, {
+        rate: slow ? 0.72 : 0.94,
+        onFinish: () => setPlayingMode('none'),
+      });
+    } catch {
+      setPlayingMode('none');
+    }
+  };
+
+  const handleToggleSave = () => {
+    if (!selectedWord) return;
+    toggleSavedPhrase({
+      language,
+      text: selectedWord.text,
+      segments: selectedSegments,
+      meaning: selectedWord.meaning,
+      note: selectedWord.note,
+      source: 'camera',
+    });
+    if (Platform.OS !== 'web') {
+      void Haptics.selectionAsync().catch(() => {});
+    }
+  };
+
+  const handleAskPenpal = () => {
+    if (!selectedWord) return;
+    void stopAllAudioPlayback();
+    setPendingTalkPrompt({
+      language,
+      promptText: selectedWord.text,
+      contextLabel: 'Spotted with Lens',
+      segments: selectedSegments,
+      meaning: selectedWord.meaning,
+    });
+    setActiveLanguage(language);
+    router.navigate('/');
+  };
+
+  const handleChipPress = (word: CameraDetectedWord) => {
+    onSelectWord(word);
+    if (Platform.OS !== 'web') {
+      void Haptics.selectionAsync().catch(() => {});
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Cozy scene caption & word count */}
+      <View style={styles.sceneRow}>
+        <View style={styles.sceneLeft}>
+          <Ionicons name="sparkles-outline" size={14} color={penpal.accent} />
+          <Text style={[styles.sceneSummary, { color: colors.textSecondary }]} numberOfLines={2}>
+            {result.sceneSummary}
+          </Text>
+        </View>
+        {result.words.length > 0 ? (
+          <View
+            style={[
+              styles.countBadge,
+              { backgroundColor: isDark ? penpal.accentSoftDark : penpal.accentSoft },
+            ]}>
+            <Text style={[styles.countBadgeText, { color: penpal.accent }]}>
+              {result.words.length} {result.words.length === 1 ? 'word' : 'words'}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Horizontal selectable word strip */}
+      {result.words.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}>
+          {result.words.map((word) => {
+            const active = selectedWord?.id === word.id;
+            return (
+              <Pressable
+                key={word.id}
+                onPress={() => handleChipPress(word)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.wordChip,
+                  {
+                    backgroundColor: active ? penpal.accent : colors.backgroundPaper,
+                    borderColor: active ? penpal.accent : colors.border,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.wordChipText,
+                    { color: active ? '#FFFFFF' : colors.text },
+                  ]}>
+                  {word.text}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {/* Selected Word Spotlight Card */}
+      {selectedWord ? (
+        <View
+          style={[
+            styles.inspectorCard,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+              borderLeftColor: penpal.accent,
+            },
+          ]}>
+          <View style={styles.wordTopRow}>
+            <View style={styles.wordScriptWrap}>
+              <FuriganaText
+                segments={selectedSegments}
+                language={language}
+                showFurigana={showFurigana}
+                fontSize={25}
+                accentColor={penpal.accent}
+              />
+            </View>
+
+            <View style={styles.audioControls}>
+              <Pressable
+                onPress={() => void handleSpeakWord(false)}
+                accessibilityRole="button"
+                accessibilityLabel={`Listen to ${selectedWord.text}`}
+                style={[
+                  styles.audioPill,
+                  {
+                    backgroundColor:
+                      playingMode === 'normal'
+                        ? penpal.accent
+                        : isDark
+                          ? penpal.accentSoftDark
+                          : penpal.accentSoft,
+                  },
+                ]}>
+                <Ionicons
+                  name={playingMode === 'normal' ? 'stop' : 'volume-high'}
+                  size={14}
+                  color={playingMode === 'normal' ? '#FFFFFF' : penpal.accent}
+                />
+                <Text
+                  style={[
+                    styles.audioPillText,
+                    { color: playingMode === 'normal' ? '#FFFFFF' : penpal.accent },
+                  ]}>
+                  {playingMode === 'normal' ? 'Stop' : 'Listen'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleSpeakWord(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Listen slowly to ${selectedWord.text}`}
+                style={[
+                  styles.audioPill,
+                  {
+                    backgroundColor:
+                      playingMode === 'slow' ? penpal.accent : colors.backgroundElement,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.audioPillText,
+                    { color: playingMode === 'slow' ? '#FFFFFF' : colors.textSecondary },
+                  ]}>
+                  0.75×
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {selectedWord.meaning ? (
+            <Text style={[styles.meaningText, { color: colors.text }]}>
+              {selectedWord.meaning}
+            </Text>
+          ) : null}
+
+          {selectedWord.note ? (
+            <View
+              style={[
+                styles.noteBox,
+                {
+                  backgroundColor: colors.sageSoft,
+                  borderColor: `${colors.sage}30`,
+                },
+              ]}>
+              <Ionicons
+                name="leaf-outline"
+                size={14}
+                color={colors.sage}
+                style={styles.noteIcon}
+              />
+              <Text style={[styles.noteText, { color: colors.textSecondary }]}>
+                {selectedWord.note}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.actionRow}>
+            <Pressable
+              onPress={handleToggleSave}
+              accessibilityRole="button"
+              accessibilityLabel={
+                saved ? 'Remove word from phrasebook' : 'Save word to phrasebook'
+              }
+              style={({ pressed }) => [
+                styles.actionBtn,
+                {
+                  backgroundColor: saved
+                    ? isDark
+                      ? penpal.accentSoftDark
+                      : penpal.accentSoft
+                    : colors.backgroundElement,
+                  borderColor: saved ? `${penpal.accent}66` : colors.border,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}>
+              <Ionicons
+                name={saved ? 'bookmark' : 'bookmark-outline'}
+                size={15}
+                color={saved ? penpal.accent : colors.text}
+              />
+              <Text
+                style={[
+                  styles.actionBtnText,
+                  { color: saved ? penpal.accent : colors.text },
+                ]}
+                numberOfLines={1}>
+                {saved ? 'Saved' : 'Save phrase'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleAskPenpal}
+              accessibilityRole="button"
+              accessibilityLabel={`Ask ${penpal.name} about ${selectedWord.text}`}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                styles.askPenpalBtn,
+                {
+                  backgroundColor: penpal.accent,
+                  borderColor: penpal.accent,
+                  opacity: pressed ? 0.88 : 1,
+                },
+              ]}>
+              <Ionicons name="chatbubble-ellipses-outline" size={15} color="#FFFFFF" />
+              <Text style={[styles.actionBtnText, styles.askPenpalText]} numberOfLines={1}>
+                Ask {penpal.name} about this
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View
+          style={[
+            styles.emptyCard,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            No individual words spotted yet
+          </Text>
+          <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
+            Try moving a little closer to a clear sign or menu, or pick one of the sample signs to
+            explore tappable words offline.
+          </Text>
+        </View>
+      )}
+
+      {/* Collapsible Full Sign Translation */}
+      {result.blocks.length > 0 || result.fullTranslation ? (
+        <View
+          style={[
+            styles.fullCard,
+            {
+              backgroundColor: colors.backgroundPaper,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Pressable
+            onPress={() => setFullExpanded((prev) => !prev)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: fullExpanded }}
+            style={styles.fullHeader}>
+            <View style={styles.fullHeaderLeft}>
+              <Ionicons name="document-text-outline" size={16} color={penpal.accent} />
+              <Text style={[styles.fullHeaderTitle, { color: colors.text }]}>
+                Full sign translation
+              </Text>
+            </View>
+            <View style={styles.fullHeaderRight}>
+              {result.blocks.length > 0 ? (
+                <Text style={[styles.fullBlockCount, { color: colors.textMuted }]}>
+                  {result.blocks.length} {result.blocks.length === 1 ? 'line' : 'lines'}
+                </Text>
+              ) : null}
+              <Ionicons
+                name={fullExpanded ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={colors.textSecondary}
+              />
+            </View>
+          </Pressable>
+
+          {fullExpanded ? (
+            <View style={[styles.fullBody, { borderTopColor: colors.border }]}>
+              {result.fullTranslation ? (
+                <Text style={[styles.fullTranslationText, { color: colors.textSecondary }]}>
+                  {result.fullTranslation}
+                </Text>
+              ) : null}
+
+              {result.blocks.map((block) => (
+                <View
+                  key={block.id}
+                  style={[
+                    styles.blockRow,
+                    {
+                      backgroundColor: colors.backgroundElement,
+                      borderColor: colors.border,
+                    },
+                  ]}>
+                  <View style={styles.blockRowTop}>
+                    <View style={styles.blockSegmentsWrap}>
+                      <FuriganaText
+                        segments={block.segments}
+                        language={language}
+                        showFurigana={showFurigana}
+                        fontSize={16}
+                        accentColor={penpal.accent}
+                      />
+                    </View>
+                    <Pressable
+                      onPress={() =>
+                        void speakWithDeviceVoice(block.originalText, language, { rate: 0.9 })
+                      }
+                      hitSlop={8}
+                      accessibilityLabel={`Hear ${block.originalText}`}
+                      style={[
+                        styles.lineSpeakBtn,
+                        { backgroundColor: colors.backgroundPaper },
+                      ]}>
+                      <Ionicons name="volume-medium-outline" size={15} color={penpal.accent} />
+                    </Pressable>
+                  </View>
+                  {block.translation ? (
+                    <Text style={[styles.blockTranslation, { color: colors.textSecondary }]}>
+                      {block.translation}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: Spacing.md,
+  },
+  sceneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  sceneLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
+  },
+  sceneSummary: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    fontFamily: Fonts?.serif,
+  },
+  countBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+  },
+  countBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  chipsRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  wordChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  wordChipText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  inspectorCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  wordTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  wordScriptWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  audioControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 4,
+  },
+  audioPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+  },
+  audioPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  meaningText: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+  },
+  noteBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+  },
+  noteIcon: {
+    marginTop: 2,
+  },
+  noteText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    paddingTop: 2,
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  askPenpalBtn: {
+    flex: 1,
+    minWidth: 165,
+  },
+  actionBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  askPenpalText: {
+    color: '#FFFFFF',
+  },
+  emptyCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Spacing.lg,
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    fontFamily: Fonts?.serif,
+  },
+  emptyCopy: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  fullCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  fullHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+  },
+  fullHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  fullHeaderTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  fullHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  fullBlockCount: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  fullBody: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  fullTranslationText: {
+    fontSize: 13,
+    lineHeight: 20,
+    fontStyle: 'italic',
+    paddingHorizontal: 4,
+    paddingBottom: 4,
+  },
+  blockRow: {
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md,
+    gap: 6,
+  },
+  blockRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  blockSegmentsWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  lineSpeakBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  blockTranslation: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+});

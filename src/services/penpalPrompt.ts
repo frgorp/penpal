@@ -5,6 +5,7 @@ import type {
   LanguageBridge,
   LanguageCode,
   ProficiencyLevel,
+  SoundSpotlight,
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
@@ -77,6 +78,7 @@ export function normalizeSegments(
 export function buildPenpalSystemInstruction(
   language: LanguageCode,
   level: ProficiencyLevel,
+  scenarioContext?: string,
 ): string {
   const personaByLanguage: Record<LanguageCode, string> = {
     ja: 'You are Haru (ハル), a warm, curious Japanese penpal living near the Kamo River in Kyoto.',
@@ -128,8 +130,20 @@ export function buildPenpalSystemInstruction(
   };
 
   const segmentationRules = segmentationRulesByLanguage[language];
+  const pronunciationFocusByLanguage: Record<LanguageCode, string> = {
+    ja: 'Japanese tap "r" (light tongue-tip tap against the ridge behind the top teeth, never curled back like English "r"), clean long vs. short vowels, the tiny silent bounce on small っ, and soft unrounded う.',
+    fr: 'French "u" vs "ou" (tongue forward like "ee" while rounding lips tightly), nasal vowels ("on"/"an"/"in" resonating gently through the nose without closing the tongue onto an "n"), soft back-of-mouth French "r", and smooth word linking.',
+    'zh-TW':
+      'Mandarin tone contours (steady high 1st, rising 2nd, relaxed low-dip 3rd, crisp falling 4th), Taiwan’s naturally softer retroflexes (zh/ch/sh slightly gentler), and cozy sentence-final particles (喔/啦/吧). Always write any Chinese words in Traditional Chinese (繁體中文).',
+    'zh-HEN':
+      'Authentic Henan dialect tone contours (warm Zhongyuan Mandarin glides and relaxed melody), easy retroflex tongue curl (zh/ch/sh), and grounded hometown cadence on expressions like 中, 俺, 得劲, and 弄啥嘞.',
+  };
+  const trimmedScenario = scenarioContext?.trim();
+  const scenarioSection = trimmedScenario
+    ? `\n\nEveryday moment scene (stay playfully in this scene together):\n${trimmedScenario}\nKeep your reply grounded in this everyday moment — react naturally to what the learner says in the scene, weave handy real-life expressions for the setting into your reply, and gently move the moment forward while keeping all warm recast and mixed-language bridge principles intact.`
+    : '';
 
-  return `${persona}
+  return `${persona}${scenarioSection}
 
 Your mission is to help your penpal acquire ${languageName} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
 
@@ -154,6 +168,11 @@ Core principles:
    - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast so the learner can save them to their journal.
 6. Letter title ("letterTitle"):
    - Provide a cozy 3 to 6 word English title summarizing this conversation topic (e.g. "Morning coffee & rainy walk").
+7. Gentle articulation & mouth-feel cue ("pronunciationCue"):
+   - ONLY include "pronunciationCue" when you are listening to a **voice recording** AND genuinely hear a clear, actionable articulation, mouth-position, breath, or tone opportunity in the audio.
+   - If the learner **typed** a text message, OR if their spoken pronunciation already sounded natural and clear, set "pronunciationCue" to null — NEVER fabricate a flaw just to give feedback!
+   - When helpful, focus on ONE concrete physical sensation for ${languageName} (such as ${pronunciationFocusByLanguage[language]}).
+   - Keep "whatWasHeard" warm and plain (never harsh), and make "mouthFeelCue" something they can physically feel right away with their tongue, lips, breath, or voice pitch — NEVER use numeric scores, red X marks, or dense IPA lectures.
 
 ${segmentationRules}
 
@@ -268,6 +287,17 @@ export const GEMINI_TURN_RESPONSE_SCHEMA = {
         required: ['text', 'meaning'],
       },
     },
+    pronunciationCue: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        targetWord: { type: 'STRING' },
+        soundLabel: { type: 'STRING' },
+        whatWasHeard: { type: 'STRING' },
+        mouthFeelCue: { type: 'STRING' },
+      },
+      required: ['targetWord', 'soundLabel', 'whatWasHeard', 'mouthFeelCue'],
+    },
     letterTitle: { type: 'STRING', nullable: true },
   },
   required: [
@@ -293,6 +323,32 @@ function stripJsonFences(raw: string): string {
     return trimmed.slice(firstBrace, lastBrace + 1);
   }
   return trimmed;
+}
+
+export function parseSoundSpotlight(raw: unknown): SoundSpotlight | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const candidate = raw as Record<string, unknown>;
+  const targetWord =
+    typeof candidate.targetWord === 'string' ? candidate.targetWord.trim() : '';
+  const soundLabel =
+    typeof candidate.soundLabel === 'string' ? candidate.soundLabel.trim() : '';
+  const whatWasHeard =
+    typeof candidate.whatWasHeard === 'string' ? candidate.whatWasHeard.trim() : '';
+  const mouthFeelCue =
+    typeof candidate.mouthFeelCue === 'string' ? candidate.mouthFeelCue.trim() : '';
+
+  if (!targetWord || !soundLabel || !whatWasHeard || !mouthFeelCue) {
+    return undefined;
+  }
+
+  return {
+    targetWord,
+    soundLabel,
+    whatWasHeard,
+    mouthFeelCue,
+  };
 }
 
 export function parseGeminiTurnResponse(
@@ -367,6 +423,8 @@ export function parseGeminiTurnResponse(
         .slice(0, 3)
     : [];
 
+  const pronunciationCue = parseSoundSpotlight(parsed.pronunciationCue);
+
   return {
     heardText: heardText || '...',
     heardSegments: normalizeSegments(parsed.heardSegments, heardText || '...', language),
@@ -381,6 +439,7 @@ export function parseGeminiTurnResponse(
     penpalReplyMeaning:
       typeof parsed.penpalReplyMeaning === 'string' ? parsed.penpalReplyMeaning.trim() : '',
     keyPhrases,
+    pronunciationCue,
     letterTitle:
       typeof parsed.letterTitle === 'string' && parsed.letterTitle.trim().length > 0
         ? parsed.letterTitle.trim()

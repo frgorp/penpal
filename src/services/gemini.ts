@@ -92,13 +92,18 @@ export interface SendVoiceTurnParams {
   history: TurnMessage[];
   audioBase64: string;
   audioMimeType: string;
+  scenarioContext?: string;
 }
 
 export async function sendVoiceTurnToGemini(
   params: SendVoiceTurnParams,
 ): Promise<GeminiTurnResponse> {
   const historyText = buildConversationHistoryContext(params.history);
-  const systemInstruction = buildPenpalSystemInstruction(params.language, params.level);
+  const systemInstruction = buildPenpalSystemInstruction(
+    params.language,
+    params.level,
+    params.scenarioContext,
+  );
 
   const response = await callGenerateContent(params.apiKey, params.model, {
     systemInstruction: {
@@ -145,13 +150,18 @@ export interface SendTextTurnParams {
   level: ProficiencyLevel;
   history: TurnMessage[];
   userText: string;
+  scenarioContext?: string;
 }
 
 export async function sendTextTurnToGemini(
   params: SendTextTurnParams,
 ): Promise<GeminiTurnResponse> {
   const historyText = buildConversationHistoryContext(params.history);
-  const systemInstruction = buildPenpalSystemInstruction(params.language, params.level);
+  const systemInstruction = buildPenpalSystemInstruction(
+    params.language,
+    params.level,
+    params.scenarioContext,
+  );
 
   const response = await callGenerateContent(params.apiKey, params.model, {
     systemInstruction: {
