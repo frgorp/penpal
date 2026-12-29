@@ -1,4 +1,5 @@
 import { DE_PACK } from '@/languages/packs/de';
+import { EN_GB_PACK } from '@/languages/packs/en-GB';
 import { EN_US_PACK } from '@/languages/packs/en-US';
 import { ES_PACK } from '@/languages/packs/es';
 import { FR_PACK } from '@/languages/packs/fr';
@@ -25,6 +26,7 @@ export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
   es: ES_PACK,
   de: DE_PACK,
   'en-US': EN_US_PACK,
+  'en-GB': EN_GB_PACK,
   'zh-LM': ZH_LM_PACK,
 };
 

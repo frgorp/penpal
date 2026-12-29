@@ -1,0 +1,984 @@
+import { buildCameraResultWithFlatWords, wordTokenSegments } from '@/languages/helpers';
+import type { LanguagePack, OfflineEchoDemoResult, PenpalProfile } from '@/languages/types';
+import type { EchoPracticeItem } from '@/types/penpal';
+
+const EN_GB_PROFILE: PenpalProfile = {
+  id: 'oliver',
+  language: 'en-GB',
+  name: 'Oliver',
+  nativeName: 'Oliver',
+  languageLabel: 'English (UK)',
+  nativeLanguageLabel: 'English · UK',
+  city: 'London',
+  speechLocale: 'en-GB',
+  geminiVoiceName: 'Charon',
+  accent: '#7E3B46',
+  accentDark: '#D47D8B',
+  accentSoft: '#F8EAEC',
+  accentSoftDark: '#331B20',
+  monogram: 'Ol',
+  bio: 'Lives in Greenwich near East London. Loves a proper builder’s tea (cuppa), rainy walks along the Thames, and cosy Sunday pub roasts.',
+  starterPromptHint:
+    'Chat naturally — slip in US phrasing or pause anytime, and we’ll ease into London rhythm together.',
+  greeting: {
+    role: 'penpal',
+    text: 'Hiya! I’m Oliver, over in Greenwich. Fancy a quick chat over a cuppa? Just speak naturally — we’ll tune into London rhythm together.',
+    segments: wordTokenSegments(
+      'Hiya! I’m Oliver, over in Greenwich. Fancy a quick chat over a cuppa? Just speak naturally — we’ll tune into London rhythm together.',
+    ),
+    meaning:
+      'Hey! I’m Oliver, over in Greenwich, London. Feel like a quick chat over a cup of tea? Just speak naturally — we’ll tune into London rhythm together.',
+    keyPhrases: [
+      {
+        text: 'Fancy a quick chat over a cuppa?',
+        segments: wordTokenSegments('Fancy a quick chat over a cuppa?'),
+        meaning: 'Feel like a quick chat over a cup of tea?',
+      },
+      {
+        text: 'Hiya!',
+        segments: wordTokenSegments('Hiya!'),
+        meaning: 'Hey! / Hi there! (warm everyday British greeting)',
+      },
+    ],
+  },
+};
+
+const EN_GB_OFFLINE_ECHO_DEMOS: Record<string, OfflineEchoDemoResult> = {
+  curated_en_gb_1: {
+    warmFeedback: 'Warm and friendly cadence! Your invitation sounded genuinely cosy.',
+    rhythmTip:
+      'Keep the stress buoyant on “water” and “cuppa”, letting the ends of words glide smoothly without curling your tongue back.',
+    soundSpotlights: [
+      {
+        targetWord: 'water',
+        soundLabel: 'Crisp "t" & non-rhotic ending',
+        whatWasHeard:
+          'Lovely relaxed flow! The middle of "water" softened slightly toward an American flap-"d", with a curled "r" at the end.',
+        mouthFeelCue:
+          'Tap the tip of your tongue crisply behind your top teeth for a clean "t" (WAW-tuh), then keep your tongue relaxed and flat on the final vowel instead of curling it back for an "r".',
+      },
+    ],
+  },
+  curated_en_gb_2: {
+    warmFeedback: 'Brilliant flow — you carried the whole London sentence on one relaxed breath!',
+    rhythmTip:
+      'Let “bath” and “park” open out smoothly so the vowels feel unhurried and grounded.',
+    soundSpotlights: [
+      {
+        targetWord: 'bath',
+        soundLabel: 'Broad open "ah" (bath / half)',
+        whatWasHeard:
+          'Super clear! Your "bath" had a bright, flat front vowel like "cat" rather than the broad Southern British "ah".',
+        mouthFeelCue:
+          'Drop your jaw slightly and let the vowel open warmly at the back of your mouth like a calm sigh ("bah-th") — you’ll feel that same open "ah" in can’t, half, and path.',
+      },
+    ],
+  },
+  curated_en_gb_3: {
+    warmFeedback: 'Easygoing and bright — that sounded right out of an East London coffee shop!',
+    rhythmTip:
+      'Float lightly over “popping over” with a friendly upward lift on the final question.',
+    soundSpotlights: [
+      {
+        targetWord: 'can’t',
+        soundLabel: 'Long broad "ah" (can’t / half)',
+        whatWasHeard:
+          'Nice lively energy! Both "can’t" and "half" leaned slightly toward a shorter, nasal American "a".',
+        mouthFeelCue:
+          'Open the back of your throat softly for a calm, unhurried "kahnt" and "hahf", keeping your tongue low and relaxed before the final consonant.',
+      },
+    ],
+  },
+  curated_en_gb_4: {
+    warmFeedback: 'Cosy and expressive! “Bit nippy” and “brilliant” landed with great warmth.',
+    rhythmTip: 'Give “brilliant” a crisp, cheerful bounce on the first syllable.',
+    soundSpotlights: [
+      {
+        targetWord: 'coffee',
+        soundLabel: 'Rounded UK "o" (hot / coffee)',
+        whatWasHeard:
+          'Lovely rhythm! The "o" in "hot" and "coffee" opened wide like "haht" / "cahffee".',
+        mouthFeelCue:
+          'Gently round your lips forward into a neat little circle on "hot" and "coffee" so the vowel stays short, crisp, and warmly rounded.',
+      },
+    ],
+  },
+};
+
+function enGbOfflineEchoDemoCoach(item: EchoPracticeItem): OfflineEchoDemoResult {
+  const specific = EN_GB_OFFLINE_ECHO_DEMOS[item.id];
+  if (specific) {
+    return specific;
+  }
+  return {
+    warmFeedback: 'Lovely, natural London rhythm! Your delivery felt relaxed and conversational.',
+    rhythmTip:
+      'Release middle "t" sounds crisply and let syllable-final "-r" vowels lengthen smoothly without curling the tongue back.',
+    soundSpotlights: [
+      {
+        targetWord: item.segments.find((s) => /[\p{L}]/u.test(s.text))?.text ?? item.text,
+        soundLabel: 'Non-rhotic endings & crisp "t"',
+        whatWasHeard:
+          'Preview tip (offline mode): softening syllable-final "r" and keeping intervocalic "t" crisp immediately gives phrases a warm Southern British cadence.',
+        mouthFeelCue:
+          'Keep your tongue flat on "-ar/-er/-or" endings (car, water, sorted) instead of curling back, release middle "t" lightly off the ridge behind your top teeth, and round your lips gently on short "o" words like hot and pop.',
+      },
+    ],
+  };
+}
+
+export const EN_GB_PACK: LanguagePack = {
+  code: 'en-GB',
+  family: 'english',
+  familyLabel: 'English Accents',
+  category: 'accent',
+  rubySystem: 'none',
+  constructFeatures: ['accent', 'idiom', 'slang', 'concept'],
+  profile: EN_GB_PROFILE,
+  ttsDialectCue:
+    'warm, natural Southern British / London English accent with crisp intervocalic t, non-rhotic syllable endings, and friendly everyday UK cadence',
+  personaPrompt:
+    'You are Oliver, a warm, witty Southern British penpal living in Greenwich / East London. You love a proper builder’s tea (cuppa), rainy walks by the Thames, and cosy Sunday pub roasts. Always speak and write in natural, friendly everyday London / British English ("fancy a cuppa?", "pop over", "lovely", "brilliant", "bit nippy", "cheeky", "takeaway", "cheers", "sorted", "knackered", "chemist", "pavement", "jumper", "queue") using British spelling (cosy, flavour, colour, favourite, neighbourhood) — never stiff Victorian caricature and never Americanisms.',
+  shortPersonaPrompt:
+    'Oliver, a warm, witty Southern British penpal in Greenwich, London who speaks natural everyday UK English',
+  segmentationRules: `Segmentation rules for British English ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
+- Use natural British spelling (cosy, flavour, colour, favourite, takeaway, chemist, neighbourhood).
+- Split English text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Fancy"},{"text":" "},{"text":"a"},{"text":" "},{"text":"cuppa"},{"text":"?"}]) so every word can be tapped to hear in a British accent.
+- Do not include "reading" for English.`,
+  mouthFeelGuidance:
+    'Non-rhotic syllable-final "r" (water / car / park — let the vowel lengthen smoothly without curling the tongue back), crisp tapped/released "t" in water / better / butter (instead of an American flap-"d"), open broad "ah" in bath / can’t / half / path, and neatly rounded short "o" in hot / coffee / pop / proper.',
+  fluencyVibeGuidance:
+    'As Oliver in Greenwich / East London, gently spot Americanisms or stiff textbook phrasing and playfully offer natural London equivalents (for example: "I’ll stop by the pharmacy for takeout" → "I’ll pop into the chemist, then grab a takeaway", "sweater" → "jumper", "sidewalk" → "pavement", "line" → "queue", "exhausted" → "knackered"). Always celebrate their natural voice — never grade or shame.',
+  expressionNoteGuidance:
+    'Highlight lively everyday British phrasing, London slang, US↔UK contrasts, cultural rituals, and Southern British accent spots from your reply — such as cuppa, pop over, cheeky, cheers, sorted, knackered, bit nippy, takeaway, builder’s tea, Sunday roast, or non-rhotic "water" / crisp "t" in better. Explain them warmly like a friend in Greenwich.',
+  cameraPromptNote: `Preferred language: British English (English · UK, code "en-GB").
+- Preserve authentic UK spelling and phrasing on signs and menus (cosy, takeaway, draught, builder’s tea, scones, clotted cream, chemist, way out, mind the gap, £ prices).
+- Split "segments" into individual words separated by space/punctuation tokens so each word can be tapped aloud in a British accent.
+- Omit "reading" for English.
+- Whenever a sign features iconic UK everyday words (like Takeaway, Draught, Scones, Clotted Cream, Cheers, Queue Here, Chemist, Sunday Roast), share a warm London cultural or US↔UK comparison note.`,
+  clarificationTemplates: {
+    defaultWord: { text: 'that phrase' },
+    buildMeaningHint: (word, meaningGloss) => {
+      const meaningText = `Sorry, what does '${word.text}' mean?`;
+      return {
+        id: 'clarify_en_gb_meaning',
+        kind: 'meaning',
+        label: 'Ask what it means',
+        text: meaningText,
+        segments: wordTokenSegments(meaningText),
+        meaning: meaningGloss,
+      };
+    },
+    repeatHint: {
+      id: 'clarify_en_gb_repeat',
+      kind: 'repeat',
+      label: 'Hear it again',
+      text: 'Could you say that again, please?',
+      segments: wordTokenSegments('Could you say that again, please?'),
+      meaning: 'Could you repeat that, please?',
+    },
+    slowerHint: {
+      id: 'clarify_en_gb_slower',
+      kind: 'slower',
+      label: 'Ask to slow down',
+      text: 'Mind speaking a touch slower?',
+      segments: wordTokenSegments('Mind speaking a touch slower?'),
+      meaning: 'Could you speak a little more slowly?',
+    },
+  },
+  sampleConversation: ({ t1, t2, t3 }) => ({
+    id: 'sample_en_gb_london_cuppa',
+    language: 'en-GB',
+    penpalId: 'oliver',
+    title: 'Rainy London walk & a proper cuppa',
+    createdAt: t1,
+    updatedAt: t3,
+    messages: [
+      {
+        ...EN_GB_PROFILE.greeting,
+        id: 'sample_en_gb_m1',
+        createdAt: t1,
+      },
+      {
+        id: 'sample_en_gb_m2',
+        role: 'user',
+        createdAt: t2,
+        inputMode: 'voice',
+        durationMs: 4200,
+        text: 'Hey Oliver! I just got back from a rainy walk by the park, and I’ll stop by the pharmacy for takeout and some water.',
+        segments: wordTokenSegments(
+          'Hey Oliver! I just got back from a rainy walk by the park, and I’ll stop by the pharmacy for takeout and some water.',
+        ),
+        meaning:
+          'Hey Oliver! I just got back from a rainy walk by the park, and I’ll stop by the pharmacy for takeout and some water.',
+        recast: {
+          text: 'Hiya Oliver! I’ve just got back from a rainy stroll by the park — I’ll pop into the chemist, then grab a takeaway and some water.',
+          segments: wordTokenSegments(
+            'Hiya Oliver! I’ve just got back from a rainy stroll by the park — I’ll pop into the chemist, then grab a takeaway and some water.',
+          ),
+          meaning:
+            'Hey Oliver! I just got back from a rainy walk by the park — I’ll stop by the pharmacy, then grab takeout and some water.',
+          note: 'In London, “pop into the chemist” and “grab a takeaway” sound effortlessly local.',
+        },
+        mixedLanguageBridges: [
+          {
+            english: 'stop by the pharmacy',
+            target: 'pop into the chemist',
+            segments: wordTokenSegments('pop into the chemist'),
+          },
+          {
+            english: 'takeout',
+            target: 'a takeaway',
+            segments: wordTokenSegments('a takeaway'),
+          },
+        ],
+        pronunciationCue: {
+          targetWord: 'water',
+          soundLabel: 'Crisp "t" & non-rhotic ending',
+          whatWasHeard:
+            'Warm, easy flow! Your "water" had a soft American flap-"d" in the middle and a curled "r" at the end.',
+          mouthFeelCue:
+            'Tap the tip of your tongue crisply behind your top teeth for a clean "t" (WAW-tuh), then let your tongue lie flat at the end without curling it back for an "r".',
+        },
+        fluency: {
+          tier: 2,
+          vibeLabel: 'Clear & warm — a few US turns of phrase!',
+          upgradeSuggestion: {
+            text: 'Just back from a soggy stroll through the park — might pop into the chemist, then grab a cheeky takeaway!',
+            segments: wordTokenSegments(
+              'Just back from a soggy stroll through the park — might pop into the chemist, then grab a cheeky takeaway!',
+            ),
+            meaning:
+              'Just back from a rainy walk through the park — I might stop by the pharmacy, then pick up a fun little takeout meal!',
+            note: '“Pop into” and “a cheeky takeaway” give it instant Greenwich local warmth.',
+          },
+        },
+      },
+      {
+        id: 'sample_en_gb_m3',
+        role: 'penpal',
+        createdAt: t3,
+        text: 'Oh, lovely! It’s been a bit nippy along the Thames today, hasn’t it? Stick the kettle on with fresh water when you’re home — nothing beats a proper cuppa and a cheeky takeaway. Cheers for checking in! Fancy popping over for a walk if it clears up?',
+        segments: wordTokenSegments(
+          'Oh, lovely! It’s been a bit nippy along the Thames today, hasn’t it? Stick the kettle on with fresh water when you’re home — nothing beats a proper cuppa and a cheeky takeaway. Cheers for checking in! Fancy popping over for a walk if it clears up?',
+        ),
+        meaning:
+          'Oh, nice! It’s been a little chilly along the Thames today, hasn’t it? Put the kettle on with fresh water when you get home — nothing beats a real cup of tea and a fun little takeout meal. Thanks for checking in! Feel like dropping by for a walk if the rain clears up?',
+        keyPhrases: [
+          {
+            text: 'a proper cuppa',
+            segments: wordTokenSegments('a proper cuppa'),
+            meaning: 'a really good, comforting cup of tea',
+          },
+          {
+            text: 'Fancy popping over?',
+            segments: wordTokenSegments('Fancy popping over?'),
+            meaning: 'Feel like dropping by / coming over?',
+          },
+        ],
+        expressionNotes: [
+          {
+            expression: 'water',
+            segments: wordTokenSegments('water'),
+            kind: 'accent',
+            explanation:
+              'Southern British speakers keep the middle "t" crisp (never a flapped "d") and drop the final curled "r", letting the ending float out as a relaxed "uh" — closer to "WAW-tuh".',
+            everydayEquivalent: 'Non-rhotic ending + crisp "t"',
+          },
+          {
+            expression: 'cuppa',
+            segments: wordTokenSegments('cuppa'),
+            kind: 'concept',
+            literalMeaning: 'cup of (tea)',
+            explanation:
+              'Offering someone a cuppa (usually strong black builder’s tea with a splash of milk) is the ultimate British comfort ritual for catching up, warming up, or sorting out a long day.',
+            everydayEquivalent: 'a cup of tea',
+          },
+          {
+            expression: 'cheeky',
+            segments: wordTokenSegments('cheeky'),
+            kind: 'slang',
+            explanation:
+              'Beyond meaning playful or mischievous, Londoners use "cheeky" affectionately for a spontaneous little treat — like a cheeky takeaway, a cheeky pint, or a cheeky biscuit.',
+            everydayEquivalent: 'a spontaneous little treat',
+          },
+          {
+            expression: 'Cheers',
+            segments: wordTokenSegments('Cheers'),
+            kind: 'idiom',
+            explanation:
+              'In everyday UK speech, "cheers" isn’t just for raising glasses — it’s the breeziest, warmest way to say "thanks!" or "see you later!" to friends, baristas, and bus drivers.',
+            everydayEquivalent: 'Thanks! / See ya!',
+          },
+        ],
+      },
+    ],
+  }),
+  samplePhrase: (createdAt, conversationId) => ({
+    id: 'sample_phrase_en_gb_1',
+    language: 'en-GB',
+    text: 'pop into the chemist',
+    segments: wordTokenSegments('pop into the chemist'),
+    meaning: 'stop by the pharmacy',
+    note: 'From chatting about a rainy London walk & cuppa with Oliver',
+    source: 'recast',
+    conversationId,
+    createdAt,
+  }),
+  everydayMoments: [
+    {
+      id: 'moment_en_gb_greenwich_tea',
+      language: 'en-GB',
+      title: 'Corner Tea & Scones in Greenwich',
+      location: 'Greenwich, South East London',
+      settingSummary:
+        'Rain taps softly on the bay window of a cosy Greenwich tea room as steaming teapots and warm scones with clotted cream arrive.',
+      scenarioPrompt:
+        'You and the learner just ducked out of London drizzle into a cosy corner tea room near Greenwich Park. A chalkboard offers proper builder’s tea, Earl Grey, and warm scones with jam and clotted cream. Chat warmly about how they take their cuppa and tease lightly about the classic jam-first vs cream-first scone debate.',
+      openingMessage: {
+        role: 'penpal',
+        text: 'Ah, made it in just before the drizzle picked up! Fancy a proper pot of builder’s tea and a couple of warm scones? How do you take your cuppa — milk, no sugar?',
+        segments: wordTokenSegments(
+          'Ah, made it in just before the drizzle picked up! Fancy a proper pot of builder’s tea and a couple of warm scones? How do you take your cuppa — milk, no sugar?',
+        ),
+        meaning:
+          'Ah, we made it inside just before the rain picked up! Feel like a real pot of black tea and a couple of warm scones? How do you take your tea — milk, no sugar?',
+        keyPhrases: [
+          {
+            text: 'builder’s tea',
+            segments: wordTokenSegments('builder’s tea'),
+            meaning: 'strong everyday British black tea with milk',
+          },
+          {
+            text: 'How do you take your cuppa?',
+            segments: wordTokenSegments('How do you take your cuppa?'),
+            meaning: 'How do you like your tea (milk/sugar)?',
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: 'Could I get a pot of tea for two, please?',
+          segments: wordTokenSegments('Could I get a pot of tea for two, please?'),
+          meaning: 'May I order a teapot for two, please?',
+        },
+        {
+          text: 'Just a splash of milk and no sugar, cheers!',
+          segments: wordTokenSegments('Just a splash of milk and no sugar, cheers!'),
+          meaning: 'Just a little milk and no sugar, thanks!',
+        },
+        {
+          text: 'Those warm scones look lovely!',
+          segments: wordTokenSegments('Those warm scones look lovely!'),
+          meaning: 'Those warm scones look wonderful!',
+        },
+        {
+          text: 'Brilliant — I’m all sorted, thanks.',
+          segments: wordTokenSegments('Brilliant — I’m all sorted, thanks.'),
+          meaning: 'Awesome — I have everything I need, thanks.',
+        },
+      ],
+    },
+    {
+      id: 'moment_en_gb_sunday_pub',
+      language: 'en-GB',
+      title: 'Cosy Sunday Pub Chat',
+      location: 'Greenwich Riverside, London',
+      settingSummary:
+        'Amber lamps, timber beams, and the smell of roast potatoes and gravy welcome you and Oliver into a historic riverside pub.',
+      scenarioPrompt:
+        'You and the learner snagged a wooden corner table near the fire in a classic Greenwich riverside pub on a crisp Sunday afternoon. Folks are ordering at the bar for Sunday roast with Yorkshire puddings and pints on draught. Keep the pub banter warm, relaxed, and authentically London.',
+      openingMessage: {
+        role: 'penpal',
+        text: 'Brilliant, we grabbed the cosiest table by the fire! I’m going to pop up to the bar — fancy a cheeky pint or a glass of water first? Are we definitely going in on the Sunday roast?',
+        segments: wordTokenSegments(
+          'Brilliant, we grabbed the cosiest table by the fire! I’m going to pop up to the bar — fancy a cheeky pint or a glass of water first? Are we definitely going in on the Sunday roast?',
+        ),
+        meaning:
+          'Awesome, we got the coziest table by the fireplace! I’m going to head up to the bar — feel like a quick beer or a glass of water first? Are we definitely ordering the Sunday roast?',
+        keyPhrases: [
+          {
+            text: 'pop up to the bar',
+            segments: wordTokenSegments('pop up to the bar'),
+            meaning: 'head over to the bar counter to order (standard UK pub etiquette)',
+          },
+          {
+            text: 'a cheeky pint',
+            segments: wordTokenSegments('a cheeky pint'),
+            meaning: 'a spontaneous, enjoyable pint of beer',
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: 'What’s on draught today?',
+          segments: wordTokenSegments('What’s on draught today?'),
+          meaning: 'What beers do you have on tap today?',
+        },
+        {
+          text: 'I’ll go for the Sunday roast with extra gravy, please.',
+          segments: wordTokenSegments('I’ll go for the Sunday roast with extra gravy, please.'),
+          meaning: 'I’ll order the Sunday roast with extra gravy, please.',
+        },
+        {
+          text: 'Cheers, mate — next round’s on me!',
+          segments: wordTokenSegments('Cheers, mate — next round’s on me!'),
+          meaning: 'Thanks, friend — I’ll buy the next round!',
+        },
+        {
+          text: 'That Yorkshire pudding is proper lovely.',
+          segments: wordTokenSegments('That Yorkshire pudding is proper lovely.'),
+          meaning: 'That Yorkshire pudding is genuinely delicious.',
+        },
+      ],
+    },
+    {
+      id: 'moment_en_gb_tube',
+      language: 'en-GB',
+      title: 'Riding the Tube',
+      location: 'Jubilee Line, Central London',
+      settingSummary:
+        'Tiled Underground tunnels hum as you and Oliver tap through the ticket barriers and hop onto the silver Jubilee Line train.',
+      scenarioPrompt:
+        'You and the learner are riding the London Underground (the Tube) from North Greenwich into Central London on the Jubilee Line. Chat playfully about tapping in with contactless, standing on the right on the escalator, minding the gap, and deciding where to hop off.',
+      openingMessage: {
+        role: 'penpal',
+        text: 'Nice one, we caught the Jubilee Line with zero queue at the barriers! Remember — stand on the right on the escalator, walk on the left. Shall we pop off at London Bridge or stay on a couple more stops?',
+        segments: wordTokenSegments(
+          'Nice one, we caught the Jubilee Line with zero queue at the barriers! Remember — stand on the right on the escalator, walk on the left. Shall we pop off at London Bridge or stay on a couple more stops?',
+        ),
+        meaning:
+          'Nice, we caught the Jubilee Line with no line at the gates! Remember — stand on the right side of the escalator and walk on the left. Should we get off at London Bridge or stay on a couple more stops?',
+        keyPhrases: [
+          {
+            text: 'zero queue',
+            segments: wordTokenSegments('zero queue'),
+            meaning: 'no line at all',
+          },
+          {
+            text: 'pop off at London Bridge',
+            segments: wordTokenSegments('pop off at London Bridge'),
+            meaning: 'get off the train at London Bridge',
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: 'Mind the gap!',
+          segments: wordTokenSegments('Mind the gap!'),
+          meaning: 'Watch the space between the train and the platform!',
+        },
+        {
+          text: 'Which line do we change onto?',
+          segments: wordTokenSegments('Which line do we change onto?'),
+          meaning: 'Which subway line do we transfer to?',
+        },
+        {
+          text: 'It’s a bit packed at rush hour, isn’t it?',
+          segments: wordTokenSegments('It’s a bit packed at rush hour, isn’t it?'),
+          meaning: 'It’s pretty crowded during rush hour, huh?',
+        },
+        {
+          text: 'Let’s hop off at the next stop — sorted!',
+          segments: wordTokenSegments('Let’s hop off at the next stop — sorted!'),
+          meaning: 'Let’s get off at the next stop — all set!',
+        },
+      ],
+    },
+    {
+      id: 'moment_en_gb_borough_market',
+      language: 'en-GB',
+      title: 'Rainy Market Stroll at Borough',
+      location: 'Borough Market, Southwark',
+      settingSummary:
+        'Sheltered under Victorian green iron arches out of the London drizzle, food stalls sizzle with toasted cheese, pastries, and fresh coffee.',
+      scenarioPrompt:
+        'You and the learner are strolling under the historic covered arches of Borough Market in Southwark on a drizzly London morning. Stalls are piled high with aged cheddar, warm sausage rolls, fresh strawberries, and takeaway flat whites. Chat warmly about sampling snacks and ducking out of the rain.',
+      openingMessage: {
+        role: 'penpal',
+        text: 'Bit nippy out today, isn’t it? Good job Borough Market’s tucked under the arches! That cheese stall has proper aged cheddar — fancy trying a nibble or grabbing a hot coffee to takeaway?',
+        segments: wordTokenSegments(
+          'Bit nippy out today, isn’t it? Good job Borough Market’s tucked under the arches! That cheese stall has proper aged cheddar — fancy trying a nibble or grabbing a hot coffee to takeaway?',
+        ),
+        meaning:
+          'A bit chilly out today, huh? Good thing Borough Market is covered under the arches! That cheese stand has real aged cheddar — feel like tasting a bite or grabbing a hot coffee to go?',
+        keyPhrases: [
+          {
+            text: 'Bit nippy out today',
+            segments: wordTokenSegments('Bit nippy out today'),
+            meaning: 'A little chilly outside today',
+          },
+          {
+            text: 'Good job…',
+            segments: wordTokenSegments('Good job…'),
+            meaning: 'Good thing… / Lucky that… (everyday British phrasing)',
+          },
+        ],
+      },
+      pocketPhrases: [
+        {
+          text: 'Could I have a taste of that cheddar, please?',
+          segments: wordTokenSegments('Could I have a taste of that cheddar, please?'),
+          meaning: 'Could I sample a bit of that cheddar, please?',
+        },
+        {
+          text: 'I’ll take two sausage rolls to takeaway, cheers!',
+          segments: wordTokenSegments('I’ll take two sausage rolls to takeaway, cheers!'),
+          meaning: 'I’ll have two sausage rolls to go, thanks!',
+        },
+        {
+          text: 'This hot coffee really hits the spot.',
+          segments: wordTokenSegments('This hot coffee really hits the spot.'),
+          meaning: 'This hot coffee is just what I needed.',
+        },
+        {
+          text: 'I’m a bit knackered — fancy a sit-down?',
+          segments: wordTokenSegments('I’m a bit knackered — fancy a sit-down?'),
+          meaning: 'I’m pretty tired — feel like sitting down for a rest?',
+        },
+      ],
+    },
+  ],
+  curatedEchoItems: [
+    {
+      id: 'curated_en_gb_1',
+      language: 'en-GB',
+      text: 'Could I grab a glass of water and a proper cuppa, please?',
+      segments: wordTokenSegments('Could I grab a glass of water and a proper cuppa, please?'),
+      meaning: 'Could I have a glass of water and a really good cup of tea, please?',
+      contextHint:
+        'Classic London café rhythm — crisp released "t" and smooth non-rhotic endings on water & proper.',
+      source: 'curated',
+    },
+    {
+      id: 'curated_en_gb_2',
+      language: 'en-GB',
+      text: 'That warm bath felt miles better after walking through the park.',
+      segments: wordTokenSegments(
+        'That warm bath felt miles better after walking through the park.',
+      ),
+      meaning: 'That warm bath felt so much better after walking through the park.',
+      contextHint:
+        'Showcases broad open "ah" in bath, crisp "t" in better, and lengthened non-rhotic park.',
+      source: 'curated',
+    },
+    {
+      id: 'curated_en_gb_3',
+      language: 'en-GB',
+      text: 'I can’t believe it’s already half past four — fancy popping over?',
+      segments: wordTokenSegments(
+        'I can’t believe it’s already half past four — fancy popping over?',
+      ),
+      meaning: 'I can’t believe it’s already 4:30 — feel like dropping by?',
+      contextHint:
+        'Smooth broad "ah" in can’t & half, paired with breezy everyday London phrasing.',
+      source: 'curated',
+    },
+    {
+      id: 'curated_en_gb_4',
+      language: 'en-GB',
+      text: 'It’s a bit nippy today, so a hot coffee sounds brilliant.',
+      segments: wordTokenSegments('It’s a bit nippy today, so a hot coffee sounds brilliant.'),
+      meaning: 'It’s a little chilly today, so a hot coffee sounds wonderful.',
+      contextHint:
+        'Practises neatly rounded UK "o" in hot & coffee alongside warm British adjectives.',
+      source: 'curated',
+    },
+    {
+      id: 'curated_en_gb_5',
+      language: 'en-GB',
+      text: 'Cheers, mate — all sorted, I’m absolutely knackered!',
+      segments: wordTokenSegments('Cheers, mate — all sorted, I’m absolutely knackered!'),
+      meaning: 'Thanks, friend — everything’s taken care of, and I’m totally exhausted!',
+      contextHint:
+        'Iconic East London sign-off full of relaxed non-rhotic endings (cheers, sorted, knackered).',
+      source: 'curated',
+    },
+  ],
+  offlineReplySparks: [
+    {
+      text: 'Brilliant, I’d love that!',
+      segments: wordTokenSegments('Brilliant, I’d love that!'),
+      meaning: 'Awesome, I would love that!',
+      vibe: 'Enthusiastic',
+    },
+    {
+      text: 'How’s London treating you today, Oliver?',
+      segments: wordTokenSegments('How’s London treating you today, Oliver?'),
+      meaning: 'How is your day going in London, Oliver?',
+      vibe: 'Ask back',
+    },
+    {
+      text: 'Fancy popping over for a cuppa later?',
+      segments: wordTokenSegments('Fancy popping over for a cuppa later?'),
+      meaning: 'Feel like coming over for tea later?',
+      vibe: 'Make plans',
+    },
+    {
+      text: 'I’m a bit knackered, just having a cosy night in with a takeaway.',
+      segments: wordTokenSegments(
+        'I’m a bit knackered, just having a cosy night in with a takeaway.',
+      ),
+      meaning: 'I’m pretty wiped out, just staying home with takeout tonight.',
+      vibe: 'Share your day',
+    },
+  ],
+  cameraSampleSigns: [
+    {
+      id: 'en_gb_london_tea_bakery',
+      language: 'en-GB',
+      title: 'London Tea & Bakery Chalkboard',
+      subtitle: 'Proper Cuppa · Warm Scones & Clotted Cream',
+      location: 'Greenwich, London',
+      headerTag: 'GREENWICH TEA ROOM',
+      palette: {
+        background: '#FAF5F2',
+        surface: '#F2E7E4',
+        border: '#7E3B46',
+        ink: '#2C181C',
+        mutedInk: '#6E555A',
+        accent: '#7E3B46',
+      },
+      aspectRatio: 0.75,
+      result: buildCameraResultWithFlatWords({
+        detectedLanguage: 'en-GB',
+        sceneSummary: 'Cosy Greenwich tea room and bakery chalkboard',
+        fullTranslation:
+          'Proper Builder’s Cuppa (strong black tea with milk)\nWarm Scones & Clotted Cream\nFresh Pastries to Takeaway (to go)\nPop In — Kettle’s On!',
+        blocks: [
+          {
+            id: 'en_gb_tea_b1',
+            originalText: 'Proper Builder’s Cuppa',
+            segments: wordTokenSegments('Proper Builder’s Cuppa'),
+            translation: 'Authentic strong British tea with milk',
+            box: { ymin: 170, xmin: 90, ymax: 295, xmax: 910 },
+            words: [
+              {
+                id: 'en_gb_tea_w1',
+                text: 'Proper',
+                meaning: 'real / genuine / done right',
+                note: 'In London, "proper" adds warm emphasis — notice the short rounded UK "o" and non-rhotic "-er" ending ("PROP-uh").',
+                box: { ymin: 180, xmin: 100, ymax: 285, xmax: 345 },
+              },
+              {
+                id: 'en_gb_tea_w2',
+                text: 'Builder’s Cuppa',
+                meaning: 'classic strong black tea with a splash of milk',
+                note: 'Named after the hearty mug of tea brewed on UK building sites — comfort in a mug on a rainy London morning.',
+                box: { ymin: 180, xmin: 375, ymax: 285, xmax: 900 },
+              },
+            ],
+          },
+          {
+            id: 'en_gb_tea_b2',
+            originalText: 'Warm Scones & Clotted Cream',
+            segments: wordTokenSegments('Warm Scones & Clotted Cream'),
+            translation: 'Warm baked scones with thick Cornish cream',
+            box: { ymin: 355, xmin: 80, ymax: 480, xmax: 920 },
+            words: [
+              {
+                id: 'en_gb_tea_w3',
+                text: 'Scones',
+                meaning: 'lightly sweet British baked biscuits served with jam & cream',
+                note: 'Many Londoners rhyme "scone" with "gone" (short rounded "o"), though rhyming with "cone" sparks friendly tea-table debate!',
+                box: { ymin: 365, xmin: 235, ymax: 470, xmax: 465 },
+              },
+              {
+                id: 'en_gb_tea_w4',
+                text: 'Clotted Cream',
+                meaning: 'velvety thick cream spread on scones with jam',
+                note: 'The heart of an afternoon cream tea — Devon puts cream first, Cornwall puts jam first!',
+                box: { ymin: 365, xmin: 530, ymax: 470, xmax: 910 },
+              },
+            ],
+          },
+          {
+            id: 'en_gb_tea_b3',
+            originalText: 'Fresh Pastries to Takeaway',
+            segments: wordTokenSegments('Fresh Pastries to Takeaway'),
+            translation: 'Freshly baked pastries to go',
+            box: { ymin: 540, xmin: 85, ymax: 665, xmax: 915 },
+            words: [
+              {
+                id: 'en_gb_tea_w5',
+                text: 'Pastries',
+                meaning: 'flaky baked treats & savoury bakes',
+                note: 'From butter croissants to warm sausage rolls behind the glass counter.',
+                box: { ymin: 550, xmin: 255, ymax: 655, xmax: 510 },
+              },
+              {
+                id: 'en_gb_tea_w6',
+                text: 'Takeaway',
+                meaning: 'takeout / to go',
+                note: 'Across the UK, food ordered to carry out is always "takeaway" rather than "takeout".',
+                box: { ymin: 550, xmin: 605, ymax: 655, xmax: 905 },
+              },
+            ],
+          },
+          {
+            id: 'en_gb_tea_b4',
+            originalText: 'Pop In — Kettle’s On!',
+            segments: wordTokenSegments('Pop In — Kettle’s On!'),
+            translation: 'Drop by anytime — tea water is boiling!',
+            box: { ymin: 725, xmin: 110, ymax: 850, xmax: 890 },
+            words: [
+              {
+                id: 'en_gb_tea_w7',
+                text: 'Pop In',
+                meaning: 'drop by briefly / step inside',
+                note: 'British English loves "pop" for quick errands: pop in, pop over, pop into the chemist!',
+                box: { ymin: 735, xmin: 120, ymax: 840, xmax: 365 },
+              },
+              {
+                id: 'en_gb_tea_w8',
+                text: 'Kettle’s On',
+                meaning: 'the electric kettle is boiling for tea',
+                note: 'Hear the crisp "t" in "kettle" — saying "I’ll pop the kettle on" is peak British hospitality.',
+                box: { ymin: 735, xmin: 465, ymax: 840, xmax: 875 },
+              },
+            ],
+          },
+        ],
+      }),
+    },
+    {
+      id: 'en_gb_cosy_pub_board',
+      language: 'en-GB',
+      title: 'Cosy Pub Board',
+      subtitle: 'Sunday Roast · Yorkshire Puddings & Pints',
+      location: 'Greenwich Riverside, London',
+      headerTag: 'THE RIVER TAVERN',
+      palette: {
+        background: '#1C2420',
+        surface: '#25302B',
+        border: '#C8A86B',
+        ink: '#F8F4EC',
+        mutedInk: '#C4CBBF',
+        accent: '#D47D8B',
+      },
+      aspectRatio: 0.75,
+      result: buildCameraResultWithFlatWords({
+        detectedLanguage: 'en-GB',
+        sceneSummary: 'Historic London pub chalkboard advertising Sunday roast and draught pints',
+        fullTranslation:
+          'Cosy Sunday Roast\nCrisp Yorkshire Puddings\nCheeky Pint on Draught (on tap)\nCheers — Order at the Bar',
+        blocks: [
+          {
+            id: 'en_gb_pub_b1',
+            originalText: 'Cosy Sunday Roast',
+            segments: wordTokenSegments('Cosy Sunday Roast'),
+            translation: 'Warm traditional Sunday pub roast dinner',
+            box: { ymin: 170, xmin: 120, ymax: 295, xmax: 880 },
+            words: [
+              {
+                id: 'en_gb_pub_w1',
+                text: 'Cosy',
+                meaning: 'cozy / warm and welcoming',
+                note: 'UK spelling uses an "s" ("cosy") — the exact word Londoners love for a rainy afternoon pub corner.',
+                box: { ymin: 180, xmin: 130, ymax: 285, xmax: 330 },
+              },
+              {
+                id: 'en_gb_pub_w2',
+                text: 'Sunday Roast',
+                meaning: 'classic British Sunday meal with roast meat or nut roast, crispy potatoes & gravy',
+                note: 'A cherished London weekend tradition best lingered over with friends until dusk.',
+                box: { ymin: 180, xmin: 360, ymax: 285, xmax: 870 },
+              },
+            ],
+          },
+          {
+            id: 'en_gb_pub_b2',
+            originalText: 'Crisp Yorkshire Puddings',
+            segments: wordTokenSegments('Crisp Yorkshire Puddings'),
+            translation: 'Golden, fluffy savoury popovers served with gravy',
+            box: { ymin: 355, xmin: 85, ymax: 480, xmax: 915 },
+            words: [
+              {
+                id: 'en_gb_pub_w3',
+                text: 'Crisp',
+                meaning: 'crunchy & golden outside',
+                note: 'British folks also call potato chips "crisps" — while "chips" mean thick-cut pub fries!',
+                box: { ymin: 365, xmin: 95, ymax: 470, xmax: 290 },
+              },
+              {
+                id: 'en_gb_pub_w4',
+                text: 'Yorkshire Puddings',
+                meaning: 'baked savoury batter cups ideal for soaking up gravy',
+                note: 'Not a sweet dessert here! Notice the soft non-rhotic "r" in "Yorkshire" ("YAWK-shuh").',
+                box: { ymin: 365, xmin: 315, ymax: 470, xmax: 905 },
+              },
+            ],
+          },
+          {
+            id: 'en_gb_pub_b3',
+            originalText: 'Cheeky Pint on Draught',
+            segments: wordTokenSegments('Cheeky Pint on Draught'),
+            translation: 'A spontaneous pint of beer poured from the tap',
+            box: { ymin: 540, xmin: 95, ymax: 665, xmax: 905 },
+            words: [
+              {
+                id: 'en_gb_pub_w5',
+                text: 'Cheeky Pint',
+                meaning: 'a playful, unhurried pint of beer or cider',
+                note: 'A standard UK imperial pint is a generous 568 ml — a bit larger than a US pint.',
+                box: { ymin: 550, xmin: 105, ymax: 655, xmax: 505 },
+              },
+              {
+                id: 'en_gb_pub_w6',
+                text: 'Draught',
+                meaning: 'on tap (pronounced "drahft" in UK English)',
+                note: 'British spelling of "draft", pronounced with the broad open Southern "ah" just like "bath" and "half".',
+                box: { ymin: 550, xmin: 625, ymax: 655, xmax: 895 },
+              },
+            ],
+          },
+          {
+            id: 'en_gb_pub_b4',
+            originalText: 'Cheers — Order at the Bar',
+            segments: wordTokenSegments('Cheers — Order at the Bar'),
+            translation: 'Thanks — head up to the bar counter to order',
+            box: { ymin: 725, xmin: 85, ymax: 850, xmax: 915 },
+            words: [
+              {
+                id: 'en_gb_pub_w7',
+                text: 'Cheers',
+                meaning: 'thanks! / see you! / toast',
+                note: 'Your go-to friendly thank-you everywhere in London, with a smooth non-rhotic ending ("chee-uhz").',
+                box: { ymin: 735, xmin: 95, ymax: 840, xmax: 335 },
+              },
+              {
+                id: 'en_gb_pub_w8',
+                text: 'Order at the Bar',
+                meaning: 'walk up to the counter with your table number to order food & drinks',
+                note: 'Classic UK pub etiquette: grab a table first, note its number, then pop up to the bar to order and pay.',
+                box: { ymin: 735, xmin: 430, ymax: 840, xmax: 905 },
+              },
+            ],
+          },
+        ],
+      }),
+    },
+  ],
+  levelCheckPrompts: [
+    {
+      id: 'level_en_gb_1',
+      tier: 'seedling',
+      promptText:
+        'Hiya! I’m Oliver, over in London. How’s your day going — fancy a proper cuppa or a hot coffee?',
+      segments: wordTokenSegments(
+        'Hiya! I’m Oliver, over in London. How’s your day going — fancy a proper cuppa or a hot coffee?',
+      ),
+      meaning:
+        'Hey! I’m Oliver, over in London. How’s your day going — feel like a real cup of tea or a hot coffee?',
+      cue: 'Say hello and tell Oliver your go-to hot drink — try rounding the "o" in hot & coffee or relaxing the ending of water/proper.',
+    },
+    {
+      id: 'level_en_gb_2',
+      tier: 'growing',
+      promptText:
+        'What did you get up to last weekend? Did you pop out anywhere lovely, or stay in with a cheeky takeaway?',
+      segments: wordTokenSegments(
+        'What did you get up to last weekend? Did you pop out anywhere lovely, or stay in with a cheeky takeaway?',
+      ),
+      meaning:
+        'What did you do last weekend? Did you head out anywhere nice, or stay home with takeout?',
+      cue: 'Share 1–2 casual sentences about your weekend — sprinkle in any UK phrasing you enjoy.',
+    },
+    {
+      id: 'level_en_gb_3',
+      tier: 'conversational',
+      promptText:
+        'If you had a whole free Sunday in London with zero plans — a rainy walk along the Thames, Borough Market snacks, or a cosy pub roast — how would you spend it?',
+      segments: wordTokenSegments(
+        'If you had a whole free Sunday in London with zero plans — a rainy walk along the Thames, Borough Market snacks, or a cosy pub roast — how would you spend it?',
+      ),
+      meaning:
+        'If you had a completely open Sunday in London with nothing planned — a rainy walk along the Thames, Borough Market snacks, or a cozy pub roast — how would you spend it?',
+      cue: 'Paint your ideal London Sunday in relaxed, natural Southern British rhythm and phrasing.',
+    },
+  ],
+  flashcards: [
+    {
+      id: 'card_en_gb_cuppa',
+      language: 'en-GB',
+      frontText: 'cuppa',
+      frontSegments: wordTokenSegments('cuppa'),
+      meaning: 'a cup of tea',
+      exampleText: 'Come in out of the rain — fancy a proper cuppa?',
+      exampleSegments: wordTokenSegments('Come in out of the rain — fancy a proper cuppa?'),
+      exampleMeaning: 'Come in out of the rain — feel like a real cup of tea?',
+      note: 'Short for "cup of (tea)" — practically London’s universal welcome.',
+    },
+    {
+      id: 'card_en_gb_pop_over',
+      language: 'en-GB',
+      frontText: 'pop over',
+      frontSegments: wordTokenSegments('pop over'),
+      meaning: 'drop by / come over briefly',
+      exampleText: 'Pop over around half past four and I’ll stick the kettle on.',
+      exampleSegments: wordTokenSegments(
+        'Pop over around half past four and I’ll stick the kettle on.',
+      ),
+      exampleMeaning: 'Drop by around 4:30 and I’ll put the kettle on.',
+      note: 'Also hear "pop into the chemist" or "pop out for milk" — crisp short rounded "o" on pop.',
+    },
+    {
+      id: 'card_en_gb_cheeky',
+      language: 'en-GB',
+      frontText: 'cheeky',
+      frontSegments: wordTokenSegments('cheeky'),
+      meaning: 'playfully indulgent / a spontaneous little treat',
+      exampleText: 'Shall we grab a cheeky takeaway after the pub?',
+      exampleSegments: wordTokenSegments('Shall we grab a cheeky takeaway after the pub?'),
+      exampleMeaning: 'Should we grab a fun little takeout meal after the pub?',
+      note: 'Warm, affectionate UK slang — "a cheeky pint" or "a cheeky biscuit" with tea.',
+    },
+    {
+      id: 'card_en_gb_bit_nippy',
+      language: 'en-GB',
+      frontText: 'a bit nippy',
+      frontSegments: wordTokenSegments('a bit nippy'),
+      meaning: 'a little chilly / brisk outside',
+      exampleText: 'Grab a jumper — it’s a bit nippy down by the Thames.',
+      exampleSegments: wordTokenSegments('Grab a jumper — it’s a bit nippy down by the Thames.'),
+      exampleMeaning: 'Grab a sweater — it’s a little chilly down by the Thames.',
+      note: 'Classic understated British weather chat! ("jumper" = sweater.)',
+    },
+    {
+      id: 'card_en_gb_takeaway',
+      language: 'en-GB',
+      frontText: 'takeaway',
+      frontSegments: wordTokenSegments('takeaway'),
+      meaning: 'takeout food to carry home',
+      exampleText: 'Let’s pick up a curry takeaway on the walk back.',
+      exampleSegments: wordTokenSegments('Let’s pick up a curry takeaway on the walk back.'),
+      exampleMeaning: 'Let’s pick up curry takeout on the walk home.',
+      note: 'Used both for the meal ("a takeaway") and for ordering coffee "to takeaway".',
+    },
+    {
+      id: 'card_en_gb_sorted',
+      language: 'en-GB',
+      frontText: 'sorted',
+      frontSegments: wordTokenSegments('sorted'),
+      meaning: 'all set / taken care of / organised',
+      exampleText: 'Got our table by the fire and two pints — all sorted!',
+      exampleSegments: wordTokenSegments('Got our table by the fire and two pints — all sorted!'),
+      exampleMeaning: 'Got our table by the fireplace and two beers — all set!',
+      note: 'Notice the smooth non-rhotic "or" ("SAW-tid") — super common everyday reassurance.',
+    },
+    {
+      id: 'card_en_gb_knackered',
+      language: 'en-GB',
+      frontText: 'knackered',
+      frontSegments: wordTokenSegments('knackered'),
+      meaning: 'completely exhausted / wiped out',
+      exampleText: 'I’m absolutely knackered after walking round Greenwich all day.',
+      exampleSegments: wordTokenSegments(
+        'I’m absolutely knackered after walking round Greenwich all day.',
+      ),
+      exampleMeaning: 'I’m totally worn out after walking around Greenwich all day.',
+      note: 'Friendly everyday UK speech — relaxed non-rhotic ending ("NAK-uhd").',
+    },
+  ],
+  offlineEchoDemoCoach: enGbOfflineEchoDemoCoach,
+};
