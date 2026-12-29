@@ -203,18 +203,18 @@ npx firebase-tools login
 # 2. Verify App ID (auto-reuses EXPO_PUBLIC_FIREBASE_ANDROID_APP_ID from .env), CLI, and APK
 make distribute-check
 
-# 3. Upload ./penpal.apk privately (auto-generates release notes from APK version + git HEAD)
+# 3. Bump version, build a fresh release APK, and upload privately (auto-generates release notes)
 make distribute
 
 # Optional: notify specific Firebase tester group(s) or tester email(s) and add custom notes
 make distribute GROUPS=friends NOTES="Updated portraits and settings sync"
 make distribute TESTERS="alice@example.com,bob@example.com"
 
-# Optional: build a freshly version-bumped release APK and upload in one command
-make distribute-build GROUPS=friends
+# Optional: upload an already-built ./penpal.apk without rebuilding
+make distribute-only
 ```
 
-Every `make apk` / `make distribute-build` automatically increments Android `versionCode` (using `max(git commit count, previous local build + 1)`, persisted in gitignored `.penpal-version-code`) and stamps `versionName` as `<major>.<minor>.<versionCode>` (e.g. `1.0.38`) from `app.json` without dirtying git. You can override explicitly with `VERSION_NAME=1.2.0 VERSION_CODE=100 make apk`.
+Every `make apk` / `make distribute` automatically increments Android `versionCode` (using `max(git commit count, previous local build + 1)`, persisted in gitignored `.penpal-version-code`) and stamps `versionName` as `<major>.<minor>.<versionCode>` (e.g. `1.0.41`) from `app.json` without dirtying git. You can override explicitly with `VERSION_NAME=1.2.0 VERSION_CODE=100 make apk`.
 
 You can also save default `FIREBASE_APP_DISTRIBUTION_GROUPS` / `FIREBASE_APP_DISTRIBUTION_TESTERS` in your gitignored `.env` — because those variables don't start with `EXPO_PUBLIC_`, Expo never bundles them into the APK.
 

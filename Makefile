@@ -2,7 +2,7 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env-init apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-check check web-export clean-native
+.PHONY: help env-init apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export clean-native
 
 SHELL_QUOTE = '$(subst ','\'',$(1))'
 
@@ -33,19 +33,21 @@ apk-eas: ## Build sideloadable APK in the cloud via Expo EAS (no local Android S
 apk-check: ## Check Node, JDK, Android SDK, and app.json readiness
 	@bash scripts/build-apk.sh --check
 
-distribute: ## Upload ./penpal.apk privately via Firebase App Distribution
-	@PENPAL_DIST_GROUPS=$(call SHELL_QUOTE,$(GROUPS)) \
-	 PENPAL_DIST_TESTERS=$(call SHELL_QUOTE,$(TESTERS)) \
-	 PENPAL_DIST_NOTES=$(call SHELL_QUOTE,$(NOTES)) \
-	 PENPAL_DIST_APK=$(call SHELL_QUOTE,$(APK)) \
-	 bash scripts/distribute-apk.sh
-
-distribute-build: ## Build release APK and upload via Firebase App Distribution
+distribute: ## Bump version, build release APK, and upload via Firebase App Distribution
 	@PENPAL_DIST_GROUPS=$(call SHELL_QUOTE,$(GROUPS)) \
 	 PENPAL_DIST_TESTERS=$(call SHELL_QUOTE,$(TESTERS)) \
 	 PENPAL_DIST_NOTES=$(call SHELL_QUOTE,$(NOTES)) \
 	 PENPAL_DIST_APK=$(call SHELL_QUOTE,$(APK)) \
 	 bash scripts/distribute-apk.sh --build
+
+distribute-build: distribute ## Alias for 'make distribute' (build + upload)
+
+distribute-only: ## Upload existing ./penpal.apk without rebuilding
+	@PENPAL_DIST_GROUPS=$(call SHELL_QUOTE,$(GROUPS)) \
+	 PENPAL_DIST_TESTERS=$(call SHELL_QUOTE,$(TESTERS)) \
+	 PENPAL_DIST_NOTES=$(call SHELL_QUOTE,$(NOTES)) \
+	 PENPAL_DIST_APK=$(call SHELL_QUOTE,$(APK)) \
+	 bash scripts/distribute-apk.sh
 
 distribute-check: ## Check Firebase App Distribution readiness (App ID, CLI, APK)
 	@PENPAL_DIST_APK=$(call SHELL_QUOTE,$(APK)) bash scripts/distribute-apk.sh --check
