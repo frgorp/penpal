@@ -29,7 +29,7 @@ Penpal is an **organic, mobile-first voice language-learning app** designed to h
 
 Languages and dialects are powered by a **plug-and-play modular `LanguagePack` Registry** in `src/languages/` (`src/languages/types.ts`, `src/languages/registry.ts`, and one self-contained file per pack under `src/languages/packs/`). `src/constants/{penpals,cameraSamples,practiceData}.ts`, Gemini prompts, TTS dialect cues, `FuriganaText`, and `PenpalContext` all derive dynamically from `LANGUAGE_PACKS` — zero duplicated per-language switch tables.
 
-`CORE_LANGUAGES` (`ja`, `fr`, `zh-TW`, `zh-HEN`, `yue`, `ko`, `es`, `de`, `en-US`, `en-GB`, `en-CAJ`) and hidden `BONUS_LANGUAGES` (`zh-LM`) are filtered via `getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages)`, and users can dynamically swap active dialects in/out via `toggleLanguageEnabled()` (always keeping at least 1 visible dialect active without deleting disabled dialects' local or cloud progress).
+`CORE_LANGUAGES` (`ja`, `fr`, `zh-TW`, `zh-HEN`, `yue`, `ko`, `es`, `de`, `en-US`, `en-GB`, `en-CAJ`, `zh-CL`) and hidden `BONUS_LANGUAGES` (`zh-LM`) are filtered via `getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages)`, and users can dynamically swap active dialects in/out via `toggleLanguageEnabled()` (always keeping at least 1 visible dialect active without deleting disabled dialects' local or cloud progress).
 
 | Code | Language | Penpal | City | Locale | Gemini Voice | Light / Dark Accent | Reading Aid |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,6 +44,7 @@ Languages and dialects are powered by a **plug-and-play modular `LanguagePack` R
 | `en-US` | English · US (`English · US`) | Maya | Brooklyn | `en-US` | `Kore` | `#385A8C` / `#73A1E0` | Word-level tappable segments · US accent coaching |
 | `en-GB` | English · UK (`English · UK`) | Oliver | London | `en-GB` | `Charon` | `#7E3B46` / `#D47D8B` | Word-level tappable segments · UK accent coaching |
 | `en-CAJ` | Cajun English (`Cajun English`) | Beau | Lafayette, LA | `en-US` | `Puck` | `#9E5A28` / `#E09863` | Word-level tappable segments · Acadiana dialect & accent |
+| `zh-CL` | Imperial Chinese (`古风文言`) | Moqing (`墨卿`) | Chang’an | `zh-CN` | `Orus` | `#8E6A2E` / `#DFB76B` | Tone-marked **Pinyin (`拼音`)** + chéngyǔ **Idiom Lore** |
 | `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | Back-Alley BBQ | `zh-CN` | `Fenrir` | `#4E4A6E` / `#A69EE0` | Tone-marked **Pinyin** above characters |
 
 ### Language Invariants
@@ -90,7 +91,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - **Serialized live scan & clean cancellation:** Live viewfinder translation must serialize requests (never overlap concurrent Gemini calls) and cancel cleanly via `AbortController` / mounted checks on tab blur or when the user taps Capture so stale live scans never clobber a captured photo.
 - **`react-native-web` `ResizeObserver`/`onLayout` keyed-container invariant:** In `src/app/camera.tsx`, keep explicit distinct React keys (`key="lens-live"` and `key="lens-frozen"` on the mode `ScrollView`s, plus `key={`frozen-frame-${viewMode}`}` on the frozen photo/sample frame) so `react-native-web` cleanly re-attaches `ResizeObserver` and fires `onLayout` on mode transitions, ensuring `CameraWordOverlay` always mounts with valid dimensions on Web.
 - **Pure-TS coordinate projection:** Normalized `0..1000` `[ymin, xmin, ymax, xmax]` clamping, `contain`/`cover` frame projection, and padded word hit-testing live in pure-TS `src/utils/cameraGeometry.ts`.
-- **Offline multi-language sample signs:** Maintain rich, authentic everyday signs/menus for all supported languages in `src/constants/cameraSamples.ts` (`ja`, `fr`, strictly Traditional Chinese `zh-TW`, authentic Henan dialect `zh-HEN`, Hong Kong Cantonese `yue`, Seoul Korean `ko`, Mexican Spanish `es`, Berlin German `de`, US English `en-US`, UK English `en-GB`, Cajun English `en-CAJ`, and hidden bonus Street Chinese `zh-LM`) so Lens works immediately offline and on Web/simulators without camera access or an API key.
+- **Offline multi-language sample signs:** Maintain rich, authentic everyday signs/menus for all supported languages in `src/constants/cameraSamples.ts` (`ja`, `fr`, strictly Traditional Chinese `zh-TW`, authentic Henan dialect `zh-HEN`, Hong Kong Cantonese `yue`, Seoul Korean `ko`, Mexican Spanish `es`, Berlin German `de`, US English `en-US`, UK English `en-GB`, Cajun English `en-CAJ`, Imperial Chinese `zh-CL`, and hidden bonus Street Chinese `zh-LM`) so Lens works immediately offline and on Web/simulators without camera access or an API key.
 
 ### Gemini AI Integration
 - **Client-direct BYOK:** The Gemini API key is stored locally via `AsyncStorage` (Settings) or pre-populated via `EXPO_PUBLIC_GEMINI_API_KEY` in the single unified gitignored `.env` file (bootstrapped with `make env-init`). Do **not** hardcode keys or introduce a mandatory backend server unless explicitly requested.
@@ -144,7 +145,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - `src/components/PenpalDropdown.tsx` — Compact 390px-safe dropdown trigger pill (`{name} · {nativeLanguageLabel}`) & warm modal sheet with family-grouped **Choose penpal** (level badges, phrase counts, 1-min check footer) and **Swap dialects** toggle manager
 - `src/components/LevelCheckModal.tsx` — 3-step organic 1-minute voice level check-in modal (`expo-audio` with iOS speaker routing reset, quiet text fallback, guilt-free skip, Gemini multimodal assessment + `estimateLevelOffline` fallback, and warm pace recommendation card)
 - `src/components/FlashcardsStudio.tsx` — Tactile flip-card Vocab & Phrases deck plus conditional **Conjugation Muscle** spoken-reflex deck (for inflected languages like French) with tappable `miniPattern` audio chips and non-regressing familiarity tracking
-- `src/components/FuriganaText.tsx` — Interactive word-tap + Japanese Furigana / Chinese Pinyin (`zh-TW`, `zh-HEN`, `zh-LM`) / Cantonese Jyutping (`yue`, `粵拼`) ruby renderer
+- `src/components/FuriganaText.tsx` — Interactive word-tap + Japanese Furigana / Chinese Pinyin (`zh-TW`, `zh-HEN`, `zh-CL`, `zh-LM`) / Cantonese Jyutping (`yue`, `粵拼`) ruby renderer
 - `src/components/TurnCard.tsx` — User transcript, 4-step organic Fluency/Vibe Meter + local upgrade suggestion, bridge pills, gentle recast, collapsible voice-only mouth-feel cue, and penpal reply cards with collapsible Concept/Expression Notes
 - `src/components/PushToTalkDock.tsx` — Dual push-to-talk / tap-to-talk recorder dock (`expo-audio` + `expo-haptics`), keyboard fallback, and hints toggle
 - `src/components/ReplySparksDrawer.tsx` — Collapsed-by-default 2-level progressive hint tray (Level 1 target-language clarification + Level 2 spoken-inspiration reply ideas)
@@ -163,7 +164,7 @@ Adding a new language, dialect, or regional accent takes only 4 focused steps:
 - `src/languages/nativeLanguages.ts` — 9 selectable user `NativeLanguageCode` definitions (`NATIVE_LANGUAGES`, `getNativeLanguagePromptName`)
 - `src/languages/helpers.ts` — Shared pure-TS helpers for language packs
 - `src/languages/registry.ts` — Central `LANGUAGE_PACKS` registry (`ALL_LANGUAGES`, `CORE_LANGUAGES`, `BONUS_LANGUAGES`, `getLanguagePack`, `getVisibleLanguages`, `supportsRubyReadings`, `getRubyLabel`, `getPenpalAccent`, `buildDefaultLevels`)
-- `src/languages/packs/{ja,fr,zh-TW,zh-HEN,yue,ko,es,de,en-US,en-GB,en-CAJ,zh-LM}.ts` — Self-contained language & dialect packs (profiles, prompts, TTS cues, sample chats with `fluency` & `expressionNotes`, Everyday Moments, Echo items, Reply Sparks, Camera signs, Level Check prompts, Vocab Flashcards, and Conjugation Cards for inflected languages)
+- `src/languages/packs/{ja,fr,zh-TW,zh-HEN,yue,ko,es,de,en-US,en-GB,en-CAJ,zh-CL,zh-LM}.ts` — Self-contained language & dialect packs (profiles, prompts, TTS cues, sample chats with `fluency` & `expressionNotes`, Everyday Moments, Echo items, Reply Sparks, Camera signs, Level Check prompts, Vocab Flashcards, and Conjugation Cards for inflected languages)
 
 ### Constants, Context, Hooks & Types
 - `src/types/penpal.ts` — Core TypeScript contracts for turns, `FluencyAssessment`, `ExpressionNote`, `SoundSpotlight`, `LevelCheckPrompt`/`LevelCheckAssessment`, `DialectProgress`, `VocabFlashcard`, `ConjugationCard`, conversations, phrases, settings (`nativeLanguage`, `enabledLanguages`, `levelCheckedAt`, `echoBeforeReply`), Camera Lens, and Practice Studio

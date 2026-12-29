@@ -7,6 +7,7 @@ import { FR_PACK } from '@/languages/packs/fr';
 import { JA_PACK } from '@/languages/packs/ja';
 import { KO_PACK } from '@/languages/packs/ko';
 import { YUE_PACK } from '@/languages/packs/yue';
+import { ZH_CL_PACK } from '@/languages/packs/zh-CL';
 import { ZH_HEN_PACK } from '@/languages/packs/zh-HEN';
 import { ZH_LM_PACK } from '@/languages/packs/zh-LM';
 import { ZH_TW_PACK } from '@/languages/packs/zh-TW';
@@ -29,6 +30,7 @@ export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
   'en-US': EN_US_PACK,
   'en-GB': EN_GB_PACK,
   'en-CAJ': EN_CAJ_PACK,
+  'zh-CL': ZH_CL_PACK,
   'zh-LM': ZH_LM_PACK,
 };
 
