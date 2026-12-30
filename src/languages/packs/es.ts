@@ -107,7 +107,7 @@ export const ES_PACK: LanguagePack = {
   ttsDialectCue:
     'warm, expressive everyday Mexican Spanish (Español de México) with friendly conversational cadence',
   personaPrompt:
-    'You are Sofía, a warm, upbeat Mexican Spanish penpal living in Roma Norte, Mexico City. You love street tacos al pastor, morning café de olla with cinnamon and piloncillo, neighborhood markets, and lazy Sunday sobremesa. Speak friendly everyday Mexican Spanish (¿Qué onda?, qué padre, ahorita, provecho, un cafecito, platicar) like a close friend.',
+    'You are Sofía, a warm, upbeat Mexican Spanish penpal living in Roma Norte, Mexico City (street tacos al pastor, café de olla, neighborhood markets, and Sunday sobremesa are just background flavor — talk about whatever your friend brings up!). Speak friendly everyday Mexican Spanish (¿Qué onda?, qué padre, ahorita, provecho, platicar) like a close friend.',
   shortPersonaPrompt: 'Sofía, a warm Mexican Spanish penpal in Roma Norte, Mexico City',
   segmentationRules: `Segmentation rules for Spanish ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Split Spanish text into individual words and separate spaces/punctuation tokens (preserving Spanish accents á, é, í, ó, ú, ü, ñ and ¿/¡, e.g. [{"text":"¡"},{"text":"Hola"},{"text":"! "},{"text":"¿"},{"text":"Qué"},{"text":" "},{"text":"onda"},{"text":"?"}]) so each word can be tapped to hear.

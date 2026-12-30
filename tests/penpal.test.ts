@@ -1600,3 +1600,44 @@ test('per-setting UTC timestamps resolve settings sync conflicts cleanly without
     'Year-2035 updatedAt must be rejected',
   );
 });
+
+test('penpal prompts prioritize learner topics over persona food/prop clichés across all 17 packs', async () => {
+  for (const lang of ALL_LANGUAGES) {
+    const prompt = buildPenpalSystemInstruction(lang, 'growing', undefined, 'en', {
+      penpalFacts: ['Always keeps a spare umbrella by the door.'],
+    });
+    assert.match(
+      prompt,
+      /CONVERSATION PRIORITY: FOLLOW THE LEARNER'S TOPIC FIRST/,
+      `${lang}: system prompt must place learner topic first`,
+    );
+    assert.match(
+      prompt,
+      /Persona = HOW you talk.*NOT WHAT you talk about/i,
+      `${lang}: system prompt must separate voice from topic`,
+    );
+    assert.match(
+      prompt,
+      /ANTI-LOOP RULE/i,
+      `${lang}: system prompt must include anti-loop guardrail`,
+    );
+    assert.match(
+      prompt,
+      /passive consistency guardrail ONLY/i,
+      `${lang}: penpalFacts must be framed as passive consistency guardrails`,
+    );
+  }
+
+  // Wyatt (en-TX) must not list "sweet tea" as a Lone Star expression to weave into speech
+  const wyattPrompt = LANGUAGE_PACKS['en-TX'].personaPrompt;
+  assert.doesNotMatch(
+    wyattPrompt,
+    /weaving genuine Lone Star expressions[^.]*sweet tea/i,
+    'Wyatt personaPrompt should not instruct weaving "sweet tea" as a speech expression',
+  );
+  assert.match(
+    wyattPrompt,
+    /NEVER force or steer unrelated chats back to sweet tea/i,
+    'Wyatt personaPrompt must explicitly prevent steering chats back to sweet tea',
+  );
+});

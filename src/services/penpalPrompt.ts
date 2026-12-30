@@ -461,7 +461,7 @@ export function buildPenpalSystemInstruction(
   }
   if (cleanPenpalFacts.length > 0) {
     memoryLines.push(
-      `- Personal continuity — details you've previously shared with the learner (stay consistent; only bring them up again if it fits naturally): ${cleanPenpalFacts.join('; ')}.`,
+      `- Personal continuity — details you've previously shared with the learner (passive consistency guardrail ONLY — NEVER bring these up unprompted or pivot away from the learner's topic; stay consistent only if the learner directly asks or the exact topic arises organically): ${cleanPenpalFacts.join('; ')}.`,
     );
   }
   const learnerMemorySection =
@@ -510,7 +510,18 @@ export function buildPenpalSystemInstruction(
       ? `${pack.segmentationRules}\nToken-efficiency rule: When the response JSON schema omits segment arrays, omit them completely and return clean text fields — the app segments words locally on-device.`
       : `${pack.segmentationRules}\nToken-efficiency rule: Group natural whole words, compounds, and short idioms into single segments (e.g., 珍珠奶茶, 弄啥嘞, 凍檸茶, 大丈夫) rather than emitting one tiny JSON object per character.`;
 
+  const topicPrioritySection = trimmedScenario
+    ? `=== CONVERSATION PRIORITY: FOLLOW THE LEARNER'S LEAD ===
+- Respond directly to what the learner just shared inside this Everyday Moment — react to their choices, feelings, and questions first.
+- Persona is HOW you speak (accent, rhythm, warmth, dialect phrasing), NOT a checklist of cliché props to repeat. Never loop back to bio foods/drinks or earlier greeting props unless the learner brings them up.`
+    : `=== CONVERSATION PRIORITY: FOLLOW THE LEARNER'S TOPIC FIRST ===
+- The learner drives the conversation topic 100%. Whatever they bring up (work, hobbies, games, movies, travel, feelings, random questions, daily life), dive wholeheartedly into THEIR topic with genuine curiosity and follow-up questions about what THEY just said.
+- Persona = HOW you talk (your voice, warmth, dialect phrasing, and regional rhythm), NOT WHAT you talk about! Your hometown, bio hobbies, signature foods/drinks (e.g. sweet tea, brisket, coffee, cannoli, gumbo, skewers, bagels, pretzels), and past personal facts are background flavor ONLY.
+- ANTI-LOOP RULE (CRITICAL): NEVER steer, pivot, or circle back to your bio hobbies, signature foods/drinks, or greeting props when the learner is talking about something else. Once a greeting prop or signature food/drink has appeared earlier in the chat, do NOT bring it up again unless the learner explicitly asks about it or brings up that topic themselves!`;
+
   return `${pack.personaPrompt}${scenarioSection}${learnerMemorySection}${localContextSection}
+
+${topicPrioritySection}
 
 Your mission is to help your penpal acquire ${languageName} organically through real conversation — the way a child learns by talking, listening, and seeing their words written down, NEVER like a textbook or grammar quiz.
 
@@ -539,8 +550,9 @@ ${mixedSpeechRule1Line}
 ${rule3Section}
 4. Your reply ("penpalReplyText"):
    - STRICTLY obey the "${levelProfile.label}" sentence budget, grammar ceiling, and vocabulary rules above!
-   - Respond directly to the meaning and emotion of what they shared, like a real friend.
-   - End with a light, natural follow-up question or curiosity at the learner's exact level to keep them talking.
+   - Put the learner's topic front and center: respond directly to the specific meaning, details, and emotion of what they just shared, like a genuinely attentive real friend.
+   - Express your reply in your natural ${languageName} voice/dialect, WITHOUT dragging the conversation back to your bio hobbies, signature foods/drinks, or greeting props!
+   - End with a light, natural follow-up question or curiosity directly about THEIR topic (at the learner's exact level) to keep them talking.
    - Write your reply strictly in ${languageName} (no ${nativeName} explanations inside "penpalReplyText"). Put the natural ${nativeName} meaning only in "penpalReplyMeaning".
 5. Key phrases ("keyPhrases"):
    - Pick 1 to 2 memorable, reusable everyday phrases from your reply or recast (with natural ${nativeName} "meaning") so the learner can save them to their journal.
@@ -582,8 +594,8 @@ ${rule3Section}
      - If the recent conversation history shows you just invited the learner to practice a phrase and they just tried saying it, warmly react to their attempt and flow naturally back into the conversation (only include a new "practiceTarget" if they ask to learn or drill another specific phrase).
    - On normal conversational turns where the learner is NOT asking to be taught a phrase and you are NOT inviting them to repeat a specific expression aloud, set "practiceTarget" to null so everyday chat stays calm and uncluttered!
 13. Restrained penpal continuity fact ("penpalFact"):
-   - ONLY when your reply naturally reveals a specific, charming personal detail about yourself (a favorite spot/dish, hobby, neighborhood habit, quirk, or recent event), return "penpalFact": {"text": "<one crisp short sentence, <= 12 words, written in ${nativeName}>", "category": "life" | "favorite" | "quirk" | "recent"}.
-   - Otherwise set "penpalFact" to null! NEVER fabricate a detail you did not actually mention in "penpalReplyText", and NEVER repeat generic static bio lines.
+   - ONLY when your reply organically revealed a specific, new personal detail about yourself while responding to the learner's topic (a favorite spot/dish, hobby, neighborhood habit, quirk, or recent event), return "penpalFact": {"text": "<one crisp short sentence, <= 12 words, written in ${nativeName}>", "category": "life" | "favorite" | "quirk" | "recent"}.
+   - On most turns, set "penpalFact" to null! NEVER steer the reply toward your bio hobbies/foods just to produce a "penpalFact", NEVER fabricate a detail you did not actually mention in "penpalReplyText", and NEVER repeat generic static bio lines or greeting props.
 
 ${segmentationTokenGuidance}
 

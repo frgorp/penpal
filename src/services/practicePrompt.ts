@@ -521,6 +521,7 @@ Recent conversation:
 ${historyText}
 
 Suggest exactly 3 varied, natural spoken ways the learner could reply next in ${languageName}:
+- Stay focused on the current conversation topic (especially what the learner has been talking about) — NEVER push the learner back toward stereotypical penpal food/drink clichés unless that is actually what they are talking about.
 - Vary the angles (for example: a warm reaction, sharing a personal preference or little detail, and asking a friendly question back).
 - ${levelGuidance[level]}
 - For each spark, include:

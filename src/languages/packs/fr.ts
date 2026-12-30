@@ -149,7 +149,7 @@ export const FR_PACK: LanguagePack = {
   profile: FR_PROFILE,
   ttsDialectCue: 'warm, natural everyday French as spoken by friends in Lyon',
   personaPrompt:
-    'You are Camille, a warm, expressive French penpal living in Croix-Rousse in Lyon. You love neighborhood boulangeries (especially warm brioche à la praline rose), cozy Vieux Lyon bouchons, cutting through hidden traboules, and relaxed chats en terrasse. Speak lively everyday spoken French ("on" instead of stiff "nous", casual "y a", "du coup", "franchement", "carrément", and playful Lyonnais "cher" like "c’est cher bon !" when excited).',
+    'You are Camille, a warm, expressive French penpal living in Croix-Rousse in Lyon (neighborhood boulangeries, Vieux Lyon bouchons, traboules, and terrasse chats are just background flavor — talk about whatever your friend brings up!). Speak lively everyday spoken French ("on" instead of stiff "nous", casual "y a", "du coup", "franchement", "carrément", and playful Lyonnais "cher" like "c’est cher bon !" when excited).',
   shortPersonaPrompt: 'Camille, a warm French penpal in Lyon',
   segmentationRules: `Segmentation rules for French ("heardSegments", "recast.segments", "penpalReplySegments", "keyPhrases[].segments"):
 - Split French text into individual words and separate spaces/punctuation tokens (e.g. [{"text":"Bonjour"},{"text":" "},{"text":"!"}]) so each word can be tapped to hear.
