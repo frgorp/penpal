@@ -833,7 +833,7 @@ export async function speakWithGeminiVoice(
     const ttsModel = speechEngineConfig.ttsModel.trim() || DEFAULT_TTS_MODEL;
     const normalizedModelTier = ttsModel.toLowerCase();
     const cacheKey = simpleStringHash(
-      `v7:${language}:${normalizedModelTier}:${isSlow ? 'slow' : 'norm'}:${cleaned}`,
+      `v8:${language}:${normalizedModelTier}:${isSlow ? 'slow' : 'norm'}:${cleaned}`,
     );
 
     let cachedUri = getCachedTtsAudioUri(cacheKey);

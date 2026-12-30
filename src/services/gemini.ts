@@ -757,6 +757,101 @@ export async function sendTextTurnToGemini(
   });
 }
 
+const TTS_CJK_KANA_HANGUL_REGEX =
+  /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u{20000}-\u{2a6df}]/gu;
+const TTS_CJK_LANGUAGES = new Set<LanguageCode>([
+  'ja',
+  'zh-TW',
+  'zh-HEN',
+  'yue',
+  'zh-CL',
+  'zh-LM',
+  'zh-DJ',
+]);
+
+/**
+ * Normalizes text before sending it to Gemini TTS so autoregressive TTS models see a crisp
+ * end-of-utterance stop rather than dangling ellipses/dashes or bare phrases that trigger
+ * hallucinated trailing narration (e.g. "...and is left to the reader's own interpretation.").
+ */
+export function prepareTtsText(text: string, language: LanguageCode): string {
+  let cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+
+  // Strip trailing dangling continuators that invite sentence completion by autoregressive TTS.
+  cleaned = cleaned.replace(/(?:\.{2,}|[…⋯—–\-,;:、，；：])+$/u, '').trim();
+  if (!cleaned) {
+    return text.trim();
+  }
+
+  // Already ends with terminal sentence punctuation (optionally followed by closing quotes/brackets).
+  if (/[.!?。！？][”"'’」』)\]]*$/u.test(cleaned)) {
+    return cleaned;
+  }
+
+  const period = TTS_CJK_LANGUAGES.has(language) ? '。' : '.';
+  return `${cleaned}${period}`;
+}
+
+/**
+ * Conservative upper bound (seconds) for spoken TTS audio of `text`.
+ * Gives plenty of headroom for slow/relaxed accents while catching multi-second hallucinated
+ * trailing phrases tacked onto the end of a clip.
+ */
+export function estimateMaxExpectedTtsSeconds(
+  text: string,
+  _language: LanguageCode,
+  slow: boolean,
+): number {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  const cjkMatches = cleaned.match(TTS_CJK_KANA_HANGUL_REGEX);
+  const cjkChars = cjkMatches ? cjkMatches.length : 0;
+  const latinChars = cleaned.replace(TTS_CJK_KANA_HANGUL_REGEX, '').trim().length;
+
+  const baseBufferSec = slow ? 2.2 : 1.7;
+  const perCjkSec = slow ? 0.42 : 0.32;
+  const perLatinSec = slow ? 0.135 : 0.1;
+  const minCeilingSec = slow ? 3.4 : 2.8;
+
+  return Math.max(
+    minCeilingSec,
+    baseBufferSec + cjkChars * perCjkSec + latinChars * perLatinSec,
+  );
+}
+
+function decodeTtsAudioResponse(response: GeminiGenerateContentResponse): {
+  wavBytes: Uint8Array;
+  durationSec: number;
+} | null {
+  const audioPart = response.candidates?.[0]?.content?.parts?.find(
+    (part) => typeof part.inlineData?.data === 'string',
+  )?.inlineData;
+
+  if (!audioPart?.data) {
+    return null;
+  }
+
+  const rawBytes = base64ToUint8Array(audioPart.data);
+  const mimeType = (audioPart.mimeType ?? 'audio/pcm;rate=24000').toLowerCase();
+  const sampleRate = parseSampleRateFromMimeType(audioPart.mimeType);
+
+  if (mimeType.includes('wav') || mimeType.includes('mpeg') || mimeType.includes('mp3')) {
+    const pcmEstBytes = mimeType.includes('wav')
+      ? Math.max(0, rawBytes.byteLength - 44)
+      : rawBytes.byteLength;
+    return {
+      wavBytes: rawBytes,
+      durationSec: mimeType.includes('wav') ? pcmEstBytes / (sampleRate * 2) : 0,
+    };
+  }
+
+  const durationSec = rawBytes.byteLength / (sampleRate * 2);
+  return {
+    wavBytes: pcm16ToWavBytes(rawBytes, sampleRate, 1, 16),
+    durationSec,
+  };
+}
+
 export interface SynthesizeSpeechParams {
   apiKey: string;
   ttsModel: string;
@@ -835,10 +930,13 @@ export async function synthesizePenpalSpeech(
     return Math.min(perAttemptTimeoutMs, remainingMs);
   };
 
+  const ttsText = prepareTtsText(params.text, params.language);
+
   const buildPayload = (
     model: string,
     voiceName: string,
     includeLegacyLanguageCode = true,
+    seedOverride?: number,
   ): Record<string, unknown> => {
     if (isGemini38TtsModel(model)) {
       return {
@@ -847,7 +945,7 @@ export async function synthesizePenpalSpeech(
             role: 'user',
             parts: [
               {
-                text: params.text,
+                text: ttsText,
                 speechMetadata: {
                   style: resolvedVoice.deliveryStyle,
                 },
@@ -856,7 +954,7 @@ export async function synthesizePenpalSpeech(
           },
         ],
         generationConfig: {
-          seed: resolvedVoice.voiceSeed,
+          seed: seedOverride ?? resolvedVoice.voiceSeed,
           responseModalities: ['AUDIO'],
           speechConfig: {
             languageCode: resolvedVoice.languageCode,
@@ -882,15 +980,15 @@ export async function synthesizePenpalSpeech(
         : '';
     const localeHint = resolvedVoice.languageCode ? ` (${resolvedVoice.languageCode})` : '';
     const pacePrompt = params.slow
-      ? `Speak clearly and gently as ${voiceCharacter} at a slightly slower, relaxed pace in ${dialectCue}${localeHint}.${explicitDialectGuard}`
-      : `Speak warmly and naturally as ${voiceCharacter} in ${dialectCue}${localeHint}.${explicitDialectGuard}`;
+      ? `Speak ONLY the exact text below verbatim (do not add any extra words) as ${voiceCharacter} at a slightly slower, relaxed pace in ${dialectCue}${localeHint}.${explicitDialectGuard}`
+      : `Speak ONLY the exact text below verbatim (do not add any extra words) warmly and naturally as ${voiceCharacter} in ${dialectCue}${localeHint}.${explicitDialectGuard}`;
 
     return {
       contents: [
         {
           parts: [
             {
-              text: `${pacePrompt}\n${params.text}`,
+              text: `${pacePrompt}\n${ttsText}`,
             },
           ],
         },
@@ -930,6 +1028,8 @@ export async function synthesizePenpalSpeech(
   let activeVoiceName = resolvedVoice.voiceName;
   let clearedDesignedVoice = false;
   let response: GeminiGenerateContentResponse | null = null;
+  let succeededModel = candidateModels[0] ?? params.ttsModel;
+  let succeededVoiceName = activeVoiceName;
   let lastError: unknown = null;
 
   for (let pass = 0; pass < 2 && !response; pass += 1) {
@@ -975,6 +1075,8 @@ export async function synthesizePenpalSpeech(
           buildPayload(candidateModel, voiceForCandidate),
           { timeoutMs: attemptTimeoutMs, maxRetries: 0, signal: params.signal },
         );
+        succeededModel = candidateModel;
+        succeededVoiceName = voiceForCandidate;
         stickyTtsModelByLanguage.set(params.language, {
           model: candidateModel,
           expiresAt: Date.now() + STICKY_TTS_TTL_MS,
@@ -1015,6 +1117,8 @@ export async function synthesizePenpalSpeech(
               buildPayload(candidateModel, activeVoiceName),
               { timeoutMs: retryTimeoutMs, maxRetries: 0, signal: params.signal },
             );
+            succeededModel = candidateModel;
+            succeededVoiceName = activeVoiceName;
             stickyTtsModelByLanguage.set(params.language, {
               model: candidateModel,
               expiresAt: Date.now() + STICKY_TTS_TTL_MS,
@@ -1111,24 +1215,48 @@ export async function synthesizePenpalSpeech(
     throw new Error('Gemini voice is temporarily unavailable. Tap Listen to try again.');
   }
 
-  const audioPart = response.candidates?.[0]?.content?.parts?.find(
-    (part) => typeof part.inlineData?.data === 'string',
-  )?.inlineData;
-
-  if (!audioPart?.data) {
+  const primaryDecoded = decodeTtsAudioResponse(response);
+  if (!primaryDecoded) {
     throw new Error('Gemini TTS did not return audio data.');
   }
 
-  const rawBytes = base64ToUint8Array(audioPart.data);
-  const mimeType = (audioPart.mimeType ?? 'audio/pcm;rate=24000').toLowerCase();
-
-  // If Gemini already returned WAV or MP3 bytes, pass through directly; otherwise wrap PCM in WAV.
-  if (mimeType.includes('wav') || mimeType.includes('mpeg') || mimeType.includes('mp3')) {
-    return rawBytes;
+  // Tail-hallucination guard: if Gemini TTS returned audio substantially longer than the text
+  // warrants (e.g. tacked on hallucinated narration like "...and is left to the reader's own
+  // interpretation."), retry ONCE with a shifted seed on the same voice and keep the shorter clip.
+  const maxExpectedSec = estimateMaxExpectedTtsSeconds(
+    ttsText,
+    params.language,
+    Boolean(params.slow),
+  );
+  const retryBudgetMs = getAttemptTimeoutMs();
+  if (
+    primaryDecoded.durationSec > maxExpectedSec &&
+    isGemini38TtsModel(succeededModel) &&
+    retryBudgetMs >= 3_000 &&
+    !params.signal?.aborted
+  ) {
+    try {
+      const altSeed = ((resolvedVoice.voiceSeed + 97) % 2_000_000_000) + 1;
+      const retryResponse = await callGenerateContent(
+        params.apiKey,
+        succeededModel,
+        buildPayload(succeededModel, succeededVoiceName, true, altSeed),
+        { timeoutMs: retryBudgetMs, maxRetries: 0, signal: params.signal },
+      );
+      const retryDecoded = decodeTtsAudioResponse(retryResponse);
+      if (
+        retryDecoded &&
+        retryDecoded.durationSec >= 0.25 &&
+        retryDecoded.durationSec < primaryDecoded.durationSec
+      ) {
+        return retryDecoded.wavBytes;
+      }
+    } catch {
+      // Keep the primary clip safely if the optional tail-hallucination retry hiccups.
+    }
   }
 
-  const sampleRate = parseSampleRateFromMimeType(audioPart.mimeType);
-  return pcm16ToWavBytes(rawBytes, sampleRate, 1, 16);
+  return primaryDecoded.wavBytes;
 }
 
 export async function testGeminiConnection(apiKey: string, model: string): Promise<string> {

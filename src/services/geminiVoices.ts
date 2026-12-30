@@ -95,7 +95,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
     voiceDesignPrompt:
       'A warm, cheerful 38-year-old male storyteller from Luoyang in Henan province, speaking Mandarin with a clear Henan regional accent, distinctive Central Plains rising-falling tone contours, and friendly conversational warmth.',
     deliveryStyle:
-      'warm, cheerful Henan man with a friendly masculine voice speaking Luoyang Henan regional accent with pronounced Central Plains tone contours and earthy storytelling warmth',
+      'warm, cheerful Henan man with a friendly masculine voice speaking Luoyang Henan regional accent with pronounced Central Plains tone contours and earthy conversational warmth',
     slowDeliveryStyle:
       'clear, friendly Henan man speaking unhurried Henan regional accent with distinct Central Plains tone contours',
     gender: 'male',
@@ -137,9 +137,9 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
     voiceDesignPrompt:
       'A poised, deeply resonant 45-year-old male classical Chinese storyteller with a rich, deep masculine voice, speaking Mandarin with dramatic historical recitation cadence, deliberate poetic pauses, and warm scholarly gravitas.',
     deliveryStyle:
-      'poised, deeply resonant male classical Chinese storyteller speaking with measured poetic pauses and warm scholarly gravitas',
+      'poised, deeply resonant male classical Chinese friend speaking with measured poetic cadence and warm scholarly gravitas',
     slowDeliveryStyle:
-      'slow, deeply resonant male classical Chinese recitation with poised poetic pauses',
+      'slow, deeply resonant male classical Chinese speaker with poised, clear pronunciation',
     gender: 'male',
   },
   ko: {
@@ -193,9 +193,9 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
     voiceDesignPrompt:
       'A warm, cheerful 40-year-old Louisiana man from Lafayette with a rich, friendly masculine baritone voice, speaking with a thick, unmistakable Cajun southern Louisiana accent, melodic French-inflected consonants, relaxed bayou drawl, and lively storytelling cadence.',
     deliveryStyle:
-      'warm, cheerful Cajun Louisiana man with a rich masculine voice speaking with an unmistakable Lafayette bayou drawl and storytelling charm',
+      'warm, cheerful Cajun Louisiana man with a rich masculine voice speaking with an unmistakable Lafayette bayou drawl and friendly conversational charm',
     slowDeliveryStyle:
-      'clear, relaxed Cajun Louisiana man speaking with an unmistakable southern Louisiana accent and storytelling cadence',
+      'clear, relaxed Cajun Louisiana man speaking with an unmistakable southern Louisiana accent and friendly conversational cadence',
     gender: 'male',
   },
   'en-TX': {
@@ -228,7 +228,7 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
     deliveryStyle:
       'charismatic, gravelly-warm old-school Brooklyn New York man with a bold masculine voice, thick New York accent, punchy wiseguy cadence, and friendly neighborhood charm',
     slowDeliveryStyle:
-      'clear, relaxed old-school Brooklyn New York man speaking with a thick New York accent and warm classic movie storytelling rhythm',
+      'clear, relaxed old-school Brooklyn New York man speaking with a thick New York accent and warm neighborhood conversational rhythm',
     gender: 'male',
   },
 };

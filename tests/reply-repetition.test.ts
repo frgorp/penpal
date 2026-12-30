@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { sendTextTurnToGemini, sendVoiceTurnToGemini } from '../src/services/gemini.ts';
+import {
+  estimateMaxExpectedTtsSeconds,
+  prepareTtsText,
+  sendTextTurnToGemini,
+  sendVoiceTurnToGemini,
+  synthesizePenpalSpeech,
+} from '../src/services/gemini.ts';
+import { DIALECT_VOICE_SPECS } from '../src/services/geminiVoices.ts';
 import type { TurnMessage } from '../src/types/penpal.ts';
+import { uint8ArrayToBase64 } from '../src/utils/audioWav.ts';
 import {
   buildAntiRepetitionPromptNote,
   detectPenpalReplyRepetition,
@@ -333,6 +341,92 @@ test('sendTextTurnToGemini & sendVoiceTurnToGemini trigger a single text-only re
     });
     assert.equal(truncatedAttempts, 2);
     assert.match(recovered.penpalReplyText, /neck of the woods/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('prepareTtsText, voice styles, and synthesizePenpalSpeech guard against TTS tail hallucinations', async () => {
+  // 1. Dangling continuators stripped & terminal punctuation enforced
+  assert.equal(prepareTtsText('Howdy partner...', 'en-TX'), 'Howdy partner.');
+  assert.equal(prepareTtsText('fixin’ to —', 'en-TX'), 'fixin’ to.');
+  assert.equal(prepareTtsText('Howdy!', 'en-TX'), 'Howdy!');
+  assert.equal(prepareTtsText('散歩', 'ja'), '散歩。');
+  assert.equal(prepareTtsText('今日は暑いね…', 'ja'), '今日は暑いね。');
+  assert.equal(prepareTtsText('「ほんま？」', 'ja'), '「ほんま？」');
+
+  // 2. No narrator/storyteller style triggers left in delivery styles
+  for (const [lang, spec] of Object.entries(DIALECT_VOICE_SPECS)) {
+    assert.doesNotMatch(
+      spec.deliveryStyle,
+      /storytell/i,
+      `${lang} deliveryStyle should avoid storyteller narration bias`,
+    );
+    assert.doesNotMatch(
+      spec.slowDeliveryStyle,
+      /storytell/i,
+      `${lang} slowDeliveryStyle should avoid storyteller narration bias`,
+    );
+  }
+
+  // 3. Expected duration ceilings stay generous for normal speech yet catch 3s+ tail hallucinations
+  assert.ok(estimateMaxExpectedTtsSeconds('Howdy!', 'en-TX', false) < 3.5);
+  assert.ok(
+    estimateMaxExpectedTtsSeconds('Howdy!', 'en-TX', true) >
+      estimateMaxExpectedTtsSeconds('Howdy!', 'en-TX', false),
+  );
+
+  // 4. End-to-end: suspiciously long PCM triggers 1 shifted-seed retry and returns shorter clip
+  const originalFetch = globalThis.fetch;
+  const capturedSeeds: number[] = [];
+  const capturedTexts: string[] = [];
+
+  // 24kHz 16-bit mono PCM = 48,000 bytes/sec
+  const longPcmB64 = uint8ArrayToBase64(new Uint8Array(48_000 * 5)); // 5.0s for "Howdy." -> hallucinated tail!
+  const shortPcmB64 = uint8ArrayToBase64(new Uint8Array(48_000 * 1)); // 1.0s clean clip
+
+  let ttsCalls = 0;
+  globalThis.fetch = (async (_url, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      contents?: { parts?: { text?: string }[] }[];
+      generationConfig?: { seed?: number };
+    };
+    const text = body.contents?.[0]?.parts?.[0]?.text ?? '';
+    capturedTexts.push(text);
+    if (typeof body.generationConfig?.seed === 'number') {
+      capturedSeeds.push(body.generationConfig.seed);
+    }
+    ttsCalls += 1;
+    const data = ttsCalls === 1 ? longPcmB64 : shortPcmB64;
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data } }],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    // Use `ja` (regionalVoiceId, no /voices design call) to test pure TTS generation + retry
+    const wav = await synthesizePenpalSpeech({
+      apiKey: 'test-key',
+      ttsModel: 'gemini-3.8-flash-lite-tts',
+      language: 'ja',
+      text: 'おはよう…',
+    });
+
+    assert.equal(ttsCalls, 2, 'Suspiciously long TTS clip should trigger 1 alternate-seed retry');
+    assert.equal(capturedTexts[0], 'おはよう。', 'Trailing ellipsis must be replaced with clean stop');
+    assert.equal(capturedSeeds.length, 2);
+    assert.notEqual(capturedSeeds[0], capturedSeeds[1], 'Retry must use a shifted seed');
+    // Returned WAV matches the shorter 1.0s retry clip (48,000 + 44 header bytes)
+    assert.equal(wav.byteLength, 48_000 + 44);
   } finally {
     globalThis.fetch = originalFetch;
   }
