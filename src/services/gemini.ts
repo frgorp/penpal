@@ -1,4 +1,4 @@
-import { getLanguagePack } from '@/languages/registry';
+import { getLanguagePack, supportsRubyReadings } from '@/languages/registry';
 import {
   clearCachedDesignedVoice,
   getDialectVoiceSpec,
@@ -12,12 +12,16 @@ import {
   getLevelTurnReminder,
   getTurnResponseSchemaForLanguage,
   type LearnerMemoryContext,
+  normalizeSegments,
+  parseExpressionNotes,
   parseGeminiTurnResponse,
 } from '@/services/penpalPrompt';
 import type {
   GeminiTurnResponse,
+  KeyPhrase,
   LanguageCode,
   NativeLanguageCode,
+  PenpalExpression,
   ProficiencyLevel,
   TurnMessage,
 } from '@/types/penpal';
@@ -26,14 +30,21 @@ import {
   parseSampleRateFromMimeType,
   pcm16ToWavBytes,
 } from '@/utils/audioWav';
+import {
+  buildAntiRepetitionPromptNote,
+  detectPenpalReplyRepetition,
+  type RepetitionDetectionResult,
+} from '@/utils/replyRepetition';
 import { getGeminiTtsFailoverModels } from '@/utils/syncMerge';
 import { getVoiceCharacterCue } from '@/utils/voiceSelection';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
+const REWRITE_REQUEST_TIMEOUT_MS = 12_000;
 export const TTS_ATTEMPT_TIMEOUT_MS = 12_000;
 export const TTS_TOTAL_DEADLINE_MS = 18_000;
 const CHAT_MAX_OUTPUT_TOKENS = 2048;
+const REWRITE_MAX_OUTPUT_TOKENS = 1024;
 const CHAT_RETRY_DELAY_MS = 900;
 const STICKY_TTS_TTL_MS = 10 * 60 * 1000;
 
@@ -332,6 +343,228 @@ async function callGenerateContent(
   throw new GeminiApiError(503, 'Gemini is momentarily busy. Please try again.');
 }
 
+const VALID_REWRITE_MOODS = new Set<PenpalExpression>([
+  'happy',
+  'surprised',
+  'talking',
+  'confused',
+]);
+
+const REWRITE_SEGMENT_ARRAY_SCHEMA = {
+  type: 'ARRAY',
+  items: {
+    type: 'OBJECT',
+    properties: {
+      text: { type: 'STRING' },
+      reading: { type: 'STRING', nullable: true },
+    },
+    required: ['text'],
+  },
+};
+
+function getReplyRewriteSchemaForLanguage(language: LanguageCode): Record<string, unknown> {
+  const needsSegments = supportsRubyReadings(language);
+  return {
+    type: 'OBJECT',
+    properties: {
+      penpalReplyText: { type: 'STRING' },
+      ...(needsSegments ? { penpalReplySegments: REWRITE_SEGMENT_ARRAY_SCHEMA } : {}),
+      penpalReplyMeaning: { type: 'STRING' },
+      keyPhrases: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            text: { type: 'STRING' },
+            ...(needsSegments ? { segments: REWRITE_SEGMENT_ARRAY_SCHEMA } : {}),
+            meaning: { type: 'STRING' },
+          },
+          required: ['text', 'meaning'],
+        },
+      },
+      expressionNotes: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            expression: { type: 'STRING' },
+            ...(needsSegments ? { segments: REWRITE_SEGMENT_ARRAY_SCHEMA } : {}),
+            kind: {
+              type: 'STRING',
+              enum: ['idiom', 'concept', 'dialect', 'slang', 'accent'],
+            },
+            literalMeaning: { type: 'STRING', nullable: true },
+            explanation: { type: 'STRING' },
+            everydayEquivalent: { type: 'STRING', nullable: true },
+          },
+          required: ['expression', 'kind', 'explanation'],
+        },
+      },
+      penpalMood: {
+        type: 'STRING',
+        nullable: true,
+        enum: ['happy', 'surprised', 'talking', 'confused'],
+      },
+    },
+    required: needsSegments
+      ? ['penpalReplyText', 'penpalReplySegments', 'penpalReplyMeaning', 'keyPhrases']
+      : ['penpalReplyText', 'penpalReplyMeaning', 'keyPhrases'],
+  };
+}
+
+function describeRepetitionForRewrite(detection: RepetitionDetectionResult): string {
+  const snippet = detection.matchedSnippet ? ` ("${detection.matchedSnippet}")` : '';
+  switch (detection.reason) {
+    case 'internal_loop':
+      return `it repeated the same line/phrase inside the reply itself${snippet}`;
+    case 'duplicate_reply':
+      return `it nearly duplicated one of your recent replies${snippet}`;
+    case 'repeated_question':
+      return `it asked the same follow-up question you already asked recently${snippet}`;
+    case 'repeated_sentence':
+      return `it reused a sentence from one of your earlier replies${snippet}`;
+    case 'overused_phrase':
+      return `it kept repeating an overused phrase/topic${snippet} across multiple turns`;
+    default:
+      return `it repeated earlier wording${snippet}`;
+  }
+}
+
+function parseKeyPhrasesForRewrite(raw: unknown, language: LanguageCode): KeyPhrase[] {
+  if (!Array.isArray(raw)) return [];
+  const out: KeyPhrase[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const candidate = item as Record<string, unknown>;
+    const text = typeof candidate.text === 'string' ? candidate.text.trim() : '';
+    const meaning = typeof candidate.meaning === 'string' ? candidate.meaning.trim() : '';
+    if (!text || !meaning) continue;
+    out.push({
+      text,
+      segments: normalizeSegments(candidate.segments, text, language),
+      meaning,
+    });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/**
+ * Code-level anti-loop safeguard: if Gemini's generated `penpalReplyText` repeats an earlier
+ * reply, question, sentence, or overused topic phrase (and the learner didn't ask to repeat),
+ * runs ONE lightweight text-only rewrite pass at higher temperature (0.75) while preserving
+ * the original verbatim transcription, recast, grammarTip, pronunciationCue, and fluency intact.
+ */
+async function maybeRewriteRepetitiveReply(params: {
+  apiKey: string;
+  model: string;
+  language: LanguageCode;
+  level: ProficiencyLevel;
+  nativeLanguage?: NativeLanguageCode;
+  history: TurnMessage[];
+  historyText: string;
+  systemInstruction: string;
+  parsed: GeminiTurnResponse;
+}): Promise<GeminiTurnResponse> {
+  const detection = detectPenpalReplyRepetition(
+    params.parsed.penpalReplyText,
+    params.history,
+    {
+      learnerText: params.parsed.heardText,
+      language: params.language,
+    },
+  );
+  if (!detection.isRepetitive) {
+    return params.parsed;
+  }
+
+  try {
+    const rewriteReason = describeRepetitionForRewrite(detection);
+    const rewriteResponse = await callGenerateContent(
+      params.apiKey,
+      params.model,
+      {
+        systemInstruction: {
+          parts: [{ text: params.systemInstruction }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Recent conversation so far:\n${params.historyText}\n\nThe learner just said:\n"${params.parsed.heardText}"\n\nYour draft reply was flagged for repetition because ${rewriteReason}:\n"${params.parsed.penpalReplyText}"\n\nRewrite ONLY the penpal reply so it is 100% FRESH:\n- React directly to what the learner just said with completely different wording and a brand-new follow-up question.\n- Do NOT reuse "${detection.matchedSnippet ?? 'the repeated line'}" or any sentence/question/prop from your previous replies above.\n- Stay in your authentic voice/dialect and keep your reply strictly focused on the learner's topic.\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.75,
+          maxOutputTokens: REWRITE_MAX_OUTPUT_TOKENS,
+          responseMimeType: 'application/json',
+          responseSchema: getReplyRewriteSchemaForLanguage(params.language),
+        },
+      },
+      { timeoutMs: REWRITE_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+    );
+
+    const rewriteTextPart = rewriteResponse.candidates?.[0]?.content?.parts?.find(
+      (part) => typeof part.text === 'string' && part.text.trim().length > 0,
+    )?.text;
+    if (!rewriteTextPart) {
+      return params.parsed;
+    }
+
+    const trimmedJson = rewriteTextPart
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '');
+    const candidate = JSON.parse(trimmedJson) as Record<string, unknown>;
+    const nextReplyText =
+      typeof candidate.penpalReplyText === 'string' ? candidate.penpalReplyText.trim() : '';
+    const nextReplyMeaning =
+      typeof candidate.penpalReplyMeaning === 'string' ? candidate.penpalReplyMeaning.trim() : '';
+    if (!nextReplyText || !nextReplyMeaning) {
+      return params.parsed;
+    }
+
+    // Only accept the rewrite if it actually changed and isn't an internal self-loop
+    if (nextReplyText === params.parsed.penpalReplyText) {
+      return params.parsed;
+    }
+    const recheck = detectPenpalReplyRepetition(nextReplyText, [], {
+      language: params.language,
+    });
+    if (recheck.reason === 'internal_loop') {
+      return params.parsed;
+    }
+
+    const nextKeyPhrases = parseKeyPhrasesForRewrite(candidate.keyPhrases, params.language);
+    const nextExpressionNotes = parseExpressionNotes(candidate.expressionNotes, params.language);
+    const nextMood =
+      typeof candidate.penpalMood === 'string' &&
+      VALID_REWRITE_MOODS.has(candidate.penpalMood.trim().toLowerCase() as PenpalExpression)
+        ? (candidate.penpalMood.trim().toLowerCase() as PenpalExpression)
+        : params.parsed.penpalMood;
+
+    return {
+      ...params.parsed,
+      penpalReplyText: nextReplyText,
+      penpalReplySegments: normalizeSegments(
+        candidate.penpalReplySegments,
+        nextReplyText,
+        params.language,
+      ),
+      penpalReplyMeaning: nextReplyMeaning,
+      keyPhrases: nextKeyPhrases.length > 0 ? nextKeyPhrases : params.parsed.keyPhrases,
+      ...(nextExpressionNotes ? { expressionNotes: nextExpressionNotes } : {}),
+      ...(nextMood ? { penpalMood: nextMood } : {}),
+    };
+  } catch {
+    // Never fail the learner's turn if the optional anti-loop rewrite times out or hiccups.
+    return params.parsed;
+  }
+}
+
 export interface SendVoiceTurnParams {
   apiKey: string;
   model: string;
@@ -357,6 +590,7 @@ export async function sendVoiceTurnToGemini(
     params.learnerMemory,
   );
   const responseSchema = getTurnResponseSchemaForLanguage(params.language);
+  const antiRepeatNote = buildAntiRepetitionPromptNote(params.history);
 
   const response = await callGenerateContent(
     params.apiKey,
@@ -370,7 +604,7 @@ export async function sendVoiceTurnToGemini(
           role: 'user',
           parts: [
             {
-              text: `Recent conversation so far:\n${historyText}\n\nNow listen closely and critically to the learner's raw voice recording below. Transcribe VERBATIM what was actually spoken (do NOT autocorrect misspoken words, wrong particles, verb forms, tenses, gender, measure words, or grammar slips into the expected word, and never invent words from mumbling or noise). Keep their exact spoken words in "heardText", put any natural fix in "recast" with a brief friendly "grammarTip" if a grammar/word slip happened, actively listen for non-native accent habits (vowels, tones/pitch, consonant release, regional cadence) and give a concrete native-accent hint in "pronunciationCue" whenever a physical tweak would help them sound more local, be candid in "fluency", and reply in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
+              text: `Recent conversation so far:\n${historyText}\n\nNow listen closely and critically to the learner's raw voice recording below. Transcribe VERBATIM what was actually spoken (do NOT autocorrect misspoken words, wrong particles, verb forms, tenses, gender, measure words, or grammar slips into the expected word, and never invent words from mumbling or noise). Keep their exact spoken words in "heardText", put any natural fix in "recast" with a brief friendly "grammarTip" if a grammar/word slip happened, actively listen for non-native accent habits (vowels, tones/pitch, consonant release, regional cadence) and give a concrete native-accent hint in "pronunciationCue" whenever a physical tweak would help them sound more local, be candid in "fluency", and reply in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
             },
             {
               inlineData: {
@@ -399,7 +633,18 @@ export async function sendVoiceTurnToGemini(
     throw new Error('Gemini did not return a text response for your voice message.');
   }
 
-  return parseGeminiTurnResponse(textPart, params.language);
+  const parsed = parseGeminiTurnResponse(textPart, params.language);
+  return maybeRewriteRepetitiveReply({
+    apiKey: params.apiKey,
+    model: params.model,
+    language: params.language,
+    level: params.level,
+    nativeLanguage: params.nativeLanguage,
+    history: params.history,
+    historyText,
+    systemInstruction,
+    parsed,
+  });
 }
 
 export interface SendTextTurnParams {
@@ -426,6 +671,7 @@ export async function sendTextTurnToGemini(
     params.learnerMemory,
   );
   const responseSchema = getTurnResponseSchemaForLanguage(params.language);
+  const antiRepeatNote = buildAntiRepetitionPromptNote(params.history, params.userText);
 
   const response = await callGenerateContent(
     params.apiKey,
@@ -439,7 +685,7 @@ export async function sendTextTurnToGemini(
           role: 'user',
           parts: [
             {
-              text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message verbatim in "heardText" (with segments/readings), offer a gentle natural recast and a brief friendly "grammarTip" if there was a grammar or word-choice slip, reflect their organic fluency vibe (leave "pronunciationCue" null since this was typed), and reply warmly in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
+              text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message verbatim in "heardText" (with segments/readings), offer a gentle natural recast and a brief friendly "grammarTip" if there was a grammar or word-choice slip, reflect their organic fluency vibe (leave "pronunciationCue" null since this was typed), and reply warmly in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
             },
           ],
         },
@@ -462,7 +708,18 @@ export async function sendTextTurnToGemini(
     throw new Error('Gemini did not return a response.');
   }
 
-  return parseGeminiTurnResponse(textPart, params.language);
+  const parsed = parseGeminiTurnResponse(textPart, params.language);
+  return maybeRewriteRepetitiveReply({
+    apiKey: params.apiKey,
+    model: params.model,
+    language: params.language,
+    level: params.level,
+    nativeLanguage: params.nativeLanguage,
+    history: params.history,
+    historyText,
+    systemInstruction,
+    parsed,
+  });
 }
 
 export interface SynthesizeSpeechParams {
