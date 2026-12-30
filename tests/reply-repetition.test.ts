@@ -299,6 +299,40 @@ test('sendTextTurnToGemini & sendVoiceTurnToGemini trigger a single text-only re
     assert.equal(rewritten.pronunciationCue?.targetWord, 'right');
     assert.match(rewritten.penpalReplyText, /rope ladder/);
     assert.equal(rewritten.penpalMood, 'surprised');
+
+    // Case 3: Truncated JSON on first attempt -> automatically retries once and succeeds cleanly
+    let truncatedAttempts = 0;
+    globalThis.fetch = (async () => {
+      truncatedAttempts += 1;
+      const bodyText =
+        truncatedAttempts === 1
+          ? '{"heardText": "Hey Wyatt", "penpalReplyText": "Howdy'
+          : JSON.stringify({
+              heardText: 'Hey Wyatt',
+              mixedLanguageBridges: [],
+              penpalReplyText: 'Howdy! What’s new in your neck of the woods today?',
+              penpalReplyMeaning: 'Hello! What is new with you today?',
+              keyPhrases: [{ text: 'neck of the woods', meaning: 'your area / neighborhood' }],
+            });
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: bodyText }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const recovered = await sendVoiceTurnToGemini({
+      apiKey: 'test-key',
+      model: 'gemini-3.5-flash-lite',
+      language: 'en-TX',
+      level: 'growing',
+      history: [],
+      audioBase64: 'ZmFrZWF1ZGlv',
+      audioMimeType: 'audio/mp4',
+    });
+    assert.equal(truncatedAttempts, 2);
+    assert.match(recovered.penpalReplyText, /neck of the woods/);
   } finally {
     globalThis.fetch = originalFetch;
   }

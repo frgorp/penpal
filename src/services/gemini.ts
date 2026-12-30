@@ -9,6 +9,7 @@ import {
 import {
   buildConversationHistoryContext,
   buildPenpalSystemInstruction,
+  GeminiMalformedResponseError,
   getLevelTurnReminder,
   getTurnResponseSchemaForLanguage,
   type LearnerMemoryContext,
@@ -592,48 +593,65 @@ export async function sendVoiceTurnToGemini(
   const responseSchema = getTurnResponseSchemaForLanguage(params.language);
   const antiRepeatNote = buildAntiRepetitionPromptNote(params.history);
 
-  const response = await callGenerateContent(
-    params.apiKey,
-    params.model,
-    {
-      systemInstruction: {
-        parts: [{ text: systemInstruction }],
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: `Recent conversation so far:\n${historyText}\n\nNow listen closely and critically to the learner's raw voice recording below. Transcribe VERBATIM what was actually spoken (do NOT autocorrect misspoken words, wrong particles, verb forms, tenses, gender, measure words, or grammar slips into the expected word, and never invent words from mumbling or noise). Keep their exact spoken words in "heardText", put any natural fix in "recast" with a brief friendly "grammarTip" if a grammar/word slip happened, actively listen for non-native accent habits (vowels, tones/pitch, consonant release, regional cadence) and give a concrete native-accent hint in "pronunciationCue" whenever a physical tweak would help them sound more local, be candid in "fluency", and reply in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
-            },
-            {
-              inlineData: {
-                mimeType: params.audioMimeType,
-                data: params.audioBase64,
-              },
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
-        responseMimeType: 'application/json',
-        responseSchema,
-      },
+  const requestPayload = {
+    systemInstruction: {
+      parts: [{ text: systemInstruction }],
     },
-    { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, maxRetries: 1 },
-  );
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text: `Recent conversation so far:\n${historyText}\n\nNow listen closely and critically to the learner's raw voice recording below. Transcribe VERBATIM what was actually spoken (do NOT autocorrect misspoken words, wrong particles, verb forms, tenses, gender, measure words, or grammar slips into the expected word, and never invent words from mumbling or noise). Keep their exact spoken words in "heardText", put any natural fix in "recast" with a brief friendly "grammarTip" if a grammar/word slip happened, actively listen for non-native accent habits (vowels, tones/pitch, consonant release, regional cadence) and give a concrete native-accent hint in "pronunciationCue" whenever a physical tweak would help them sound more local, be candid in "fluency", and reply in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
+          },
+          {
+            inlineData: {
+              mimeType: params.audioMimeType,
+              data: params.audioBase64,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.3,
+      maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
+      responseMimeType: 'application/json',
+      responseSchema,
+    },
+  };
 
-  const textPart = response.candidates?.[0]?.content?.parts?.find(
-    (part) => typeof part.text === 'string' && part.text.trim().length > 0,
-  )?.text;
+  let parsed: GeminiTurnResponse | null = null;
+  for (let parseAttempt = 0; parseAttempt < 2; parseAttempt += 1) {
+    const response = await callGenerateContent(params.apiKey, params.model, requestPayload, {
+      timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
+      maxRetries: parseAttempt === 0 ? 1 : 0,
+    });
 
-  if (!textPart) {
-    throw new Error('Gemini did not return a text response for your voice message.');
+    const textPart = response.candidates?.[0]?.content?.parts?.find(
+      (part) => typeof part.text === 'string' && part.text.trim().length > 0,
+    )?.text;
+
+    if (!textPart) {
+      if (parseAttempt === 0) continue;
+      throw new GeminiMalformedResponseError();
+    }
+
+    try {
+      parsed = parseGeminiTurnResponse(textPart, params.language);
+      break;
+    } catch (err) {
+      if (err instanceof GeminiMalformedResponseError && parseAttempt === 0) {
+        continue;
+      }
+      throw err;
+    }
   }
 
-  const parsed = parseGeminiTurnResponse(textPart, params.language);
+  if (!parsed) {
+    throw new GeminiMalformedResponseError();
+  }
+
   return maybeRewriteRepetitiveReply({
     apiKey: params.apiKey,
     model: params.model,
@@ -673,42 +691,59 @@ export async function sendTextTurnToGemini(
   const responseSchema = getTurnResponseSchemaForLanguage(params.language);
   const antiRepeatNote = buildAntiRepetitionPromptNote(params.history, params.userText);
 
-  const response = await callGenerateContent(
-    params.apiKey,
-    params.model,
-    {
-      systemInstruction: {
-        parts: [{ text: systemInstruction }],
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message verbatim in "heardText" (with segments/readings), offer a gentle natural recast and a brief friendly "grammarTip" if there was a grammar or word-choice slip, reflect their organic fluency vibe (leave "pronunciationCue" null since this was typed), and reply warmly in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.45,
-        maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
-        responseMimeType: 'application/json',
-        responseSchema,
-      },
+  const requestPayload = {
+    systemInstruction: {
+      parts: [{ text: systemInstruction }],
     },
-    { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, maxRetries: 1 },
-  );
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message verbatim in "heardText" (with segments/readings), offer a gentle natural recast and a brief friendly "grammarTip" if there was a grammar or word-choice slip, reflect their organic fluency vibe (leave "pronunciationCue" null since this was typed), and reply warmly in your natural voice/dialect while staying 100% focused on the learner's topic (react directly to what THEY just said and ask a follow-up about THEIR topic — do NOT pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.45,
+      maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
+      responseMimeType: 'application/json',
+      responseSchema,
+    },
+  };
 
-  const textPart = response.candidates?.[0]?.content?.parts?.find(
-    (part) => typeof part.text === 'string' && part.text.trim().length > 0,
-  )?.text;
+  let parsed: GeminiTurnResponse | null = null;
+  for (let parseAttempt = 0; parseAttempt < 2; parseAttempt += 1) {
+    const response = await callGenerateContent(params.apiKey, params.model, requestPayload, {
+      timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
+      maxRetries: parseAttempt === 0 ? 1 : 0,
+    });
 
-  if (!textPart) {
-    throw new Error('Gemini did not return a response.');
+    const textPart = response.candidates?.[0]?.content?.parts?.find(
+      (part) => typeof part.text === 'string' && part.text.trim().length > 0,
+    )?.text;
+
+    if (!textPart) {
+      if (parseAttempt === 0) continue;
+      throw new GeminiMalformedResponseError();
+    }
+
+    try {
+      parsed = parseGeminiTurnResponse(textPart, params.language);
+      break;
+    } catch (err) {
+      if (err instanceof GeminiMalformedResponseError && parseAttempt === 0) {
+        continue;
+      }
+      throw err;
+    }
   }
 
-  const parsed = parseGeminiTurnResponse(textPart, params.language);
+  if (!parsed) {
+    throw new GeminiMalformedResponseError();
+  }
+
   return maybeRewriteRepetitiveReply({
     apiKey: params.apiKey,
     model: params.model,

@@ -8,6 +8,13 @@ export interface EncodedAudioPayload {
   mimeType: string;
 }
 
+/**
+ * Minimum base64 payload size (~768 bytes) expected for a real voice clip.
+ * An instant press/release can leave a 0-byte or bare container header (~200–600 bytes)
+ * with no audio frames, which causes Gemini to return empty or truncated JSON.
+ */
+export const MIN_SPEECH_AUDIO_BASE64_CHARS = 1024;
+
 function getPenpalAudioDirectory(): Directory {
   const dir = new Directory(Paths.document, 'penpal-audio');
   if (!dir.exists) {

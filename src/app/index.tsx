@@ -61,6 +61,7 @@ import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getLanguagePack, getUserAccentGuide } from '@/languages/registry';
 import {
+  MIN_SPEECH_AUDIO_BASE64_CHARS,
   persistUserRecording,
   persistWavAudio,
   readAudioUriAsBase64,
@@ -1000,6 +1001,11 @@ export default function TalkScreen() {
         readAudioUriAsBase64(uri),
         persistUserRecording(uri, turnStamp),
       ]);
+
+      if (!encoded.base64 || encoded.base64.trim().length < MIN_SPEECH_AUDIO_BASE64_CHARS) {
+        setErrorBanner(ui.dock.shortRecordingError);
+        return;
+      }
 
       const geminiResult = await sendVoiceTurnToGemini({
         apiKey: settings.geminiApiKey,

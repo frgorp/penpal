@@ -28,6 +28,7 @@ import {
   buildPenpalSystemInstruction,
   fallbackSegmentText,
   GEMINI_TURN_RESPONSE_SCHEMA,
+  GeminiMalformedResponseError,
   normalizeSegments,
   parseGeminiTurnResponse,
 } from '../src/services/penpalPrompt.ts';
@@ -1640,4 +1641,17 @@ test('penpal prompts prioritize learner topics over persona food/prop clichés a
     /NEVER force or steer unrelated chats back to sweet tea/i,
     'Wyatt personaPrompt must explicitly prevent steering chats back to sweet tea',
   );
+});
+
+test('parseGeminiTurnResponse throws friendly GeminiMalformedResponseError on truncated JSON (never raw SyntaxError)', () => {
+  for (const broken of ['', '   ', '{"heardText": "hi', 'not json at all', '[]']) {
+    assert.throws(
+      () => parseGeminiTurnResponse(broken, 'en-TX'),
+      (err: unknown) => {
+        assert.ok(err instanceof GeminiMalformedResponseError);
+        assert.doesNotMatch(err.message, /JSON|Unexpected end/i);
+        return true;
+      },
+    );
+  }
 });

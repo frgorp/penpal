@@ -1250,12 +1250,30 @@ export function parsePenpalFact(raw: unknown): ExtractedPenpalFact | undefined {
   };
 }
 
+export class GeminiMalformedResponseError extends Error {
+  constructor(
+    message = 'Couldn’t quite catch that — please try speaking again.',
+  ) {
+    super(message);
+    this.name = 'GeminiMalformedResponseError';
+  }
+}
+
 export function parseGeminiTurnResponse(
   rawText: string,
   language: LanguageCode,
 ): GeminiTurnResponse {
   const jsonText = stripJsonFences(rawText);
-  const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+  let parsedUnknown: unknown;
+  try {
+    parsedUnknown = JSON.parse(jsonText);
+  } catch {
+    throw new GeminiMalformedResponseError();
+  }
+  if (!parsedUnknown || typeof parsedUnknown !== 'object' || Array.isArray(parsedUnknown)) {
+    throw new GeminiMalformedResponseError();
+  }
+  const parsed = parsedUnknown as Record<string, unknown>;
 
   const heardText =
     typeof parsed.heardText === 'string' && parsed.heardText.trim().length > 0

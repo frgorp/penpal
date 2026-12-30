@@ -59,6 +59,8 @@ interface PushToTalkDockProps {
   onError: (message: string) => void;
 }
 
+const MIN_RECORDING_DURATION_MS = 450;
+
 function formatTimer(millis: number): string {
   const totalSeconds = Math.floor(millis / 1000);
   const mins = Math.floor(totalSeconds / 60);
@@ -96,6 +98,8 @@ export function PushToTalkDock({
 
   const pressStartRef = useRef<number | null>(null);
   const recordingStartRef = useRef<number>(0);
+  const isStartingRef = useRef<boolean>(false);
+  const pendingStopAfterStartRef = useRef<boolean>(false);
   const recorderDurationRef = useRef<number>(0);
   recorderDurationRef.current = recorderState.durationMillis ?? 0;
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -217,7 +221,9 @@ export function PushToTalkDock({
   }, [isRecording, pulseAnim, rippleAnim]);
 
   const startRecording = async () => {
-    if (disabled || isProcessing || isRecording) return;
+    if (disabled || isProcessing || isRecording || isStartingRef.current) return;
+    isStartingRef.current = true;
+    pendingStopAfterStartRef.current = false;
 
     try {
       await stopAllAudioPlayback();
@@ -235,7 +241,34 @@ export function PushToTalkDock({
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       }
 
+      // If the user already held and released before audio setup finished, cancel cleanly
+      // instead of starting a stale recording or sending an empty clip.
+      if (pendingStopAfterStartRef.current) {
+        pendingStopAfterStartRef.current = false;
+        if (Platform.OS !== 'web') {
+          await setAudioModeAsync({
+            allowsRecording: false,
+            playsInSilentMode: true,
+          }).catch(() => {});
+        }
+        onError(ui.dock.shortRecordingError);
+        return;
+      }
+
       await recorder.prepareToRecordAsync();
+
+      if (pendingStopAfterStartRef.current) {
+        pendingStopAfterStartRef.current = false;
+        if (Platform.OS !== 'web') {
+          await setAudioModeAsync({
+            allowsRecording: false,
+            playsInSilentMode: true,
+          }).catch(() => {});
+        }
+        onError(ui.dock.shortRecordingError);
+        return;
+      }
+
       recordingStartRef.current = Date.now();
       recorder.record();
       setIsRecordingLocal(true);
@@ -249,18 +282,20 @@ export function PushToTalkDock({
       }
       const msg = err instanceof Error ? err.message : ui.dock.startRecordingError;
       onError(msg);
+    } finally {
+      isStartingRef.current = false;
     }
   };
 
   const stopRecording = async (discard = false) => {
     if (!isRecording) return;
 
-    const measuredDuration = Math.max(
-      recorderState.durationMillis || 0,
-      Date.now() - recordingStartRef.current,
-    );
+    const wallElapsed =
+      recordingStartRef.current > 0 ? Math.max(0, Date.now() - recordingStartRef.current) : 0;
+    const measuredDuration = Math.max(recorderState.durationMillis || 0, wallElapsed);
 
     setIsRecordingLocal(false);
+    recordingStartRef.current = 0;
     try {
       await recorder.stop();
       if (Platform.OS !== 'web') {
@@ -285,7 +320,7 @@ export function PushToTalkDock({
         return;
       }
 
-      if (measuredDuration < 350) {
+      if (measuredDuration < MIN_RECORDING_DURATION_MS) {
         onError(ui.dock.shortRecordingError);
         return;
       }
@@ -304,7 +339,7 @@ export function PushToTalkDock({
   };
 
   const handleMicPressIn = () => {
-    if (disabled || isProcessing) return;
+    if (disabled || isProcessing || isStartingRef.current) return;
     if (isRecording) {
       // Tapping while already recording stops and sends.
       pressStartRef.current = null;
@@ -323,8 +358,12 @@ export function PushToTalkDock({
 
     // If user held the button (> 400ms), treat as hold-to-talk and send on release.
     // If they tapped briefly (< 400ms), keep recording hands-free until they tap again.
-    if (heldMs >= 400 && isRecording) {
-      void stopRecording(false);
+    if (heldMs >= 400) {
+      if (isRecording) {
+        void stopRecording(false);
+      } else if (isStartingRef.current) {
+        pendingStopAfterStartRef.current = true;
+      }
     }
   };
 
