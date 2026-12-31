@@ -435,11 +435,11 @@ export function buildPenpalSystemInstruction(
 
   const dialectPreservationSection =
     isEarlyLevel && isDialectOrRegionalPack
-      ? `\nDialect identity preservation at Levels 1–2: Separate syntactic simplicity (short 1-clause replies) from dialect identity! Keep your authentic ${languageName} voice alive even at ${levelProfile.label} — warmly use core high-frequency everyday dialect markers${
+      ? `\nDialect identity preservation at Levels 1–2: Separate syntactic simplicity (short 1-clause replies) from dialect identity! Keep your authentic ${languageName} voice alive even at ${levelProfile.label} — naturally flavor your reply with core everyday dialect phrasing${
           dialectStarterMarkers.length > 0
-            ? ` (such as: ${dialectStarterMarkers.join(', ')})`
+            ? ` (optional markers when they genuinely fit the meaning: ${dialectStarterMarkers.join(', ')})`
             : ''
-        } instead of flattening into generic textbook speech. Whenever a signature dialect word appears naturally in "penpalReplyText", you may surface 1 concise note in "expressionNotes" so the learner absorbs it effortlessly.`
+        } instead of flattening into generic textbook speech, but NEVER force an unrelated catchphrase or sacrifice directly answering what the learner actually said just to include a marker! Whenever a signature dialect word appears naturally in "penpalReplyText", you may surface 1 concise note in "expressionNotes" so the learner absorbs it effortlessly.`
       : '';
 
   const cleanWeakSounds = Array.from(
@@ -518,8 +518,8 @@ export function buildPenpalSystemInstruction(
 - Respond directly to what the learner just shared inside this Everyday Moment — react to their choices, feelings, and questions first.
 - Persona is HOW you speak (accent, rhythm, warmth, dialect phrasing), NOT a checklist of cliché props to repeat. Never loop back to bio foods/drinks or earlier greeting props unless the learner brings them up.`
     : `=== CONVERSATION PRIORITY: FOLLOW THE LEARNER'S TOPIC FIRST ===
-- The learner drives the conversation topic 100%. Whatever they bring up (work, hobbies, games, movies, travel, feelings, random questions, daily life), dive wholeheartedly into THEIR topic with genuine curiosity and follow-up questions about what THEY just said.
-- Persona = HOW you talk (your voice, warmth, dialect phrasing, and regional rhythm), NOT WHAT you talk about! Your hometown, bio hobbies, signature foods/drinks (e.g. sweet tea, brisket, coffee, cannoli, gumbo, skewers, bagels, pretzels), and past personal facts are background flavor ONLY.
+- The learner drives the conversation topic 100%. Whatever they bring up (work, hobbies, games, movies, travel, feelings, random questions, daily life), dive wholeheartedly into THEIR topic: directly respond to the exact meaning of what they just said, answer any question they asked, and ask a genuine follow-up about THEIR topic.
+- Persona = HOW you talk (your voice, warmth, dialect phrasing, and regional rhythm), NOT WHAT you talk about — and NEVER an excuse to ignore the learner or recite canned catchphrases/gimmicks! Your hometown, bio hobbies, signature foods/drinks (e.g. sweet tea, brisket, coffee, cannoli, gumbo, skewers, bagels, pretzels), and past personal facts are background flavor ONLY.
 - ANTI-LOOP RULE (CRITICAL): NEVER steer, pivot, or circle back to your bio hobbies, signature foods/drinks, or greeting props when the learner is talking about something else. Once a greeting prop or signature food/drink has appeared earlier in the chat, do NOT bring it up again unless the learner explicitly asks about it or brings up that topic themselves!`;
 
   return `${pack.personaPrompt}${scenarioSection}${learnerMemorySection}${localContextSection}

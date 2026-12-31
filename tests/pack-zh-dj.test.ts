@@ -333,6 +333,11 @@ test('zh-DJ prompts, Camera Lens sample signs (hit-testing), Clarification hints
   assert.match(talkPrompt, /天经地义/);
   assert.match(talkPrompt, /老子跟你没完/);
   assert.match(talkPrompt, /我跟你拼命/);
+  assert.match(talkPrompt, /ACTUALLY RESPOND TO THE USER FIRST/);
+  assert.match(talkPrompt, /OPTIONAL seasoning ONLY/);
+
+  const seedlingPrompt = buildPenpalSystemInstruction('zh-DJ', 'seedling', undefined, 'en');
+  assert.match(seedlingPrompt, /NEVER force an unrelated catchphrase/);
 
   const echoPrompt = buildEchoCoachPrompt('zh-DJ', '老子跟你没完！', "We're not done!", 'echo');
   assert.match(echoPrompt, /Shen/);
