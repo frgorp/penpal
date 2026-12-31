@@ -43,6 +43,7 @@ export interface UiTranslations {
     synced: string;
     syncing: string;
     syncError: string;
+    locked: string;
     translating: string;
     a11yToggleRuby: string;
   };
@@ -535,6 +536,28 @@ export interface UiTranslations {
     saveKey: string;
     aboutTitle: string;
     aboutBody: string;
+    e2eeBadge: string;
+    e2eeSetupTitle: string;
+    e2eeSetupDesc: string;
+    e2eeUnlockTitle: string;
+    e2eeUnlockDesc: string;
+    e2eePassphrasePlaceholder: string;
+    e2eeConfirmPlaceholder: string;
+    e2eeEncryptAndSync: string;
+    e2eeUnlockAndSync: string;
+    e2eeLockDevice: string;
+    e2eePassphraseTooShort: string;
+    e2eePassphraseMismatch: string;
+    e2eeWrongPassphrase: string;
+    e2eeForgotPassphrase: string;
+    dataPrivacyTitle: string;
+    dataPrivacyDesc: string;
+    deleteAllDataBtn: string;
+    deleteAllDataTitle: string;
+    deleteAllDataBody: string;
+    deleteAllDataBodySignedIn: string;
+    deleteAllDataConfirm: string;
+    deleteAllDataDone: string;
     backAlleyBonus: string;
     bonusCardBody: string;
     unlocked: string;
@@ -667,6 +690,7 @@ const EN: UiTranslations = {
     synced: 'Synced',
     syncing: 'Syncing...',
     syncError: 'Sync error',
+    locked: 'Locked',
     translating: 'Translating...',
     a11yToggleRuby: 'Toggle {label}',
   },
@@ -1222,6 +1246,33 @@ const EN: UiTranslations = {
     aboutTitle: 'About Penpal',
     aboutBody:
       'Penpal’s codebase, user interface, and offline sample conversations & signs are AI-generated under human direction. Live voice conversation, gentle recasts, pronunciation coaching, level check-ins, and Camera Lens translations are powered by the Google Gemini API at runtime using your own API key.',
+    e2eeBadge: 'End-to-end encrypted',
+    e2eeSetupTitle: 'Create your sync passphrase',
+    e2eeSetupDesc:
+      'Conversations, saved phrases, and penpal memories are encrypted on-device before syncing to Firebase. If you forget this passphrase, cloud backups cannot be recovered.',
+    e2eeUnlockTitle: 'Unlock encrypted sync',
+    e2eeUnlockDesc:
+      'Enter your sync passphrase to decrypt and sync your conversations on this device.',
+    e2eePassphrasePlaceholder: 'Sync passphrase (min 6 characters)',
+    e2eeConfirmPlaceholder: 'Confirm sync passphrase',
+    e2eeEncryptAndSync: 'Encrypt & sync',
+    e2eeUnlockAndSync: 'Unlock & sync',
+    e2eeLockDevice: 'Lock',
+    e2eePassphraseTooShort: 'Use at least 6 characters for your sync passphrase.',
+    e2eePassphraseMismatch: 'Passphrases do not match.',
+    e2eeWrongPassphrase: 'Incorrect sync passphrase. Please try again.',
+    e2eeForgotPassphrase: 'Forgot passphrase? Delete cloud data & start fresh',
+    dataPrivacyTitle: 'Privacy & Data',
+    dataPrivacyDesc:
+      'Permanently erase all conversations, saved phrases, penpal memories, and preferences from this device — and from Firebase Cloud if signed in.',
+    deleteAllDataBtn: 'Delete all my data',
+    deleteAllDataTitle: 'Delete all your data?',
+    deleteAllDataBody:
+      'This permanently deletes all conversations, saved phrases, penpal memories, and settings on this device. This cannot be undone.',
+    deleteAllDataBodySignedIn:
+      'This permanently deletes all local data on this device AND all encrypted conversations, phrases, settings, and your sync key in Firebase Cloud. This cannot be undone.',
+    deleteAllDataConfirm: 'Delete everything',
+    deleteAllDataDone: 'All local and cloud data has been permanently deleted.',
     backAlleyBonus: 'Back-Alley Bonus',
     bonusCardBody:
       'Street Chinese (流氓中文), Short-Drama Chinese (短剧中文), Southside English (LA), & Italian Mobster (Little Italy) — switch off anytime to hide all four.',
@@ -1365,6 +1416,7 @@ const ZH_TW: UiTranslations = {
     synced: '已同步',
     syncing: '同步中…',
     syncError: '同步失敗',
+    locked: '已鎖定',
     translating: '翻譯中…',
     a11yToggleRuby: '切換{label}',
   },
@@ -1898,6 +1950,32 @@ const ZH_TW: UiTranslations = {
     aboutTitle: '關於 Penpal',
     aboutBody:
       'Penpal 的程式碼、介面設計，以及離線範例對話與招牌皆在人類引導下由 AI 生成。即時語音對話、溫和改寫、發音指導、程度小測與實景鏡頭翻譯，均於執行時透過你自己的 API 金鑰呼叫 Google Gemini API 驅動。',
+    e2eeBadge: '端對端加密',
+    e2eeSetupTitle: '設定同步密碼',
+    e2eeSetupDesc:
+      '你的對話、收藏片語與筆友記憶會在裝置端加密後才同步至 Firebase。若忘記此密碼，雲端備份將無法復原。',
+    e2eeUnlockTitle: '解鎖加密同步',
+    e2eeUnlockDesc: '請輸入你的同步密碼，以在此裝置上解密並同步對話。',
+    e2eePassphrasePlaceholder: '同步密碼（至少 6 個字元）',
+    e2eeConfirmPlaceholder: '再次輸入同步密碼',
+    e2eeEncryptAndSync: '加密並同步',
+    e2eeUnlockAndSync: '解鎖並同步',
+    e2eeLockDevice: '鎖定',
+    e2eePassphraseTooShort: '同步密碼請至少輸入 6 個字元。',
+    e2eePassphraseMismatch: '兩次輸入的密碼不一致。',
+    e2eeWrongPassphrase: '同步密碼不正確，請再試一次。',
+    e2eeForgotPassphrase: '忘記密碼？刪除雲端資料並重新開始',
+    dataPrivacyTitle: '隱私與資料',
+    dataPrivacyDesc:
+      '永久刪除此裝置上的所有對話、收藏片語、筆友記憶與偏好設定；若已登入，也會一併刪除 Firebase 雲端資料。',
+    deleteAllDataBtn: '刪除我的所有資料',
+    deleteAllDataTitle: '要刪除你的所有資料嗎？',
+    deleteAllDataBody:
+      '這將永久刪除此裝置上的所有對話、收藏片語、筆友記憶與設定，且無法復原。',
+    deleteAllDataBodySignedIn:
+      '這將永久刪除此裝置上的本機資料，以及 Firebase 雲端中的所有加密對話、片語、設定與同步金鑰，且無法復原。',
+    deleteAllDataConfirm: '永久全部刪除',
+    deleteAllDataDone: '已永久刪除所有本機與雲端資料。',
     backAlleyBonus: '巷弄隱藏彩蛋',
     bonusCardBody:
       '街頭中文（流氓中文）、短劇中文（北京）、南岸英語（洛杉磯）與小義大利英語——隨時關閉即可一鍵隱藏四位。',
@@ -2038,6 +2116,7 @@ const ZH_CN: UiTranslations = {
     synced: '已同步',
     syncing: '同步中…',
     syncError: '同步失败',
+    locked: '已锁定',
     translating: '翻译中…',
     a11yToggleRuby: '切换{label}',
   },
@@ -2571,6 +2650,32 @@ const ZH_CN: UiTranslations = {
     aboutTitle: '关于 Penpal',
     aboutBody:
       'Penpal 的代码、界面设计，以及离线示例对话与招牌均在人类引导下由 AI 生成。实时语音对话、温和改写、发音指导、水平小测与实景镜头翻译，均在运行时通过你自己的 API 密钥调用 Google Gemini API 驱动。',
+    e2eeBadge: '端到端加密',
+    e2eeSetupTitle: '创建同步密码',
+    e2eeSetupDesc:
+      '你的对话、收藏短语和笔友记忆会先在本地加密，再同步到 Firebase。如果忘记此密码，云端备份将无法找回。',
+    e2eeUnlockTitle: '解锁加密同步',
+    e2eeUnlockDesc: '请输入你的同步密码，以在此设备上解密并同步对话。',
+    e2eePassphrasePlaceholder: '同步密码（至少 6 个字符）',
+    e2eeConfirmPlaceholder: '确认同步密码',
+    e2eeEncryptAndSync: '加密并同步',
+    e2eeUnlockAndSync: '解锁并同步',
+    e2eeLockDevice: '锁定',
+    e2eePassphraseTooShort: '同步密码至少需要 6 个字符。',
+    e2eePassphraseMismatch: '两次输入的密码不一致。',
+    e2eeWrongPassphrase: '同步密码不正确，请重试。',
+    e2eeForgotPassphrase: '忘记密码？删除云端数据并重新开始',
+    dataPrivacyTitle: '隐私与数据',
+    dataPrivacyDesc:
+      '永久删除此设备上的所有对话、收藏短语、笔友记忆和偏好设置；若已登录，也会同时删除 Firebase 云端数据。',
+    deleteAllDataBtn: '删除我的所有数据',
+    deleteAllDataTitle: '确定要删除所有数据吗？',
+    deleteAllDataBody:
+      '这将永久删除此设备上的所有对话、收藏短语、笔友记忆和设置，且无法撤销。',
+    deleteAllDataBodySignedIn:
+      '这将永久删除此设备上的所有本地数据，以及 Firebase 云端中的所有加密对话、短语、设置和同步密钥，且无法撤销。',
+    deleteAllDataConfirm: '全部删除',
+    deleteAllDataDone: '已永久删除所有本地与云端数据。',
     backAlleyBonus: '胡同隐藏彩蛋',
     bonusCardBody:
       '街头中文（流氓中文）、短剧中文（北京）、南岸英语（洛杉矶）与小意大利英语——随时关闭即可一键隐藏四位。',
@@ -2711,6 +2816,7 @@ const YUE: UiTranslations = {
     synced: '已同步',
     syncing: '同步緊…',
     syncError: '同步出錯',
+    locked: '已鎖定',
     translating: '翻譯緊…',
     a11yToggleRuby: '切換{label}',
   },
@@ -3241,6 +3347,32 @@ const YUE: UiTranslations = {
     aboutTitle: '關於 Penpal',
     aboutBody:
       'Penpal 嘅程式碼、介面設計，以及離線範例對話同招牌都係喺人類指導下由 AI 生成。即時語音傾偈、地道改寫、發音指導、程度測試同實景鏡頭翻譯，都係用你自己嘅 API 密匙即時呼叫 Google Gemini API 運作。',
+    e2eeBadge: '端對端加密',
+    e2eeSetupTitle: '設定同步密碼',
+    e2eeSetupDesc:
+      '你嘅對話、收藏語句同筆友記憶會先喺部機加密，先至同步去 Firebase。如果唔記得呢個密碼，雲端備份就拎唔返㗎啦。',
+    e2eeUnlockTitle: '解鎖加密同步',
+    e2eeUnlockDesc: '輸入你嘅同步密碼，喺呢部機解密同同步對話。',
+    e2eePassphrasePlaceholder: '同步密碼（最少 6 個字元）',
+    e2eeConfirmPlaceholder: '再輸入一次同步密碼',
+    e2eeEncryptAndSync: '加密並同步',
+    e2eeUnlockAndSync: '解鎖並同步',
+    e2eeLockDevice: '鎖定',
+    e2eePassphraseTooShort: '同步密碼最少要 6 個字元。',
+    e2eePassphraseMismatch: '兩次輸入嘅密碼唔一樣。',
+    e2eeWrongPassphrase: '同步密碼唔啱，請再試一次。',
+    e2eeForgotPassphrase: '唔記得密碼？刪除雲端資料重新開始',
+    dataPrivacyTitle: '私隱同資料',
+    dataPrivacyDesc:
+      '永久刪除呢部機入面所有對話、收藏語句、筆友記憶同設定；如果你登入咗，亦會一齊清晒 Firebase 雲端資料。',
+    deleteAllDataBtn: '刪除我嘅所有資料',
+    deleteAllDataTitle: '確定要刪除晒你嘅資料？',
+    deleteAllDataBody:
+      '咁做會永久刪除呢部機入面所有對話、收藏語句、筆友記憶同設定，無得還原。',
+    deleteAllDataBodySignedIn:
+      '咁做會永久刪除呢部機所有本機資料，同埋 Firebase 雲端入面所有加密對話、語句、設定同同步鎖匙，無得還原。',
+    deleteAllDataConfirm: '全部刪除',
+    deleteAllDataDone: '所有本機同雲端資料已經永久刪除。',
     backAlleyBonus: '後巷彩蛋',
     bonusCardBody:
       '街頭中文（流氓中文）、短劇中文（北京）、南岸英語（洛杉磯）同小意大利英語——隨時熄咗就可以收埋晒四位。',
@@ -3381,6 +3513,7 @@ const JA: UiTranslations = {
     synced: '同期済み',
     syncing: '同期中…',
     syncError: '同期エラー',
+    locked: 'ロック中',
     translating: '翻訳中…',
     a11yToggleRuby: '{label}の表示を切り替え',
   },
@@ -3914,6 +4047,33 @@ const JA: UiTranslations = {
     aboutTitle: 'Penpal について',
     aboutBody:
       'Penpal のコード、UI、およびオフラインのサンプル会話・看板は人間のディレクションのもと AI により生成されています。ライブ音声会話、自然な言い換え、発音コーチング、レベルチェック、カメラレンズ翻訳は実行時にご自身の API キーで Google Gemini API を利用しています。',
+    e2eeBadge: 'エンドツーエンド暗号化',
+    e2eeSetupTitle: '同期パスフレーズを作成',
+    e2eeSetupDesc:
+      '会話・保存フレーズ・ペンパルの記憶は端末内で暗号化してから Firebase に同期されます。パスフレーズを忘れるとクラウドのバックアップは復元できません。',
+    e2eeUnlockTitle: '暗号化同期のロックを解除',
+    e2eeUnlockDesc:
+      'この端末で会話を復号して同期するため、同期パスフレーズを入力してください。',
+    e2eePassphrasePlaceholder: '同期パスフレーズ（6文字以上）',
+    e2eeConfirmPlaceholder: '同期パスフレーズを再入力',
+    e2eeEncryptAndSync: '暗号化して同期',
+    e2eeUnlockAndSync: 'ロック解除して同期',
+    e2eeLockDevice: 'ロック',
+    e2eePassphraseTooShort: '同期パスフレーズは6文字以上で設定してください。',
+    e2eePassphraseMismatch: 'パスフレーズが一致しません。',
+    e2eeWrongPassphrase: '同期パスフレーズが正しくありません。もう一度お試しください。',
+    e2eeForgotPassphrase: '忘れた場合：クラウドデータを削除して最初からやり直す',
+    dataPrivacyTitle: 'プライバシーとデータ',
+    dataPrivacyDesc:
+      'この端末のすべての会話・保存フレーズ・ペンパルの記憶・設定を完全に削除します。サインイン中の場合は Firebase クラウド上のデータも削除されます。',
+    deleteAllDataBtn: 'すべてのデータを削除',
+    deleteAllDataTitle: 'すべてのデータを削除しますか？',
+    deleteAllDataBody:
+      'この端末上のすべての会話・保存フレーズ・ペンパルの記憶・設定が完全に削除されます。元に戻すことはできません。',
+    deleteAllDataBodySignedIn:
+      'この端末のローカルデータと、Firebase クラウド上の暗号化された会話・フレーズ・設定・同期キーがすべて完全に削除されます。元に戻すことはできません。',
+    deleteAllDataConfirm: 'すべて削除する',
+    deleteAllDataDone: '端末とクラウドのすべてのデータを完全に削除しました。',
     backAlleyBonus: '路地裏ボーナス',
     bonusCardBody:
       '路地裏の中国語（流氓中文）・ショートドラマ中国語（短剧中文）・サウスサイド英語（LA）・リトルイタリー英語の4人。いつでもオフにして隠せます。',
@@ -4057,6 +4217,7 @@ const FR: UiTranslations = {
     synced: 'Synchronisé',
     syncing: 'Synchro…',
     syncError: 'Erreur synchro',
+    locked: 'Verrouillé',
     translating: 'Traduction…',
     a11yToggleRuby: 'Activer ou masquer {label}',
   },
@@ -4604,6 +4765,33 @@ const FR: UiTranslations = {
     aboutTitle: 'À propos de Penpal',
     aboutBody:
       'Le code, l’interface ainsi que les exemples hors ligne de Penpal ont été générés par IA sous direction humaine. Les conversations vocales, reformulations, conseils d’accent, bilans de niveau et traductions Objectif utilisent l’API Google Gemini avec ta propre clé.',
+    e2eeBadge: 'Chiffré de bout en bout',
+    e2eeSetupTitle: 'Créer ta phrase secrète de synchro',
+    e2eeSetupDesc:
+      'Tes conversations, phrases enregistrées et souvenirs sont chiffrés sur ton appareil avant l’envoi vers Firebase. Si tu l’oublies, les sauvegardes cloud ne pourront pas être récupérées.',
+    e2eeUnlockTitle: 'Déverrouiller la synchro chiffrée',
+    e2eeUnlockDesc:
+      'Saisis ta phrase secrète pour déchiffrer et synchroniser tes conversations sur cet appareil.',
+    e2eePassphrasePlaceholder: 'Phrase secrète (6 caractères min.)',
+    e2eeConfirmPlaceholder: 'Confirmer la phrase secrète',
+    e2eeEncryptAndSync: 'Chiffrer et synchroniser',
+    e2eeUnlockAndSync: 'Déverrouiller et synchroniser',
+    e2eeLockDevice: 'Verrouiller',
+    e2eePassphraseTooShort: 'Utilise au moins 6 caractères pour ta phrase secrète.',
+    e2eePassphraseMismatch: 'Les phrases secrètes ne correspondent pas.',
+    e2eeWrongPassphrase: 'Phrase secrète incorrecte. Réessaie.',
+    e2eeForgotPassphrase: 'Phrase oubliée ? Supprimer le cloud et repartir à zéro',
+    dataPrivacyTitle: 'Confidentialité et données',
+    dataPrivacyDesc:
+      'Efface définitivement toutes les conversations, phrases enregistrées, souvenirs et préférences de cet appareil — et de Firebase Cloud si tu es connecté.',
+    deleteAllDataBtn: 'Supprimer toutes mes données',
+    deleteAllDataTitle: 'Supprimer toutes tes données ?',
+    deleteAllDataBody:
+      'Cela supprime définitivement toutes les conversations, phrases, souvenirs et réglages sur cet appareil. Action irréversible.',
+    deleteAllDataBodySignedIn:
+      'Cela supprime définitivement toutes les données locales ET toutes les conversations chiffrées, phrases, réglages et clé de synchro dans Firebase Cloud. Action irréversible.',
+    deleteAllDataConfirm: 'Tout supprimer',
+    deleteAllDataDone: 'Toutes les données locales et cloud ont été supprimées.',
     backAlleyBonus: 'Bonus Coulisses',
     bonusCardBody:
       'Chinois de rue (流氓中文), chinois drama (短剧中文), anglais Southside (LA) et Little Italy — désactive quand tu veux pour masquer les quatre.',
@@ -4748,6 +4936,7 @@ const KO: UiTranslations = {
     synced: '동기화됨',
     syncing: '동기화 중…',
     syncError: '동기화 오류',
+    locked: '잠김',
     translating: '번역 중…',
     a11yToggleRuby: '{label} 표시 전환',
   },
@@ -5281,6 +5470,33 @@ const KO: UiTranslations = {
     aboutTitle: 'Penpal 정보',
     aboutBody:
       'Penpal의 코드베이스, UI, 오프라인 샘플 대화 및 간판은 사람의 디렉션 아래 AI로 생성되었습니다. 실시간 음성 대화, 자연스러운 다듬기, 발음 코칭, 레벨 체크인, 카메라 렌즈 번역은 실행 시 사용자 본인의 API 키로 Google Gemini API를 통해 동작합니다.',
+    e2eeBadge: '종단간 암호화',
+    e2eeSetupTitle: '동기화 암호 만들기',
+    e2eeSetupDesc:
+      '대화, 저장한 표현, 펜팔 기억은 Firebase로 동기화되기 전에 기기에서 암호화됩니다. 이 암호를 잊으면 클라우드 백업을 복구할 수 없습니다.',
+    e2eeUnlockTitle: '암호화 동기화 잠금 해제',
+    e2eeUnlockDesc:
+      '이 기기에서 대화를 복호화하고 동기화하려면 동기화 암호를 입력하세요.',
+    e2eePassphrasePlaceholder: '동기화 암호 (6자 이상)',
+    e2eeConfirmPlaceholder: '동기화 암호 확인',
+    e2eeEncryptAndSync: '암호화하고 동기화',
+    e2eeUnlockAndSync: '잠금 해제 및 동기화',
+    e2eeLockDevice: '잠그기',
+    e2eePassphraseTooShort: '동기화 암호는 최소 6자 이상 입력하세요.',
+    e2eePassphraseMismatch: '암호가 일치하지 않습니다.',
+    e2eeWrongPassphrase: '동기화 암호가 올바르지 않습니다. 다시 시도해 주세요.',
+    e2eeForgotPassphrase: '암호를 잊으셨나요? 클라우드 데이터 삭제 후 새로 시작',
+    dataPrivacyTitle: '개인정보 및 데이터',
+    dataPrivacyDesc:
+      '이 기기의 모든 대화, 저장한 표현, 펜팔 기억 및 설정을 영구적으로 삭제합니다. 로그인된 경우 Firebase 클라우드 데이터도 함께 삭제됩니다.',
+    deleteAllDataBtn: '내 데이터 모두 삭제',
+    deleteAllDataTitle: '모든 데이터를 삭제할까요?',
+    deleteAllDataBody:
+      '이 기기의 모든 대화, 저장한 표현, 펜팔 기억 및 설정이 영구적으로 삭제되며 되돌릴 수 없습니다.',
+    deleteAllDataBodySignedIn:
+      '이 기기의 모든 로컬 데이터와 Firebase 클라우드의 모든 암호화된 대화, 표현, 설정 및 동기화 키가 영구적으로 삭제되며 되돌릴 수 없습니다.',
+    deleteAllDataConfirm: '모두 삭제',
+    deleteAllDataDone: '로컬 및 클라우드의 모든 데이터가 영구적으로 삭제되었습니다.',
     backAlleyBonus: '골목길 보너스',
     bonusCardBody:
       '거리 중국어(流氓中文), 숏드라마 중국어(短剧中文), 사우스사이드 영어(LA), 리틀 이태리 영어 — 언제든 꺼서 네 명을 모두 숨길 수 있어요.',
@@ -5423,6 +5639,7 @@ const ES: UiTranslations = {
     synced: 'Sincronizado',
     syncing: 'Sincronizando…',
     syncError: 'Error de sincro',
+    locked: 'Bloqueado',
     translating: 'Traduciendo…',
     a11yToggleRuby: 'Activar u ocultar {label}',
   },
@@ -5970,6 +6187,33 @@ const ES: UiTranslations = {
     aboutTitle: 'Acerca de Penpal',
     aboutBody:
       'El código, la interfaz y los ejemplos sin conexión de Penpal fueron generados con IA bajo dirección humana. Las conversaciones de voz, reformulaciones, consejos de acento, pruebas de nivel y traducciones con Lente funcionan con la API de Google Gemini usando tu propia clave.',
+    e2eeBadge: 'Cifrado de extremo a extremo',
+    e2eeSetupTitle: 'Crea tu frase secreta de sincro',
+    e2eeSetupDesc:
+      'Tus conversaciones, frases guardadas y recuerdos se cifran en tu dispositivo antes de sincronizarse con Firebase. Si la olvidas, las copias en la nube no podrán recuperarse.',
+    e2eeUnlockTitle: 'Desbloquear sincro cifrada',
+    e2eeUnlockDesc:
+      'Introduce tu frase secreta para descifrar y sincronizar tus conversaciones en este dispositivo.',
+    e2eePassphrasePlaceholder: 'Frase secreta (mín. 6 caracteres)',
+    e2eeConfirmPlaceholder: 'Confirmar frase secreta',
+    e2eeEncryptAndSync: 'Cifrar y sincronizar',
+    e2eeUnlockAndSync: 'Desbloquear y sincronizar',
+    e2eeLockDevice: 'Bloquear',
+    e2eePassphraseTooShort: 'Usa al menos 6 caracteres para tu frase secreta.',
+    e2eePassphraseMismatch: 'Las frases secretas no coinciden.',
+    e2eeWrongPassphrase: 'Frase secreta incorrecta. Inténtalo de nuevo.',
+    e2eeForgotPassphrase: '¿La olvidaste? Borrar datos en la nube y empezar de cero',
+    dataPrivacyTitle: 'Privacidad y datos',
+    dataPrivacyDesc:
+      'Borra permanentemente todas las conversaciones, frases guardadas, recuerdos y preferencias de este dispositivo — y de Firebase Cloud si iniciaste sesión.',
+    deleteAllDataBtn: 'Eliminar todos mis datos',
+    deleteAllDataTitle: '¿Eliminar todos tus datos?',
+    deleteAllDataBody:
+      'Esto elimina permanentemente todas las conversaciones, frases, recuerdos y ajustes en este dispositivo. No se puede deshacer.',
+    deleteAllDataBodySignedIn:
+      'Esto elimina permanentemente todos los datos locales Y todas las conversaciones cifradas, frases, ajustes y tu clave de sincro en Firebase Cloud. No se puede deshacer.',
+    deleteAllDataConfirm: 'Eliminar todo',
+    deleteAllDataDone: 'Todos los datos locales y en la nube se eliminaron permanentemente.',
     backAlleyBonus: 'Bonus Secreto',
     bonusCardBody:
       'Chino callejero (流氓中文), chino de drama corto (短剧中文), inglés Southside (LA) y Little Italy: desactívalo cuando quieras para ocultar los cuatro.',
@@ -6114,6 +6358,7 @@ const DE: UiTranslations = {
     synced: 'Synchronisiert',
     syncing: 'Synchronisiere…',
     syncError: 'Sync-Fehler',
+    locked: 'Gesperrt',
     translating: 'Übersetze…',
     a11yToggleRuby: '{label} umschalten',
   },
@@ -6661,6 +6906,33 @@ const DE: UiTranslations = {
     aboutTitle: 'Über Penpal',
     aboutBody:
       'Code, Oberfläche sowie Offline-Beispielgespräche und -schilder von Penpal wurden unter menschlicher Leitung per KI erstellt. Live-Sprachgespräche, sanfte Umformulierungen, Aussprache-Coaching, Sprachchecks und Kamera-Linse-Übersetzungen laufen zur Laufzeit über die Google Gemini API mit deinem eigenen Schlüssel.',
+    e2eeBadge: 'Ende-zu-Ende-verschlüsselt',
+    e2eeSetupTitle: 'Sync-Passphrase erstellen',
+    e2eeSetupDesc:
+      'Deine Gespräche, gespeicherten Ausdrücke und Erinnerungen werden vor dem Sync mit Firebase direkt auf dem Gerät verschlüsselt. Wenn du sie vergisst, sind Cloud-Backups nicht wiederherstellbar.',
+    e2eeUnlockTitle: 'Verschlüsselten Sync entsperren',
+    e2eeUnlockDesc:
+      'Gib deine Sync-Passphrase ein, um deine Gespräche auf diesem Gerät zu entschlüsseln und zu synchronisieren.',
+    e2eePassphrasePlaceholder: 'Sync-Passphrase (mind. 6 Zeichen)',
+    e2eeConfirmPlaceholder: 'Sync-Passphrase bestätigen',
+    e2eeEncryptAndSync: 'Verschlüsseln & synchronisieren',
+    e2eeUnlockAndSync: 'Entsperren & synchronisieren',
+    e2eeLockDevice: 'Sperren',
+    e2eePassphraseTooShort: 'Verwende mindestens 6 Zeichen für deine Sync-Passphrase.',
+    e2eePassphraseMismatch: 'Die Passphrasen stimmen nicht überein.',
+    e2eeWrongPassphrase: 'Falsche Sync-Passphrase. Bitte versuche es erneut.',
+    e2eeForgotPassphrase: 'Passphrase vergessen? Cloud-Daten löschen & neu starten',
+    dataPrivacyTitle: 'Datenschutz & Daten',
+    dataPrivacyDesc:
+      'Lösche alle Gespräche, gespeicherten Ausdrücke, Erinnerungen und Einstellungen dauerhaft von diesem Gerät — und aus der Firebase Cloud, falls angemeldet.',
+    deleteAllDataBtn: 'Alle meine Daten löschen',
+    deleteAllDataTitle: 'Alle deine Daten löschen?',
+    deleteAllDataBody:
+      'Dadurch werden alle Gespräche, Ausdrücke, Erinnerungen und Einstellungen auf diesem Gerät dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.',
+    deleteAllDataBodySignedIn:
+      'Dadurch werden alle lokalen Daten UND alle verschlüsselten Gespräche, Ausdrücke, Einstellungen und dein Sync-Schlüssel in der Firebase Cloud dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.',
+    deleteAllDataConfirm: 'Alles löschen',
+    deleteAllDataDone: 'Alle lokalen und Cloud-Daten wurden dauerhaft gelöscht.',
     backAlleyBonus: 'Hinterhof-Bonus',
     bonusCardBody:
       'Straßen-Chinesisch (流氓中文), Kurz-Drama-Chinesisch (短剧中文), Southside-Englisch (LA) & Little Italy — jederzeit abschaltbar, um alle vier zu verbergen.',

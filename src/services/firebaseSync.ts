@@ -21,6 +21,16 @@ import type {
   ProficiencyLevel,
   SavedPhrase,
 } from '@/types/penpal';
+import {
+  decryptConversationDoc,
+  decryptDialectProgressDoc,
+  decryptPhraseDoc,
+  encryptConversationDoc,
+  encryptDialectProgressDoc,
+  encryptPhraseDoc,
+  isValidCloudEncryptionEnvelope,
+  type CloudEncryptionEnvelope,
+} from '@/utils/cloudEncryption';
 import { mergePenpalFactLists, sanitizePenpalFacts } from '@/utils/penpalMemory';
 import {
   applyRemoteSettings,
@@ -35,9 +45,7 @@ import {
   mergeLearnerMemoryLists,
   mergePhrases,
   pickSyncableSettings,
-  sanitizeConversationForCloud,
   sanitizeLearnerMemoryList,
-  sanitizePhraseForCloud,
   stripUndefinedDeep,
   type SyncableSettings,
 } from '@/utils/syncMerge';
@@ -68,6 +76,8 @@ export interface CloudSyncResult {
 interface BatchedSetOp {
   ref: DocumentReference;
   data: Record<string, unknown>;
+  /** Set `false` for encrypted docs so legacy plaintext fields are completely purged on overwrite. */
+  merge: boolean;
 }
 
 function userRootRef(uid: string) {
@@ -82,25 +92,31 @@ function preferencesDocRef(uid: string) {
   return doc(db, 'users', uid, 'meta', 'preferences');
 }
 
+function encryptionDocRef(uid: string) {
+  const db = getFirebaseDb();
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  return doc(db, 'users', uid, 'meta', 'encryption');
+}
+
 function dialectsCollectionRef(uid: string) {
   const db = getFirebaseDb();
   if (!db) throw new Error('Firebase Firestore is not configured.');
   return collection(db, 'users', uid, 'dialects');
 }
 
-function dialectDocRef(uid: string, language: LanguageCode) {
+function dialectDocRef(uid: string, language: string) {
   const db = getFirebaseDb();
   if (!db) throw new Error('Firebase Firestore is not configured.');
   return doc(db, 'users', uid, 'dialects', language);
 }
 
-function dialectConversationsCollectionRef(uid: string, language: LanguageCode) {
+function dialectConversationsCollectionRef(uid: string, language: string) {
   const db = getFirebaseDb();
   if (!db) throw new Error('Firebase Firestore is not configured.');
   return collection(db, 'users', uid, 'dialects', language, 'conversations');
 }
 
-function dialectPhrasesCollectionRef(uid: string, language: LanguageCode) {
+function dialectPhrasesCollectionRef(uid: string, language: string) {
   const db = getFirebaseDb();
   if (!db) throw new Error('Firebase Firestore is not configured.');
   return collection(db, 'users', uid, 'dialects', language, 'phrases');
@@ -185,10 +201,57 @@ async function commitBatchedSets(
     const batch = writeBatch(db);
     const chunk = ops.slice(i, i + CHUNK_SIZE);
     for (const op of chunk) {
-      batch.set(op.ref, op.data, { merge: true });
+      if (op.merge) {
+        batch.set(op.ref, op.data, { merge: true });
+      } else {
+        batch.set(op.ref, op.data);
+      }
     }
     await batch.commit();
   }
+}
+
+async function commitBatchedDeletes(
+  db: NonNullable<ReturnType<typeof getFirebaseDb>>,
+  refs: DocumentReference[],
+): Promise<void> {
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < refs.length; i += CHUNK_SIZE) {
+    const batch = writeBatch(db);
+    const chunk = refs.slice(i, i + CHUNK_SIZE);
+    for (const ref of chunk) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+}
+
+/**
+ * Loads the user's E2EE envelope (`users/{uid}/meta/encryption`), or `null` if not yet set up.
+ */
+export async function fetchCloudEncryptionEnvelope(
+  uid: string,
+): Promise<CloudEncryptionEnvelope | null> {
+  const db = getFirebaseDb();
+  if (!db) return null;
+
+  const snap = await getDoc(encryptionDocRef(uid));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return isValidCloudEncryptionEnvelope(data) ? data : null;
+}
+
+/**
+ * Saves the user's E2EE envelope (`users/{uid}/meta/encryption`) containing ONLY the PBKDF2 salt,
+ * passphrase-wrapped master DEK, and encrypted verification sentinel.
+ */
+export async function saveCloudEncryptionEnvelope(
+  uid: string,
+  envelope: CloudEncryptionEnvelope,
+): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  await setDoc(encryptionDocRef(uid), stripUndefinedDeep(envelope));
 }
 
 /**
@@ -204,12 +267,70 @@ export async function purgeLegacyCloudUserProfileDoc(uid: string): Promise<void>
   await deleteDoc(userRootRef(uid)).catch(() => {});
 }
 
+/**
+ * Permanently deletes ALL cloud Firestore documents for `uid`:
+ * - Every per-dialect doc plus nested `conversations` and `phrases` subcollections
+ * - Any legacy flat `conversations` and `phrases` collections
+ * - `meta/preferences`, `meta/encryption`, and any legacy root `users/{uid}` doc
+ * Works even if the user forgot their encryption passphrase.
+ */
+export async function deleteAllCloudUserData(uid: string): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) return;
+
+  const [dialectsSnap, legacyConvSnap, legacyPhraseSnap] = await Promise.all([
+    getDocs(dialectsCollectionRef(uid)),
+    getDocs(legacyConversationsCollectionRef(uid)),
+    getDocs(legacyPhrasesCollectionRef(uid)),
+  ]);
+
+  const dialectIds = new Set<string>(ALL_LANGUAGES);
+  for (const d of dialectsSnap.docs) {
+    dialectIds.add(d.id);
+  }
+
+  const refsToDelete: DocumentReference[] = [];
+
+  // Query every dialect's conversations & phrases subcollections in parallel so even
+  // orphaned subcollections without parent dialect docs are completely removed.
+  const perDialectRefs = await Promise.all(
+    Array.from(dialectIds).map(async (lang) => {
+      const [convSnap, phraseSnap] = await Promise.all([
+        getDocs(dialectConversationsCollectionRef(uid, lang)),
+        getDocs(dialectPhrasesCollectionRef(uid, lang)),
+      ]);
+      const refs: DocumentReference[] = [];
+      for (const c of convSnap.docs) refs.push(c.ref);
+      for (const p of phraseSnap.docs) refs.push(p.ref);
+      return refs;
+    }),
+  );
+
+  for (const refs of perDialectRefs) {
+    refsToDelete.push(...refs);
+  }
+  for (const d of dialectsSnap.docs) {
+    refsToDelete.push(d.ref);
+  }
+  for (const c of legacyConvSnap.docs) {
+    refsToDelete.push(c.ref);
+  }
+  for (const p of legacyPhraseSnap.docs) {
+    refsToDelete.push(p.ref);
+  }
+
+  refsToDelete.push(preferencesDocRef(uid), encryptionDocRef(uid), userRootRef(uid));
+
+  await commitBatchedDeletes(db, refsToDelete);
+}
+
 export async function pushDialectProgressToCloud(
   uid: string,
   progress: DialectProgress,
+  encryptionKeyBase64: string,
 ): Promise<void> {
   const db = getFirebaseDb();
-  if (!db) return;
+  if (!db || !encryptionKeyBase64) return;
 
   const weakSoundHints = sanitizeLearnerMemoryList(progress.weakSoundHints);
   const recentBridgedWords = sanitizeLearnerMemoryList(progress.recentBridgedWords);
@@ -221,21 +342,24 @@ export async function pushDialectProgressToCloud(
     penpalFacts: penpalFacts.length > 0 ? penpalFacts : undefined,
   };
 
-  await setDoc(dialectDocRef(uid, progress.language), stripUndefinedDeep(sanitizedProgress), {
-    merge: true,
-  });
+  const encrypted = await encryptDialectProgressDoc(uid, sanitizedProgress, encryptionKeyBase64);
+  // Full replacement (no merge) so any pre-E2EE plaintext fields are completely purged.
+  await setDoc(dialectDocRef(uid, progress.language), encrypted);
 }
 
 export async function pushConversationToCloud(
   uid: string,
   conversation: PenpalConversation,
+  encryptionKeyBase64: string,
 ): Promise<void> {
   const db = getFirebaseDb();
-  if (!db) return;
+  if (!db || !encryptionKeyBase64) return;
   if (isEmptyStarterConversation(conversation)) return;
 
   const ref = doc(db, 'users', uid, 'dialects', conversation.language, 'conversations', conversation.id);
-  await setDoc(ref, sanitizeConversationForCloud(conversation), { merge: true });
+  const encrypted = await encryptConversationDoc(uid, conversation, encryptionKeyBase64);
+  // Full replacement (no merge) so any pre-E2EE plaintext `messages`/`title` fields are purged.
+  await setDoc(ref, encrypted);
 }
 
 export async function deleteConversationFromCloud(
@@ -255,12 +379,18 @@ export async function deleteConversationFromCloud(
   await deleteDoc(doc(db, 'users', uid, 'conversations', conversationId));
 }
 
-export async function pushPhraseToCloud(uid: string, phrase: SavedPhrase): Promise<void> {
+export async function pushPhraseToCloud(
+  uid: string,
+  phrase: SavedPhrase,
+  encryptionKeyBase64: string,
+): Promise<void> {
   const db = getFirebaseDb();
-  if (!db) return;
+  if (!db || !encryptionKeyBase64) return;
 
   const ref = doc(db, 'users', uid, 'dialects', phrase.language, 'phrases', phrase.id);
-  await setDoc(ref, sanitizePhraseForCloud(phrase), { merge: true });
+  const encrypted = await encryptPhraseDoc(uid, phrase, encryptionKeyBase64);
+  // Full replacement (no merge) so any pre-E2EE plaintext `text`/`meaning`/`note` fields are purged.
+  await setDoc(ref, encrypted);
 }
 
 export async function deletePhraseFromCloud(
@@ -290,13 +420,14 @@ export async function pushSettingsToCloud(uid: string, settings: AppSettings): P
 }
 
 /**
- * Fast, isolated bidirectional sync for a single dialect under `users/{uid}/dialects/{language}/...`.
- * Used when dynamically re-enabling a dialect in the user's active roster so remote conversations,
- * phrases, level check-in state, and flashcard mastery restore cleanly without touching other dialects.
+ * Fast, isolated encrypted bidirectional sync for a single dialect under
+ * `users/{uid}/dialects/{language}/...`.
+ * Transparently reads pre-E2EE plaintext docs and upgrades them to AES-256-GCM ciphertext on write.
  */
 export async function syncDialectProgressWithCloud(params: {
   uid: string;
   language: LanguageCode;
+  encryptionKeyBase64: string;
   localConversations: PenpalConversation[];
   localPhrases: SavedPhrase[];
   localLevel: ProficiencyLevel;
@@ -315,6 +446,7 @@ export async function syncDialectProgressWithCloud(params: {
   const {
     uid,
     language,
+    encryptionKeyBase64,
     localConversations,
     localPhrases,
     localLevel,
@@ -339,12 +471,33 @@ export async function syncDialectProgressWithCloud(params: {
   ]);
 
   const remoteProgress = dialectSnap.exists()
-    ? normalizeRemoteDialectProgress(language, dialectSnap.data() as Partial<DialectProgress>)
+    ? normalizeRemoteDialectProgress(
+        language,
+        await decryptDialectProgressDoc(
+          uid,
+          language,
+          dialectSnap.data() as Record<string, unknown>,
+          encryptionKeyBase64,
+        ),
+      )
     : undefined;
-  const remoteConversations: PenpalConversation[] = convSnap.docs.map(
-    (d) => d.data() as PenpalConversation,
+
+  const remoteConversations: PenpalConversation[] = await Promise.all(
+    convSnap.docs.map((d) =>
+      decryptConversationDoc(uid, d.data() as Record<string, unknown>, encryptionKeyBase64, {
+        id: d.id,
+        language,
+      }),
+    ),
   );
-  const remotePhrases: SavedPhrase[] = phraseSnap.docs.map((d) => d.data() as SavedPhrase);
+  const remotePhrases: SavedPhrase[] = await Promise.all(
+    phraseSnap.docs.map((d) =>
+      decryptPhraseDoc(uid, d.data() as Record<string, unknown>, encryptionKeyBase64, {
+        id: d.id,
+        language,
+      }),
+    ),
+  );
 
   const mergedConversations = mergeConversations(dialectLocalConvs, remoteConversations);
   const mergedPhrases = mergePhrases(dialectLocalPhrases, remotePhrases);
@@ -412,24 +565,34 @@ export async function syncDialectProgressWithCloud(params: {
     });
 
   if (shouldPersistProgress) {
+    const encryptedProgress = await encryptDialectProgressDoc(
+      uid,
+      finalProgress,
+      encryptionKeyBase64,
+    );
     ops.push({
       ref: dialectDocRef(uid, language),
-      data: stripUndefinedDeep(finalProgress) as unknown as Record<string, unknown>,
+      data: encryptedProgress as unknown as Record<string, unknown>,
+      merge: false,
     });
   }
 
   for (const conv of mergedConversations) {
     if (isEmptyStarterConversation(conv)) continue;
+    const encryptedConv = await encryptConversationDoc(uid, conv, encryptionKeyBase64);
     ops.push({
       ref: doc(db, 'users', uid, 'dialects', language, 'conversations', conv.id),
-      data: sanitizeConversationForCloud(conv) as unknown as Record<string, unknown>,
+      data: encryptedConv as unknown as Record<string, unknown>,
+      merge: false,
     });
   }
 
   for (const phrase of mergedPhrases) {
+    const encryptedPhrase = await encryptPhraseDoc(uid, phrase, encryptionKeyBase64);
     ops.push({
       ref: doc(db, 'users', uid, 'dialects', language, 'phrases', phrase.id),
-      data: sanitizePhraseForCloud(phrase) as unknown as Record<string, unknown>,
+      data: encryptedPhrase as unknown as Record<string, unknown>,
+      merge: false,
     });
   }
 
@@ -446,17 +609,18 @@ export async function syncDialectProgressWithCloud(params: {
 }
 
 /**
- * Bidirectional merge-sync between local AsyncStorage progress and Cloud Firestore.
+ * Encrypted bidirectional merge-sync between local AsyncStorage progress and Cloud Firestore.
  * - Reads `users/{uid}/meta/preferences`
- * - Reads all per-dialect `users/{uid}/dialects/{language}` summaries plus nested
- *   `conversations` and `phrases` subcollections
- * - Also reads legacy flat `users/{uid}/conversations` and `users/{uid}/phrases` (if any exist)
- *   so pre-existing accounts migrate seamlessly into per-dialect subcollections
+ * - Reads and decrypts per-dialect `users/{uid}/dialects/{language}` summaries plus nested
+ *   `conversations` and `phrases` subcollections (seamlessly reading & upgrading pre-E2EE plaintext docs)
+ * - Migrates any legacy flat `users/{uid}/conversations` & `users/{uid}/phrases` into encrypted
+ *   per-dialect subcollections and removes the legacy flat plaintext copies
  * - Preserves local device `audioUri` references and local `geminiApiKey`
- * - Batch-writes merged records partitioned cleanly per dialect
+ * - Batch-writes encrypted records with full replacement (`merge: false`) so no plaintext fields remain
  */
 export async function syncFullProgressWithCloud(params: {
   uid: string;
+  encryptionKeyBase64: string;
   localConversations: PenpalConversation[];
   localPhrases: SavedPhrase[];
   localSettings: AppSettings;
@@ -482,6 +646,7 @@ export async function syncFullProgressWithCloud(params: {
 
   const {
     uid,
+    encryptionKeyBase64,
     localConversations,
     localPhrases,
     localSettings,
@@ -506,17 +671,20 @@ export async function syncFullProgressWithCloud(params: {
   for (const dialectDoc of dialectsSnap.docs) {
     if (!isSupportedLanguageCode(dialectDoc.id)) continue;
     remoteDialectIds.push(dialectDoc.id);
-    const normalized = normalizeRemoteDialectProgress(
+    const decrypted = await decryptDialectProgressDoc(
+      uid,
       dialectDoc.id,
-      dialectDoc.data() as Partial<DialectProgress>,
+      dialectDoc.data() as Record<string, unknown>,
+      encryptionKeyBase64,
     );
+    const normalized = normalizeRemoteDialectProgress(dialectDoc.id, decrypted);
     if (normalized) {
       remoteDialectProgressByLang[dialectDoc.id] = normalized;
     }
   }
 
   // Only query `conversations` + `phrases` subcollections for dialects that actually exist
-  // remotely or are active/present locally — avoiding the 32-read fan-out over untouched dialects.
+  // remotely or are active/present locally — avoiding fan-out over untouched dialects.
   const languagesToFetch = collectTargetSyncDialects({
     remoteDialectIds,
     enabledLanguages: localSettings.enabledLanguages,
@@ -533,11 +701,23 @@ export async function syncFullProgressWithCloud(params: {
         getDocs(dialectConversationsCollectionRef(uid, lang)),
         getDocs(dialectPhrasesCollectionRef(uid, lang)),
       ]);
-      return {
-        lang,
-        conversations: convSnap.docs.map((d) => d.data() as PenpalConversation),
-        phrases: phraseSnap.docs.map((d) => d.data() as SavedPhrase),
-      };
+      const conversations = await Promise.all(
+        convSnap.docs.map((d) =>
+          decryptConversationDoc(uid, d.data() as Record<string, unknown>, encryptionKeyBase64, {
+            id: d.id,
+            language: lang,
+          }),
+        ),
+      );
+      const phrases = await Promise.all(
+        phraseSnap.docs.map((d) =>
+          decryptPhraseDoc(uid, d.data() as Record<string, unknown>, encryptionKeyBase64, {
+            id: d.id,
+            language: lang,
+          }),
+        ),
+      );
+      return { lang, conversations, phrases };
     }),
   );
 
@@ -548,12 +728,27 @@ export async function syncFullProgressWithCloud(params: {
     remoteDialectPhrases.push(...entry.phrases);
   }
 
-  const legacyConversations: PenpalConversation[] = legacyConvSnap.docs
-    .map((d) => d.data() as PenpalConversation)
-    .filter((conv) => isSupportedLanguageCode(conv.language));
-  const legacyPhrases: SavedPhrase[] = legacyPhraseSnap.docs
-    .map((d) => d.data() as SavedPhrase)
-    .filter((phrase) => isSupportedLanguageCode(phrase.language));
+  const legacyConversationsRaw = await Promise.all(
+    legacyConvSnap.docs.map((d) =>
+      decryptConversationDoc(uid, d.data() as Record<string, unknown>, encryptionKeyBase64, {
+        id: d.id,
+      }),
+    ),
+  );
+  const legacyConversations = legacyConversationsRaw.filter((conv) =>
+    isSupportedLanguageCode(conv.language),
+  );
+
+  const legacyPhrasesRaw = await Promise.all(
+    legacyPhraseSnap.docs.map((d) =>
+      decryptPhraseDoc(uid, d.data() as Record<string, unknown>, encryptionKeyBase64, {
+        id: d.id,
+      }),
+    ),
+  );
+  const legacyPhrases = legacyPhrasesRaw.filter((phrase) =>
+    isSupportedLanguageCode(phrase.language),
+  );
 
   const combinedRemoteConversations = mergeConversations(
     legacyConversations,
@@ -676,24 +871,34 @@ export async function syncFullProgressWithCloud(params: {
       });
 
     if (shouldPersistDialectDoc) {
+      const encryptedProgress = await encryptDialectProgressDoc(
+        uid,
+        finalProgress,
+        encryptionKeyBase64,
+      );
       ops.push({
         ref: dialectDocRef(uid, lang),
-        data: stripUndefinedDeep(finalProgress) as unknown as Record<string, unknown>,
+        data: encryptedProgress as unknown as Record<string, unknown>,
+        merge: false,
       });
     }
 
     for (const conv of mergedDialectConvs) {
       if (isEmptyStarterConversation(conv)) continue;
+      const encryptedConv = await encryptConversationDoc(uid, conv, encryptionKeyBase64);
       ops.push({
         ref: doc(db, 'users', uid, 'dialects', lang, 'conversations', conv.id),
-        data: sanitizeConversationForCloud(conv) as unknown as Record<string, unknown>,
+        data: encryptedConv as unknown as Record<string, unknown>,
+        merge: false,
       });
     }
 
     for (const phrase of mergedDialectPhrases) {
+      const encryptedPhrase = await encryptPhraseDoc(uid, phrase, encryptionKeyBase64);
       ops.push({
         ref: doc(db, 'users', uid, 'dialects', lang, 'phrases', phrase.id),
-        data: sanitizePhraseForCloud(phrase) as unknown as Record<string, unknown>,
+        data: encryptedPhrase as unknown as Record<string, unknown>,
+        merge: false,
       });
     }
   }
@@ -712,9 +917,19 @@ export async function syncFullProgressWithCloud(params: {
       string,
       unknown
     >,
+    merge: true,
   });
 
   await commitBatchedSets(db, ops);
+
+  // Clean up any legacy flat plaintext docs once safely migrated into encrypted subcollections.
+  const legacyRefsToDelete: DocumentReference[] = [
+    ...legacyConvSnap.docs.map((d) => d.ref),
+    ...legacyPhraseSnap.docs.map((d) => d.ref),
+  ];
+  if (legacyRefsToDelete.length > 0) {
+    await commitBatchedDeletes(db, legacyRefsToDelete).catch(() => {});
+  }
 
   return {
     conversations: mergedConversations,

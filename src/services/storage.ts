@@ -32,6 +32,7 @@ const STORAGE_KEYS = {
   phrases: 'penpal.phrases.v1',
   cardFamiliarity: 'penpal.cardFamiliarity.v1',
   learnerMemory: 'penpal:learner_memory:v1',
+  cloudEncryptionKeyPrefix: 'penpal.cloudEncKey.v1:',
 } as const;
 
 export type CardFamiliarityByLanguage = Partial<
@@ -376,4 +377,64 @@ export async function loadLearnerMemory(): Promise<LearnerMemoryByLanguage> {
 export async function saveLearnerMemory(memory: LearnerMemoryByLanguage): Promise<void> {
   const sanitized = sanitizeLearnerMemory(memory);
   await AsyncStorage.setItem(STORAGE_KEYS.learnerMemory, JSON.stringify(sanitized));
+}
+
+export async function loadCachedCloudEncryptionKey(uid: string): Promise<string | null> {
+  if (!uid) return null;
+  try {
+    const val = await AsyncStorage.getItem(`${STORAGE_KEYS.cloudEncryptionKeyPrefix}${uid}`);
+    return val && val.trim().length > 0 ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCachedCloudEncryptionKey(
+  uid: string,
+  keyBase64: string,
+): Promise<void> {
+  if (!uid || !keyBase64) return;
+  await AsyncStorage.setItem(`${STORAGE_KEYS.cloudEncryptionKeyPrefix}${uid}`, keyBase64);
+}
+
+export async function clearCachedCloudEncryptionKey(uid: string): Promise<void> {
+  if (!uid) return;
+  try {
+    await AsyncStorage.removeItem(`${STORAGE_KEYS.cloudEncryptionKeyPrefix}${uid}`);
+  } catch {
+    // Ignore storage removal failures.
+  }
+}
+
+/**
+ * Permanently removes all persisted Penpal local data from AsyncStorage (conversations,
+ * phrases, flashcard mastery, learner/penpal memories, settings, local context cache,
+ * and any cached cloud encryption keys).
+ */
+export async function clearAllLocalStorage(uid?: string): Promise<void> {
+  const keysToRemove: string[] = [
+    STORAGE_KEYS.settings,
+    STORAGE_KEYS.conversations,
+    STORAGE_KEYS.phrases,
+    STORAGE_KEYS.cardFamiliarity,
+    STORAGE_KEYS.learnerMemory,
+    'penpal:local_context:v1',
+  ];
+  if (uid) {
+    keysToRemove.push(`${STORAGE_KEYS.cloudEncryptionKeyPrefix}${uid}`);
+  }
+  try {
+    const allKeys = await AsyncStorage.getAllKeys();
+    for (const key of allKeys) {
+      if (
+        key.startsWith(STORAGE_KEYS.cloudEncryptionKeyPrefix) &&
+        !keysToRemove.includes(key)
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+  } catch {
+    // Ignore getAllKeys failures and still remove known keys.
+  }
+  await AsyncStorage.multiRemove(keysToRemove);
 }

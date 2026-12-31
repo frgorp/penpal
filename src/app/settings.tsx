@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LevelCheckModal } from '@/components/LevelCheckModal';
-import { AnimatedExpand, TactilePressable } from '@/components/Motion';
+import { AnimatedExpand, AnimatedModal, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import {
@@ -42,6 +42,7 @@ import {
   getVisibleLanguages,
 } from '@/languages/registry';
 import { testGeminiConnection } from '@/services/gemini';
+import { CLOUD_ENCRYPTION_MIN_PASSPHRASE_LENGTH } from '@/utils/cloudEncryption';
 
 const WEB_SWITCH_PROPS = { activeThumbColor: '#FFFFFF' } as Record<string, unknown>;
 
@@ -73,7 +74,12 @@ export default function SettingsScreen() {
     cloudSyncStatus,
     cloudSyncError,
     lastSyncedAt,
+    cloudEncryptionState,
     syncNow,
+    setupCloudEncryption,
+    unlockCloudSync,
+    lockCloudSync,
+    deleteAllUserData,
     localContext,
     isRefreshingLocalContext,
     localContextError,
@@ -89,6 +95,15 @@ export default function SettingsScreen() {
   const [levelCheckOpen, setLevelCheckOpen] = useState(false);
   const [managePenpalsOpen, setManagePenpalsOpen] = useState(false);
   const [manualCityDraft, setManualCityDraft] = useState(settings.manualCity ?? '');
+  const [passphraseInput, setPassphraseInput] = useState('');
+  const [confirmPassphraseInput, setConfirmPassphraseInput] = useState('');
+  const [revealPassphrase, setRevealPassphrase] = useState(false);
+  const [passphraseSubmitting, setPassphraseSubmitting] = useState(false);
+  const [passphraseError, setPassphraseError] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingAllData, setDeletingAllData] = useState(false);
+  const [deleteDataError, setDeleteDataError] = useState<string | null>(null);
+  const [deleteDataDoneNotice, setDeleteDataDoneNotice] = useState(false);
 
   useEffect(() => {
     if (settings.unlockBonusLanguages) {
@@ -99,6 +114,12 @@ export default function SettingsScreen() {
   useEffect(() => {
     setManualCityDraft(settings.manualCity ?? '');
   }, [settings.manualCity]);
+
+  useEffect(() => {
+    setPassphraseInput('');
+    setConfirmPassphraseInput('');
+    setPassphraseError(null);
+  }, [cloudEncryptionState, user?.uid]);
 
   const visibleLanguages = useMemo(
     () => getVisibleLanguages(settings.unlockBonusLanguages, settings.enabledLanguages),
@@ -224,6 +245,82 @@ export default function SettingsScreen() {
     void refreshLocalContextNow({ manualCity: trimmed, force: true });
   };
 
+  const handleSubmitPassphrase = async () => {
+    if (passphraseSubmitting) return;
+    setPassphraseError(null);
+
+    if (cloudEncryptionState === 'needs_setup') {
+      if (passphraseInput.length < CLOUD_ENCRYPTION_MIN_PASSPHRASE_LENGTH) {
+        setPassphraseError(ui.settings.e2eePassphraseTooShort);
+        return;
+      }
+      if (passphraseInput !== confirmPassphraseInput) {
+        setPassphraseError(ui.settings.e2eePassphraseMismatch);
+        return;
+      }
+      setPassphraseSubmitting(true);
+      try {
+        const res = await setupCloudEncryption(passphraseInput);
+        if (!res.ok) {
+          setPassphraseError(
+            res.errorCode === 'invalid_passphrase'
+              ? ui.settings.e2eePassphraseTooShort
+              : (res.error ?? ui.settings.e2eeWrongPassphrase),
+          );
+        } else {
+          setPassphraseInput('');
+          setConfirmPassphraseInput('');
+        }
+      } finally {
+        setPassphraseSubmitting(false);
+      }
+      return;
+    }
+
+    if (cloudEncryptionState === 'needs_unlock') {
+      if (!passphraseInput) {
+        setPassphraseError(ui.settings.e2eeWrongPassphrase);
+        return;
+      }
+      setPassphraseSubmitting(true);
+      try {
+        const res = await unlockCloudSync(passphraseInput);
+        if (!res.ok) {
+          setPassphraseError(
+            res.errorCode === 'wrong_passphrase'
+              ? ui.settings.e2eeWrongPassphrase
+              : (res.error ?? ui.settings.e2eeWrongPassphrase),
+          );
+        } else {
+          setPassphraseInput('');
+        }
+      } finally {
+        setPassphraseSubmitting(false);
+      }
+    }
+  };
+
+  const handleConfirmDeleteAllData = async () => {
+    if (deletingAllData) return;
+    setDeletingAllData(true);
+    setDeleteDataError(null);
+    try {
+      const res = await deleteAllUserData();
+      if (!res.ok) {
+        setDeleteDataError(res.error ?? 'Could not delete all data.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setDeleteDataDoneNotice(true);
+      setSampleLoadedNotice(false);
+      setPassphraseInput('');
+      setConfirmPassphraseInput('');
+      setPassphraseError(null);
+    } finally {
+      setDeletingAllData(false);
+    }
+  };
+
   const handleTestKey = async () => {
     setTestingKey(true);
     setTestResult(null);
@@ -281,7 +378,9 @@ export default function SettingsScreen() {
                         backgroundColor:
                           cloudSyncStatus === 'error'
                             ? colors.dangerSoft
-                            : colors.sageSoft,
+                            : cloudSyncStatus === 'locked'
+                              ? colors.amberSoft
+                              : colors.sageSoft,
                       },
                     ]}>
                     <Ionicons
@@ -290,21 +389,38 @@ export default function SettingsScreen() {
                           ? 'sync-outline'
                           : cloudSyncStatus === 'error'
                             ? 'cloud-offline-outline'
-                            : 'cloud-done-outline'
+                            : cloudSyncStatus === 'locked'
+                              ? 'lock-closed-outline'
+                              : 'shield-checkmark-outline'
                       }
                       size={13}
-                      color={cloudSyncStatus === 'error' ? colors.danger : colors.sage}
+                      color={
+                        cloudSyncStatus === 'error'
+                          ? colors.danger
+                          : cloudSyncStatus === 'locked'
+                            ? colors.amber
+                            : colors.sage
+                      }
                     />
                     <Text
                       style={[
                         styles.syncBadgeText,
-                        { color: cloudSyncStatus === 'error' ? colors.danger : colors.sage },
+                        {
+                          color:
+                            cloudSyncStatus === 'error'
+                              ? colors.danger
+                              : cloudSyncStatus === 'locked'
+                                ? colors.amber
+                                : colors.sage,
+                        },
                       ]}>
                       {cloudSyncStatus === 'syncing'
                         ? ui.common.syncing
                         : cloudSyncStatus === 'error'
                           ? ui.common.syncError
-                          : ui.common.synced}
+                          : cloudSyncStatus === 'locked'
+                            ? ui.common.locked
+                            : ui.common.synced}
                     </Text>
                   </View>
                 ) : null}
@@ -346,40 +462,237 @@ export default function SettingsScreen() {
                     </View>
                   </View>
 
-                  <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                    {ui.settings.cloudSyncSignedInDesc}
-                  </Text>
-
-                  <View style={styles.accountActions}>
-                    <TactilePressable
-                      pressedScale={0.96}
-                      haptic="selection"
-                      onPress={() => void syncNow()}
-                      disabled={cloudSyncStatus === 'syncing'}
-                      style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
-                      {cloudSyncStatus === 'syncing' ? (
-                        <ActivityIndicator size="small" color={primaryTextOnAccent} />
-                      ) : (
-                        <Text style={[styles.primaryBtnText, { color: primaryTextOnAccent }]}>
-                          {ui.settings.syncNow}
-                        </Text>
-                      )}
-                    </TactilePressable>
-                    <TactilePressable
-                      pressedScale={0.96}
-                      onPress={() => void signOut()}
+                  {cloudEncryptionState === 'checking' ? (
+                    <View style={styles.e2eeCheckingRow}>
+                      <ActivityIndicator size="small" color={activeAccent} />
+                      <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                        {ui.common.syncing}
+                      </Text>
+                    </View>
+                  ) : cloudEncryptionState === 'needs_setup' ||
+                    cloudEncryptionState === 'needs_unlock' ? (
+                    <View
                       style={[
-                        styles.outlineBtn,
+                        styles.e2eeBox,
                         {
                           backgroundColor: colors.backgroundElement,
                           borderColor: colors.border,
                         },
                       ]}>
-                      <Text style={[styles.outlineBtnText, { color: colors.text }]}>
-                        {ui.settings.signOut}
+                      <View style={styles.e2eeHeaderRow}>
+                        <Ionicons name="lock-closed-outline" size={16} color={activeAccent} />
+                        <Text style={[styles.e2eeTitle, { color: colors.text }]}>
+                          {cloudEncryptionState === 'needs_setup'
+                            ? ui.settings.e2eeSetupTitle
+                            : ui.settings.e2eeUnlockTitle}
+                        </Text>
+                      </View>
+                      <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                        {cloudEncryptionState === 'needs_setup'
+                          ? ui.settings.e2eeSetupDesc
+                          : ui.settings.e2eeUnlockDesc}
                       </Text>
-                    </TactilePressable>
-                  </View>
+
+                      <View style={styles.inputRow}>
+                        <TextInput
+                          value={passphraseInput}
+                          onChangeText={(val) => {
+                            setPassphraseInput(val);
+                            setPassphraseError(null);
+                          }}
+                          placeholder={ui.settings.e2eePassphrasePlaceholder}
+                          placeholderTextColor={colors.textMuted}
+                          secureTextEntry={!revealPassphrase}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          returnKeyType={cloudEncryptionState === 'needs_setup' ? 'next' : 'done'}
+                          onSubmitEditing={
+                            cloudEncryptionState === 'needs_unlock'
+                              ? () => void handleSubmitPassphrase()
+                              : undefined
+                          }
+                          style={[
+                            styles.input,
+                            styles.e2eeInputBorder,
+                            {
+                              backgroundColor: colors.backgroundPaper,
+                              borderColor: colors.border,
+                              color: colors.text,
+                            },
+                          ]}
+                        />
+                        <TactilePressable
+                          pressedScale={0.94}
+                          onPress={() => setRevealPassphrase((v) => !v)}
+                          style={[
+                            styles.eyeBtn,
+                            styles.e2eeInputBorder,
+                            {
+                              backgroundColor: colors.backgroundPaper,
+                              borderColor: colors.border,
+                            },
+                          ]}>
+                          <Ionicons
+                            name={revealPassphrase ? 'eye-off-outline' : 'eye-outline'}
+                            size={18}
+                            color={colors.textSecondary}
+                          />
+                        </TactilePressable>
+                      </View>
+
+                      {cloudEncryptionState === 'needs_setup' ? (
+                        <TextInput
+                          value={confirmPassphraseInput}
+                          onChangeText={(val) => {
+                            setConfirmPassphraseInput(val);
+                            setPassphraseError(null);
+                          }}
+                          placeholder={ui.settings.e2eeConfirmPlaceholder}
+                          placeholderTextColor={colors.textMuted}
+                          secureTextEntry={!revealPassphrase}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          returnKeyType="done"
+                          onSubmitEditing={() => void handleSubmitPassphrase()}
+                          style={[
+                            styles.e2eeConfirmInput,
+                            {
+                              backgroundColor: colors.backgroundPaper,
+                              borderColor: colors.border,
+                              color: colors.text,
+                            },
+                          ]}
+                        />
+                      ) : null}
+
+                      {passphraseError ? (
+                        <Text style={[styles.testResultText, { color: colors.danger }]}>
+                          {passphraseError}
+                        </Text>
+                      ) : null}
+
+                      <View style={styles.accountActions}>
+                        <TactilePressable
+                          depth="chunky"
+                          haptic="light"
+                          onPress={() => void handleSubmitPassphrase()}
+                          disabled={passphraseSubmitting}
+                          style={[
+                            styles.primaryBtn,
+                            {
+                              backgroundColor: activeAccent,
+                              opacity: passphraseSubmitting ? 0.7 : 1,
+                            },
+                          ]}>
+                          {passphraseSubmitting ? (
+                            <ActivityIndicator size="small" color={primaryTextOnAccent} />
+                          ) : (
+                            <Text style={[styles.primaryBtnText, { color: primaryTextOnAccent }]}>
+                              {cloudEncryptionState === 'needs_setup'
+                                ? ui.settings.e2eeEncryptAndSync
+                                : ui.settings.e2eeUnlockAndSync}
+                            </Text>
+                          )}
+                        </TactilePressable>
+                        <TactilePressable
+                          pressedScale={0.96}
+                          onPress={() => void signOut()}
+                          style={[
+                            styles.outlineBtn,
+                            {
+                              backgroundColor: colors.backgroundPaper,
+                              borderColor: colors.border,
+                            },
+                          ]}>
+                          <Text style={[styles.outlineBtnText, { color: colors.text }]}>
+                            {ui.settings.signOut}
+                          </Text>
+                        </TactilePressable>
+                      </View>
+
+                      {cloudEncryptionState === 'needs_unlock' ? (
+                        <TactilePressable
+                          pressedScale={0.98}
+                          onPress={() => {
+                            setDeleteDataError(null);
+                            setDeleteModalOpen(true);
+                          }}
+                          style={styles.forgotLinkBtn}>
+                          <Text style={[styles.forgotLinkText, { color: colors.danger }]}>
+                            {ui.settings.e2eeForgotPassphrase}
+                          </Text>
+                        </TactilePressable>
+                      ) : null}
+                    </View>
+                  ) : (
+                    <>
+                      <View style={styles.e2eePillRow}>
+                        <View
+                          style={[
+                            styles.e2eePill,
+                            { backgroundColor: colors.sageSoft },
+                          ]}>
+                          <Ionicons
+                            name="lock-closed-outline"
+                            size={12}
+                            color={colors.sage}
+                          />
+                          <Text style={[styles.e2eePillText, { color: colors.sage }]}>
+                            {ui.settings.e2eeBadge}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+                        {ui.settings.cloudSyncSignedInDesc}
+                      </Text>
+
+                      <View style={styles.accountActions}>
+                        <TactilePressable
+                          pressedScale={0.96}
+                          haptic="selection"
+                          onPress={() => void syncNow()}
+                          disabled={cloudSyncStatus === 'syncing'}
+                          style={[styles.primaryBtn, { backgroundColor: activeAccent }]}>
+                          {cloudSyncStatus === 'syncing' ? (
+                            <ActivityIndicator size="small" color={primaryTextOnAccent} />
+                          ) : (
+                            <Text style={[styles.primaryBtnText, { color: primaryTextOnAccent }]}>
+                              {ui.settings.syncNow}
+                            </Text>
+                          )}
+                        </TactilePressable>
+                        <TactilePressable
+                          pressedScale={0.96}
+                          onPress={() => void lockCloudSync()}
+                          style={[
+                            styles.outlineBtn,
+                            {
+                              backgroundColor: colors.backgroundElement,
+                              borderColor: colors.border,
+                            },
+                          ]}>
+                          <Text style={[styles.outlineBtnText, { color: colors.text }]}>
+                            {ui.settings.e2eeLockDevice}
+                          </Text>
+                        </TactilePressable>
+                        <TactilePressable
+                          pressedScale={0.96}
+                          onPress={() => void signOut()}
+                          style={[
+                            styles.outlineBtn,
+                            {
+                              backgroundColor: colors.backgroundElement,
+                              borderColor: colors.border,
+                            },
+                          ]}>
+                          <Text style={[styles.outlineBtnText, { color: colors.text }]}>
+                            {ui.settings.signOut}
+                          </Text>
+                        </TactilePressable>
+                      </View>
+                    </>
+                  )}
                 </View>
               ) : (
                 <View style={styles.accountSignedOut}>
@@ -1181,6 +1494,56 @@ export default function SettingsScreen() {
             </Text>
           </View>
 
+          {/* Privacy & Data — Full Wipe (Local + Cloud) */}
+          <View
+            style={[
+              styles.card,
+              paperShadow,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <View style={styles.aboutHeaderRow}>
+              <Ionicons name="shield-outline" size={16} color={colors.danger} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                {ui.settings.dataPrivacyTitle}
+              </Text>
+            </View>
+            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+              {ui.settings.dataPrivacyDesc}
+            </Text>
+
+            <View style={styles.previewRow}>
+              <TactilePressable
+                pressedScale={0.96}
+                haptic="medium"
+                onPress={() => {
+                  setDeleteDataError(null);
+                  setDeleteDataDoneNotice(false);
+                  setDeleteModalOpen(true);
+                }}
+                style={[
+                  styles.dangerOutlineBtn,
+                  {
+                    backgroundColor: colors.dangerSoft,
+                    borderColor: `${colors.danger}55`,
+                  },
+                ]}>
+                <Ionicons name="trash-outline" size={15} color={colors.danger} />
+                <Text style={[styles.dangerOutlineBtnText, { color: colors.danger }]}>
+                  {ui.settings.deleteAllDataBtn}
+                </Text>
+              </TactilePressable>
+
+              {deleteDataDoneNotice ? (
+                <Text style={[styles.noticeText, { color: colors.sage }]}>
+                  {ui.settings.deleteAllDataDone}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
           {/* Hidden Back-Alley Bonus Card (revealed via 5 footer taps or discreet key icon) */}
           {showBonusCard ? (
             <View
@@ -1457,6 +1820,83 @@ export default function SettingsScreen() {
         language={settings.activeLanguage}
         onClose={() => setLevelCheckOpen(false)}
       />
+
+      <AnimatedModal
+        visible={deleteModalOpen}
+        variant="dialog"
+        onRequestClose={() => {
+          if (!deletingAllData) setDeleteModalOpen(false);
+        }}
+        closeOnBackdropPress={!deletingAllData}
+        backdropAccessibilityLabel={ui.common.cancel}
+        contentStyle={[
+          styles.deleteModalCard,
+          paperShadow,
+          {
+            backgroundColor: colors.backgroundPaper,
+            borderColor: colors.border,
+          },
+        ]}>
+        <View style={styles.deleteModalHeader}>
+          <View style={[styles.deleteModalIcon, { backgroundColor: colors.dangerSoft }]}>
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+          </View>
+          <Text style={[styles.deleteModalTitle, { color: colors.text }]}>
+            {ui.settings.deleteAllDataTitle}
+          </Text>
+        </View>
+
+        <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+          {user && firebaseConfigured
+            ? ui.settings.deleteAllDataBodySignedIn
+            : ui.settings.deleteAllDataBody}
+        </Text>
+
+        {deleteDataError ? (
+          <Text style={[styles.testResultText, { color: colors.danger }]}>
+            {deleteDataError}
+          </Text>
+        ) : null}
+
+        <View style={styles.deleteModalActions}>
+          <TactilePressable
+            pressedScale={0.96}
+            disabled={deletingAllData}
+            onPress={() => setDeleteModalOpen(false)}
+            style={[
+              styles.outlineBtn,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Text style={[styles.outlineBtnText, { color: colors.text }]}>
+              {ui.common.cancel}
+            </Text>
+          </TactilePressable>
+
+          <TactilePressable
+            depth="chunky"
+            haptic="medium"
+            disabled={deletingAllData}
+            onPress={() => void handleConfirmDeleteAllData()}
+            style={[
+              styles.dangerPrimaryBtn,
+              {
+                backgroundColor: colors.danger,
+                opacity: deletingAllData ? 0.7 : 1,
+              },
+            ]}>
+            {deletingAllData ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.dangerPrimaryBtnText}>
+                {ui.settings.deleteAllDataConfirm}
+              </Text>
+            )}
+          </TactilePressable>
+        </View>
+      </AnimatedModal>
     </SafeAreaView>
   );
 }
@@ -2005,5 +2445,121 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     fontStyle: 'italic',
+  },
+  e2eeCheckingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  e2eeBox: {
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  e2eeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  e2eeTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  e2eeInputBorder: {
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  e2eeConfirmInput: {
+    height: 44,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.md,
+    fontSize: 14,
+  },
+  e2eePillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  e2eePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+  },
+  e2eePillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  forgotLinkBtn: {
+    alignSelf: 'flex-start',
+    paddingTop: 2,
+  },
+  forgotLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
+  dangerOutlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignSelf: 'flex-start',
+  },
+  dangerOutlineBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  deleteModalCard: {
+    width: '100%',
+    maxWidth: 400,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  deleteModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  deleteModalIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteModalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    flex: 1,
+  },
+  deleteModalActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+  },
+  dangerPrimaryBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    minWidth: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
 });

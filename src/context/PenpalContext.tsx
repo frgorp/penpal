@@ -22,12 +22,15 @@ import {
   getVisibleLanguages,
 } from '@/languages/registry';
 import {
+  deleteAllCloudUserData,
   deleteConversationFromCloud,
   deletePhraseFromCloud,
+  fetchCloudEncryptionEnvelope,
   pushConversationToCloud,
   pushDialectProgressToCloud,
   pushPhraseToCloud,
   pushSettingsToCloud,
+  saveCloudEncryptionEnvelope,
   syncDialectProgressWithCloud,
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
@@ -42,8 +45,12 @@ import type { LearnerMemoryContext } from '@/services/penpalPrompt';
 import { configureSpeechEngine } from '@/services/speech';
 import { configureWordLookup } from '@/services/wordLookup';
 import {
+  clearAllLocalStorage,
+  clearCachedCloudEncryptionKey,
+  loadCachedCloudEncryptionKey,
   loadLearnerMemory,
   loadPersistedState,
+  saveCachedCloudEncryptionKey,
   saveCardFamiliarity,
   saveConversations,
   saveLearnerMemory,
@@ -70,6 +77,13 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
+import {
+  CloudEncryptionError,
+  createCloudEncryptionEnvelope,
+  unlockCloudEncryptionEnvelope,
+  verifyCloudEncryptionKey,
+  type CloudEncryptionEnvelope,
+} from '@/utils/cloudEncryption';
 import { isLocalContextFresh } from '@/utils/localContextHelpers';
 import {
   getStarterPenpalFacts,
@@ -92,7 +106,20 @@ import {
   SYNCABLE_SETTING_FIELDS,
 } from '@/utils/syncMerge';
 
-export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+export type CloudSyncStatus = 'idle' | 'locked' | 'syncing' | 'synced' | 'error';
+
+export type CloudEncryptionState =
+  | 'none'
+  | 'checking'
+  | 'needs_setup'
+  | 'needs_unlock'
+  | 'unlocked';
+
+export interface CloudEncryptionActionResult {
+  ok: boolean;
+  errorCode?: 'invalid_passphrase' | 'wrong_passphrase' | 'failed';
+  error?: string;
+}
 
 interface AddPhraseInput {
   language: LanguageCode;
@@ -116,7 +143,12 @@ interface PenpalContextValue {
   cloudSyncStatus: CloudSyncStatus;
   cloudSyncError: string | null;
   lastSyncedAt: string | null;
+  cloudEncryptionState: CloudEncryptionState;
   syncNow: () => Promise<void>;
+  setupCloudEncryption: (passphrase: string) => Promise<CloudEncryptionActionResult>;
+  unlockCloudSync: (passphrase: string) => Promise<CloudEncryptionActionResult>;
+  lockCloudSync: () => Promise<void>;
+  deleteAllUserData: () => Promise<{ ok: boolean; error?: string }>;
   localContext: LocalContextSnapshot | null;
   isRefreshingLocalContext: boolean;
   localContextError: LocalContextErrorReason | null;
@@ -241,6 +273,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [cloudEncryptionState, setCloudEncryptionState] = useState<CloudEncryptionState>('none');
   const [localContext, setLocalContext] = useState<LocalContextSnapshot | null>(null);
   const [isRefreshingLocalContext, setIsRefreshingLocalContext] = useState(false);
   const [localContextError, setLocalContextError] = useState<LocalContextErrorReason | null>(null);
@@ -267,6 +300,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const isRefreshingLocalContextRef = useRef(false);
   const autoRefreshAttemptedKeyRef = useRef<string | null>(null);
   const lastSyncedUidRef = useRef<string | null>(null);
+  const cloudEncryptionKeyRef = useRef<string | null>(null);
+  const cloudEncryptionEnvelopeRef = useRef<CloudEncryptionEnvelope | null>(null);
+  const encryptionCheckGenerationRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -363,7 +399,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
 
   const syncSettingsIfSignedIn = useCallback(
     (nextSettings: AppSettings) => {
-      if (!firebaseConfigured || !user?.uid) return;
+      const encKey = cloudEncryptionKeyRef.current;
+      if (!firebaseConfigured || !user?.uid || !encKey) return;
       pushSettingsToCloud(user.uid, nextSettings)
         .then(() => {
           setLastSyncedAt(new Date().toISOString());
@@ -542,7 +579,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         updatedAt?: string;
       },
     ) => {
-      if (!firebaseConfigured || !user?.uid) return;
+      const encKey = cloudEncryptionKeyRef.current;
+      if (!firebaseConfigured || !user?.uid || !encKey) return;
       const snapshot = latestStateRef.current;
       const nextSettings = overrides?.settings ?? snapshot.settings;
       const nextConversations = overrides?.conversations ?? snapshot.conversations;
@@ -565,7 +603,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         existingUpdatedAt: overrides?.updatedAt,
       });
 
-      pushDialectProgressToCloud(user.uid, progress)
+      pushDialectProgressToCloud(user.uid, progress, encKey)
         .then(() => {
           setLastSyncedAt(new Date().toISOString());
           setCloudSyncStatus('synced');
@@ -575,91 +613,340 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     [firebaseConfigured, user?.uid],
   );
 
+  const runEncryptedFullSync = useCallback(
+    async (uid: string, encKey: string) => {
+      setCloudSyncStatus('syncing');
+      setCloudSyncError(null);
+
+      try {
+        const snapshot = latestStateRef.current;
+        const result = await syncFullProgressWithCloud({
+          uid,
+          encryptionKeyBase64: encKey,
+          localConversations: snapshot.conversations,
+          localPhrases: snapshot.phrases,
+          localSettings: snapshot.settings,
+          localCardFamiliarityByLanguage: snapshot.cardFamiliarityByLanguage,
+          localLearnerMemoryByLanguage: snapshot.learnerMemory,
+        });
+
+        const withStarters = ensureAllLanguageStarters(result.conversations);
+        const nextSettings = sanitizeSettingsWithVisibility(result.settings);
+        const nextLearnerMemory: LearnerMemoryByLanguage = { ...snapshot.learnerMemory };
+        for (const [lang, prog] of Object.entries(result.dialectProgressByLanguage) as [
+          LanguageCode,
+          DialectProgress | undefined,
+        ][]) {
+          if (!prog) continue;
+          const weakSoundHints = mergeLearnerMemoryLists(
+            prog.weakSoundHints,
+            nextLearnerMemory[lang]?.weakSoundHints,
+            MAX_LEARNER_MEMORY_ITEMS,
+          );
+          const recentBridgedWords = mergeLearnerMemoryLists(
+            prog.recentBridgedWords,
+            nextLearnerMemory[lang]?.recentBridgedWords,
+            MAX_LEARNER_MEMORY_ITEMS,
+          );
+          const penpalFacts = mergePenpalFactLists(
+            nextLearnerMemory[lang]?.penpalFacts ?? [],
+            prog.penpalFacts ?? [],
+          );
+          if (
+            weakSoundHints.length > 0 ||
+            recentBridgedWords.length > 0 ||
+            penpalFacts.length > 0
+          ) {
+            nextLearnerMemory[lang] = {
+              weakSoundHints,
+              recentBridgedWords,
+              ...(penpalFacts.length > 0 ? { penpalFacts } : {}),
+              updatedAt: prog.updatedAt || result.syncedAt,
+            };
+          }
+        }
+
+        latestStateRef.current = {
+          conversations: withStarters,
+          phrases: result.phrases,
+          settings: nextSettings,
+          cardFamiliarityByLanguage: result.cardFamiliarityByLanguage,
+          learnerMemory: nextLearnerMemory,
+        };
+        setConversations(withStarters);
+        setPhrases(result.phrases);
+        setSettings(nextSettings);
+        if (!nextSettings.useLocalContext && snapshot.settings.useLocalContext) {
+          clearLocalContextState();
+        }
+        setCardFamiliarityByLanguage(result.cardFamiliarityByLanguage);
+        setLearnerMemory(nextLearnerMemory);
+        setActiveConversationIds((prev) => buildActiveIdsMap(withStarters, prev));
+        setLastSyncedAt(result.syncedAt);
+        setCloudSyncStatus('synced');
+      } catch (err) {
+        if (err instanceof CloudEncryptionError && err.code === 'decrypt_failed') {
+          cloudEncryptionKeyRef.current = null;
+          void clearCachedCloudEncryptionKey(uid);
+          setCloudEncryptionState('needs_unlock');
+          setCloudSyncStatus('locked');
+          setCloudSyncError('Sync encryption key mismatch. Please enter your sync passphrase.');
+          return;
+        }
+        setCloudSyncStatus('error');
+        setCloudSyncError(
+          err instanceof Error ? err.message : 'Cloud sync failed. Local progress is safe.',
+        );
+      }
+    },
+    [clearLocalContextState],
+  );
+
+  const checkCloudEncryptionForUser = useCallback(
+    async (uid: string) => {
+      const generation = ++encryptionCheckGenerationRef.current;
+      setCloudEncryptionState('checking');
+      setCloudSyncError(null);
+
+      try {
+        const [envelope, cachedKey] = await Promise.all([
+          fetchCloudEncryptionEnvelope(uid),
+          loadCachedCloudEncryptionKey(uid),
+        ]);
+        if (encryptionCheckGenerationRef.current !== generation) return;
+
+        cloudEncryptionEnvelopeRef.current = envelope;
+
+        if (!envelope) {
+          cloudEncryptionKeyRef.current = null;
+          if (cachedKey) {
+            void clearCachedCloudEncryptionKey(uid);
+          }
+          setCloudEncryptionState('needs_setup');
+          setCloudSyncStatus('locked');
+          return;
+        }
+
+        if (cachedKey) {
+          const valid = await verifyCloudEncryptionKey(uid, cachedKey, envelope);
+          if (encryptionCheckGenerationRef.current !== generation) return;
+          if (valid) {
+            cloudEncryptionKeyRef.current = cachedKey;
+            setCloudEncryptionState('unlocked');
+            await runEncryptedFullSync(uid, cachedKey);
+            return;
+          }
+          void clearCachedCloudEncryptionKey(uid);
+        }
+
+        cloudEncryptionKeyRef.current = null;
+        setCloudEncryptionState('needs_unlock');
+        setCloudSyncStatus('locked');
+      } catch (err) {
+        if (encryptionCheckGenerationRef.current !== generation) return;
+        cloudEncryptionKeyRef.current = null;
+        setCloudSyncStatus('error');
+        setCloudSyncError(
+          err instanceof Error ? err.message : 'Could not check cloud encryption status.',
+        );
+      }
+    },
+    [runEncryptedFullSync],
+  );
+
   const syncNow = useCallback(async () => {
     if (!firebaseConfigured || !user?.uid) return;
-
-    setCloudSyncStatus('syncing');
-    setCloudSyncError(null);
-
+    const encKey = cloudEncryptionKeyRef.current;
+    if (!encKey) {
+      await checkCloudEncryptionForUser(user.uid);
+      return;
+    }
+    // Verify cached key against remote envelope before syncing so rotated keys are caught cleanly.
     try {
-      const snapshot = latestStateRef.current;
-      const result = await syncFullProgressWithCloud({
-        uid: user.uid,
-        localConversations: snapshot.conversations,
-        localPhrases: snapshot.phrases,
-        localSettings: snapshot.settings,
-        localCardFamiliarityByLanguage: snapshot.cardFamiliarityByLanguage,
-        localLearnerMemoryByLanguage: snapshot.learnerMemory,
-      });
+      const envelope =
+        cloudEncryptionEnvelopeRef.current ?? (await fetchCloudEncryptionEnvelope(user.uid));
+      cloudEncryptionEnvelopeRef.current = envelope;
+      if (!envelope) {
+        cloudEncryptionKeyRef.current = null;
+        void clearCachedCloudEncryptionKey(user.uid);
+        setCloudEncryptionState('needs_setup');
+        setCloudSyncStatus('locked');
+        return;
+      }
+      const valid = await verifyCloudEncryptionKey(user.uid, encKey, envelope);
+      if (!valid) {
+        cloudEncryptionKeyRef.current = null;
+        void clearCachedCloudEncryptionKey(user.uid);
+        setCloudEncryptionState('needs_unlock');
+        setCloudSyncStatus('locked');
+        return;
+      }
+    } catch {
+      // Let runEncryptedFullSync surface network/offline errors cleanly.
+    }
+    await runEncryptedFullSync(user.uid, encKey);
+  }, [checkCloudEncryptionForUser, firebaseConfigured, runEncryptedFullSync, user?.uid]);
 
-      const withStarters = ensureAllLanguageStarters(result.conversations);
-      const nextSettings = sanitizeSettingsWithVisibility(result.settings);
-      const nextLearnerMemory: LearnerMemoryByLanguage = { ...snapshot.learnerMemory };
-      for (const [lang, prog] of Object.entries(result.dialectProgressByLanguage) as [
-        LanguageCode,
-        DialectProgress | undefined,
-      ][]) {
-        if (!prog) continue;
-        const weakSoundHints = mergeLearnerMemoryLists(
-          prog.weakSoundHints,
-          nextLearnerMemory[lang]?.weakSoundHints,
-          MAX_LEARNER_MEMORY_ITEMS,
-        );
-        const recentBridgedWords = mergeLearnerMemoryLists(
-          prog.recentBridgedWords,
-          nextLearnerMemory[lang]?.recentBridgedWords,
-          MAX_LEARNER_MEMORY_ITEMS,
-        );
-        const penpalFacts = mergePenpalFactLists(
-          nextLearnerMemory[lang]?.penpalFacts ?? [],
-          prog.penpalFacts ?? [],
-        );
-        if (
-          weakSoundHints.length > 0 ||
-          recentBridgedWords.length > 0 ||
-          penpalFacts.length > 0
-        ) {
-          nextLearnerMemory[lang] = {
-            weakSoundHints,
-            recentBridgedWords,
-            ...(penpalFacts.length > 0 ? { penpalFacts } : {}),
-            updatedAt: prog.updatedAt || result.syncedAt,
+  const setupCloudEncryption = useCallback(
+    async (passphrase: string): Promise<CloudEncryptionActionResult> => {
+      if (!firebaseConfigured || !user?.uid) {
+        return { ok: false, errorCode: 'failed', error: 'Sign in first to enable encrypted sync.' };
+      }
+      setCloudSyncError(null);
+      try {
+        // Double-check remote envelope first in case another device set one up already.
+        const existing = await fetchCloudEncryptionEnvelope(user.uid);
+        if (existing) {
+          cloudEncryptionEnvelopeRef.current = existing;
+          setCloudEncryptionState('needs_unlock');
+          setCloudSyncStatus('locked');
+          return {
+            ok: false,
+            errorCode: 'failed',
+            error: 'Encrypted sync is already set up on another device. Enter your passphrase to unlock.',
           };
         }
+
+        const { envelope, keyBase64 } = await createCloudEncryptionEnvelope(user.uid, passphrase);
+        await saveCloudEncryptionEnvelope(user.uid, envelope);
+        await saveCachedCloudEncryptionKey(user.uid, keyBase64);
+        cloudEncryptionEnvelopeRef.current = envelope;
+        cloudEncryptionKeyRef.current = keyBase64;
+        setCloudEncryptionState('unlocked');
+        await runEncryptedFullSync(user.uid, keyBase64);
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof CloudEncryptionError && err.code === 'invalid_passphrase') {
+          return { ok: false, errorCode: 'invalid_passphrase', error: err.message };
+        }
+        return {
+          ok: false,
+          errorCode: 'failed',
+          error: err instanceof Error ? err.message : 'Could not set up encrypted sync.',
+        };
+      }
+    },
+    [firebaseConfigured, runEncryptedFullSync, user?.uid],
+  );
+
+  const unlockCloudSync = useCallback(
+    async (passphrase: string): Promise<CloudEncryptionActionResult> => {
+      if (!firebaseConfigured || !user?.uid) {
+        return { ok: false, errorCode: 'failed', error: 'Sign in first to unlock encrypted sync.' };
+      }
+      setCloudSyncError(null);
+      try {
+        const envelope =
+          cloudEncryptionEnvelopeRef.current ?? (await fetchCloudEncryptionEnvelope(user.uid));
+        if (!envelope) {
+          cloudEncryptionEnvelopeRef.current = null;
+          setCloudEncryptionState('needs_setup');
+          setCloudSyncStatus('locked');
+          return { ok: false, errorCode: 'failed', error: 'No encrypted sync vault found yet.' };
+        }
+        cloudEncryptionEnvelopeRef.current = envelope;
+
+        const keyBase64 = await unlockCloudEncryptionEnvelope(user.uid, passphrase, envelope);
+        await saveCachedCloudEncryptionKey(user.uid, keyBase64);
+        cloudEncryptionKeyRef.current = keyBase64;
+        setCloudEncryptionState('unlocked');
+        await runEncryptedFullSync(user.uid, keyBase64);
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof CloudEncryptionError && err.code === 'wrong_passphrase') {
+          return { ok: false, errorCode: 'wrong_passphrase', error: err.message };
+        }
+        return {
+          ok: false,
+          errorCode: 'failed',
+          error: err instanceof Error ? err.message : 'Could not unlock encrypted sync.',
+        };
+      }
+    },
+    [firebaseConfigured, runEncryptedFullSync, user?.uid],
+  );
+
+  const lockCloudSync = useCallback(async () => {
+    const uid = user?.uid;
+    cloudEncryptionKeyRef.current = null;
+    if (uid) {
+      await clearCachedCloudEncryptionKey(uid);
+      setCloudEncryptionState(cloudEncryptionEnvelopeRef.current ? 'needs_unlock' : 'needs_setup');
+      setCloudSyncStatus('locked');
+    } else {
+      setCloudEncryptionState('none');
+      setCloudSyncStatus('idle');
+    }
+    setCloudSyncError(null);
+  }, [user?.uid]);
+
+  const deleteAllUserData = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const uid = user?.uid;
+    try {
+      if (firebaseConfigured && uid) {
+        await deleteAllCloudUserData(uid);
       }
 
-      latestStateRef.current = {
-        conversations: withStarters,
-        phrases: result.phrases,
-        settings: nextSettings,
-        cardFamiliarityByLanguage: result.cardFamiliarityByLanguage,
-        learnerMemory: nextLearnerMemory,
+      encryptionCheckGenerationRef.current += 1;
+      cloudEncryptionKeyRef.current = null;
+      cloudEncryptionEnvelopeRef.current = null;
+      clearLocalContextState();
+      await clearAllLocalStorage(uid);
+
+      const freshSettings: AppSettings = {
+        ...DEFAULT_SETTINGS,
+        nativeLanguage: detectSystemNativeLanguage(),
+        enabledLanguages: [...DEFAULT_SETTINGS.enabledLanguages],
+        levels: { ...DEFAULT_SETTINGS.levels },
       };
-      setConversations(withStarters);
-      setPhrases(result.phrases);
-      setSettings(nextSettings);
-      if (!nextSettings.useLocalContext && snapshot.settings.useLocalContext) {
-        clearLocalContextState();
+      const freshConversations = ensureAllLanguageStarters([]);
+      latestStateRef.current = {
+        conversations: freshConversations,
+        phrases: [],
+        settings: freshSettings,
+        cardFamiliarityByLanguage: {},
+        learnerMemory: {},
+      };
+      setSettings(freshSettings);
+      setConversations(freshConversations);
+      setPhrases([]);
+      setCardFamiliarityByLanguage({});
+      setLearnerMemory({});
+      setActiveConversationIds(buildActiveIdsMap(freshConversations));
+      setLastSyncedAt(null);
+      setCloudSyncError(null);
+
+      if (firebaseConfigured && uid) {
+        setCloudEncryptionState('needs_setup');
+        setCloudSyncStatus('locked');
+      } else {
+        setCloudEncryptionState('none');
+        setCloudSyncStatus('idle');
       }
-      setCardFamiliarityByLanguage(result.cardFamiliarityByLanguage);
-      setLearnerMemory(nextLearnerMemory);
-      setActiveConversationIds((prev) => buildActiveIdsMap(withStarters, prev));
-      setLastSyncedAt(result.syncedAt);
-      setCloudSyncStatus('synced');
+
+      return { ok: true };
     } catch (err) {
-      setCloudSyncStatus('error');
-      setCloudSyncError(
-        err instanceof Error ? err.message : 'Cloud sync failed. Local progress is safe.',
-      );
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Could not delete all data. Please try again.',
+      };
     }
   }, [clearLocalContextState, firebaseConfigured, user?.uid]);
 
-  // Automatically merge & sync progress whenever a signed-in Google user is ready.
+  // Automatically check E2EE status & unlock/sync whenever a signed-in Google user is ready.
   useEffect(() => {
     if (!hydrated || !firebaseConfigured) return;
 
     if (!user?.uid) {
+      const prevUid = lastSyncedUidRef.current;
       lastSyncedUidRef.current = null;
+      encryptionCheckGenerationRef.current += 1;
+      cloudEncryptionKeyRef.current = null;
+      cloudEncryptionEnvelopeRef.current = null;
+      if (prevUid) {
+        void clearCachedCloudEncryptionKey(prevUid);
+      }
+      setCloudEncryptionState('none');
       setCloudSyncStatus('idle');
       setCloudSyncError(null);
       return;
@@ -667,8 +954,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
 
     if (lastSyncedUidRef.current === user.uid) return;
     lastSyncedUidRef.current = user.uid;
-    void syncNow();
-  }, [firebaseConfigured, hydrated, syncNow, user?.uid]);
+    void checkCloudEncryptionForUser(user.uid);
+  }, [checkCloudEncryptionForUser, firebaseConfigured, hydrated, user?.uid]);
 
   const activeLanguage = settings.activeLanguage;
 
@@ -879,13 +1166,15 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     setSettings(next);
     syncSettingsIfSignedIn(next);
 
-    // When re-enabling a dialect while signed in, pull & merge any remote progress for it.
-    if (firebaseConfigured && user?.uid) {
+    // When re-enabling a dialect while signed in & unlocked, pull & merge any remote progress for it.
+    const encKey = cloudEncryptionKeyRef.current;
+    if (firebaseConfigured && user?.uid && encKey) {
       setCloudSyncStatus('syncing');
       setCloudSyncError(null);
       syncDialectProgressWithCloud({
         uid: user.uid,
         language,
+        encryptionKeyBase64: encKey,
         localConversations: snapshot.conversations,
         localPhrases: snapshot.phrases,
         localLevel: next.levels[language] ?? 'seedling',
@@ -1337,7 +1626,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     latestStateRef.current = { ...snapshot, conversations: nextConversations };
     setConversations(nextConversations);
 
-    if (firebaseConfigured && user?.uid) {
+    const encKey = cloudEncryptionKeyRef.current;
+    if (firebaseConfigured && user?.uid && encKey) {
       deleteConversationFromCloud(user.uid, conversationId, target.language).catch(() => {});
       pushDialectProgressSnapshot(target.language, {
         conversations: nextConversations,
@@ -1374,9 +1664,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     latestStateRef.current = { ...snapshot, conversations: nextConversations };
     setConversations(nextConversations);
 
-    if (firebaseConfigured && user?.uid && updatedConversation) {
+    const encKey = cloudEncryptionKeyRef.current;
+    if (firebaseConfigured && user?.uid && encKey && updatedConversation) {
       const toPush: PenpalConversation = updatedConversation;
-      pushConversationToCloud(user.uid, toPush)
+      pushConversationToCloud(user.uid, toPush, encKey)
         .then(() => {
           setLastSyncedAt(new Date().toISOString());
           setCloudSyncStatus('synced');
@@ -1406,7 +1697,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       const nextPhrases = snapshot.phrases.filter((p) => p.id !== existing.id);
       latestStateRef.current = { ...snapshot, phrases: nextPhrases };
       setPhrases(nextPhrases);
-      if (firebaseConfigured && user?.uid) {
+      const encKey = cloudEncryptionKeyRef.current;
+      if (firebaseConfigured && user?.uid && encKey) {
         deletePhraseFromCloud(user.uid, existing.id, existing.language).catch(() => {});
         pushDialectProgressSnapshot(existing.language, {
           phrases: nextPhrases,
@@ -1432,8 +1724,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     latestStateRef.current = { ...snapshot, phrases: nextPhrases };
     setPhrases(nextPhrases);
 
-    if (firebaseConfigured && user?.uid) {
-      pushPhraseToCloud(user.uid, newPhrase)
+    const encKey = cloudEncryptionKeyRef.current;
+    if (firebaseConfigured && user?.uid && encKey) {
+      pushPhraseToCloud(user.uid, newPhrase, encKey)
         .then(() => {
           setLastSyncedAt(new Date().toISOString());
           setCloudSyncStatus('synced');
@@ -1454,7 +1747,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     latestStateRef.current = { ...snapshot, phrases: nextPhrases };
     setPhrases(nextPhrases);
 
-    if (firebaseConfigured && user?.uid) {
+    const encKey = cloudEncryptionKeyRef.current;
+    if (firebaseConfigured && user?.uid && encKey) {
       deletePhraseFromCloud(user.uid, phraseId, target?.language).catch(() => {});
       if (target) {
         pushDialectProgressSnapshot(target.language, {
@@ -1481,9 +1775,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     latestStateRef.current = { ...snapshot, phrases: nextPhrases };
     setPhrases(nextPhrases);
 
-    if (firebaseConfigured && user?.uid && updatedPhrase) {
+    const encKey = cloudEncryptionKeyRef.current;
+    if (firebaseConfigured && user?.uid && encKey && updatedPhrase) {
       const toPush: SavedPhrase = updatedPhrase;
-      pushPhraseToCloud(user.uid, toPush)
+      pushPhraseToCloud(user.uid, toPush, encKey)
         .then(() => {
           setLastSyncedAt(new Date().toISOString());
           setCloudSyncStatus('synced');
@@ -1547,15 +1842,16 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
 
-    if (firebaseConfigured && user?.uid) {
+    const encKey = cloudEncryptionKeyRef.current;
+    if (firebaseConfigured && user?.uid && encKey) {
       const touchedDialects = new Set<LanguageCode>();
       for (const conv of sample.conversations) {
         touchedDialects.add(conv.language);
-        pushConversationToCloud(user.uid, conv).catch(() => {});
+        pushConversationToCloud(user.uid, conv, encKey).catch(() => {});
       }
       for (const phrase of sample.phrases) {
         touchedDialects.add(phrase.language);
-        pushPhraseToCloud(user.uid, phrase).catch(() => {});
+        pushPhraseToCloud(user.uid, phrase, encKey).catch(() => {});
       }
       for (const lang of touchedDialects) {
         pushDialectProgressSnapshot(lang, {
@@ -1582,7 +1878,12 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         cloudSyncStatus,
         cloudSyncError,
         lastSyncedAt,
+        cloudEncryptionState,
         syncNow,
+        setupCloudEncryption,
+        unlockCloudSync,
+        lockCloudSync,
+        deleteAllUserData,
         localContext,
         isRefreshingLocalContext,
         localContextError,
