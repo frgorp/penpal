@@ -69,6 +69,39 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
       'warm, gentle young Japanese man speaking unhurried, clearly articulated Kyoto Japanese',
     gender: 'male',
   },
+  'ja-TYO': {
+    languageCode: 'ja-JP',
+    regionalVoiceId: 'Aoede', // Bright, natural multilingual Gemini 3.8 female voice (unique across all packs)
+    voiceDesignPrompt:
+      'A warm, bright 24-year-old Japanese woman from Tokyo with a clear, friendly feminine voice, speaking authentic modern Tokyo Japanese (Hyojungo) with crisp standard Tokyo pitch accent, natural subtle vowel devoicing on desu and suki, and breezy Shimokitazawa conversational ease.',
+    deliveryStyle:
+      'warm, bright young Tokyo woman speaking crisp everyday modern Tokyo Japanese with clean standard pitch accent and friendly city ease',
+    slowDeliveryStyle:
+      'warm, clear young Tokyo woman speaking unhurried standard Tokyo Japanese with distinct pitch accent and gentle cadence',
+    gender: 'female',
+  },
+  'ja-OSA': {
+    languageCode: 'ja-JP',
+    regionalVoiceId: 'Puck', // Upbeat, lively multilingual Gemini 3.8 male voice (unique across all packs)
+    voiceDesignPrompt:
+      'A warm, upbeat, witty 26-year-old Japanese man from Osaka with an expressive friendly masculine voice, speaking unmistakable authentic Osaka-ben (Kansai dialect) with genuine Kansai pitch contours, fuller voiced vowels than Tokyo, lively conversational rhythm, and cheerful Tenma neighborhood warmth.',
+    deliveryStyle:
+      'lively, warm young Osaka man speaking unmistakable authentic Osaka-ben with cheerful Kansai pitch contours, full voiced vowels, and friendly banter timing',
+    slowDeliveryStyle:
+      'clear, friendly young Osaka man speaking unhurried authentic Osaka-ben with distinct Kansai melody and warm energy',
+    gender: 'male',
+  },
+  'ja-KYU': {
+    languageCode: 'ja-JP',
+    regionalVoiceId: 'Leda', // Warm, youthful multilingual Gemini 3.8 female voice (unique across all packs)
+    voiceDesignPrompt:
+      'A warm, sunny 25-year-old Japanese woman from Fukuoka in Kyushu with a gentle, approachable feminine voice, speaking unmistakable authentic Hakata-ben (Kyushu dialect) with melodic Fukuoka intonation, smooth long vowels, cozy rising question endings, and friendly seaside hospitality.',
+    deliveryStyle:
+      'warm, sunny young woman from Fukuoka speaking authentic Hakata-ben Kyushu Japanese with gentle melodic intonation and welcoming hospitality',
+    slowDeliveryStyle:
+      'gentle, clear young Fukuoka woman speaking unhurried Hakata-ben Kyushu Japanese with soft melodic phrasing',
+    gender: 'female',
+  },
   fr: {
     languageCode: 'fr-FR',
     regionalVoiceId: 'fr-fr-advisor-12', // French female, engaging and empathic

@@ -8,6 +8,9 @@ import { EN_US_PACK } from '@/languages/packs/en-US';
 import { ES_PACK } from '@/languages/packs/es';
 import { FR_PACK } from '@/languages/packs/fr';
 import { JA_PACK } from '@/languages/packs/ja';
+import { JA_KYU_PACK } from '@/languages/packs/ja-KYU';
+import { JA_OSA_PACK } from '@/languages/packs/ja-OSA';
+import { JA_TYO_PACK } from '@/languages/packs/ja-TYO';
 import { KO_PACK } from '@/languages/packs/ko';
 import { YUE_PACK } from '@/languages/packs/yue';
 import { ZH_CL_PACK } from '@/languages/packs/zh-CL';
@@ -24,6 +27,9 @@ import type { LanguageCode, ProficiencyLevel } from '@/types/penpal';
  */
 export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
   ja: JA_PACK,
+  'ja-TYO': JA_TYO_PACK,
+  'ja-OSA': JA_OSA_PACK,
+  'ja-KYU': JA_KYU_PACK,
   fr: FR_PACK,
   'zh-TW': ZH_TW_PACK,
   'zh-HEN': ZH_HEN_PACK,

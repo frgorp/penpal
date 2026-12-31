@@ -462,6 +462,36 @@ const STARTER_FACTS_BY_LANGUAGE: Record<LanguageCode, StarterFactSpec> = {
       category: 'quirk',
     },
   },
+  'ja-TYO': {
+    fresh: {
+      text: 'Carries a vintage 35mm film camera on Shimokitazawa side-street walks.',
+      category: 'quirk',
+    },
+    fading: {
+      text: 'Found a hidden vinyl-bar kissaten three minutes from Nakameguro Station.',
+      category: 'recent',
+    },
+  },
+  'ja-OSA': {
+    fresh: {
+      text: 'Knows the crispiest sauce-and-ponzu takoyaki stand tucked under Tenma Station.',
+      category: 'favorite',
+    },
+    fading: {
+      text: 'Laughed so hard at a Namba manzai show last Sunday he nearly dropped his tea.',
+      category: 'recent',
+    },
+  },
+  'ja-KYU': {
+    fresh: {
+      text: 'Brews fragrant Kyushu Yame green tea after sunny Ohori Park walks.',
+      category: 'favorite',
+    },
+    fading: {
+      text: 'Stopped by a Nakasu riverside yatai stall and ordered firm kaedama noodles.',
+      category: 'recent',
+    },
+  },
   fr: {
     fresh: {
       text: 'Has a soft spot for warm praline rose brioche from Croix-Rousse.',

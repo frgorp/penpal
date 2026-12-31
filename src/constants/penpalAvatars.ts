@@ -28,6 +28,33 @@ export const PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>> = {
       surprised: require('../../assets/images/penpals/haru_surprised.jpg'),
     },
   },
+  aoi: {
+    default: require('../../assets/images/penpals/aoi.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/aoi_listening.jpg'),
+      talking: require('../../assets/images/penpals/aoi_talking.jpg'),
+      confused: require('../../assets/images/penpals/aoi_confused.jpg'),
+      surprised: require('../../assets/images/penpals/aoi_surprised.jpg'),
+    },
+  },
+  daiki: {
+    default: require('../../assets/images/penpals/daiki.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/daiki_listening.jpg'),
+      talking: require('../../assets/images/penpals/daiki_talking.jpg'),
+      confused: require('../../assets/images/penpals/daiki_confused.jpg'),
+      surprised: require('../../assets/images/penpals/daiki_surprised.jpg'),
+    },
+  },
+  mio: {
+    default: require('../../assets/images/penpals/mio.jpg'),
+    expressions: {
+      listening: require('../../assets/images/penpals/mio_listening.jpg'),
+      talking: require('../../assets/images/penpals/mio_talking.jpg'),
+      confused: require('../../assets/images/penpals/mio_confused.jpg'),
+      surprised: require('../../assets/images/penpals/mio_surprised.jpg'),
+    },
+  },
   camille: {
     default: require('../../assets/images/penpals/camille.jpg'),
     expressions: {

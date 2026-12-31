@@ -286,8 +286,8 @@ test('togglePinPenpalFact, removePenpalFact, sanitizePenpalFacts, and mergePenpa
   assert.equal(sanitized[0].mentions, 1);
 });
 
-test('getStarterPenpalFacts returns 1 fresh + 1 fading culturally grounded fact for ALL 17 LanguageCodes', () => {
-  assert.equal(ALL_LANGUAGES.length, 17);
+test('getStarterPenpalFacts returns 1 fresh + 1 fading culturally grounded fact for ALL 20 LanguageCodes', () => {
+  assert.equal(ALL_LANGUAGES.length, 20);
 
   const seenTexts = new Set<string>();
   for (const lang of ALL_LANGUAGES as readonly LanguageCode[]) {

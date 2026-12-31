@@ -1,5 +1,8 @@
 export type LanguageCode =
   | 'ja'
+  | 'ja-TYO'
+  | 'ja-OSA'
+  | 'ja-KYU'
   | 'fr'
   | 'zh-TW'
   | 'zh-HEN'
@@ -50,6 +53,9 @@ export type ProficiencyLevel =
 
 export type PenpalId =
   | 'haru'
+  | 'aoi'
+  | 'daiki'
+  | 'mio'
   | 'camille'
   | 'an'
   | 'lei'

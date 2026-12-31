@@ -372,6 +372,9 @@ export function isIntraLingualCoaching(
   ) {
     return true;
   }
+  if (pack.family === 'japanese' && nativeLanguage === 'ja') {
+    return true;
+  }
   return false;
 }
 

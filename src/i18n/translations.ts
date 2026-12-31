@@ -613,6 +613,9 @@ const EN: UiTranslations = {
   },
   languageNames: {
     ja: 'Japanese',
+    'ja-TYO': 'Japanese (Tokyo)',
+    'ja-OSA': 'Japanese (Osaka)',
+    'ja-KYU': 'Japanese (Kyushu)',
     fr: 'French',
     'zh-TW': 'Traditional Chinese',
     'zh-HEN': 'Henan Dialect',
@@ -1307,6 +1310,9 @@ const ZH_TW: UiTranslations = {
   },
   languageNames: {
     ja: '日語',
+    'ja-TYO': '東京日語',
+    'ja-OSA': '大阪腔日語',
+    'ja-KYU': '九州腔日語',
     fr: '法語',
     'zh-TW': '繁體中文',
     'zh-HEN': '河南話',
@@ -1976,6 +1982,9 @@ const ZH_CN: UiTranslations = {
   },
   languageNames: {
     ja: '日语',
+    'ja-TYO': '东京日语',
+    'ja-OSA': '大阪腔日语',
+    'ja-KYU': '九州腔日语',
     fr: '法语',
     'zh-TW': '繁体中文',
     'zh-HEN': '河南话',
@@ -2645,6 +2654,9 @@ const YUE: UiTranslations = {
   },
   languageNames: {
     ja: '日文',
+    'ja-TYO': '東京日文',
+    'ja-OSA': '大阪腔日文',
+    'ja-KYU': '九州腔日文',
     fr: '法文',
     'zh-TW': '台灣繁體中文',
     'zh-HEN': '河南話',
@@ -3311,6 +3323,9 @@ const JA: UiTranslations = {
   },
   languageNames: {
     ja: '日本語',
+    'ja-TYO': '東京弁・標準語',
+    'ja-OSA': '大阪弁',
+    'ja-KYU': '九州弁・博多弁',
     fr: 'フランス語',
     'zh-TW': '繁体字中国語',
     'zh-HEN': '河南方言',
@@ -3983,6 +3998,9 @@ const FR: UiTranslations = {
   },
   languageNames: {
     ja: 'Japonais',
+    'ja-TYO': 'Japonais (Tokyo)',
+    'ja-OSA': 'Japonais (Osaka)',
+    'ja-KYU': 'Japonais (Kyushu)',
     fr: 'Français',
     'zh-TW': 'Chinois traditionnel',
     'zh-HEN': 'Dialecte du Henan',
@@ -4670,6 +4688,9 @@ const KO: UiTranslations = {
   },
   languageNames: {
     ja: '일본어',
+    'ja-TYO': '도쿄 일본어',
+    'ja-OSA': '오사카 사투리',
+    'ja-KYU': '규슈 사투리',
     fr: '프랑스어',
     'zh-TW': '번체 중국어',
     'zh-HEN': '허난 사투리',
@@ -5341,6 +5362,9 @@ const ES: UiTranslations = {
   },
   languageNames: {
     ja: 'Japonés',
+    'ja-TYO': 'Japonés (Tokio)',
+    'ja-OSA': 'Japonés (Osaka)',
+    'ja-KYU': 'Japonés (Kyushu)',
     fr: 'Francés',
     'zh-TW': 'Chino tradicional',
     'zh-HEN': 'Dialecto de Henan',
@@ -6028,6 +6052,9 @@ const DE: UiTranslations = {
   },
   languageNames: {
     ja: 'Japanisch',
+    'ja-TYO': 'Japanisch (Tokio)',
+    'ja-OSA': 'Japanisch (Osaka)',
+    'ja-KYU': 'Japanisch (Kyushu)',
     fr: 'Französisch',
     'zh-TW': 'Trad. Chinesisch',
     'zh-HEN': 'Henan-Dialekt',

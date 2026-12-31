@@ -761,6 +761,9 @@ const TTS_CJK_KANA_HANGUL_REGEX =
   /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u{20000}-\u{2a6df}]/gu;
 const TTS_CJK_LANGUAGES = new Set<LanguageCode>([
   'ja',
+  'ja-TYO',
+  'ja-OSA',
+  'ja-KYU',
   'zh-TW',
   'zh-HEN',
   'yue',
