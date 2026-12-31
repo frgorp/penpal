@@ -2460,7 +2460,8 @@ export default function TalkScreen() {
           {/* Bottom Push-to-Talk Mic Dock */}
           <PushToTalkDock
             language={activeLanguage}
-            isProcessing={isProcessing || isDeferringStarterMessage}
+            isProcessing={isProcessing}
+            disabled={isDeferringStarterMessage}
             statusMessage={statusMessage}
             customMicHint={
               focusedDrill
