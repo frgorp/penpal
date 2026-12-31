@@ -1,10 +1,41 @@
 import type { ImageProps } from 'expo-image';
+import { Platform } from 'react-native';
 
 import type { PenpalExpression, PenpalId } from '@/types/penpal';
 import type { AvatarEntry } from '@/utils/avatarExpression';
 
 export type PenpalAvatarSource = NonNullable<ImageProps['source']>;
 export type PenpalAvatarEntry = AvatarEntry<PenpalAvatarSource>;
+
+/**
+ * On standalone Android release builds, `scripts/build-apk.sh` injects `assets/images/penpals/`
+ * directly into APK `assets/penpals/` via `mcj repack --replace-dir`, so adding or updating
+ * portraits stays on the fast zero-Gradle repack path.
+ */
+const USE_ANDROID_APK_ASSETS = Platform.OS === 'android' && !__DEV__;
+
+function androidAssetUri(filename: string): PenpalAvatarSource {
+  return { uri: `file:///android_asset/penpals/${filename}` };
+}
+
+function buildAndroidAssetAvatars(
+  bundled: Partial<Record<PenpalId, PenpalAvatarEntry>>,
+): Partial<Record<PenpalId, PenpalAvatarEntry>> {
+  const result: Partial<Record<PenpalId, PenpalAvatarEntry>> = {};
+  for (const [id, entry] of Object.entries(bundled) as [PenpalId, PenpalAvatarEntry | undefined][]) {
+    if (!entry) continue;
+    const expressions: Partial<Record<PenpalExpression, PenpalAvatarSource>> = {};
+    if (entry.expressions?.listening) expressions.listening = androidAssetUri(`${id}_listening.jpg`);
+    if (entry.expressions?.talking) expressions.talking = androidAssetUri(`${id}_talking.jpg`);
+    if (entry.expressions?.confused) expressions.confused = androidAssetUri(`${id}_confused.jpg`);
+    if (entry.expressions?.surprised) expressions.surprised = androidAssetUri(`${id}_surprised.jpg`);
+    result[id] = {
+      default: androidAssetUri(`${id}.jpg`),
+      ...(Object.keys(expressions).length > 0 ? { expressions } : {}),
+    };
+  }
+  return result;
+}
 
 /**
  * Static bundled Ghibli-inspired penpal character portraits (`320x320` default + optional
@@ -18,7 +49,7 @@ export type PenpalAvatarEntry = AvatarEntry<PenpalAvatarSource>;
  * sets only need `default` (or can even be omitted entirely for monogram fallback), and
  * `resolveAvatarEntry()` gracefully falls back to `default` for any missing expression.
  */
-export const PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>> = {
+export const PENPAL_AVATARS_BUNDLED: Partial<Record<PenpalId, PenpalAvatarEntry>> = {
   haru: {
     default: require('../../assets/images/penpals/haru.jpg'),
     expressions: {
@@ -209,5 +240,10 @@ export const PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>> = {
     },
   },
 };
+
+export const PENPAL_AVATARS: Partial<Record<PenpalId, PenpalAvatarEntry>> =
+  USE_ANDROID_APK_ASSETS
+    ? buildAndroidAssetAvatars(PENPAL_AVATARS_BUNDLED)
+    : PENPAL_AVATARS_BUNDLED;
 
 export type { PenpalExpression };

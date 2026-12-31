@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
-import { PENPAL_AVATARS } from '@/constants/penpalAvatars';
+import { PENPAL_AVATARS, PENPAL_AVATARS_BUNDLED } from '@/constants/penpalAvatars';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { LanguageCode, PenpalExpression } from '@/types/penpal';
@@ -30,18 +30,30 @@ export function PenpalAvatar({
   const profile = PENPALS[language];
   const accent = getPenpalAccent(language, isDark);
   const softBg = isDark ? profile.accentSoftDark : profile.accentSoft;
-  const source = resolveAvatarEntry(PENPAL_AVATARS[profile.id], expression);
+  const primarySource = resolveAvatarEntry(PENPAL_AVATARS[profile.id], expression);
+  const fallbackSource = resolveAvatarEntry(PENPAL_AVATARS_BUNDLED[profile.id], expression);
 
+  const [useFallback, setUseFallback] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
+    setUseFallback(false);
     setLoadError(false);
   }, [profile.id, expression]);
 
+  const source = useFallback ? fallbackSource : primarySource;
   const borderWidth = showRing ? (size >= 36 ? 2 : 1.5) : 0;
   const radius = size / 2;
   const showImage = Boolean(source) && !loadError;
   const exprLabel = expression && expression !== 'happy' ? ` (${expression})` : '';
+
+  const handleImageError = () => {
+    if (!useFallback && fallbackSource && fallbackSource !== primarySource) {
+      setUseFallback(true);
+      return;
+    }
+    setLoadError(true);
+  };
 
   return (
     <View
@@ -65,7 +77,7 @@ export function PenpalAvatar({
           cachePolicy="memory"
           transition={140}
           accessibilityLabel={`${profile.name} portrait${exprLabel}`}
-          onError={() => setLoadError(true)}
+          onError={handleImageError}
         />
       ) : (
         <Text

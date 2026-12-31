@@ -548,15 +548,18 @@ if (fs.existsSync(pkgJsonPath)) {
   h.update('\ndependencies:\n');
   h.update(sorted);
 }
-// Track asset file paths & content hashes (adding/replacing images changes Android res/ & resources.arsc)
+// Track native/launcher asset paths & content hashes (excluding `assets/images/penpals/`,
+// which is injected directly into APK `assets/penpals/` via `mcj repack --replace-dir` on every build).
 const assetsDir = path.join(root, 'assets');
 const assetPaths = [];
 const walk = (dir) => {
   if (!fs.existsSync(dir)) return;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
+    const rel = path.relative(root, full).split(path.sep).join('/');
+    if (rel === 'assets/images/penpals' || rel.startsWith('assets/images/penpals/')) continue;
     if (ent.isDirectory()) walk(full);
-    else if (ent.isFile()) assetPaths.push(path.relative(root, full));
+    else if (ent.isFile()) assetPaths.push(rel);
   }
 };
 walk(assetsDir);
@@ -931,6 +934,7 @@ if [[ "$FORCE_GRADLE" != true && "$BUILD_VARIANT" == "release" && -f "$BASE_SHEL
     repack "$BASE_SHELL_APK"
     -o "$OUTPUT_APK"
     --replace "assets/index.android.bundle=$TMP_BUNDLE_DIR/index.android.bundle:stored"
+    --replace-dir "assets/penpals=$ROOT_DIR/assets/images/penpals"
     --version-code "$RESOLVED_VERSION_CODE"
     --version-name "$RESOLVED_VERSION_NAME"
     --min-sdk 24
@@ -1030,10 +1034,11 @@ mkdir -p "$APK_CACHE_DIR"
 rm -f "$APK_CACHE_DIR/base-${BUILD_VARIANT}-"*.apk
 cp -f "$BUILT_APK" "$BASE_SHELL_APK"
 
-# Finalize output via mcj repack (ensures 16 KiB alignment, v2+v3 signing, and optional --abi filtering)
+# Finalize output via mcj repack (ensures 16 KiB alignment, v2+v3 signing, penpal assets, and optional --abi filtering)
 REPACK_ARGS=(
   repack "$BASE_SHELL_APK"
   -o "$OUTPUT_APK"
+  --replace-dir "assets/penpals=$ROOT_DIR/assets/images/penpals"
   --version-code "$RESOLVED_VERSION_CODE"
   --version-name "$RESOLVED_VERSION_NAME"
   --min-sdk 24
