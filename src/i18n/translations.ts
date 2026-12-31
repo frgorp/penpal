@@ -113,6 +113,7 @@ export interface UiTranslations {
     micHintPracticePhrase: string;
     practicePhraseDone: string;
     skipPracticePhrase: string;
+    differentTopic: string;
   };
   feedback: {
     echoBadge: string;
@@ -772,6 +773,7 @@ const EN: UiTranslations = {
     micHintPracticePhrase: 'Say just “{phrase}” aloud',
     practicePhraseDone: 'Nice! Ready to keep chatting.',
     skipPracticePhrase: 'Skip',
+    differentTopic: 'Try another topic',
   },
   feedback: {
     echoBadge: 'Step 1 of 2 · Echo feedback',
@@ -1502,6 +1504,7 @@ const ZH_TW: UiTranslations = {
     micHintPracticePhrase: '只要大聲唸出「{phrase}」就好',
     practicePhraseDone: '很棒！可以繼續聊囉。',
     skipPracticePhrase: '略過',
+    differentTopic: '換個話題',
   },
   feedback: {
     echoBadge: '步驟 1/2 · 跟讀回饋',
@@ -2207,6 +2210,7 @@ const ZH_CN: UiTranslations = {
     micHintPracticePhrase: '只要大声念出“{phrase}”就好',
     practicePhraseDone: '不错！可以继续聊啦。',
     skipPracticePhrase: '跳过',
+    differentTopic: '换个话题',
   },
   feedback: {
     echoBadge: '步骤 1/2 · 跟读反馈',
@@ -2912,6 +2916,7 @@ const YUE: UiTranslations = {
     micHintPracticePhrase: '淨係大聲讀「{phrase}」就得',
     practicePhraseDone: '正呀！可以繼續傾啦。',
     skipPracticePhrase: '跳過',
+    differentTopic: '換過個話題',
   },
   feedback: {
     echoBadge: '第 1 步（共 2 步）· 跟讀回饋',
@@ -3614,6 +3619,7 @@ const JA: UiTranslations = {
     micHintPracticePhrase: '「{phrase}」だけ声に出してみよう',
     practicePhraseDone: 'いいね！このまま会話を続けよう。',
     skipPracticePhrase: 'スキップ',
+    differentTopic: '別の話題にする',
   },
   feedback: {
     echoBadge: 'ステップ 1/2・復唱フィードバック',
@@ -4324,6 +4330,7 @@ const FR: UiTranslations = {
     micHintPracticePhrase: 'Dis seulement « {phrase} » à voix haute',
     practicePhraseDone: 'Super ! Prêt à continuer la discussion.',
     skipPracticePhrase: 'Passer',
+    differentTopic: 'Autre sujet',
   },
   feedback: {
     echoBadge: 'Étape 1/2 · Retour d’écho',
@@ -5047,6 +5054,7 @@ const KO: UiTranslations = {
     micHintPracticePhrase: '“{phrase}”만 소리 내어 말해 보세요',
     practicePhraseDone: '좋아요! 계속 대화를 이어가 볼까요?',
     skipPracticePhrase: '건너뛰기',
+    differentTopic: '다른 주제 보기',
   },
   feedback: {
     echoBadge: '1/2단계 · 따라하기 피드백',
@@ -5756,6 +5764,7 @@ const ES: UiTranslations = {
     micHintPracticePhrase: 'Di solo «{phrase}» en voz alta',
     practicePhraseDone: '¡Genial! Listo para seguir charlando.',
     skipPracticePhrase: 'Omitir',
+    differentTopic: 'Probar otro tema',
   },
   feedback: {
     echoBadge: 'Paso 1 de 2 · Revisión del eco',
@@ -6480,6 +6489,7 @@ const DE: UiTranslations = {
     micHintPracticePhrase: 'Sprich nur „{phrase}“ laut aus',
     practicePhraseDone: 'Klasse! Weiter geht’s im Gespräch.',
     skipPracticePhrase: 'Überspringen',
+    differentTopic: 'Anderes Thema',
   },
   feedback: {
     echoBadge: 'Schritt 1/2 · Echo-Feedback',

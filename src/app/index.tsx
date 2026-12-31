@@ -1921,6 +1921,31 @@ export default function TalkScreen() {
                   <Text style={[styles.starterHintText, { color: colors.textMuted }]}>
                     {penpal.starterPromptHint}
                   </Text>
+                  {!activeConversation.scenarioId ? (
+                    <TactilePressable
+                      pressedScale={0.96}
+                      haptic="selection"
+                      onPress={() => {
+                        void stopAllAudioPlayback();
+                        setSparksOpen(false);
+                        setTakeawaysOpen(false);
+                        startNewConversation(activeLanguage);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={ui.talk.differentTopic}
+                      style={[
+                        styles.differentTopicBtn,
+                        {
+                          backgroundColor: colors.backgroundPaper,
+                          borderColor: colors.border,
+                        },
+                      ]}>
+                      <Ionicons name="shuffle-outline" size={14} color={accent} />
+                      <Text style={[styles.differentTopicBtnText, { color: accent }]}>
+                        {ui.talk.differentTopic}
+                      </Text>
+                    </TactilePressable>
+                  ) : null}
                 </View>
               ) : null}
             </ScrollView>
@@ -2831,11 +2856,25 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.sm,
     alignItems: 'center',
+    gap: Spacing.sm,
   },
   starterHintText: {
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
+  },
+  differentTopicBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  differentTopicBtnText: {
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   echoStrip: {
     borderTopWidth: 1,

@@ -300,6 +300,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const isRefreshingLocalContextRef = useRef(false);
   const autoRefreshAttemptedKeyRef = useRef<string | null>(null);
   const lastSyncedUidRef = useRef<string | null>(null);
+  const recentStarterTextsRef = useRef<Partial<Record<LanguageCode, string[]>>>({});
   const cloudEncryptionKeyRef = useRef<string | null>(null);
   const cloudEncryptionEnvelopeRef = useRef<CloudEncryptionEnvelope | null>(null);
   const encryptionCheckGenerationRef = useRef(0);
@@ -1523,10 +1524,50 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     [pushDialectProgressSnapshot],
   );
 
+  const createVariedStarter = (
+    language: LanguageCode,
+    immediatePrevText?: string,
+  ): PenpalConversation => {
+    const prevHistory = recentStarterTextsRef.current[language] ?? [];
+    const excludeTexts = [
+      ...(immediatePrevText?.trim() ? [immediatePrevText.trim()] : []),
+      ...prevHistory,
+    ];
+    const fresh = createStarterConversation(language, {
+      excludeTexts: excludeTexts.length > 0 ? excludeTexts : [PENPALS[language].greeting.text],
+    });
+    const chosenText = fresh.messages[0]?.text?.trim() ?? '';
+    if (chosenText) {
+      const nextHistory = [chosenText, ...excludeTexts.filter((t) => t !== chosenText)].slice(0, 4);
+      recentStarterTextsRef.current = {
+        ...recentStarterTextsRef.current,
+        [language]: nextHistory,
+      };
+    }
+    return fresh;
+  };
+
   const startNewConversation = (language: LanguageCode = activeLanguage) => {
-    const fresh = createStarterConversation(language);
     const snapshot = latestStateRef.current;
-    const nextConversations = [fresh, ...snapshot.conversations];
+    const currentId = activeConversationIds[language];
+    const currentConv =
+      snapshot.conversations.find((c) => c.id === currentId && c.language === language) ??
+      snapshot.conversations.find((c) => c.language === language);
+    const currentOpeningText = currentConv?.messages[0]?.text;
+    const fresh = createVariedStarter(language, currentOpeningText);
+
+    // If the active chat for this penpal is still an untouched 1-message free-chat starter,
+    // replace it in-place with the fresh topic instead of accumulating empty starter drafts.
+    const replaceUntouchedStarter = Boolean(
+      currentConv &&
+        !currentConv.scenarioId &&
+        currentConv.messages.length <= 1 &&
+        currentConv.messages[0]?.role === 'penpal',
+    );
+    const nextConversations = replaceUntouchedStarter && currentConv
+      ? [fresh, ...snapshot.conversations.filter((c) => c.id !== currentConv.id)]
+      : [fresh, ...snapshot.conversations];
+
     const nextSettings = stampUpdatedSettings(
       snapshot.settings,
       { ...snapshot.settings, activeLanguage: language },
@@ -1612,7 +1653,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
 
     let nextConversations: PenpalConversation[];
     if (!stillHasLanguage) {
-      const replacement = createStarterConversation(target.language);
+      const replacement = createVariedStarter(target.language, target.messages[0]?.text);
       nextConversations = [replacement, ...remaining];
       setActiveConversationIds((ids) => ({ ...ids, [target.language]: replacement.id }));
     } else {

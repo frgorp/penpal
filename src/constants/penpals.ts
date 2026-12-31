@@ -1,3 +1,4 @@
+import { pickStarterGreeting } from '@/constants/starterGreetings';
 import {
   ALL_LANGUAGE_PACKS,
   ALL_LANGUAGES,
@@ -106,8 +107,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   activeLanguage: 'ja',
 };
 
-export function createStarterConversation(language: LanguageCode): PenpalConversation {
+export function createStarterConversation(
+  language: LanguageCode,
+  options?: { excludeTexts?: readonly string[]; randomFn?: () => number },
+): PenpalConversation {
   const { profile } = getLanguagePack(language);
+  const hasExclusions = Boolean(options?.excludeTexts && options.excludeTexts.length > 0);
+  const openingMessage = hasExclusions
+    ? pickStarterGreeting(language, options?.excludeTexts, options?.randomFn).message
+    : profile.greeting;
   const now = new Date().toISOString();
   const id = `letter_${language}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   return {
@@ -119,7 +127,7 @@ export function createStarterConversation(language: LanguageCode): PenpalConvers
     updatedAt: now,
     messages: [
       {
-        ...profile.greeting,
+        ...openingMessage,
         id: `msg_${Date.now()}_welcome`,
         createdAt: now,
       },
