@@ -48,5 +48,7 @@ example
 # APK & build artifacts
 *.apk
 .penpal-version-code
+.mcj/
+.mcj-apk-cache/
 /dist
 /build-artifacts

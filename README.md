@@ -167,22 +167,27 @@ Penpal works 100% offline/locally out of the box. To retain your letters, phrase
 
 ### Building a Standalone Android APK
 
-All APK build commands automatically read your gitignored `.env` file via `scripts/build-apk.sh`:
+All APK build commands automatically read your gitignored `.env` file via `scripts/build-apk.sh` and depend on upstream **[`mcj`](https://github.com/frgorp/mcj)** (auto-checked out into gitignored `.mcj/` on first build; requires `cmake`, `g++`/`clang++`, `zlib1g-dev`, and Android SDK `build-tools`):
+
+- **Fast zero-Gradle APK packaging (`make apk`):** Bundles JS/TS via Expo Metro (`expo export:embed`) + Hermes (`hermesc -O`) and uses **`mcj repack`** to inject `assets/index.android.bundle`, stamp monotonic `versionCode`/`versionName` into binary `AndroidManifest.xml`, 16 KiB page-align (`zipalign -P 16 4`), and sign via `mcj`'s native AOT `apksigner` — skipping Gradle completely on JS/TS/`.env` edits.
+- **Native shell fallback (`make apk-clean` / native dep changes):** Expo CNG + Gradle runs automatically only when `app.json`, `package.json` native dependencies, or `assets/` file lists change (or on a fresh machine without `.mcj-apk-cache/`).
 
 ```bash
 # 1. Create your single gitignored .env (if not already created) and fill in your keys
 make env-init
 
-# 2. Verify Node, JDK 17+, Android SDK, app.json, and redacted .env detection
+# 2. Verify Node, mcj, Android SDK, app.json, and redacted .env detection
 make apk-check
 
-# 3. Build a standalone, sideloadable release APK (./penpal.apk) with .env auto-injected
+# 3. Build a standalone, sideloadable release APK (./penpal.apk) via Expo/Hermes + mcj repack
 make apk
+# Optional: filter to arm64-v8a only (~45 MB vs ~129 MB universal)
+make apk ABI=arm64-v8a
 
 # Optional: build a debug APK that connects to Metro (./penpal.apk)
 make apk-debug
 
-# Optional: clean-regenerate android/ via Expo CNG and rebuild standalone release APK
+# Optional: clean-regenerate native shell via Expo CNG + Gradle and rebuild release APK
 make apk-clean
 
 # Optional: build an internal sideloadable APK in the cloud via Expo EAS (no local Android SDK needed)

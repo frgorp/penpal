@@ -19,20 +19,28 @@ fi
 
 BUILD_VARIANT="release"
 CLEAN_PREBUILD=false
+FORCE_GRADLE=false
 USE_EAS=false
 CHECK_ONLY=false
+ABI_FILTER="${PENPAL_ABI:-}"
 OUTPUT_APK="$ROOT_DIR/penpal.apk"
+MCJ_REPO="${MCJ_REPO:-https://github.com/frgorp/mcj.git}"
+MCJ_REF="${MCJ_REF:-main}"
+MCJ_DIR="${MCJ_DIR:-$ROOT_DIR/.mcj}"
+APK_CACHE_DIR="$ROOT_DIR/.mcj-apk-cache"
 
 usage() {
   cat <<'EOF'
 Usage: scripts/build-apk.sh [options]
 
 Options:
-  (default)       Build standalone sideloadable release APK (./penpal.apk)
+  (default)       Build standalone sideloadable release APK (./penpal.apk) via Expo/Hermes + mcj repack
   --debug         Build debug APK (./penpal.apk; connects to Metro)
-  --clean         Force clean Expo CNG prebuild (npx expo prebuild --platform android --clean)
+  --clean         Force clean Expo CNG + Gradle native shell rebuild
+  --gradle        Force full Gradle build instead of fast mcj APK repack
+  --abi <abis>    Filter native .so ABIs (e.g. arm64-v8a; env: PENPAL_ABI / ABI)
   --eas           Build sideloadable APK in the cloud via Expo EAS (no local Android SDK needed)
-  --check         Verify Node, JDK, Android SDK, and app.json readiness without compiling
+  --check         Verify Node, mcj, Android SDK, and app.json readiness without compiling
   -o, --output    Override output APK path (default: ./penpal.apk)
   -h, --help      Show this help message
 EOF
@@ -46,7 +54,20 @@ while [[ $# -gt 0 ]]; do
       ;;
     --clean)
       CLEAN_PREBUILD=true
+      FORCE_GRADLE=true
       shift
+      ;;
+    --gradle)
+      FORCE_GRADLE=true
+      shift
+      ;;
+    --abi)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: $1 requires an ABI list (e.g. arm64-v8a)." >&2
+        exit 2
+      fi
+      ABI_FILTER="$2"
+      shift 2
       ;;
     --eas)
       USE_EAS=true
@@ -441,6 +462,167 @@ read_app_json_field() {
   " 2>/dev/null || true
 }
 
+check_node_modules_sync() {
+  if [[ ! -d "$ROOT_DIR/node_modules" ]]; then
+    echo "node_modules directory is missing"
+    return 1
+  fi
+  node - "$ROOT_DIR" <<'NODE'
+const fs = require('fs');
+const path = require('path');
+
+const root = process.argv[2];
+const issues = [];
+
+const readJson = (rel) => {
+  const full = path.join(root, rel);
+  if (!fs.existsSync(full)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(full, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+const pkg = readJson('package.json');
+const lock = readJson('package-lock.json');
+const appCfg = readJson('app.json');
+
+const deps = (pkg && pkg.dependencies) || {};
+for (const dep of Object.keys(deps)) {
+  const depPkgPath = path.join(root, 'node_modules', dep, 'package.json');
+  if (!fs.existsSync(depPkgPath)) {
+    issues.push(`missing package '${dep}'`);
+    continue;
+  }
+  const lockEntry = lock && lock.packages && lock.packages[`node_modules/${dep}`];
+  if (lockEntry && lockEntry.version) {
+    try {
+      const installed = JSON.parse(fs.readFileSync(depPkgPath, 'utf8'));
+      if (installed.version && installed.version !== lockEntry.version) {
+        issues.push(`'${dep}' is ${installed.version} (lockfile expects ${lockEntry.version})`);
+      }
+    } catch {
+      issues.push(`unreadable package.json for '${dep}'`);
+    }
+  }
+}
+
+const plugins = (appCfg && appCfg.expo && Array.isArray(appCfg.expo.plugins)) ? appCfg.expo.plugins : [];
+for (const entry of plugins) {
+  const name = Array.isArray(entry) ? entry[0] : entry;
+  if (typeof name !== 'string' || !name || name.startsWith('.') || name.startsWith('/')) continue;
+  const parts = name.split('/');
+  const pkgName = name.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+  if (!fs.existsSync(path.join(root, 'node_modules', pkgName, 'package.json'))) {
+    const msg = `missing Expo plugin '${pkgName}'`;
+    if (!issues.includes(msg)) issues.push(msg);
+  }
+}
+
+if (issues.length > 0) {
+  process.stdout.write(issues.slice(0, 3).join(', ') + (issues.length > 3 ? ` (+${issues.length - 3} more)` : ''));
+  process.exit(1);
+}
+NODE
+}
+
+compute_prebuild_fingerprint() {
+  node - "$ROOT_DIR" <<'NODE'
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const root = process.argv[2];
+const h = crypto.createHash('sha256');
+const appJsonPath = path.join(root, 'app.json');
+if (fs.existsSync(appJsonPath)) {
+  h.update('app.json:\n');
+  h.update(fs.readFileSync(appJsonPath));
+}
+const pkgJsonPath = path.join(root, 'package.json');
+if (fs.existsSync(pkgJsonPath)) {
+  const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+  const deps = pkg.dependencies || {};
+  const sorted = Object.keys(deps).sort().map((k) => `${k}=${deps[k]}`).join('\n');
+  h.update('\ndependencies:\n');
+  h.update(sorted);
+}
+// Track asset file paths & content hashes (adding/replacing images changes Android res/ & resources.arsc)
+const assetsDir = path.join(root, 'assets');
+const assetPaths = [];
+const walk = (dir) => {
+  if (!fs.existsSync(dir)) return;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walk(full);
+    else if (ent.isFile()) assetPaths.push(path.relative(root, full));
+  }
+};
+walk(assetsDir);
+assetPaths.sort();
+h.update('\nassets:\n');
+for (const rel of assetPaths) {
+  h.update(rel + '\0');
+  h.update(fs.readFileSync(path.join(root, rel)));
+  h.update('\n');
+}
+process.stdout.write(h.digest('hex'));
+NODE
+}
+
+ensure_mcj() {
+  if [[ -n "${MCJ:-}" ]]; then
+    if [[ ! -x "$MCJ" ]]; then
+      echo "Error: MCJ binary not found or not executable: $MCJ" >&2
+      exit 1
+    fi
+    MCJ_BIN="$MCJ"
+    return 0
+  fi
+
+  MCJ_BIN="$MCJ_DIR/build/mcj"
+  if [[ ! -x "$MCJ_BIN" ]]; then
+    if [[ ! -d "$MCJ_DIR/.git" ]]; then
+      echo "==> Checking out upstream mcj ($MCJ_REPO @ $MCJ_REF) into $MCJ_DIR..."
+      git clone --depth 1 --branch "$MCJ_REF" "$MCJ_REPO" "$MCJ_DIR"
+    fi
+    echo "==> Building mcj toolchain in $MCJ_DIR..."
+    make -C "$MCJ_DIR" build
+  fi
+}
+
+bundle_hermes_js() {
+  local out_bundle="$1"
+  local tmp_dir="$2"
+  local entry_file expo_cli hermesc_bin raw_js assets_out
+
+  entry_file="$(node -e "require('expo/scripts/resolveAppEntry')" "$ROOT_DIR" android absolute)"
+  expo_cli="$(node --print "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })")"
+  hermesc_bin="$(node --print "require('path').join(require('path').dirname(require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })), 'hermesc', 'linux64-bin', 'hermesc')")"
+
+  if [[ ! -x "$hermesc_bin" ]]; then
+    echo "Error: hermesc binary not found at $hermesc_bin" >&2
+    return 1
+  fi
+
+  raw_js="$tmp_dir/index.android.js"
+  assets_out="$tmp_dir/assets-res"
+  mkdir -p "$assets_out"
+
+  echo "==> Bundling JS/TS via Expo Metro (zero Gradle)..."
+  EXPO_NO_TELEMETRY=1 node "$expo_cli" export:embed \
+    --entry-file "$entry_file" \
+    --platform android \
+    --dev false \
+    --bundle-output "$raw_js" \
+    --assets-dest "$assets_out" \
+    --minify true
+
+  echo "==> Compiling Hermes bytecode (hermesc -O)..."
+  "$hermesc_bin" -emit-binary -O -out "$out_bundle" "$raw_js"
+}
+
 human_size() {
   local file="$1"
   if command -v du >/dev/null 2>&1; then
@@ -503,8 +685,17 @@ if [[ "$CHECK_ONLY" == true ]]; then
     local_ready=false
   fi
 
-  # Dependencies installed
-  if [[ -d "$ROOT_DIR/node_modules" ]]; then
+  # Dependencies installed & in sync with package.json / app.json plugins
+  if command -v node >/dev/null 2>&1; then
+    if NODE_MODULES_ISSUE="$(check_node_modules_sync)"; then
+      echo "[OK]      Dependencies: node_modules present and in sync"
+    elif [[ ! -d "$ROOT_DIR/node_modules" ]]; then
+      echo "[MISSING] Dependencies: node_modules not found (run: npm install)"
+      local_ready=false
+    else
+      echo "[WARN]    Dependencies: node_modules out of sync ($NODE_MODULES_ISSUE) — 'make apk' will run 'npm install' automatically"
+    fi
+  elif [[ -d "$ROOT_DIR/node_modules" ]]; then
     echo "[OK]      Dependencies: node_modules present"
   else
     echo "[MISSING] Dependencies: node_modules not found (run: npm install)"
@@ -565,6 +756,13 @@ if [[ "$CHECK_ONLY" == true ]]; then
     local_ready=false
   fi
 
+  # mcj APK packager status
+  if [[ -x "${MCJ:-$MCJ_DIR/build/mcj}" ]]; then
+    echo "[OK]      mcj:          ${MCJ:-$MCJ_DIR/build/mcj} (zero-Gradle APK repack ready)"
+  else
+    echo "[INFO]    mcj:          not yet checked out (will auto-clone $MCJ_REPO into .mcj/)"
+  fi
+
   # Optional adb
   if command -v adb >/dev/null 2>&1; then
     echo "[OK]      adb:          $(command -v adb)"
@@ -594,23 +792,18 @@ if ! command -v node >/dev/null 2>&1 || ! command -v npx >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ! -d "$ROOT_DIR/node_modules" ]]; then
-  echo "Error: node_modules not found. Run 'npm install' first." >&2
-  exit 1
+if ! NODE_MODULES_ISSUE="$(check_node_modules_sync)"; then
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "Error: node_modules out of sync ($NODE_MODULES_ISSUE) and 'npm' was not found in PATH." >&2
+    exit 1
+  fi
+  echo "==> Syncing node_modules ($NODE_MODULES_ISSUE)..."
+  npm install --no-audit --no-fund
 fi
 
 ANDROID_PKG="$(read_app_json_field 'cfg.expo?.android?.package')"
 if [[ -z "$ANDROID_PKG" ]]; then
   echo "Error: expo.android.package is missing in app.json." >&2
-  exit 1
-fi
-
-if ! detect_java; then
-  echo "Error: JDK 17+ is required to build Android APKs." >&2
-  if [[ -n "$JAVA_DETECTED_VERSION" ]]; then
-    echo "Found Java $JAVA_DETECTED_VERSION at $JAVA_DETECTED_HOME." >&2
-  fi
-  echo "Install OpenJDK 17 or 21 and set JAVA_HOME, or run 'make apk-eas' for a cloud build." >&2
   exit 1
 fi
 
@@ -623,13 +816,8 @@ load_local_env_file
 
 echo "==> Building Penpal Android APK ($BUILD_VARIANT)"
 echo "    Package:      $ANDROID_PKG"
-echo "    JAVA_HOME:    $JAVA_HOME (Java $JAVA_DETECTED_VERSION)"
 echo "    ANDROID_HOME: $ANDROID_HOME"
 print_env_config_status "build"
-
-if (( JAVA_DETECTED_MAJOR > 21 )); then
-  echo "Warning: Detected JDK $JAVA_DETECTED_MAJOR. If Gradle reports JVM incompatibility, point JAVA_HOME to JDK 17 or 21." >&2
-fi
 
 run_expo_prebuild() {
   local extra_flags=("$@")
@@ -643,25 +831,8 @@ run_expo_prebuild() {
   return "$status"
 }
 
-# Step 1: Expo Continuous Native Generation (CNG)
-if [[ ! -d "$ROOT_DIR/android" ]]; then
-  echo ""
-  echo "==> Generating android/ project via Expo CNG..."
-  run_expo_prebuild
-elif [[ "$CLEAN_PREBUILD" == true ]]; then
-  echo ""
-  echo "==> Regenerating clean android/ project via Expo CNG (--clean)..."
-  run_expo_prebuild --clean
-else
-  echo ""
-  echo "==> Reusing existing android/ project (use 'make apk-clean' after app.json/plugin changes)"
-fi
-
-# Step 2: Ensure android/local.properties points to the detected SDK
-write_local_properties
-chmod +x "$ROOT_DIR/android/gradlew"
-
-# Step 2b: Stamp strictly monotonic Android versionCode & versionName into android/app/build.gradle
+PREBUILD_FINGERPRINT_FILE="$ROOT_DIR/android/.penpal-prebuild-fingerprint"
+# Step 0: Compute monotonic Android versionCode & versionName
 # Precedence: explicit VERSION_CODE / VERSION_NAME env vars > max(git commit count, prev + 1)
 VERSION_CODE_FILE="$ROOT_DIR/.penpal-version-code"
 APP_GRADLE_FILE="$ROOT_DIR/android/app/build.gradle"
@@ -678,14 +849,10 @@ compute_next_version() {
     [[ -n "$prev_file_code" ]] || prev_file_code=0
   fi
 
-  prev_gradle_code=0
-  if [[ -f "$APP_GRADLE_FILE" ]]; then
+  prev_code=$prev_file_code
+  if (( prev_code == 0 )) && [[ -f "$APP_GRADLE_FILE" ]]; then
     prev_gradle_code="$(awk '/^[[:space:]]*versionCode[[:space:]]+[0-9]+/ {print $2; exit}' "$APP_GRADLE_FILE" 2>/dev/null || echo 0)"
     [[ "$prev_gradle_code" =~ ^[0-9]+$ ]] || prev_gradle_code=0
-  fi
-
-  prev_code=$prev_file_code
-  if (( prev_gradle_code > prev_code )); then
     prev_code=$prev_gradle_code
   fi
 
@@ -730,10 +897,117 @@ NODE
 }
 
 compute_next_version
-stamp_android_version
 echo "    Version:      $RESOLVED_VERSION_NAME (versionCode $RESOLVED_VERSION_CODE)"
 
-# Step 3: Run Gradle assemble task
+CURRENT_PREBUILD_FINGERPRINT="$(compute_prebuild_fingerprint)"
+BASE_SHELL_APK="$APK_CACHE_DIR/base-${BUILD_VARIANT}-${CURRENT_PREBUILD_FINGERPRINT:0:16}.apk"
+
+# Seed cached native base shell ONLY if Gradle already built for this exact fingerprint
+if [[ "$FORCE_GRADLE" != true && "$BUILD_VARIANT" == "release" && ! -f "$BASE_SHELL_APK" && -f "$PREBUILD_FINGERPRINT_FILE" ]]; then
+  SAVED_SHELL_FP="$(tr -d '[:space:]' < "$PREBUILD_FINGERPRINT_FILE" 2>/dev/null || true)"
+  GRADLE_RELEASE_APK="$ROOT_DIR/android/app/build/outputs/apk/release/app-release.apk"
+  if [[ "$SAVED_SHELL_FP" == "$CURRENT_PREBUILD_FINGERPRINT" && -f "$GRADLE_RELEASE_APK" && ! "$PREBUILD_FINGERPRINT_FILE" -nt "$GRADLE_RELEASE_APK" ]]; then
+    if unzip -l "$GRADLE_RELEASE_APK" "assets/index.android.bundle" >/dev/null 2>&1; then
+      mkdir -p "$APK_CACHE_DIR"
+      cp -f "$GRADLE_RELEASE_APK" "$BASE_SHELL_APK"
+      echo "    Seeded mcj native shell cache from $(basename "$GRADLE_RELEASE_APK")"
+    fi
+  fi
+fi
+
+ensure_mcj
+
+# Fast zero-Gradle APK packaging path: Expo Metro + hermesc + mcj repack (16 KiB align + AOT apksigner)
+if [[ "$FORCE_GRADLE" != true && "$BUILD_VARIANT" == "release" && -f "$BASE_SHELL_APK" ]]; then
+  TMP_BUNDLE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/penpal-mcj-XXXXXX")"
+  trap 'rm -rf "$TMP_BUNDLE_DIR"' EXIT
+
+  echo ""
+  echo "==> Fast mcj APK path (reusing cached native shell; zero Gradle!)"
+  bundle_hermes_js "$TMP_BUNDLE_DIR/index.android.bundle" "$TMP_BUNDLE_DIR"
+
+  echo "==> Repacking, 16 KiB zipaligning & signing via mcj repack..."
+  REPACK_ARGS=(
+    repack "$BASE_SHELL_APK"
+    -o "$OUTPUT_APK"
+    --replace "assets/index.android.bundle=$TMP_BUNDLE_DIR/index.android.bundle:stored"
+    --version-code "$RESOLVED_VERSION_CODE"
+    --version-name "$RESOLVED_VERSION_NAME"
+    --min-sdk 24
+    --no-java-fallback
+  )
+  if [[ -n "$ABI_FILTER" ]]; then
+    REPACK_ARGS+=(--abi "$ABI_FILTER")
+  fi
+  "$MCJ_BIN" "${REPACK_ARGS[@]}"
+
+  printf '%s\n' "$RESOLVED_VERSION_CODE" > "$VERSION_CODE_FILE"
+  APK_SIZE="$(human_size "$OUTPUT_APK")"
+
+  echo ""
+  echo "=================================================================="
+  echo "Penpal APK built successfully (mcj zero-Gradle repack)!"
+  echo "  Variant: $BUILD_VARIANT${ABI_FILTER:+ (abi: $ABI_FILTER)}"
+  echo "  Version: $RESOLVED_VERSION_NAME (versionCode $RESOLVED_VERSION_CODE)"
+  echo "  Output:  $OUTPUT_APK ($APK_SIZE)"
+  echo ""
+  echo "Install on a connected Android device (USB debugging enabled):"
+  echo "  adb install -r $(basename "$OUTPUT_APK")"
+  echo "=================================================================="
+  exit 0
+fi
+
+# Fallback: one-time native shell build via Expo CNG + Gradle (only when native deps/app.json/assets change or --clean/--debug)
+if ! detect_java; then
+  echo "Error: JDK 17+ is required for one-time Expo CNG + Gradle native shell generation." >&2
+  exit 1
+fi
+
+PREBUILD_FINGERPRINT_FILE="$ROOT_DIR/android/.penpal-prebuild-fingerprint"
+
+# Step 1: Expo Continuous Native Generation (CNG)
+if [[ ! -d "$ROOT_DIR/android" ]]; then
+  echo ""
+  echo "==> Generating android/ native shell via Expo CNG..."
+  run_expo_prebuild
+  printf '%s\n' "$CURRENT_PREBUILD_FINGERPRINT" > "$PREBUILD_FINGERPRINT_FILE"
+elif [[ "$CLEAN_PREBUILD" == true ]]; then
+  echo ""
+  echo "==> Regenerating clean android/ native shell via Expo CNG (--clean)..."
+  run_expo_prebuild --clean
+  printf '%s\n' "$CURRENT_PREBUILD_FINGERPRINT" > "$PREBUILD_FINGERPRINT_FILE"
+else
+  NEEDS_PREBUILD_REFRESH=false
+  if [[ -f "$PREBUILD_FINGERPRINT_FILE" ]]; then
+    SAVED_PREBUILD_FINGERPRINT="$(tr -d '[:space:]' < "$PREBUILD_FINGERPRINT_FILE" 2>/dev/null || true)"
+    if [[ "$SAVED_PREBUILD_FINGERPRINT" != "$CURRENT_PREBUILD_FINGERPRINT" ]]; then
+      NEEDS_PREBUILD_REFRESH=true
+    fi
+  else
+    MANIFEST_FILE="$ROOT_DIR/android/app/src/main/AndroidManifest.xml"
+    if [[ ! -f "$MANIFEST_FILE" || "$ROOT_DIR/app.json" -nt "$MANIFEST_FILE" || "$ROOT_DIR/package.json" -nt "$MANIFEST_FILE" ]]; then
+      NEEDS_PREBUILD_REFRESH=true
+    fi
+  fi
+
+  if [[ "$NEEDS_PREBUILD_REFRESH" == true ]]; then
+    echo ""
+    echo "==> Native config (app.json / dependencies / assets) changed; refreshing android/ via Expo CNG..."
+    run_expo_prebuild
+    printf '%s\n' "$CURRENT_PREBUILD_FINGERPRINT" > "$PREBUILD_FINGERPRINT_FILE"
+  else
+    printf '%s\n' "$CURRENT_PREBUILD_FINGERPRINT" > "$PREBUILD_FINGERPRINT_FILE"
+    echo ""
+    echo "==> Reusing existing android/ project (use 'make apk-clean' to force a clean prebuild)"
+  fi
+fi
+
+# Step 2: Ensure android/local.properties points to the detected SDK
+write_local_properties
+chmod +x "$ROOT_DIR/android/gradlew"
+stamp_android_version
+
+# Step 3: Run Gradle assemble task (native shell)
 if [[ "$BUILD_VARIANT" == "debug" ]]; then
   GRADLE_TASK="assembleDebug"
   BUILT_APK="$ROOT_DIR/android/app/build/outputs/apk/debug/app-debug.apk"
@@ -743,7 +1017,7 @@ else
 fi
 
 echo ""
-echo "==> Running Gradle ($GRADLE_TASK)..."
+echo "==> Building native shell via Gradle ($GRADLE_TASK)..."
 (cd "$ROOT_DIR/android" && ./gradlew "$GRADLE_TASK")
 
 if [[ ! -f "$BUILT_APK" ]]; then
@@ -751,16 +1025,32 @@ if [[ ! -f "$BUILT_APK" ]]; then
   exit 1
 fi
 
-# Step 4: Copy APK to output path and record the built versionCode for future monotonic bumps
-mkdir -p "$(dirname "$OUTPUT_APK")"
-cp -f "$BUILT_APK" "$OUTPUT_APK"
+# Cache native shell for future zero-Gradle mcj repacks
+mkdir -p "$APK_CACHE_DIR"
+rm -f "$APK_CACHE_DIR/base-${BUILD_VARIANT}-"*.apk
+cp -f "$BUILT_APK" "$BASE_SHELL_APK"
+
+# Finalize output via mcj repack (ensures 16 KiB alignment, v2+v3 signing, and optional --abi filtering)
+REPACK_ARGS=(
+  repack "$BASE_SHELL_APK"
+  -o "$OUTPUT_APK"
+  --version-code "$RESOLVED_VERSION_CODE"
+  --version-name "$RESOLVED_VERSION_NAME"
+  --min-sdk 24
+  --no-java-fallback
+)
+if [[ -n "$ABI_FILTER" ]]; then
+  REPACK_ARGS+=(--abi "$ABI_FILTER")
+fi
+"$MCJ_BIN" "${REPACK_ARGS[@]}"
+
 printf '%s\n' "$RESOLVED_VERSION_CODE" > "$VERSION_CODE_FILE"
 APK_SIZE="$(human_size "$OUTPUT_APK")"
 
 echo ""
 echo "=================================================================="
 echo "Penpal APK built successfully!"
-echo "  Variant: $BUILD_VARIANT"
+echo "  Variant: $BUILD_VARIANT${ABI_FILTER:+ (abi: $ABI_FILTER)}"
 echo "  Version: $RESOLVED_VERSION_NAME (versionCode $RESOLVED_VERSION_CODE)"
 echo "  Output:  $OUTPUT_APK ($APK_SIZE)"
 echo ""

@@ -1,8 +1,12 @@
 export PATH := $(HOME)/.local/bin:$(PATH)
 
+MCJ_REPO ?= https://github.com/frgorp/mcj.git
+MCJ_REF  ?= main
+MCJ_DIR  ?= $(CURDIR)/.mcj
+
 .DEFAULT_GOAL := help
 
-.PHONY: help env-init apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export clean-native
+.PHONY: help env-init mcj apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export clean-native
 
 SHELL_QUOTE = '$(subst ','\'',$(1))'
 
@@ -12,29 +16,45 @@ help: ## Show available Penpal targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  make %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo ""
 	@echo "Tip: Run 'make env-init' to create a gitignored .env from .env.example,"
-	@echo "     'make apk-check' to verify your local Android SDK / JDK & env setup,"
+	@echo "     'make apk' to bundle JS/Hermes and repack ./penpal.apk via mcj (zero Gradle on JS edits; optional ABI=arm64-v8a),"
+	@echo "     'make apk-check' to verify your local Android SDK / mcj & env setup,"
 	@echo "     or 'make apk-eas' to build a sideloadable APK in the cloud via Expo EAS."
 
 env-init: ## Create gitignored .env from .env.example (if missing)
 	@if [ ! -f .env ]; then cp .env.example .env && echo "Created gitignored .env from .env.example"; else echo ".env already exists"; fi
 
-apk: ## Build standalone sideloadable release APK (./penpal.apk)
-	@bash scripts/build-apk.sh
+mcj: ## Checkout and build upstream mcj toolchain into .mcj/
+	@if [ ! -x "$(MCJ_DIR)/build/mcj" ]; then \
+		if [ ! -d "$(MCJ_DIR)/.git" ]; then \
+			echo "==> Checking out upstream mcj ($(MCJ_REPO) @ $(MCJ_REF)) into $(MCJ_DIR)..."; \
+			git clone --depth 1 --branch "$(MCJ_REF)" "$(MCJ_REPO)" "$(MCJ_DIR)"; \
+		fi; \
+		$(MAKE) -C "$(MCJ_DIR)" build; \
+	fi
+
+apk: ## Build standalone sideloadable release APK via Expo/Hermes + mcj repack (optional ABI=arm64-v8a)
+	@MCJ_REPO=$(call SHELL_QUOTE,$(MCJ_REPO)) MCJ_REF=$(call SHELL_QUOTE,$(MCJ_REF)) MCJ_DIR=$(call SHELL_QUOTE,$(MCJ_DIR)) \
+	 PENPAL_ABI=$(call SHELL_QUOTE,$(ABI)) bash scripts/build-apk.sh
 
 apk-debug: ## Build debug APK (./penpal.apk; requires Metro)
-	@bash scripts/build-apk.sh --debug
+	@MCJ_REPO=$(call SHELL_QUOTE,$(MCJ_REPO)) MCJ_REF=$(call SHELL_QUOTE,$(MCJ_REF)) MCJ_DIR=$(call SHELL_QUOTE,$(MCJ_DIR)) \
+	 bash scripts/build-apk.sh --debug
 
-apk-clean: ## Clean-regenerate android/ via Expo CNG and build standalone release APK
-	@bash scripts/build-apk.sh --clean
+apk-clean: ## Clean-regenerate native shell via Expo CNG + Gradle and build standalone release APK
+	@MCJ_REPO=$(call SHELL_QUOTE,$(MCJ_REPO)) MCJ_REF=$(call SHELL_QUOTE,$(MCJ_REF)) MCJ_DIR=$(call SHELL_QUOTE,$(MCJ_DIR)) \
+	 PENPAL_ABI=$(call SHELL_QUOTE,$(ABI)) bash scripts/build-apk.sh --clean
 
 apk-eas: ## Build sideloadable APK in the cloud via Expo EAS (no local Android SDK)
 	@bash scripts/build-apk.sh --eas
 
-apk-check: ## Check Node, JDK, Android SDK, and app.json readiness
-	@bash scripts/build-apk.sh --check
+apk-check: ## Check Node, mcj, Android SDK, and app.json readiness
+	@MCJ_REPO=$(call SHELL_QUOTE,$(MCJ_REPO)) MCJ_REF=$(call SHELL_QUOTE,$(MCJ_REF)) MCJ_DIR=$(call SHELL_QUOTE,$(MCJ_DIR)) \
+	 bash scripts/build-apk.sh --check
 
 distribute: ## Bump version, build release APK, and upload via Firebase App Distribution
-	@PENPAL_DIST_GROUPS=$(call SHELL_QUOTE,$(GROUPS)) \
+	@MCJ_REPO=$(call SHELL_QUOTE,$(MCJ_REPO)) MCJ_REF=$(call SHELL_QUOTE,$(MCJ_REF)) MCJ_DIR=$(call SHELL_QUOTE,$(MCJ_DIR)) \
+	 PENPAL_ABI=$(call SHELL_QUOTE,$(ABI)) \
+	 PENPAL_DIST_GROUPS=$(call SHELL_QUOTE,$(GROUPS)) \
 	 PENPAL_DIST_TESTERS=$(call SHELL_QUOTE,$(TESTERS)) \
 	 PENPAL_DIST_NOTES=$(call SHELL_QUOTE,$(NOTES)) \
 	 PENPAL_DIST_APK=$(call SHELL_QUOTE,$(APK)) \
@@ -58,5 +78,5 @@ check: ## Run TypeScript typecheck and unit test suites
 web-export: ## Export static web bundle to dist/
 	@npx expo export -p web
 
-clean-native: ## Remove generated Expo CNG folders (android/, ios/) and ./penpal.apk
-	@rm -rf android ios penpal.apk
+clean-native: ## Remove generated Expo CNG folders (android/, ios/), cached APK shell, and ./penpal.apk
+	@rm -rf android ios .mcj-apk-cache penpal.apk
