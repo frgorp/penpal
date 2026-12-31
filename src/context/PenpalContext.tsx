@@ -18,6 +18,10 @@ import {
   pickVariedStarterGreeting,
   type StarterGreetingTopic,
 } from '@/constants/starterGreetings';
+import {
+  pickStarterPrompt,
+  type StarterPromptCategory,
+} from '@/constants/starterPrompts';
 import { useAuth } from '@/context/AuthContext';
 import {
   ALL_LANGUAGES,
@@ -38,7 +42,7 @@ import {
   syncDialectProgressWithCloud,
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
-import { generateLocalStarterGreetingWithGemini } from '@/services/gemini';
+import { generateStarterGreetingWithGemini } from '@/services/gemini';
 import { prewarmDesignedVoiceForLanguage } from '@/services/geminiVoices';
 import {
   clearCachedLocalContext,
@@ -46,11 +50,7 @@ import {
   refreshLocalContext,
   type LocalContextErrorReason,
 } from '@/services/localContext';
-import {
-  pickLocalStarterAngle,
-  type LearnerMemoryContext,
-  type LocalStarterAngle,
-} from '@/services/penpalPrompt';
+import type { LearnerMemoryContext } from '@/services/penpalPrompt';
 import { configureSpeechEngine } from '@/services/speech';
 import { configureWordLookup } from '@/services/wordLookup';
 import {
@@ -329,7 +329,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const lastSyncedUidRef = useRef<string | null>(null);
   const recentStarterTextsRef = useRef<Partial<Record<LanguageCode, string[]>>>({});
   const recentStarterTopicsRef = useRef<StarterGreetingTopic[]>([]);
-  const recentStarterAnglesRef = useRef<LocalStarterAngle[]>([]);
+  const recentStarterPromptIdsRef = useRef<string[]>([]);
+  const recentStarterCategoriesRef = useRef<StarterPromptCategory[]>([]);
   const starterGenerationIdRef = useRef(0);
   const appliedLocalStarterKeysRef = useRef<Set<string>>(new Set());
   const cloudEncryptionKeyRef = useRef<string | null>(null);
@@ -1555,47 +1556,52 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     [pushDialectProgressSnapshot],
   );
 
-  const enhanceStarterWithGeminiLocalTopic = useCallback(
+  const enhanceStarterWithGeminiTopic = useCallback(
     (
       conversationId: string,
       language: LanguageCode,
-      contextSnapshot: LocalContextSnapshot,
+      contextSnapshot: LocalContextSnapshot | null,
       excludeTexts: readonly string[],
     ) => {
       const currentSettings = latestStateRef.current.settings;
-      if (
-        !currentSettings.useLocalContext ||
-        !contextSnapshot.city?.trim() ||
-        !currentSettings.geminiApiKey.trim() ||
-        currentSettings.quotaSaverMode
-      ) {
+      if (!currentSettings.geminiApiKey.trim() || currentSettings.quotaSaverMode) {
         return;
       }
 
+      const effectiveLocalContext =
+        currentSettings.useLocalContext && contextSnapshot?.city?.trim()
+          ? contextSnapshot
+          : null;
+
+      const chosenPrompt = pickStarterPrompt(language, {
+        localContext: effectiveLocalContext,
+        excludeIds: recentStarterPromptIdsRef.current,
+        excludeCategories: recentStarterCategoriesRef.current,
+      });
+      recentStarterPromptIdsRef.current = [
+        chosenPrompt.id,
+        ...recentStarterPromptIdsRef.current.filter((id) => id !== chosenPrompt.id),
+      ].slice(0, 14);
+      recentStarterCategoriesRef.current = [
+        chosenPrompt.category,
+        ...recentStarterCategoriesRef.current.filter((c) => c !== chosenPrompt.category),
+      ].slice(0, 3);
+
       const genId = ++starterGenerationIdRef.current;
-      const chosenAngle = pickLocalStarterAngle(
-        contextSnapshot,
-        recentStarterAnglesRef.current,
-      );
-      recentStarterAnglesRef.current = [
-        chosenAngle,
-        ...recentStarterAnglesRef.current.filter((a) => a !== chosenAngle),
-      ].slice(0, 5);
       setIsGeneratingStarterTopic(true);
 
-      generateLocalStarterGreetingWithGemini({
+      generateStarterGreetingWithGemini({
         apiKey: currentSettings.geminiApiKey,
         model: currentSettings.chatModel,
         language,
         level: currentSettings.levels[language] ?? 'seedling',
-        localContext: contextSnapshot,
+        localContext: effectiveLocalContext,
         nativeLanguage: currentSettings.nativeLanguage,
         excludeTexts,
-        angle: chosenAngle,
+        starterPrompt: chosenPrompt,
       })
         .then((generated) => {
           if (genId !== starterGenerationIdRef.current || !generated) return;
-          if (!latestStateRef.current.settings.useLocalContext) return;
 
           const latest = latestStateRef.current;
           const target = latest.conversations.find((c) => c.id === conversationId);
@@ -1631,7 +1637,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
           }
         })
         .catch(() => {
-          // Offline or transient API error: keep the instant offline local starter seamlessly.
+          // Offline or transient API error: keep the instant offline starter seamlessly.
         })
         .finally(() => {
           if (genId === starterGenerationIdRef.current) {
@@ -1710,10 +1716,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    enhanceStarterWithGeminiLocalTopic(conv.id, conv.language, localContext, excludeTexts);
+    enhanceStarterWithGeminiTopic(conv.id, conv.language, localContext, excludeTexts);
   }, [
     activeConversation,
-    enhanceStarterWithGeminiLocalTopic,
+    enhanceStarterWithGeminiTopic,
     hydrated,
     localContext,
     settings.useLocalContext,
@@ -1807,9 +1813,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     setSettings(nextSettings);
     syncSettingsIfSignedIn(nextSettings);
 
-    if (activeLocalContext) {
-      enhanceStarterWithGeminiLocalTopic(fresh.id, language, activeLocalContext, excludeTexts);
-    }
+    enhanceStarterWithGeminiTopic(fresh.id, language, activeLocalContext, excludeTexts);
 
     return fresh;
   };
@@ -1881,10 +1885,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     const stillHasLanguage = remaining.some((c) => c.language === target.language);
 
     let nextConversations: PenpalConversation[];
-    let pendingLocalEnhancement: {
+    let pendingStarterEnhancement: {
       convId: string;
       language: LanguageCode;
-      context: LocalContextSnapshot;
+      context: LocalContextSnapshot | null;
       excludeTexts: string[];
     } | null = null;
     if (!stillHasLanguage) {
@@ -1895,14 +1899,12 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       } = createVariedStarter(target.language, target.messages[0]?.text);
       nextConversations = [replacement, ...remaining];
       setActiveConversationIds((ids) => ({ ...ids, [target.language]: replacement.id }));
-      if (activeLocalContext) {
-        pendingLocalEnhancement = {
-          convId: replacement.id,
-          language: target.language,
-          context: activeLocalContext,
-          excludeTexts,
-        };
-      }
+      pendingStarterEnhancement = {
+        convId: replacement.id,
+        language: target.language,
+        context: activeLocalContext,
+        excludeTexts,
+      };
     } else {
       nextConversations = remaining;
       const nextForLanguage = remaining.find((c) => c.language === target.language);
@@ -1914,12 +1916,12 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     latestStateRef.current = { ...snapshot, conversations: nextConversations };
     setConversations(nextConversations);
 
-    if (pendingLocalEnhancement) {
-      enhanceStarterWithGeminiLocalTopic(
-        pendingLocalEnhancement.convId,
-        pendingLocalEnhancement.language,
-        pendingLocalEnhancement.context,
-        pendingLocalEnhancement.excludeTexts,
+    if (pendingStarterEnhancement) {
+      enhanceStarterWithGeminiTopic(
+        pendingStarterEnhancement.convId,
+        pendingStarterEnhancement.language,
+        pendingStarterEnhancement.context,
+        pendingStarterEnhancement.excludeTexts,
       );
     }
 

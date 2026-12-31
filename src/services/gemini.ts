@@ -1,3 +1,4 @@
+import type { SharedStarterPrompt } from '@/constants/starterPrompts';
 import { getLanguagePack, supportsRubyReadings } from '@/languages/registry';
 import {
   clearCachedDesignedVoice,
@@ -8,8 +9,8 @@ import {
 } from '@/services/geminiVoices';
 import {
   buildConversationHistoryContext,
-  buildLocalStarterPrompt,
   buildPenpalSystemInstruction,
+  buildStarterGreetingPrompt,
   GeminiMalformedResponseError,
   getLevelTurnReminder,
   getLocalStarterSchemaForLanguage,
@@ -1267,30 +1268,32 @@ export async function synthesizePenpalSpeech(
   return primaryDecoded.wavBytes;
 }
 
-export interface GenerateLocalStarterParams {
+export interface GenerateStarterGreetingParams {
   apiKey: string;
   model: string;
   language: LanguageCode;
   level: ProficiencyLevel;
-  localContext: LocalContextSnapshot;
+  localContext?: LocalContextSnapshot | null;
   nativeLanguage?: NativeLanguageCode;
   excludeTexts?: readonly string[];
+  starterPrompt?: SharedStarterPrompt;
   angle?: LocalStarterAngle;
 }
 
-export async function generateLocalStarterGreetingWithGemini(
-  params: GenerateLocalStarterParams,
+export async function generateStarterGreetingWithGemini(
+  params: GenerateStarterGreetingParams,
 ): Promise<Omit<TurnMessage, 'id' | 'createdAt'> | null> {
-  if (!params.apiKey.trim() || !params.localContext?.city?.trim()) {
+  if (!params.apiKey.trim()) {
     return null;
   }
 
-  const prompt = buildLocalStarterPrompt({
+  const prompt = buildStarterGreetingPrompt({
     language: params.language,
     level: params.level,
     localContext: params.localContext,
     nativeLanguage: params.nativeLanguage,
     excludeTexts: params.excludeTexts,
+    starterPrompt: params.starterPrompt,
     angle: params.angle,
   });
 
@@ -1305,7 +1308,7 @@ export async function generateLocalStarterGreetingWithGemini(
         },
       ],
       generationConfig: {
-        temperature: 0.75,
+        temperature: 0.8,
         maxOutputTokens: 768,
         responseMimeType: 'application/json',
         responseSchema: getLocalStarterSchemaForLanguage(params.language),
@@ -1322,6 +1325,27 @@ export async function generateLocalStarterGreetingWithGemini(
   }
 
   return parseLocalStarterResponse(textPart, params.language);
+}
+
+export interface GenerateLocalStarterParams {
+  apiKey: string;
+  model: string;
+  language: LanguageCode;
+  level: ProficiencyLevel;
+  localContext: LocalContextSnapshot;
+  nativeLanguage?: NativeLanguageCode;
+  excludeTexts?: readonly string[];
+  starterPrompt?: SharedStarterPrompt;
+  angle?: LocalStarterAngle;
+}
+
+export async function generateLocalStarterGreetingWithGemini(
+  params: GenerateLocalStarterParams,
+): Promise<Omit<TurnMessage, 'id' | 'createdAt'> | null> {
+  if (!params.apiKey.trim() || !params.localContext?.city?.trim()) {
+    return null;
+  }
+  return generateStarterGreetingWithGemini(params);
 }
 
 export async function testGeminiConnection(apiKey: string, model: string): Promise<string> {

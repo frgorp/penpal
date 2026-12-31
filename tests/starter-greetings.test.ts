@@ -11,10 +11,22 @@ import {
   pickVariedStarterGreeting,
   type StarterGreetingTopic,
 } from '../src/constants/starterGreetings.ts';
+import {
+  getAvailableStarterPrompts,
+  PENPAL_CULTURE_STARTER_PROMPTS,
+  pickStarterPrompt,
+  renderStarterPromptDirective,
+  SHARED_STARTER_PROMPTS,
+  type StarterPromptCategory,
+} from '../src/constants/starterPrompts.ts';
 import { ALL_LANGUAGES, getLanguagePack } from '../src/languages/registry.ts';
-import { generateLocalStarterGreetingWithGemini } from '../src/services/gemini.ts';
+import {
+  generateLocalStarterGreetingWithGemini,
+  generateStarterGreetingWithGemini,
+} from '../src/services/gemini.ts';
 import {
   buildLocalStarterPrompt,
+  buildStarterGreetingPrompt,
   getLocalStarterSchemaForLanguage,
   LOCAL_STARTER_ANGLES,
   LOCAL_STARTER_COMPACT_SCHEMA,
@@ -401,7 +413,100 @@ test('generateLocalStarterGreetingWithGemini returns null without apiKey/city an
     assert.ok(result.text.includes('Seattle'));
     assert.ok(result.meaning?.includes('Ballard'));
     assert.equal(result.keyPhrases?.length, 1);
+
+    // Also works without localContext using the shared general starter prompts
+    const generalResult = await generateStarterGreetingWithGemini({
+      apiKey: 'test-key-123',
+      model: 'gemini-3.5-flash-lite',
+      language: 'fr',
+      level: 'growing',
+      localContext: null,
+      nativeLanguage: 'en',
+    });
+    assert.ok(generalResult);
+    assert.equal(generalResult.role, 'penpal');
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('SHARED_STARTER_PROMPTS provides >= 25 shared prompts + optional cultural add-ons with clean location gating & rotation', () => {
+  assert.ok(
+    SHARED_STARTER_PROMPTS.length >= 25,
+    `expected at least 25 shared starter prompts, got ${SHARED_STARTER_PROMPTS.length}`,
+  );
+  const uniqueIds = new Set(SHARED_STARTER_PROMPTS.map((p) => p.id));
+  assert.equal(uniqueIds.size, SHARED_STARTER_PROMPTS.length, 'shared prompt IDs must be unique');
+
+  const generalOnly = SHARED_STARTER_PROMPTS.filter((p) => !p.requiresLocation);
+  const locationAware = SHARED_STARTER_PROMPTS.filter((p) => p.requiresLocation);
+  assert.ok(generalOnly.length >= 20, 'should provide >= 20 non-location general prompts');
+  assert.ok(locationAware.length >= 8, 'should provide >= 8 location-informed prompts');
+
+  // Includes explicit city prompts AND broader region/state roots AND subtle weather
+  assert.ok(SHARED_STARTER_PROMPTS.some((p) => p.id === 'loc_visit_city'));
+  assert.ok(SHARED_STARTER_PROMPTS.some((p) => p.id === 'loc_love_about_city'));
+  assert.ok(SHARED_STARTER_PROMPTS.some((p) => p.id === 'loc_region_how_long'));
+  assert.ok(SHARED_STARTER_PROMPTS.some((p) => p.id === 'gen_weather_casual'));
+  assert.ok(SHARED_STARTER_PROMPTS.some((p) => p.id === 'gen_hobbies'));
+
+  // Without location, only general + optional cultural add-ons are returned
+  const noLocJa = getAvailableStarterPrompts('ja', null);
+  assert.equal(noLocJa.some((p) => p.requiresLocation), false);
+  assert.equal(
+    noLocJa.length,
+    generalOnly.length + (PENPAL_CULTURE_STARTER_PROMPTS.ja?.length ?? 0),
+  );
+
+  // With full location snapshot, all 32 shared + cultural add-ons are eligible
+  const withLocJa = getAvailableStarterPrompts('ja', SAMPLE_LOCAL_CONTEXT);
+  assert.equal(
+    withLocJa.length,
+    SHARED_STARTER_PROMPTS.length + (PENPAL_CULTURE_STARTER_PROMPTS.ja?.length ?? 0),
+  );
+
+  // Directive interpolation replaces {city}, {region}, and {penpalCity}
+  const visitPrompt = SHARED_STARTER_PROMPTS.find((p) => p.id === 'loc_visit_city')!;
+  const renderedVisit = renderStarterPromptDirective(visitPrompt, {
+    penpalCity: 'Kyoto',
+    localContext: SAMPLE_LOCAL_CONTEXT,
+  });
+  assert.ok(renderedVisit.includes('Seattle'));
+  assert.equal(renderedVisit.includes('{city}'), false);
+
+  const regionPrompt = SHARED_STARTER_PROMPTS.find((p) => p.id === 'loc_region_how_long')!;
+  const renderedRegion = renderStarterPromptDirective(regionPrompt, {
+    penpalCity: 'Kyoto',
+    localContext: SAMPLE_LOCAL_CONTEXT,
+  });
+  assert.ok(renderedRegion.includes('Washington'));
+  assert.equal(renderedRegion.includes('{region}'), false);
+
+  // Rotating across 12 penpals never repeats a prompt ID or consecutive category
+  const seenIds: string[] = [];
+  const recentCategories: StarterPromptCategory[] = [];
+  for (const lang of ALL_LANGUAGES.slice(0, 12)) {
+    const picked = pickStarterPrompt(lang, {
+      localContext: SAMPLE_LOCAL_CONTEXT,
+      excludeIds: seenIds,
+      excludeCategories: recentCategories,
+      randomFn: () => 0.35,
+    });
+    assert.equal(seenIds.includes(picked.id), false);
+    assert.equal(recentCategories.includes(picked.category), false);
+    seenIds.push(picked.id);
+    recentCategories.unshift(picked.category);
+    if (recentCategories.length > 2) recentCategories.pop();
+  }
+
+  // buildStarterGreetingPrompt works cleanly with an explicit shared prompt even without localContext
+  const noLocPrompt = buildStarterGreetingPrompt({
+    language: 'ja-OSA',
+    level: 'growing',
+    localContext: null,
+    starterPrompt: SHARED_STARTER_PROMPTS.find((p) => p.id === 'gen_hobbies')!,
+  });
+  assert.ok(noLocPrompt.includes('STARTER TOPIC IDEA:'));
+  assert.ok(noLocPrompt.includes('hobbies'));
+  assert.equal(noLocPrompt.includes('OPTIONAL BACKGROUND HINT'), false);
 });

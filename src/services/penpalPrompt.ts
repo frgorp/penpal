@@ -1,3 +1,8 @@
+import {
+  pickStarterPrompt,
+  renderStarterPromptDirective,
+  type SharedStarterPrompt,
+} from '@/constants/starterPrompts';
 import { getNativeLanguagePromptName } from '@/languages/nativeLanguages';
 import { getLanguagePack, supportsRubyReadings } from '@/languages/registry';
 import type {
@@ -1041,33 +1046,53 @@ function getLocalStarterAngleDirective(
   }
 }
 
-export function buildLocalStarterPrompt(params: {
+export function buildStarterGreetingPrompt(params: {
   language: LanguageCode;
   level: ProficiencyLevel;
-  localContext: LocalContextSnapshot;
+  localContext?: LocalContextSnapshot | null;
   nativeLanguage?: NativeLanguageCode;
   excludeTexts?: readonly string[];
+  starterPrompt?: SharedStarterPrompt;
   angle?: LocalStarterAngle;
   randomFn?: () => number;
 }): string {
   const {
     language,
     level,
-    localContext,
+    localContext = null,
     nativeLanguage = 'en',
     excludeTexts = [],
     randomFn = Math.random,
   } = params;
   const pack = getLanguagePack(language);
   const explanationLangName = getNativeLanguagePromptName(nativeLanguage);
-  const contextBlock = formatLocalContextForPrompt(localContext);
+  const hasCity = Boolean(localContext?.city?.trim());
+  const contextBlock = hasCity ? formatLocalContextForPrompt(localContext) : null;
   const levelReminder = getLevelTurnReminder(level, language, nativeLanguage);
-  const chosenAngle = params.angle ?? pickLocalStarterAngle(localContext, [], randomFn);
-  const angleDirective = getLocalStarterAngleDirective(
-    chosenAngle,
-    localContext,
-    pack.profile.city,
-  );
+
+  let promptDirective: string;
+  if (params.starterPrompt) {
+    promptDirective = `STARTER TOPIC IDEA: ${renderStarterPromptDirective(params.starterPrompt, {
+      penpalCity: pack.profile.city,
+      localContext,
+    })}`;
+  } else if (params.angle && hasCity && localContext) {
+    promptDirective = getLocalStarterAngleDirective(
+      params.angle,
+      localContext,
+      pack.profile.city,
+    );
+  } else {
+    const picked = pickStarterPrompt(language, {
+      localContext,
+      randomFn,
+    });
+    promptDirective = `STARTER TOPIC IDEA: ${renderStarterPromptDirective(picked, {
+      penpalCity: pack.profile.city,
+      localContext,
+    })}`;
+  }
+
   const recentExcluded = excludeTexts
     .map((t) => t.trim())
     .filter((t) => t.length > 0)
@@ -1077,15 +1102,19 @@ export function buildLocalStarterPrompt(params: {
     pack.personaPrompt,
     '',
     'TASK: Write ONE warm, natural conversation starter (1–2 short sentences) in your authentic dialect to kick off a brand-new chat with your friend.',
+    ...(contextBlock
+      ? [
+          '',
+          'OPTIONAL BACKGROUND HINT (use only if it fits the starter topic idea below — location is a hint, NOT the only thing you talk about):',
+          contextBlock,
+        ]
+      : []),
     '',
-    'OPTIONAL BACKGROUND HINT (use lightly — location is just a hint, NOT the only thing you talk about):',
-    contextBlock ?? `Location: ${localContext.city}`,
-    '',
-    angleDirective,
+    promptDirective,
     '',
     'RULES:',
     `- ${levelReminder}`,
-    '- Follow the chosen ANGLE above closely! Do NOT always reveal that you know their exact city or weather.',
+    '- Follow the STARTER TOPIC IDEA above naturally in your authentic voice and dialect!',
     '- Ask ONE easy, inviting question that feels like a real friend texting or calling — warm, varied, and casual, NEVER like a weather report or news anchor.',
     '- Never mention GPS, tracking, or "your location data".',
     `- Write "meaning" as a natural translation in ${explanationLangName}.`,
@@ -1098,6 +1127,19 @@ export function buildLocalStarterPrompt(params: {
       ? [pack.segmentationRules]
       : ['Return valid JSON matching the schema.']),
   ].join('\n');
+}
+
+export function buildLocalStarterPrompt(params: {
+  language: LanguageCode;
+  level: ProficiencyLevel;
+  localContext: LocalContextSnapshot;
+  nativeLanguage?: NativeLanguageCode;
+  excludeTexts?: readonly string[];
+  starterPrompt?: SharedStarterPrompt;
+  angle?: LocalStarterAngle;
+  randomFn?: () => number;
+}): string {
+  return buildStarterGreetingPrompt(params);
 }
 
 export function parseLocalStarterResponse(
