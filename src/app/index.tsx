@@ -33,6 +33,7 @@ import {
   DRAWER_ENTERING,
   TactilePressable,
 } from '@/components/Motion';
+import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
 import { PenpalProfileModal } from '@/components/PenpalProfileModal';
 import { PushToTalkDock } from '@/components/PushToTalkDock';
@@ -146,6 +147,7 @@ export default function TalkScreen() {
     getLearnerMemoryForPrompt,
     recordPenpalFact,
     isGeneratingStarterTopic,
+    generatingStarterConversationId,
     startNewConversation,
     appendExchange,
     isPhraseSaved,
@@ -253,7 +255,15 @@ export default function TalkScreen() {
       ? latestPenpalMessage.practiceTarget.segments
       : fallbackSegmentText(latestPenpalMessage.practiceTarget.text, activeLanguage)
     : latestPenpalMessage?.segments;
+  const isDeferringStarterMessage = Boolean(
+    generatingStarterConversationId &&
+      generatingStarterConversationId === activeConversation.id &&
+      !activeConversation.scenarioId &&
+      activeConversation.messages.length <= 1,
+  );
+
   const needsEchoStep =
+    !isDeferringStarterMessage &&
     settings.echoBeforeReply &&
     Boolean(latestPenpalMessage) &&
     echoedMessageId !== latestPenpalMessage!.id;
@@ -1888,37 +1898,85 @@ export default function TalkScreen() {
                 </View>
               ) : null}
 
-              {activeConversation.messages.map((item, idx) => {
-                const isLast = idx === activeConversation.messages.length - 1;
-                const trimLastMargin = isLast && activeConversation.messages.length > 1;
-                return (
-                  <View
-                    key={item.id}
-                    testID={isLast ? 'talk-last-turn-wrap' : undefined}
-                    style={trimLastMargin ? styles.lastTurnWrap : undefined}>
-                    <TurnCard
-                      message={item}
+              {isDeferringStarterMessage ? (
+                <View
+                  testID="talk-starter-loading"
+                  style={[
+                    styles.starterLoadingCard,
+                    getPaperCardShadow(isDark),
+                    {
+                      backgroundColor: colors.backgroundPaper,
+                      borderColor: colors.border,
+                      borderLeftColor: accent,
+                    },
+                  ]}>
+                  <View style={styles.starterLoadingHeader}>
+                    <PenpalAvatar
                       language={activeLanguage}
-                      showFurigana={settings.showFurigana}
-                      showMeaningByDefault={settings.showMeaningByDefault}
-                      showPronunciationTips={settings.showPronunciationTips}
-                      activePracticeMessageId={activePracticeTarget?.messageId ?? null}
-                      onPracticeTarget={handleStartPracticeTarget}
-                      onPressPenpalProfile={() => setProfileLanguage(activeLanguage)}
-                      isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
-                      onToggleSavePhrase={(phrase) =>
-                        toggleSavedPhrase({
-                          ...phrase,
-                          language: activeLanguage,
-                          conversationId: activeConversation.id,
-                        })
-                      }
+                      expression="talking"
+                      size={38}
+                    />
+                    <View style={styles.starterLoadingMeta}>
+                      <Text style={[styles.starterLoadingName, { color: colors.text }]}>
+                        {penpal.name}
+                      </Text>
+                      <Text style={[styles.starterLoadingCity, { color: colors.textMuted }]}>
+                        {penpal.city}
+                      </Text>
+                    </View>
+                    <ActivityIndicator size="small" color={accent} />
+                  </View>
+                  <View style={styles.starterLoadingLines}>
+                    <View
+                      style={[
+                        styles.starterSkeletonLine,
+                        { backgroundColor: colors.backgroundElement, width: '88%' },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.starterSkeletonLine,
+                        { backgroundColor: colors.backgroundElement, width: '64%' },
+                      ]}
                     />
                   </View>
-                );
-              })}
+                  <Text style={[styles.starterLoadingStatus, { color: colors.textMuted }]}>
+                    {fmt(ui.talk.writingBackStatus, { name: penpal.name })}
+                  </Text>
+                </View>
+              ) : (
+                activeConversation.messages.map((item, idx) => {
+                  const isLast = idx === activeConversation.messages.length - 1;
+                  const trimLastMargin = isLast && activeConversation.messages.length > 1;
+                  return (
+                    <View
+                      key={item.id}
+                      testID={isLast ? 'talk-last-turn-wrap' : undefined}
+                      style={trimLastMargin ? styles.lastTurnWrap : undefined}>
+                      <TurnCard
+                        message={item}
+                        language={activeLanguage}
+                        showFurigana={settings.showFurigana}
+                        showMeaningByDefault={settings.showMeaningByDefault}
+                        showPronunciationTips={settings.showPronunciationTips}
+                        activePracticeMessageId={activePracticeTarget?.messageId ?? null}
+                        onPracticeTarget={handleStartPracticeTarget}
+                        onPressPenpalProfile={() => setProfileLanguage(activeLanguage)}
+                        isPhraseSaved={(text) => isPhraseSaved(activeLanguage, text)}
+                        onToggleSavePhrase={(phrase) =>
+                          toggleSavedPhrase({
+                            ...phrase,
+                            language: activeLanguage,
+                            conversationId: activeConversation.id,
+                          })
+                        }
+                      />
+                    </View>
+                  );
+                })
+              )}
 
-              {activeConversation.messages.length <= 1 ? (
+              {activeConversation.messages.length <= 1 && !isDeferringStarterMessage ? (
                 <View style={styles.starterHintWrap}>
                   <Text style={[styles.starterHintText, { color: colors.textMuted }]}>
                     {penpal.starterPromptHint}
@@ -2399,7 +2457,7 @@ export default function TalkScreen() {
           {/* Bottom Push-to-Talk Mic Dock */}
           <PushToTalkDock
             language={activeLanguage}
-            isProcessing={isProcessing}
+            isProcessing={isProcessing || isDeferringStarterMessage}
             statusMessage={statusMessage}
             customMicHint={
               focusedDrill
@@ -2859,6 +2917,43 @@ const styles = StyleSheet.create({
   },
   levelCheckDismissBtn: {
     padding: 4,
+  },
+  starterLoadingCard: {
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 3.5,
+    padding: Spacing.md + 2,
+    marginBottom: Spacing.md,
+    gap: Spacing.md,
+  },
+  starterLoadingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 2,
+  },
+  starterLoadingMeta: {
+    flex: 1,
+    minWidth: 0,
+  },
+  starterLoadingName: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  starterLoadingCity: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  starterLoadingLines: {
+    gap: 10,
+    paddingVertical: 4,
+  },
+  starterSkeletonLine: {
+    height: 15,
+    borderRadius: Radius.pill,
+  },
+  starterLoadingStatus: {
+    fontSize: 12,
+    fontStyle: 'italic',
   },
   starterHintWrap: {
     paddingVertical: Spacing.sm,

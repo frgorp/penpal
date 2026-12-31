@@ -162,6 +162,7 @@ interface PenpalContextValue {
   isRefreshingLocalContext: boolean;
   localContextError: LocalContextErrorReason | null;
   isGeneratingStarterTopic: boolean;
+  generatingStarterConversationId: string | null;
   refreshLocalContextNow: (opts?: {
     useGps?: boolean;
     manualCity?: string;
@@ -303,7 +304,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [localContext, setLocalContext] = useState<LocalContextSnapshot | null>(null);
   const [isRefreshingLocalContext, setIsRefreshingLocalContext] = useState(false);
   const [localContextError, setLocalContextError] = useState<LocalContextErrorReason | null>(null);
-  const [isGeneratingStarterTopic, setIsGeneratingStarterTopic] = useState(false);
+  const [generatingStarterConversationId, setGeneratingStarterConversationId] = useState<
+    string | null
+  >(null);
+  const isGeneratingStarterTopic = generatingStarterConversationId !== null;
   const [pendingTalkPrompt, setPendingTalkPrompt] = useState<PendingTalkPrompt | null>(null);
   const [focusedPracticePhraseId, setFocusedPracticePhraseId] = useState<string | null>(null);
 
@@ -348,6 +352,19 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         const initialLocalContext = sanitizedSettings.useLocalContext
           ? cachedLocalContext
           : null;
+        const initialActiveMap = buildActiveIdsMap(loadedConversations);
+        const initialActiveConv = loadedConversations.find(
+          (c) => c.id === initialActiveMap[sanitizedSettings.activeLanguage],
+        );
+        const willEnhanceInitialStarter = Boolean(
+          initialLocalContext?.city?.trim() &&
+            sanitizedSettings.geminiApiKey.trim() &&
+            !sanitizedSettings.quotaSaverMode &&
+            initialActiveConv &&
+            !initialActiveConv.scenarioId &&
+            initialActiveConv.messages.length === 1 &&
+            initialActiveConv.messages[0]?.role === 'penpal',
+        );
         latestLocalContextRef.current = initialLocalContext;
         setSettings(sanitizedSettings);
         setConversations(loadedConversations);
@@ -355,7 +372,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         setCardFamiliarityByLanguage(persisted.cardFamiliarityByLanguage);
         setLearnerMemory(persistedLearnerMemory);
         setLocalContext(initialLocalContext);
-        setActiveConversationIds(buildActiveIdsMap(loadedConversations));
+        setActiveConversationIds(initialActiveMap);
+        if (willEnhanceInitialStarter && initialActiveConv) {
+          setGeneratingStarterConversationId(initialActiveConv.id);
+        }
         setHydrated(true);
       })
       .catch(() => {
@@ -1008,6 +1028,29 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       ['activeLanguage'],
     );
     latestStateRef.current = { ...snapshot, settings: next };
+
+    // If switching to a penpal whose active chat is an untouched 1-message starter about to be
+    // enhanced by Gemini via Local Context, mark it generating synchronously so the offline
+    // fallback never flashes for a frame before the loading card appears.
+    const activeLoc = next.useLocalContext ? latestLocalContextRef.current : null;
+    if (activeLoc?.city?.trim() && next.geminiApiKey.trim() && !next.quotaSaverMode) {
+      const preferredId = activeConversationIds[language];
+      const targetConv =
+        snapshot.conversations.find((c) => c.id === preferredId && c.language === language) ??
+        snapshot.conversations.find((c) => c.language === language);
+      if (
+        targetConv &&
+        !targetConv.scenarioId &&
+        targetConv.messages.length === 1 &&
+        targetConv.messages[0]?.role === 'penpal'
+      ) {
+        const applyKey = `${targetConv.id}:${activeLoc.city.trim().toLowerCase()}:${activeLoc.fetchedAt}`;
+        if (!appliedLocalStarterKeysRef.current.has(applyKey)) {
+          setGeneratingStarterConversationId(targetConv.id);
+        }
+      }
+    }
+
     setSettings(next);
     syncSettingsIfSignedIn(next);
   };
@@ -1556,15 +1599,61 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     [pushDialectProgressSnapshot],
   );
 
+  const applyStarterOpeningIfUntouched = useCallback(
+    (
+      conversationId: string,
+      language: LanguageCode,
+      opening: Omit<TurnMessage, 'id' | 'createdAt'>,
+    ) => {
+      const latest = latestStateRef.current;
+      const target = latest.conversations.find((c) => c.id === conversationId);
+      // Only update if the conversation is still an untouched 1-message free-chat starter.
+      if (
+        !target ||
+        target.scenarioId ||
+        target.messages.length !== 1 ||
+        target.messages[0]?.role !== 'penpal'
+      ) {
+        return;
+      }
+
+      const existingMsg = target.messages[0];
+      const nextOpening: TurnMessage = {
+        ...opening,
+        id: existingMsg.id,
+        createdAt: existingMsg.createdAt,
+      };
+      const nextConversations = latest.conversations.map((c) =>
+        c.id === conversationId ? { ...c, messages: [nextOpening] } : c,
+      );
+      latestStateRef.current = { ...latest, conversations: nextConversations };
+      setConversations(nextConversations);
+
+      const chosenText = opening.text.trim();
+      if (chosenText) {
+        const prevHistory = recentStarterTextsRef.current[language] ?? [];
+        recentStarterTextsRef.current = {
+          ...recentStarterTextsRef.current,
+          [language]: [chosenText, ...prevHistory.filter((t) => t !== chosenText)].slice(0, 6),
+        };
+      }
+    },
+    [],
+  );
+
   const enhanceStarterWithGeminiTopic = useCallback(
     (
       conversationId: string,
       language: LanguageCode,
       contextSnapshot: LocalContextSnapshot | null,
       excludeTexts: readonly string[],
+      fallbackOfflineMessage?: Omit<TurnMessage, 'id' | 'createdAt'>,
     ) => {
       const currentSettings = latestStateRef.current.settings;
       if (!currentSettings.geminiApiKey.trim() || currentSettings.quotaSaverMode) {
+        if (fallbackOfflineMessage) {
+          applyStarterOpeningIfUntouched(conversationId, language, fallbackOfflineMessage);
+        }
         return;
       }
 
@@ -1588,7 +1677,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       ].slice(0, 3);
 
       const genId = ++starterGenerationIdRef.current;
-      setIsGeneratingStarterTopic(true);
+      setGeneratingStarterConversationId(conversationId);
 
       generateStarterGreetingWithGemini({
         apiKey: currentSettings.geminiApiKey,
@@ -1601,51 +1690,26 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         starterPrompt: chosenPrompt,
       })
         .then((generated) => {
-          if (genId !== starterGenerationIdRef.current || !generated) return;
-
-          const latest = latestStateRef.current;
-          const target = latest.conversations.find((c) => c.id === conversationId);
-          // Only upgrade if the conversation is still an untouched 1-message free-chat starter.
-          if (
-            !target ||
-            target.scenarioId ||
-            target.messages.length !== 1 ||
-            target.messages[0]?.role !== 'penpal'
-          ) {
-            return;
-          }
-
-          const existingMsg = target.messages[0];
-          const nextOpening: TurnMessage = {
-            ...generated,
-            id: existingMsg.id,
-            createdAt: existingMsg.createdAt,
-          };
-          const nextConversations = latest.conversations.map((c) =>
-            c.id === conversationId ? { ...c, messages: [nextOpening] } : c,
-          );
-          latestStateRef.current = { ...latest, conversations: nextConversations };
-          setConversations(nextConversations);
-
-          const chosenText = generated.text.trim();
-          if (chosenText) {
-            const prevHistory = recentStarterTextsRef.current[language] ?? [];
-            recentStarterTextsRef.current = {
-              ...recentStarterTextsRef.current,
-              [language]: [chosenText, ...prevHistory.filter((t) => t !== chosenText)].slice(0, 6),
-            };
+          if (genId !== starterGenerationIdRef.current) return;
+          if (generated) {
+            applyStarterOpeningIfUntouched(conversationId, language, generated);
+          } else if (fallbackOfflineMessage) {
+            applyStarterOpeningIfUntouched(conversationId, language, fallbackOfflineMessage);
           }
         })
         .catch(() => {
-          // Offline or transient API error: keep the instant offline starter seamlessly.
+          // Offline or transient API error: reveal the offline starter seamlessly.
+          if (genId === starterGenerationIdRef.current && fallbackOfflineMessage) {
+            applyStarterOpeningIfUntouched(conversationId, language, fallbackOfflineMessage);
+          }
         })
         .finally(() => {
           if (genId === starterGenerationIdRef.current) {
-            setIsGeneratingStarterTopic(false);
+            setGeneratingStarterConversationId(null);
           }
         });
     },
-    [],
+    [applyStarterOpeningIfUntouched],
   );
 
   // When Local Context is enabled and a city snapshot arrives while the active chat is still an
@@ -1684,39 +1748,16 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       offlinePicked.topic,
       ...recentStarterTopicsRef.current.filter((t) => t !== offlinePicked.topic),
     ].slice(0, 5);
-    {
-      const latest = latestStateRef.current;
-      const target = latest.conversations.find((c) => c.id === conv.id);
-      if (
-        target &&
-        !target.scenarioId &&
-        target.messages.length === 1 &&
-        target.messages[0]?.role === 'penpal'
-      ) {
-        const nextOpening: TurnMessage = {
-          ...offlinePicked.message,
-          id: target.messages[0].id,
-          createdAt: target.messages[0].createdAt,
-        };
-        const nextConversations = latest.conversations.map((c) =>
-          c.id === conv.id ? { ...c, messages: [nextOpening] } : c,
-        );
-        latestStateRef.current = { ...latest, conversations: nextConversations };
-        setConversations(nextConversations);
-        const chosenText = nextOpening.text.trim();
-        if (chosenText) {
-          recentStarterTextsRef.current = {
-            ...recentStarterTextsRef.current,
-            [conv.language]: [chosenText, ...excludeTexts.filter((t) => t !== chosenText)].slice(
-              0,
-              6,
-            ),
-          };
-        }
-      }
-    }
 
-    enhanceStarterWithGeminiTopic(conv.id, conv.language, localContext, excludeTexts);
+    // Defer revealing the offline local fallback when Gemini is enabled so the user never sees
+    // an offline message flash before the generated opener arrives.
+    enhanceStarterWithGeminiTopic(
+      conv.id,
+      conv.language,
+      localContext,
+      excludeTexts,
+      offlinePicked.message,
+    );
   }, [
     activeConversation,
     enhanceStarterWithGeminiTopic,
@@ -2187,6 +2228,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         isRefreshingLocalContext,
         localContextError,
         isGeneratingStarterTopic,
+        generatingStarterConversationId,
         refreshLocalContextNow,
         setActiveLanguage,
         updateSettings,

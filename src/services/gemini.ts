@@ -48,6 +48,7 @@ import { getVoiceCharacterCue } from '@/utils/voiceSelection';
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 const REWRITE_REQUEST_TIMEOUT_MS = 12_000;
+const STARTER_GENERATION_TIMEOUT_MS = 7_500;
 export const TTS_ATTEMPT_TIMEOUT_MS = 12_000;
 export const TTS_TOTAL_DEADLINE_MS = 18_000;
 const CHAT_MAX_OUTPUT_TOKENS = 2048;
@@ -1314,7 +1315,7 @@ export async function generateStarterGreetingWithGemini(
         responseSchema: getLocalStarterSchemaForLanguage(params.language),
       },
     },
-    { timeoutMs: REWRITE_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+    { timeoutMs: STARTER_GENERATION_TIMEOUT_MS, maxRetries: 0 },
   );
 
   const textPart = response.candidates?.[0]?.content?.parts?.find(
