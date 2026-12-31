@@ -11,9 +11,23 @@ import {
   formatLocalTimeOfDay,
 } from '@/utils/localContextHelpers';
 
+export type StarterGreetingTopic =
+  | 'welcome'
+  | 'media'
+  | 'weekend'
+  | 'moment'
+  | 'travel'
+  | 'hobby'
+  | 'weather_subtle'
+  | 'region_roots'
+  | 'local_weather'
+  | 'local_spot'
+  | 'local_headline'
+  | 'local';
+
 export interface StarterGreetingOption {
   id: string;
-  topic: 'welcome' | 'media' | 'weekend' | 'moment' | 'travel' | 'local';
+  topic: StarterGreetingTopic;
   message: Omit<TurnMessage, 'id' | 'createdAt'>;
 }
 
@@ -1541,11 +1555,935 @@ function buildLocalPlaceLabel(localContext: LocalContextSnapshot): string {
   return city;
 }
 
+function resolveBroadRegionLabel(localContext: LocalContextSnapshot): string {
+  const city = localContext.city.trim().toLowerCase();
+  const region = localContext.region?.trim() || '';
+  if (region && region.toLowerCase() !== city) {
+    return region;
+  }
+  const country = localContext.country?.trim() || '';
+  if (country && country.toLowerCase() !== city) {
+    return country;
+  }
+  return '';
+}
+
 /**
- * Builds 2–3 instant, zero-network, dialect-authentic starter topics grounded in the learner's
- * opt-in coarse `LocalContextSnapshot` (city, weather, time of day, and upbeat local headline).
- * Used immediately on new chat / topic shuffle (and as the offline/quota-saver fallback when
- * Gemini is unavailable).
+ * Builds 3 broader, non-intrusive starter angles per penpal that treat location as a gentle hint
+ * rather than revealing the exact city:
+ * - `weather_subtle`: asks how the weather is over by them WITHOUT name-dropping their city
+ * - `region_roots`: asks a broader state/region roots question ("how long have you lived in X / did you grow up there or move?")
+ * - `hobby`: asks about hobbies or what they've been into lately (no location mention at all)
+ */
+function buildSubtleAndBroadStarterOptions(
+  language: LanguageCode,
+  localContext: LocalContextSnapshot,
+  now: Date = new Date(),
+): StarterGreetingOption[] {
+  const region = resolveBroadRegionLabel(localContext);
+  const regionSegs: TextSegment[] = region ? splitPlainTextSegments(region) : [];
+  const timeOfDay = formatLocalTimeOfDay(now);
+  const options: StarterGreetingOption[] = [];
+
+  switch (language) {
+    case 'ja':
+      options.push(
+        {
+          id: 'ja_weather_subtle',
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: 'そっちの' },
+              { text: '天気', reading: 'てんき' },
+              { text: '、' },
+              { text: '今日', reading: 'きょう' },
+              { text: 'はどう？' },
+              { text: 'お' },
+              { text: '散歩', reading: 'さんぽ' },
+              { text: '日和', reading: 'びより' },
+              { text: 'かな、それとも' },
+              { text: 'おうちで' },
+              { text: 'ゆっくりしたい' },
+              { text: '日？', reading: 'ひ？' },
+            ],
+            'How’s the weather over on your side today? Nice walking weather, or a cozy stay-inside day?',
+          ),
+        },
+        {
+          id: 'ja_region_roots',
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  ...regionSegs,
+                  { text: 'にはもう' },
+                  { text: '長', reading: 'なが' },
+                  { text: 'く' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んでるの？ずっと' },
+                  { text: '地元', reading: 'じもと' },
+                  { text: 'なのか、' },
+                  { text: '引', reading: 'ひ' },
+                  { text: 'っ' },
+                  { text: '越', reading: 'こ' },
+                  { text: 'してきたのか' },
+                  { text: '気', reading: 'き' },
+                  { text: 'になるな！' },
+                ]
+              : [
+                  { text: '今', reading: 'いま' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んでる' },
+                  { text: '地域', reading: 'ちいき' },
+                  { text: 'にはもう' },
+                  { text: '長', reading: 'なが' },
+                  { text: 'くいるの？ずっとそこ？それとも' },
+                  { text: '引', reading: 'ひ' },
+                  { text: 'っ' },
+                  { text: '越', reading: 'こ' },
+                  { text: 'してきたの？' },
+                ],
+            region
+              ? `Have you lived in ${region} for a long time? Are you originally from there, or did you move?`
+              : 'Have you lived in your area for a long time? Did you grow up there or move from somewhere else?',
+          ),
+        },
+        {
+          id: 'ja_hobby',
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: '最近', reading: 'さいきん' },
+              { text: 'ハマってる' },
+              { text: '趣味', reading: 'しゅみ' },
+              { text: 'とかってある？' },
+              { text: '休', reading: 'やす' },
+              { text: 'みの' },
+              { text: '日', reading: 'ひ' },
+              { text: 'に' },
+              { text: 'つい' },
+              { text: '時間', reading: 'じかん' },
+              { text: 'を' },
+              { text: '忘', reading: 'わす' },
+              { text: 'れちゃうこと、' },
+              { text: '教', reading: 'おし' },
+              { text: 'えてよ！' },
+            ],
+            'Any hobbies you’ve been really into lately? Tell me something that makes you lose track of time on your days off!',
+          ),
+        },
+      );
+      break;
+
+    case 'ja-TYO':
+      options.push(
+        {
+          id: 'ja_tyo_weather_subtle',
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: 'そっちの' },
+              { text: '天気', reading: 'てんき' },
+              { text: '、' },
+              { text: '今日', reading: 'きょう' },
+              { text: 'どんな' },
+              { text: '感', reading: 'かん' },
+              { text: 'じ？' },
+              { text: 'こっちは' },
+              { text: '散歩', reading: 'さんぽ' },
+              { text: 'したくなる' },
+              { text: '空気', reading: 'くうき' },
+              { text: 'だよ〜！' },
+            ],
+            'How’s the weather feeling over by you today? Over here it’s total strolling weather!',
+          ),
+        },
+        {
+          id: 'ja_tyo_region_roots',
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  ...regionSegs,
+                  { text: 'って' },
+                  { text: '長', reading: 'なが' },
+                  { text: 'く' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んでるの？' },
+                  { text: '最初', reading: 'さいしょ' },
+                  { text: 'からそっち？それとも' },
+                  { text: '途中', reading: 'とちゅう' },
+                  { text: 'で' },
+                  { text: '引', reading: 'ひ' },
+                  { text: 'っ' },
+                  { text: '越', reading: 'こ' },
+                  { text: 'してきたの？' },
+                ]
+              : [
+                  { text: '今', reading: 'いま' },
+                  { text: 'のところって' },
+                  { text: '長', reading: 'なが' },
+                  { text: 'く' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んでるの？ずっと' },
+                  { text: '地元', reading: 'じもと' },
+                  { text: 'なのかな？' },
+                ],
+            region
+              ? `Have you been living in ${region} for a while? Were you always from there, or did you move?`
+              : 'Have you lived where you are for a while? Is it your hometown, or did you move there?',
+          ),
+        },
+        {
+          id: 'ja_tyo_hobby',
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: '最近', reading: 'さいきん' },
+              { text: 'ちょっと' },
+              { text: '夢中', reading: 'むちゅう' },
+              { text: 'になってる' },
+              { text: '趣味', reading: 'しゅみ' },
+              { text: 'ってある？' },
+              { text: '音楽', reading: 'おんがく' },
+              { text: 'でも' },
+              { text: '料理', reading: 'りょうり' },
+              { text: 'でも' },
+              { text: '何でも' , reading: 'なんでも' },
+              { text: '聞', reading: 'き' },
+              { text: 'きたいな！' },
+            ],
+            'Is there a hobby you’ve been hooked on lately? Music, cooking, anything — I’d love to hear!',
+          ),
+        },
+      );
+      break;
+
+    case 'ja-OSA':
+      options.push(
+        {
+          id: 'ja_osa_weather_subtle',
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: 'そっちの' },
+              { text: '天気', reading: 'てんき' },
+              { text: '、' },
+              { text: '今日', reading: 'きょう' },
+              { text: 'どんなん？' },
+              { text: '外', reading: 'そと' },
+              { text: '出', reading: 'で' },
+              { text: 'たくなる' },
+              { text: '陽気', reading: 'ようき' },
+              { text: 'か、それとも' },
+              { text: '家', reading: 'いえ' },
+              { text: 'でゴロゴロ' },
+              { text: '日和', reading: 'びより' },
+              { text: 'か？' },
+            ],
+            'How’s the weather over your way today? Nice enough to head out, or a lazy stay-home day?',
+          ),
+        },
+        {
+          id: 'ja_osa_region_roots',
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  ...regionSegs,
+                  { text: 'にはもう' },
+                  { text: '長', reading: 'なが' },
+                  { text: 'いこと' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んでるん？ずっと' },
+                  { text: '地元', reading: 'じもと' },
+                  { text: 'なん、それとも' },
+                  { text: '引', reading: 'ひ' },
+                  { text: 'っ' },
+                  { text: '越', reading: 'こ' },
+                  { text: 'してきたん？' },
+                ]
+              : [
+                  { text: '今', reading: 'いま' },
+                  { text: 'のところって' },
+                  { text: '何年', reading: 'なんねん' },
+                  { text: 'ぐらい' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んでるん？ずっとそこ？' },
+                ],
+            region
+              ? `Have you lived in ${region} a long time? Always been local there, or did you move in later?`
+              : 'About how many years have you lived where you are now? Always been from there?',
+          ),
+        },
+        {
+          id: 'ja_osa_hobby',
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: 'なあなあ、' },
+              { text: '最近', reading: 'さいきん' },
+              { text: 'ドハマりしてる' },
+              { text: '趣味', reading: 'しゅみ' },
+              { text: 'ってある？' },
+              { text: '俺', reading: 'おれ' },
+              { text: 'にも' },
+              { text: '教', reading: 'おし' },
+              { text: 'えてや！' },
+            ],
+            'Hey, got any hobbies you’re totally hooked on lately? Tell me all about it!',
+          ),
+        },
+      );
+      break;
+
+    case 'ja-KYU':
+      options.push(
+        {
+          id: 'ja_kyu_weather_subtle',
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: 'そっちの' },
+              { text: '天気', reading: 'てんき' },
+              { text: 'は' },
+              { text: '今日', reading: 'きょう' },
+              { text: 'どうね？' },
+              { text: '過', reading: 'す' },
+              { text: 'ごしやすかったら' },
+              { text: 'よかね〜！' },
+            ],
+            'How’s the weather over your way today? Hope it’s nice and comfortable!',
+          ),
+        },
+        {
+          id: 'ja_kyu_region_roots',
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  ...regionSegs,
+                  { text: 'には' },
+                  { text: '長', reading: 'なが' },
+                  { text: 'く' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んどると？ずっとそっち' },
+                  { text: '出身', reading: 'しゅっしん' },
+                  { text: '？それとも' },
+                  { text: '引', reading: 'ひ' },
+                  { text: 'っ' },
+                  { text: '越', reading: 'こ' },
+                  { text: 'してきたと？' },
+                ]
+              : [
+                  { text: '今', reading: 'いま' },
+                  { text: '住', reading: 'す' },
+                  { text: 'んどるところは' },
+                  { text: '長', reading: 'なが' },
+                  { text: 'いと？ずっとそっちにおると？' },
+                ],
+            region
+              ? `Have you lived in ${region} for long? Are you originally from there, or did you move?`
+              : 'Have you lived in your area for long? Have you always been there?',
+          ),
+        },
+        {
+          id: 'ja_kyu_hobby',
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: '休', reading: 'やす' },
+              { text: 'みの' },
+              { text: '日', reading: 'ひ' },
+              { text: 'とか、' },
+              { text: '最近', reading: 'さいきん' },
+              { text: '楽', reading: 'たの' },
+              { text: 'しんどる' },
+              { text: '趣味', reading: 'しゅみ' },
+              { text: 'ってある？ばり' },
+              { text: '聞', reading: 'き' },
+              { text: 'きたいけん' },
+              { text: '教', reading: 'おし' },
+              { text: 'えて！' },
+            ],
+            'What hobbies have you been enjoying on your days off lately? I’d love to hear!',
+          ),
+        },
+      );
+      break;
+
+    case 'zh-TW':
+      options.push(
+        {
+          id: 'zh_tw_weather_subtle',
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: '你', reading: 'nǐ' },
+              { text: '那邊', reading: 'nàbiān' },
+              { text: '今天', reading: 'jīntiān' },
+              { text: '天氣', reading: 'tiānqì' },
+              { text: '怎麼樣', reading: 'zěnmeyàng' },
+              { text: '呀', reading: 'ya' },
+              { text: '？' },
+              { text: '適合', reading: 'shìhé' },
+              { text: '出門', reading: 'chūmén' },
+              { text: '散步', reading: 'sànbù' },
+              { text: '還是', reading: 'háishì' },
+              { text: '窩在', reading: 'wōzài' },
+              { text: '家裡', reading: 'jiālǐ' },
+              { text: '？' },
+            ],
+            'How’s the weather over on your side today? Good for a walk outside or staying cozy at home?',
+          ),
+        },
+        {
+          id: 'zh_tw_region_roots',
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  { text: '你', reading: 'nǐ' },
+                  { text: '在', reading: 'zài' },
+                  ...regionSegs,
+                  { text: '住', reading: 'zhù' },
+                  { text: '很久', reading: 'hěnjiǔ' },
+                  { text: '了', reading: 'le' },
+                  { text: '嗎', reading: 'ma' },
+                  { text: '？' },
+                  { text: '是', reading: 'shì' },
+                  { text: '從小', reading: 'cóngxiǎo' },
+                  { text: '在', reading: 'zài' },
+                  { text: '那裡', reading: 'nàlǐ' },
+                  { text: '長大', reading: 'zhǎngdà' },
+                  { text: '，' },
+                  { text: '還是', reading: 'háishì' },
+                  { text: '後來', reading: 'hòulái' },
+                  { text: '搬過去', reading: 'bān guòqù' },
+                  { text: '的', reading: 'de' },
+                  { text: '呀', reading: 'ya' },
+                  { text: '？' },
+                ]
+              : [
+                  { text: '你', reading: 'nǐ' },
+                  { text: '在', reading: 'zài' },
+                  { text: '現在', reading: 'xiànzài' },
+                  { text: '住', reading: 'zhù' },
+                  { text: '的', reading: 'de' },
+                  { text: '地方', reading: 'dìfāng' },
+                  { text: '待', reading: 'dāi' },
+                  { text: '很久', reading: 'hěnjiǔ' },
+                  { text: '了', reading: 'le' },
+                  { text: '嗎', reading: 'ma' },
+                  { text: '？' },
+                  { text: '一直', reading: 'yìzhí' },
+                  { text: '住', reading: 'zhù' },
+                  { text: '那邊', reading: 'nàbiān' },
+                  { text: '還是', reading: 'háishì' },
+                  { text: '搬過去', reading: 'bān guòqù' },
+                  { text: '的', reading: 'de' },
+                  { text: '？' },
+                ],
+            region
+              ? `Have you lived in ${region} for a long time? Did you grow up there, or move there later?`
+              : 'Have you lived in your area for a long time? Always been from there, or did you move?',
+          ),
+        },
+        {
+          id: 'zh_tw_hobby',
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: '平常', reading: 'píngcháng' },
+              { text: '放假', reading: 'fàngjià' },
+              { text: '的', reading: 'de' },
+              { text: '時候', reading: 'shíhou' },
+              { text: '，' },
+              { text: '你', reading: 'nǐ' },
+              { text: '最近', reading: 'zuìjìn' },
+              { text: '最', reading: 'zuì' },
+              { text: '沉迷', reading: 'chénmí' },
+              { text: '什麼', reading: 'shénme' },
+              { text: '興趣', reading: 'xìngqù' },
+              { text: '或', reading: 'huò' },
+              { text: '嗜好', reading: 'shìhào' },
+              { text: '呀', reading: 'ya' },
+              { text: '？' },
+            ],
+            'On your days off lately, what hobbies or interests have you been really into?',
+          ),
+        },
+      );
+      break;
+
+    case 'yue':
+      options.push(
+        {
+          id: 'yue_weather_subtle',
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: '你', reading: 'nei5' },
+              { text: '嗰邊', reading: 'go2 bin1' },
+              { text: '今日', reading: 'gam1 jat6' },
+              { text: '天氣', reading: 'tin1 hei3' },
+              { text: '點呀', reading: 'dim2 aa3' },
+              { text: '？' },
+              { text: '啱唔啱', reading: 'ngaam1 m4 ngaam1' },
+              { text: '出街', reading: 'ceot1 gaai1' },
+              { text: '行吓', reading: 'haang4 haa5' },
+              { text: '呀', reading: 'aa3' },
+              { text: '？' },
+            ],
+            'How’s the weather over on your side today? Good weather to head out for a stroll?',
+          ),
+        },
+        {
+          id: 'yue_region_roots',
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  { text: '你', reading: 'nei5' },
+                  { text: '喺', reading: 'hai2' },
+                  ...regionSegs,
+                  { text: '住咗', reading: 'zyu6 zo2' },
+                  { text: '好耐', reading: 'hou2 noi6' },
+                  { text: '未呀', reading: 'mei6 aa3' },
+                  { text: '？' },
+                  { text: '一向', reading: 'jat1 hoeng3' },
+                  { text: '喺嗰邊', reading: 'hai2 go2 bin1' },
+                  { text: '長大', reading: 'zoeng2 daai6' },
+                  { text: '定', reading: 'ding6' },
+                  { text: '後來', reading: 'hau6 loi4' },
+                  { text: '搬過去', reading: 'bun1 gwo3 heoi3' },
+                  { text: '㗎', reading: 'gaa3' },
+                  { text: '？' },
+                ]
+              : [
+                  { text: '你', reading: 'nei5' },
+                  { text: '喺', reading: 'hai2' },
+                  { text: '而家', reading: 'ji4 gaa1' },
+                  { text: '嗰區', reading: 'go2 keoi1' },
+                  { text: '住咗', reading: 'zyu6 zo2' },
+                  { text: '幾耐', reading: 'gei2 noi6' },
+                  { text: '呀', reading: 'aa3' },
+                  { text: '？' },
+                  { text: '一向', reading: 'jat1 hoeng3' },
+                  { text: '喺嗰度', reading: 'hai2 go2 dou6' },
+                  { text: '定', reading: 'ding6' },
+                  { text: '搬過去', reading: 'bun1 gwo3 heoi3' },
+                  { text: '？' },
+                ],
+            region
+              ? `Have you lived in ${region} for long? Did you grow up there or move over later?`
+              : 'How long have you lived in your area? Have you always been there or did you move?',
+          ),
+        },
+        {
+          id: 'yue_hobby',
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: '最近', reading: 'zeoi3 gan6' },
+              { text: '放假', reading: 'fong3 gaa3' },
+              { text: '你', reading: 'nei5' },
+              { text: '最鍾意', reading: 'zeoi3 zung1 ji3' },
+              { text: '玩咩', reading: 'waan2 me1' },
+              { text: '興趣', reading: 'hing3 ceoi3' },
+              { text: '呀', reading: 'aa3' },
+              { text: '？' },
+              { text: '講啲', reading: 'gong2 di1' },
+              { text: '嚟', reading: 'lai4' },
+              { text: '聽吓', reading: 'teng1 haa5' },
+              { text: '！' },
+            ],
+            'What hobbies have you been loving on your days off lately? Tell me about them!',
+          ),
+        },
+      );
+      break;
+
+    case 'zh-CL':
+      options.push(
+        {
+          id: 'zh_cl_weather_subtle',
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: '不知', reading: 'bùzhī' },
+              { text: '君', reading: 'jūn' },
+              { text: '處', reading: 'chù' },
+              { text: '今日', reading: 'jīnrì' },
+              { text: '天色', reading: 'tiānsè' },
+              { text: '如何', reading: 'rúhé' },
+              { text: '？' },
+              { text: '風和日麗', reading: 'fēng hé rì lì' },
+              { text: '，' },
+              { text: '抑或', reading: 'yìhuò' },
+              { text: '細雨', reading: 'xìyǔ' },
+              { text: '微涼', reading: 'wēiliáng' },
+              { text: '？' },
+            ],
+            'I wonder how the skies look where you are today — gentle sunshine, or a cool drizzle?',
+          ),
+        },
+        {
+          id: 'zh_cl_region_roots',
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  { text: '敢問', reading: 'gǎnwèn' },
+                  { text: '閣下', reading: 'géxià' },
+                  { text: '居於', reading: 'jūyú' },
+                  ...regionSegs,
+                  { text: '已有', reading: 'yǐyǒu' },
+                  { text: '幾載', reading: 'jǐzǎi' },
+                  { text: '？' },
+                  { text: '乃', reading: 'nǎi' },
+                  { text: '故鄉', reading: 'gùxiāng' },
+                  { text: '舊地', reading: 'jiùdì' },
+                  { text: '，' },
+                  { text: '抑或', reading: 'yìhuò' },
+                  { text: '日後', reading: 'rìhòu' },
+                  { text: '遷居', reading: 'qiānjū' },
+                  { text: '而至', reading: 'érzhì' },
+                  { text: '？' },
+                ]
+              : [
+                  { text: '敢問', reading: 'gǎnwèn' },
+                  { text: '閣下', reading: 'géxià' },
+                  { text: '居於', reading: 'jūyú' },
+                  { text: '此方', reading: 'cǐfāng' },
+                  { text: '已有', reading: 'yǐyǒu' },
+                  { text: '幾載', reading: 'jǐzǎi' },
+                  { text: '？' },
+                  { text: '乃', reading: 'nǎi' },
+                  { text: '故里', reading: 'gùlǐ' },
+                  { text: '，' },
+                  { text: '抑或', reading: 'yìhuò' },
+                  { text: '遠行', reading: 'yuǎnxíng' },
+                  { text: '遷居', reading: 'qiānjū' },
+                  { text: '？' },
+                ],
+            region
+              ? `May I ask how many years you have resided in ${region}? Is it your native homeland, or did you move there later?`
+              : 'May I ask how long you have lived in your current home? Is it your birthplace, or did you relocate there?',
+          ),
+        },
+        {
+          id: 'zh_cl_hobby',
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: '閒暇', reading: 'xiánxiá' },
+              { text: '之時', reading: 'zhīshí' },
+              { text: '，' },
+              { text: '閣下', reading: 'géxià' },
+              { text: '最愛', reading: 'zuì’ài' },
+              { text: '何種', reading: 'hézhǒng' },
+              { text: '雅好', reading: 'yǎhào' },
+              { text: '？' },
+              { text: '願聞其詳', reading: 'yuàn wén qí xiáng' },
+              { text: '！' },
+            ],
+            'In your hours of leisure, what pastime or hobby brings you the greatest joy? I would love to hear!',
+          ),
+        },
+      );
+      break;
+
+    case 'zh-HEN':
+    case 'zh-LM':
+    case 'zh-DJ':
+      options.push(
+        {
+          id: `${language}_weather_subtle`,
+          topic: 'weather_subtle',
+          message: makePenpalOpener(
+            [
+              { text: '你', reading: 'nǐ' },
+              { text: '那边儿', reading: 'nàbiānr' },
+              { text: '今儿', reading: 'jīnr' },
+              { text: '天气', reading: 'tiānqì' },
+              { text: '咋样', reading: 'zǎyàng' },
+              { text: '？' },
+              { text: '敞亮', reading: 'chǎngliang' },
+              { text: '不', reading: 'bu' },
+              { text: '，' },
+              { text: '还是', reading: 'háishì' },
+              { text: '阴沉沉', reading: 'yīnchénchén' },
+              { text: '的', reading: 'de' },
+              { text: '？' },
+            ],
+            'How’s the weather over on your side today? Bright and clear, or gloomy?',
+          ),
+        },
+        {
+          id: `${language}_region_roots`,
+          topic: 'region_roots',
+          message: makePenpalOpener(
+            region
+              ? [
+                  { text: '你', reading: 'nǐ' },
+                  { text: '在', reading: 'zài' },
+                  ...regionSegs,
+                  { text: '待了', reading: 'dāile' },
+                  { text: '几年', reading: 'jǐnián' },
+                  { text: '了', reading: 'le' },
+                  { text: '？' },
+                  { text: '打小', reading: 'dǎxiǎo' },
+                  { text: '就', reading: 'jiù' },
+                  { text: '那儿', reading: 'nàr' },
+                  { text: '长大的', reading: 'zhǎngdà de' },
+                  { text: '，' },
+                  { text: '还是', reading: 'háishì' },
+                  { text: '后来', reading: 'hòulái' },
+                  { text: '搬过去', reading: 'bān guòqù' },
+                  { text: '的', reading: 'de' },
+                  { text: '？' },
+                ]
+              : [
+                  { text: '你', reading: 'nǐ' },
+                  { text: '在', reading: 'zài' },
+                  { text: '现在', reading: 'xiànzài' },
+                  { text: '那地界儿', reading: 'nà dìjièr' },
+                  { text: '待', reading: 'dāi' },
+                  { text: '多久', reading: 'duōjiǔ' },
+                  { text: '了', reading: 'le' },
+                  { text: '？' },
+                  { text: '一直', reading: 'yìzhí' },
+                  { text: '住那儿', reading: 'zhù nàr' },
+                  { text: '还是', reading: 'háishì' },
+                  { text: '搬过去', reading: 'bān guòqù' },
+                  { text: '的', reading: 'de' },
+                  { text: '？' },
+                ],
+            region
+              ? `How many years have you been in ${region}? Did you grow up there or move over later?`
+              : 'How long have you lived in your neck of the woods? Always from there, or did you move?',
+          ),
+        },
+        {
+          id: `${language}_hobby`,
+          topic: 'hobby',
+          message: makePenpalOpener(
+            [
+              { text: '咱', reading: 'zán' },
+              { text: '聊点儿', reading: 'liáo diǎnr' },
+              { text: '好玩儿', reading: 'hǎowánr' },
+              { text: '的', reading: 'de' },
+              { text: '——' },
+              { text: '你', reading: 'nǐ' },
+              { text: '最近', reading: 'zuìjìn' },
+              { text: '闲下来', reading: 'xián xiàlái' },
+              { text: '最爱', reading: 'zuì’ài' },
+              { text: '折腾', reading: 'zhēteng' },
+              { text: '啥', reading: 'shá' },
+              { text: '爱好', reading: 'àihào' },
+              { text: '？' },
+            ],
+            'Let’s talk about something fun — what hobby have you been most into in your free time lately?',
+          ),
+        },
+      );
+      break;
+
+    case 'fr':
+      options.push(
+        {
+          id: 'fr_weather_subtle',
+          topic: 'weather_subtle',
+          message: makeWordOpener(
+            'Il fait quel temps chez toi aujourd’hui ? Plutôt balade dehors ou chocolat chaud à la maison ?',
+            'What’s the weather like over by you today? More of a walk-outside day or hot-chocolate-at-home day?',
+          ),
+        },
+        {
+          id: 'fr_region_roots',
+          topic: 'region_roots',
+          message: makeWordOpener(
+            region
+              ? `Tu vis dans la région de ${region} depuis longtemps ? Tu y as grandi, ou tu as déménagé là-bas plus tard ?`
+              : 'Tu habites dans ton coin depuis longtemps ? Tu es originaire de là-bas ou tu as déménagé ?',
+            region
+              ? `Have you lived in ${region} for a long time? Did you grow up there, or move there later?`
+              : 'Have you lived in your area for a long time? Are you originally from there, or did you move?',
+          ),
+        },
+        {
+          id: 'fr_hobby',
+          topic: 'hobby',
+          message: makeWordOpener(
+            'En dehors du boulot ou des études, c’est quoi le passe-temps qui te passionne le plus en ce moment ?',
+            'Outside of work or school, what hobby has been captivating you the most lately?',
+          ),
+        },
+      );
+      break;
+
+    case 'ko':
+      options.push(
+        {
+          id: 'ko_weather_subtle',
+          topic: 'weather_subtle',
+          message: makeWordOpener(
+            '오늘 그쪽 날씨는 어때요? 산책하기 좋은 날이에요, 아니면 집에서 쉬고 싶은 날이에요?',
+            'How’s the weather over on your side today? Nice for a walk, or a stay-home-and-chill kind of day?',
+          ),
+        },
+        {
+          id: 'ko_region_roots',
+          topic: 'region_roots',
+          message: makeWordOpener(
+            region
+              ? `${region} 쪽에서는 오래 사셨어요? 원래 거기 출신이에요, 아니면 나중에 이사 간 거예요?`
+              : '지금 사는 동네에서는 오래 사셨어요? 원래 거기서 자랐어요, 아니면 이사 왔어요?',
+            region
+              ? `Have you lived in ${region} for a long time? Are you originally from there, or did you move later?`
+              : 'Have you lived in your area for a long time? Did you grow up there or move from somewhere else?',
+          ),
+        },
+        {
+          id: 'ko_hobby',
+          topic: 'hobby',
+          message: makeWordOpener(
+            '요즘 시간 날 때 제일 푹 빠져 있는 취미 있어요? 저도 궁금해요!',
+            'Is there a hobby you’ve been totally into during your free time lately? I’m curious!',
+          ),
+        },
+      );
+      break;
+
+    case 'es':
+      options.push(
+        {
+          id: 'es_weather_subtle',
+          topic: 'weather_subtle',
+          message: makeWordOpener(
+            '¿Qué tal está el clima por allá hoy? ¿Dan ganas de salir a caminar o de quedarse a gusto en casa?',
+            'How’s the weather over your way today? Makes you want to head out for a walk or stay cozy at home?',
+          ),
+        },
+        {
+          id: 'es_region_roots',
+          topic: 'region_roots',
+          message: makeWordOpener(
+            region
+              ? `¿Llevas mucho tiempo viviendo en ${region}? ¿Siempre has sido de allá o te mudaste después?`
+              : '¿Llevas mucho tiempo viviendo por donde estás? ¿Siempre fuiste de allá o te mudaste?',
+            region
+              ? `Have you been living in ${region} for long? Were you always from there, or did you move later?`
+              : 'Have you lived in your area for long? Were you always from there, or did you move?',
+          ),
+        },
+        {
+          id: 'es_hobby',
+          topic: 'hobby',
+          message: makeWordOpener(
+            '¿Qué pasatiempo o hobby te tiene súper clavado últimamente en tus ratos libres?',
+            'What hobby or pastime has had you totally hooked in your free time lately?',
+          ),
+        },
+      );
+      break;
+
+    case 'de':
+      options.push(
+        {
+          id: 'de_weather_subtle',
+          topic: 'weather_subtle',
+          message: makeWordOpener(
+            'Wie ist das Wetter heute bei dir so? Eher spazieren gehen oder gemütlich drinnen bleiben?',
+            'How’s the weather over by you today? More of a go-for-a-walk day or stay cozy inside?',
+          ),
+        },
+        {
+          id: 'de_region_roots',
+          topic: 'region_roots',
+          message: makeWordOpener(
+            region
+              ? `Wohnst du schon lange in ${region}? Bist du dort aufgewachsen oder irgendwann hingezogen?`
+              : 'Wohnst du schon lange in deiner Gegend? Kommst du ursprünglich von dort oder bist du hingezogen?',
+            region
+              ? `Have you lived in ${region} for long? Did you grow up there, or move there at some point?`
+              : 'Have you lived in your area for long? Are you originally from there, or did you move?',
+          ),
+        },
+        {
+          id: 'de_hobby',
+          topic: 'hobby',
+          message: makeWordOpener(
+            'Welches Hobby macht dir in letzter Zeit in deiner Freizeit am meisten Spaß?',
+            'What hobby have you been enjoying most in your free time lately?',
+          ),
+        },
+      );
+      break;
+
+    default: {
+      const subtleWeatherByLang: Record<string, string> = {
+        'en-US': `Hey! How’s the weather treating you over on your end this ${timeOfDay}? Walk-outside vibe or cozy indoors?`,
+        'en-GB': `Alright! How’s the weather holding up on your end this ${timeOfDay}? Proper cuppa-indoors weather or decent enough for a stroll?`,
+        'en-CAJ': `Hey cher, how’s the weather treatin’ you over on your side this ${timeOfDay}? Good enough to sit out on the porch?`,
+        'en-TX': `Howdy! How’s the weather treatin’ y’all over on your end this ${timeOfDay}?`,
+        'en-VAL': `Hiii! Wait, how’s the weather on your side today? Like, cute walk-around vibes or total cozy stay-in weather?`,
+        'en-STR': `Yo, how’s the weather lookin’ out your way this ${timeOfDay}?`,
+        'en-MOB': `Hey, how’s the weather treatin’ ya out your way this ${timeOfDay}? Decent out there or stay-inside weather?`,
+      };
+      const rootsByLang: Record<string, string> = {
+        'en-US': region
+          ? `By the way, how long have you been living in ${region}? Did you grow up there, or move over from somewhere else?`
+          : `By the way, have you always lived in your area, or did you move there from somewhere else?`,
+        'en-GB': region
+          ? `Curious — how long have you lived in ${region}? Are you originally from there, or did you relocate at some point?`
+          : `Curious — have you lived in your neck of the woods for ages, or did you move there?`,
+        'en-CAJ': region
+          ? `Say, cher, how long you been stayin’ out in ${region}? You grew up there, or you moved over later on?`
+          : `Say, cher, you been stayin’ in your neck of the woods a long time, or you moved there from somewhere else?`,
+        'en-TX': region
+          ? `Say, how long have y’all been out in ${region}? Always from there, or did you move on in from somewhere else?`
+          : `Say, have y’all always lived in your neck of the woods, or did you move there from somewhere else?`,
+        'en-VAL': region
+          ? `Okay random question — how long have you lived in ${region}? Like, did you totally grow up there or move later?`
+          : `Okay random question — did you like totally grow up where you live now, or did you move there?`,
+        'en-STR': region
+          ? `Real talk, how long you been out in ${region}? Always been from there, or you move out that way later?`
+          : `Real talk, you been stayin’ in your area for a minute, or you move there from somewhere else?`,
+        'en-MOB': region
+          ? `Tell me somethin’ — how long you been livin’ in ${region}? Born and raised there, or did ya move in later?`
+          : `Tell me somethin’ — you born and raised where you live now, or did ya move there?`,
+      };
+      const hobbyByLang: Record<string, string> = {
+        'en-US': `Outside of work or school, what hobbies have you been super into lately?`,
+        'en-GB': `When you’ve got a proper free evening, what hobbies have been keeping you hooked lately?`,
+        'en-CAJ': `When you ain’t busy workin’, what kinda hobbies or fun stuff you been gettin’ into lately, yeah?`,
+        'en-TX': `When you’ve got a free afternoon to yourself, what hobbies have you been enjoyin’ lately?`,
+        'en-VAL': `Okay spill — what hobbies or random obsessions have you literally been into lately?`,
+        'en-STR': `When you got free time to chill, what hobbies you been heavy into lately?`,
+        'en-MOB': `When you’re off the clock, what hobbies keep ya busy these days? Gimme the scoop!`,
+      };
+
+      const w = subtleWeatherByLang[language] ?? subtleWeatherByLang['en-US'];
+      const r = rootsByLang[language] ?? rootsByLang['en-US'];
+      const h = hobbyByLang[language] ?? hobbyByLang['en-US'];
+      options.push(
+        { id: `${language}_weather_subtle`, topic: 'weather_subtle', message: makeWordOpener(w, w) },
+        { id: `${language}_region_roots`, topic: 'region_roots', message: makeWordOpener(r, r) },
+        { id: `${language}_hobby`, topic: 'hobby', message: makeWordOpener(h, h) },
+      );
+      break;
+    }
+  }
+
+  return options;
+}
+
+/**
+ * Builds 5–7 instant, zero-network, dialect-authentic starter topics informed by the learner's
+ * opt-in `LocalContextSnapshot` — blending subtle non-revealing weather checks, broader
+ * state/region roots questions, hobby curiosity, and occasional city/headline openers.
  */
 export function buildOfflineLocalStarterOptions(
   language: LanguageCode,
@@ -1564,7 +2502,9 @@ export function buildOfflineLocalStarterOptions(
   const citySegs: TextSegment[] = splitPlainTextSegments(city);
   const weatherSegs: TextSegment[] = weather ? splitPlainTextSegments(weather) : [];
   const headlineSegs: TextSegment[] = topHeadline ? splitPlainTextSegments(topHeadline) : [];
-  const options: StarterGreetingOption[] = [];
+  const options: StarterGreetingOption[] = [
+    ...buildSubtleAndBroadStarterOptions(language, localContext, now),
+  ];
 
   switch (language) {
     case 'ja':
@@ -2522,8 +3462,9 @@ export function buildOfflineLocalStarterOptions(
 }
 
 /**
- * Picks a location-grounded starter option for `language` when `localContext` is available,
- * avoiding any starter text listed in `excludeTexts`. Returns `null` if `localContext` has no city.
+ * Picks a location-informed starter option for `language` when `localContext` is available,
+ * avoiding any starter text listed in `excludeTexts` and preferring topics not in `excludeTopics`.
+ * Returns `null` if `localContext` has no city.
  */
 export function pickOfflineLocalStarterGreeting(
   language: LanguageCode,
@@ -2531,21 +3472,76 @@ export function pickOfflineLocalStarterGreeting(
   excludeTexts: readonly string[] = [],
   randomFn: () => number = Math.random,
   now: Date = new Date(),
+  excludeTopics: readonly StarterGreetingTopic[] = [],
 ): StarterGreetingOption | null {
   if (!localContext?.city?.trim()) return null;
   const options = buildOfflineLocalStarterOptions(language, localContext, now);
   if (options.length === 0) return null;
 
-  const excluded = new Set(
+  const excludedTextSet = new Set(
     excludeTexts.map((t) => t.trim()).filter((t) => t.length > 0),
   );
-  const freshPool = options.filter((opt) => !excluded.has(opt.message.text.trim()));
+  const excludedTopicSet = new Set(excludeTopics);
+  const freshTextPool = options.filter((opt) => !excludedTextSet.has(opt.message.text.trim()));
+  const freshTopicAndTextPool = freshTextPool.filter((opt) => !excludedTopicSet.has(opt.topic));
+
   const candidates =
-    freshPool.length > 0
-      ? freshPool
-      : options.filter((opt) => opt.message.text.trim() !== (excludeTexts[0]?.trim() ?? ''));
+    freshTopicAndTextPool.length > 0
+      ? freshTopicAndTextPool
+      : freshTextPool.length > 0
+        ? freshTextPool
+        : options.filter((opt) => opt.message.text.trim() !== (excludeTexts[0]?.trim() ?? ''));
 
   const pool = candidates.length > 0 ? candidates : options;
+  const idx = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * pool.length);
+  return pool[idx] ?? pool[0];
+}
+
+/**
+ * Picks a diverse starter greeting from the FULL blended pool for `language`:
+ * - Always includes all 5 general starters (`welcome`, `media`, `weekend`, `moment`, `travel`)
+ * - When `localContext` has a city, blends in subtle weather (without naming the city), broader
+ *   state/region roots, hobbies, and occasional city/headline openers — so location acts as a
+ *   natural hint rather than the only topic across all 21 penpals!
+ * Strongly avoids repeating texts in `excludeTexts` and recent topic shapes in `excludeTopics`.
+ */
+export function pickVariedStarterGreeting(
+  language: LanguageCode,
+  options?: {
+    localContext?: LocalContextSnapshot | null;
+    excludeTexts?: readonly string[];
+    excludeTopics?: readonly StarterGreetingTopic[];
+    randomFn?: () => number;
+    now?: Date;
+  },
+): StarterGreetingOption {
+  const randomFn = options?.randomFn ?? Math.random;
+  const now = options?.now ?? new Date();
+  const excludeTexts = options?.excludeTexts ?? [];
+  const excludeTopics = options?.excludeTopics ?? [];
+
+  const general = getStarterGreetingsForLanguage(language);
+  const local = options?.localContext?.city?.trim()
+    ? buildOfflineLocalStarterOptions(language, options.localContext, now)
+    : [];
+  const combined = [...general, ...local];
+
+  const excludedTextSet = new Set(
+    excludeTexts.map((t) => t.trim()).filter((t) => t.length > 0),
+  );
+  const excludedTopicSet = new Set(excludeTopics);
+
+  const freshTextPool = combined.filter((opt) => !excludedTextSet.has(opt.message.text.trim()));
+  const freshTopicAndTextPool = freshTextPool.filter((opt) => !excludedTopicSet.has(opt.topic));
+
+  const candidates =
+    freshTopicAndTextPool.length > 0
+      ? freshTopicAndTextPool
+      : freshTextPool.length > 0
+        ? freshTextPool
+        : combined.filter((opt) => opt.message.text.trim() !== (excludeTexts[0]?.trim() ?? ''));
+
+  const pool = candidates.length > 0 ? candidates : combined;
   const idx = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * pool.length);
   return pool[idx] ?? pool[0];
 }

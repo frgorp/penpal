@@ -1,6 +1,7 @@
 import {
-  pickOfflineLocalStarterGreeting,
   pickStarterGreeting,
+  pickVariedStarterGreeting,
+  type StarterGreetingTopic,
 } from '@/constants/starterGreetings';
 import {
   ALL_LANGUAGE_PACKS,
@@ -115,22 +116,26 @@ export function createStarterConversation(
   language: LanguageCode,
   options?: {
     excludeTexts?: readonly string[];
+    excludeTopics?: readonly StarterGreetingTopic[];
+    varied?: boolean;
     randomFn?: () => number;
     localContext?: LocalContextSnapshot | null;
   },
 ): PenpalConversation {
   const { profile } = getLanguagePack(language);
-  const localStarter = options?.localContext?.city?.trim()
-    ? pickOfflineLocalStarterGreeting(
-        language,
-        options.localContext,
-        options?.excludeTexts,
-        options?.randomFn,
-      )
-    : null;
+  const useVariedPool = Boolean(
+    options?.varied ||
+      options?.localContext?.city?.trim() ||
+      (options?.excludeTopics && options.excludeTopics.length > 0),
+  );
   const hasExclusions = Boolean(options?.excludeTexts && options.excludeTexts.length > 0);
-  const openingMessage = localStarter
-    ? localStarter.message
+  const openingMessage = useVariedPool
+    ? pickVariedStarterGreeting(language, {
+        localContext: options?.localContext,
+        excludeTexts: options?.excludeTexts,
+        excludeTopics: options?.excludeTopics,
+        randomFn: options?.randomFn,
+      }).message
     : hasExclusions
       ? pickStarterGreeting(language, options?.excludeTexts, options?.randomFn).message
       : profile.greeting;

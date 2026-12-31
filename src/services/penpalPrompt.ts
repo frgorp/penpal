@@ -22,7 +22,10 @@ import type {
   TextSegment,
   TurnMessage,
 } from '@/types/penpal';
-import { formatLocalContextForPrompt } from '@/utils/localContextHelpers';
+import {
+  filterConversationFriendlyHeadlines,
+  formatLocalContextForPrompt,
+} from '@/utils/localContextHelpers';
 
 const CJK_IDEOGRAPH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u;
 const WORD_CHAR_REGEX = /[\p{L}\p{N}]/u;
@@ -968,12 +971,84 @@ export function getLocalStarterSchemaForLanguage(language: LanguageCode) {
     : LOCAL_STARTER_COMPACT_SCHEMA;
 }
 
+export type LocalStarterAngle =
+  | 'subtle_weather'
+  | 'region_roots'
+  | 'hobbies_passions'
+  | 'daily_rhythm'
+  | 'hometown_compare'
+  | 'city_spot'
+  | 'local_buzz';
+
+export const LOCAL_STARTER_ANGLES: readonly LocalStarterAngle[] = [
+  'subtle_weather',
+  'region_roots',
+  'hobbies_passions',
+  'daily_rhythm',
+  'hometown_compare',
+  'city_spot',
+  'local_buzz',
+] as const;
+
+export function pickLocalStarterAngle(
+  localContext: LocalContextSnapshot,
+  excludeAngles: readonly LocalStarterAngle[] = [],
+  randomFn: () => number = Math.random,
+): LocalStarterAngle {
+  const hasHeadlines =
+    filterConversationFriendlyHeadlines(localContext.headlines ?? [], 1).length > 0;
+  const available: LocalStarterAngle[] = hasHeadlines
+    ? [...LOCAL_STARTER_ANGLES]
+    : LOCAL_STARTER_ANGLES.filter((a) => a !== 'local_buzz');
+
+  const excluded = new Set(excludeAngles);
+  const fresh = available.filter((a) => !excluded.has(a));
+  const pool =
+    fresh.length > 0
+      ? fresh
+      : available.filter((a) => a !== excludeAngles[0]);
+  const finalPool = pool.length > 0 ? pool : available;
+  const idx = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * finalPool.length);
+  return finalPool[idx] ?? 'hobbies_passions';
+}
+
+function getLocalStarterAngleDirective(
+  angle: LocalStarterAngle,
+  localContext: LocalContextSnapshot,
+  penpalCity: string,
+): string {
+  const region =
+    localContext.region?.trim() &&
+    localContext.region.trim().toLowerCase() !== localContext.city.trim().toLowerCase()
+      ? localContext.region.trim()
+      : localContext.country?.trim() || 'their area';
+
+  switch (angle) {
+    case 'subtle_weather':
+      return 'ANGLE FOR THIS OPENER — Subtle weather/day check (DO NOT reveal their exact city!): Ask casually how the weather is over by them today or whether it’s a go-outside or cozy-indoors kind of day. Do NOT name their city or recite the exact temperature/forecast.';
+    case 'region_roots':
+      return `ANGLE FOR THIS OPENER — Broader state/region & roots: Zoom out to their broader state/region (${region}) instead of their exact city. Ask something warm and broad like how long they’ve been living in ${region}, whether they grew up there or moved from somewhere else, or what they like most about living in that part of the country.`;
+    case 'hobbies_passions':
+      return 'ANGLE FOR THIS OPENER — Hobbies & personal interests (NO location mention!): Do NOT mention their city, state, or weather at all. Ask a lively, curious question about their hobbies, what they’ve been into lately (shows, music, cooking, sports, games, books, creative projects), or how they like to unwind on days off.';
+    case 'daily_rhythm':
+      return 'ANGLE FOR THIS OPENER — Casual daily check-in (DO NOT name their city!): Lightly match their current time of day (morning/afternoon/evening/late night) and ask how their day or week has been going, what they’re eating/drinking, or what they’re looking forward to — without revealing where they live.';
+    case 'hometown_compare':
+      return `ANGLE FOR THIS OPENER — Playful hometown / travel / season chat: Mention a tiny glimpse of life in your own city (${penpalCity}) or ask about their favorite season, dream trip, or weekend escape — treating their broader area (${region}) only as light background context.`;
+    case 'city_spot':
+      return `ANGLE FOR THIS OPENER — Local spot curiosity: Casually ask about a favorite neighborhood spot, café, park, or food gem around ${localContext.city} if you were visiting for an afternoon.`;
+    case 'local_buzz':
+      return `ANGLE FOR THIS OPENER — Upbeat local happening: Casually bring up ONE upbeat local topic/event from their local context like a friend who happened to see it online — keep it warm and conversational, NEVER like a news anchor.`;
+  }
+}
+
 export function buildLocalStarterPrompt(params: {
   language: LanguageCode;
   level: ProficiencyLevel;
   localContext: LocalContextSnapshot;
   nativeLanguage?: NativeLanguageCode;
   excludeTexts?: readonly string[];
+  angle?: LocalStarterAngle;
+  randomFn?: () => number;
 }): string {
   const {
     language,
@@ -981,11 +1056,18 @@ export function buildLocalStarterPrompt(params: {
     localContext,
     nativeLanguage = 'en',
     excludeTexts = [],
+    randomFn = Math.random,
   } = params;
   const pack = getLanguagePack(language);
   const explanationLangName = getNativeLanguagePromptName(nativeLanguage);
   const contextBlock = formatLocalContextForPrompt(localContext);
   const levelReminder = getLevelTurnReminder(level, language, nativeLanguage);
+  const chosenAngle = params.angle ?? pickLocalStarterAngle(localContext, [], randomFn);
+  const angleDirective = getLocalStarterAngleDirective(
+    chosenAngle,
+    localContext,
+    pack.profile.city,
+  );
   const recentExcluded = excludeTexts
     .map((t) => t.trim())
     .filter((t) => t.length > 0)
@@ -994,15 +1076,17 @@ export function buildLocalStarterPrompt(params: {
   return [
     pack.personaPrompt,
     '',
-    'TASK: Write ONE warm, natural conversation starter (1–2 short sentences) in your authentic dialect to kick off a brand-new chat with your friend, inspired by their real-world location context below.',
+    'TASK: Write ONE warm, natural conversation starter (1–2 short sentences) in your authentic dialect to kick off a brand-new chat with your friend.',
     '',
-    'LEARNER’S LOCAL CONTEXT:',
+    'OPTIONAL BACKGROUND HINT (use lightly — location is just a hint, NOT the only thing you talk about):',
     contextBlock ?? `Location: ${localContext.city}`,
+    '',
+    angleDirective,
     '',
     'RULES:',
     `- ${levelReminder}`,
-    '- Pick ONE lively angle from their location context (their current weather/time of day, one upbeat local event/headline, or a fun question about favorite spots/vibes in their city) and ask ONE easy, inviting question.',
-    '- Sound like a real friend texting or calling — warm, curious, and casual, NEVER like a robotic weather report or news anchor.',
+    '- Follow the chosen ANGLE above closely! Do NOT always reveal that you know their exact city or weather.',
+    '- Ask ONE easy, inviting question that feels like a real friend texting or calling — warm, varied, and casual, NEVER like a weather report or news anchor.',
     '- Never mention GPS, tracking, or "your location data".',
     `- Write "meaning" as a natural translation in ${explanationLangName}.`,
     ...(recentExcluded.length > 0

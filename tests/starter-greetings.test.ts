@@ -8,15 +8,20 @@ import {
   getStarterGreetingsForLanguage,
   pickOfflineLocalStarterGreeting,
   pickStarterGreeting,
+  pickVariedStarterGreeting,
+  type StarterGreetingTopic,
 } from '../src/constants/starterGreetings.ts';
 import { ALL_LANGUAGES, getLanguagePack } from '../src/languages/registry.ts';
 import { generateLocalStarterGreetingWithGemini } from '../src/services/gemini.ts';
 import {
   buildLocalStarterPrompt,
   getLocalStarterSchemaForLanguage,
+  LOCAL_STARTER_ANGLES,
   LOCAL_STARTER_COMPACT_SCHEMA,
   LOCAL_STARTER_FULL_SCHEMA,
   parseLocalStarterResponse,
+  pickLocalStarterAngle,
+  type LocalStarterAngle,
 } from '../src/services/penpalPrompt.ts';
 import type { LanguageCode, LocalContextSnapshot } from '../src/types/penpal.ts';
 
@@ -128,28 +133,53 @@ test('pickStarterGreeting and createStarterConversation rotate through fresh top
   }
 });
 
-test('buildOfflineLocalStarterOptions produces authentic location-grounded starters for all 21 penpals', () => {
+test('buildOfflineLocalStarterOptions produces varied subtle, regional, hobby, and city starters for all 21 penpals', () => {
   const fixedDate = new Date('2026-05-01T14:30:00Z');
 
   for (const lang of ALL_LANGUAGES) {
     const pack = getLanguagePack(lang);
     const options = buildOfflineLocalStarterOptions(lang, SAMPLE_LOCAL_CONTEXT, fixedDate);
 
-    assert.ok(options.length >= 3, `${lang} must produce at least 3 local starter options with headlines`);
+    assert.ok(options.length >= 6, `${lang} must produce at least 6 varied starter options with headlines`);
     const uniqueTexts = new Set(options.map((opt) => opt.message.text.trim()));
     assert.equal(uniqueTexts.size, options.length, `${lang} local starter texts must be unique`);
 
+    const topics = new Set(options.map((opt) => opt.topic));
+    assert.ok(topics.has('weather_subtle'), `${lang} must include a subtle weather starter`);
+    assert.ok(topics.has('region_roots'), `${lang} must include a broader state/region roots starter`);
+    assert.ok(topics.has('hobby'), `${lang} must include a hobby starter`);
+    assert.ok(topics.has('local'), `${lang} must include local city/headline starters`);
+
     for (const opt of options) {
       const msg = opt.message;
-      assert.equal(opt.topic, 'local');
       assert.equal(msg.role, 'penpal');
-      assert.ok(msg.text.includes('Seattle'), `${opt.id} must reference the learner's city`);
       assert.ok(msg.meaning && msg.meaning.trim().length > 0, `${opt.id} must have a non-empty meaning`);
       assert.equal(
         msg.segments.map((s) => s.text).join(''),
         msg.text,
         `${opt.id} segments must concatenate cleanly back to text`,
       );
+
+      // Subtle weather and hobby starters must NOT reveal the exact city!
+      if (opt.topic === 'weather_subtle' || opt.topic === 'hobby') {
+        assert.equal(
+          msg.text.includes('Seattle'),
+          false,
+          `${opt.id} (${opt.topic}) must NOT reveal the learner's exact city`,
+        );
+      } else if (opt.topic === 'region_roots') {
+        assert.ok(
+          msg.text.includes('Washington'),
+          `${opt.id} (region_roots) must reference the broader region/state "Washington"`,
+        );
+        assert.equal(
+          msg.text.includes('Seattle'),
+          false,
+          `${opt.id} (region_roots) should stay broad instead of naming the exact city`,
+        );
+      } else if (opt.topic === 'local') {
+        assert.ok(msg.text.includes('Seattle'), `${opt.id} (local) must reference the learner's city`);
+      }
 
       if (lang === 'zh-TW' || lang === 'yue' || lang === 'zh-CL') {
         assert.equal(
@@ -188,46 +218,99 @@ test('buildOfflineLocalStarterOptions produces authentic location-grounded start
   }
 });
 
-test('pickOfflineLocalStarterGreeting and createStarterConversation prefer local context and rotate cleanly', () => {
+test('pickVariedStarterGreeting and pickOfflineLocalStarterGreeting blend topics and rotate cleanly across penpals', () => {
   assert.equal(pickOfflineLocalStarterGreeting('ja', null), null);
   assert.equal(
     pickOfflineLocalStarterGreeting('ja', { ...SAMPLE_LOCAL_CONTEXT, city: '   ' }),
     null,
   );
 
+  // Walking across multiple penpals while excluding recently used topics guarantees topic diversity
+  const usedTopics: StarterGreetingTopic[] = [];
+  const samplePenpals: LanguageCode[] = ['ja', 'ja-TYO', 'fr', 'en-VAL', 'zh-TW', 'es'];
+  for (const lang of samplePenpals) {
+    const picked = pickVariedStarterGreeting(lang, {
+      localContext: SAMPLE_LOCAL_CONTEXT,
+      excludeTopics: usedTopics,
+      randomFn: () => 0.4,
+    });
+    assert.equal(
+      usedTopics.includes(picked.topic),
+      false,
+      `${lang} repeated recently used starter topic "${picked.topic}"`,
+    );
+    usedTopics.push(picked.topic);
+  }
+
+  // createStarterConversation respects localContext + excludeTexts without repeating
   const first = createStarterConversation('en-VAL', {
     localContext: SAMPLE_LOCAL_CONTEXT,
     randomFn: () => 0,
   });
-  assert.ok(first.messages[0].text.includes('Seattle'));
-
   const second = createStarterConversation('en-VAL', {
     localContext: SAMPLE_LOCAL_CONTEXT,
     excludeTexts: [first.messages[0].text],
     randomFn: () => 0,
   });
-  assert.ok(second.messages[0].text.includes('Seattle'));
   assert.notEqual(second.messages[0].text, first.messages[0].text);
 });
 
-test('local starter prompt, schema selection, and response parsing work for ruby and compact packs', () => {
+test('local starter angles, prompt, schema selection, and response parsing support varied non-revealing angles', () => {
   assert.equal(getLocalStarterSchemaForLanguage('ja'), LOCAL_STARTER_FULL_SCHEMA);
   assert.equal(getLocalStarterSchemaForLanguage('zh-TW'), LOCAL_STARTER_FULL_SCHEMA);
   assert.equal(getLocalStarterSchemaForLanguage('fr'), LOCAL_STARTER_COMPACT_SCHEMA);
   assert.equal(getLocalStarterSchemaForLanguage('en-VAL'), LOCAL_STARTER_COMPACT_SCHEMA);
 
-  const prompt = buildLocalStarterPrompt({
+  // Angle rotation visits all 7 angles without repeating when headlines exist
+  const seenAngles: LocalStarterAngle[] = [];
+  for (let i = 0; i < LOCAL_STARTER_ANGLES.length; i += 1) {
+    const angle = pickLocalStarterAngle(SAMPLE_LOCAL_CONTEXT, seenAngles, () => 0);
+    assert.equal(seenAngles.includes(angle), false);
+    seenAngles.push(angle);
+  }
+  assert.equal(seenAngles.length, LOCAL_STARTER_ANGLES.length);
+
+  // When headlines are empty, local_buzz is never chosen
+  const noHeadlineCtx: LocalContextSnapshot = { ...SAMPLE_LOCAL_CONTEXT, headlines: [] };
+  const noHeadlineAngles = new Set<LocalStarterAngle>();
+  for (let i = 0; i < 6; i += 1) {
+    noHeadlineAngles.add(
+      pickLocalStarterAngle(noHeadlineCtx, Array.from(noHeadlineAngles), () => 0),
+    );
+  }
+  assert.equal(noHeadlineAngles.has('local_buzz'), false);
+
+  const subtlePrompt = buildLocalStarterPrompt({
     language: 'ja-OSA',
     level: 'seedling',
     localContext: SAMPLE_LOCAL_CONTEXT,
     nativeLanguage: 'en',
+    angle: 'subtle_weather',
     excludeTexts: ['前回のトピック'],
   });
-  assert.ok(prompt.includes('Seattle'));
-  assert.ok(prompt.includes('58°F, light rain'));
-  assert.ok(prompt.includes('Ballard waterfront'));
-  assert.ok(prompt.includes('前回のトピック'));
-  assert.ok(prompt.includes('Seedling'));
+  assert.ok(subtlePrompt.includes('DO NOT reveal their exact city'));
+  assert.ok(subtlePrompt.includes('前回のトピック'));
+  assert.ok(subtlePrompt.includes('Seedling'));
+
+  const regionPrompt = buildLocalStarterPrompt({
+    language: 'en-TX',
+    level: 'growing',
+    localContext: SAMPLE_LOCAL_CONTEXT,
+    nativeLanguage: 'en',
+    angle: 'region_roots',
+  });
+  assert.ok(regionPrompt.includes('Washington'));
+  assert.ok(regionPrompt.includes('how long'));
+
+  const hobbyPrompt = buildLocalStarterPrompt({
+    language: 'fr',
+    level: 'growing',
+    localContext: SAMPLE_LOCAL_CONTEXT,
+    nativeLanguage: 'en',
+    angle: 'hobbies_passions',
+  });
+  assert.ok(hobbyPrompt.includes('NO location mention'));
+  assert.ok(hobbyPrompt.includes('hobbies'));
 
   const parsedJa = parseLocalStarterResponse(
     JSON.stringify({

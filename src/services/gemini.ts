@@ -15,6 +15,7 @@ import {
   getLocalStarterSchemaForLanguage,
   getTurnResponseSchemaForLanguage,
   type LearnerMemoryContext,
+  type LocalStarterAngle,
   normalizeSegments,
   parseExpressionNotes,
   parseGeminiTurnResponse,
@@ -1274,6 +1275,7 @@ export interface GenerateLocalStarterParams {
   localContext: LocalContextSnapshot;
   nativeLanguage?: NativeLanguageCode;
   excludeTexts?: readonly string[];
+  angle?: LocalStarterAngle;
 }
 
 export async function generateLocalStarterGreetingWithGemini(
@@ -1289,6 +1291,7 @@ export async function generateLocalStarterGreetingWithGemini(
     localContext: params.localContext,
     nativeLanguage: params.nativeLanguage,
     excludeTexts: params.excludeTexts,
+    angle: params.angle,
   });
 
   const response = await callGenerateContent(
