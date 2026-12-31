@@ -60,11 +60,11 @@ test('UI_TRANSLATIONS provides complete non-empty written-language tables for ev
     }
   }
 
-  // Every locale covers all 20 LanguageCodes in languageNames and all 7 LanguageFamilies in languageFamilies
+  // Every locale covers all 21 LanguageCodes in languageNames and all 7 LanguageFamilies in languageFamilies
   const allFamilies = Array.from(
     new Set<LanguageFamily>(ALL_LANGUAGE_PACKS.map((pack) => pack.family)),
   ).sort();
-  assert.equal(ALL_LANGUAGES.length, 20, 'Expected 20 registered languages');
+  assert.equal(ALL_LANGUAGES.length, 21, 'Expected 21 registered languages');
   assert.equal(allFamilies.length, 7, 'Expected 7 registered language families');
 
   for (const locale of Object.keys(UI_TRANSLATIONS) as UiLocale[]) {
@@ -72,7 +72,7 @@ test('UI_TRANSLATIONS provides complete non-empty written-language tables for ev
     assert.deepEqual(
       Object.keys(t.languageNames).sort(),
       [...ALL_LANGUAGES].sort(),
-      `${locale}.languageNames must cover all 20 LanguageCodes`,
+      `${locale}.languageNames must cover all 21 LanguageCodes`,
     );
     for (const code of ALL_LANGUAGES) {
       assert.ok(

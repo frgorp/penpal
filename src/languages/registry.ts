@@ -5,6 +5,7 @@ import { EN_MOB_PACK } from '@/languages/packs/en-MOB';
 import { EN_STR_PACK } from '@/languages/packs/en-STR';
 import { EN_TX_PACK } from '@/languages/packs/en-TX';
 import { EN_US_PACK } from '@/languages/packs/en-US';
+import { EN_VAL_PACK } from '@/languages/packs/en-VAL';
 import { ES_PACK } from '@/languages/packs/es';
 import { FR_PACK } from '@/languages/packs/fr';
 import { JA_PACK } from '@/languages/packs/ja';
@@ -41,6 +42,7 @@ export const LANGUAGE_PACKS: Record<LanguageCode, LanguagePack> = {
   'en-GB': EN_GB_PACK,
   'en-CAJ': EN_CAJ_PACK,
   'en-TX': EN_TX_PACK,
+  'en-VAL': EN_VAL_PACK,
   'zh-CL': ZH_CL_PACK,
   'zh-LM': ZH_LM_PACK,
   'zh-DJ': ZH_DJ_PACK,

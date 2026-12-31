@@ -122,9 +122,9 @@ function collectPackSegments(lang: LanguageCode): { text: string; segments: Text
   return items;
 }
 
-test('M2: All 20 packs provide clean userAccentGuide, >=4 dialectStarterMarkers, >=6 accentCards, and 5-tier levelCheckPrompts', () => {
-  assert.equal(ALL_LANGUAGES.length, 20, 'Expected exactly 20 registered dialect packs');
-  assert.equal(ALL_LANGUAGE_PACKS.length, 20);
+test('M2: All 21 packs provide clean userAccentGuide, >=4 dialectStarterMarkers, >=6 accentCards, and 5-tier levelCheckPrompts', () => {
+  assert.equal(ALL_LANGUAGES.length, 21, 'Expected exactly 21 registered dialect packs');
+  assert.equal(ALL_LANGUAGE_PACKS.length, 21);
 
   const seenAccentCardIds = new Set<string>();
   const seenLevelPromptIds = new Set<string>();
@@ -460,8 +460,8 @@ test('M2: Chinese dialect phonology, script purity, and cultural accuracy across
   );
 });
 
-test('M2: All 6 English packs carry selective phonetic readings preserved by normalizeSegments(), en-MOB fixes, and >=4 en-US echo demos', () => {
-  const englishLangs: LanguageCode[] = ['en-US', 'en-GB', 'en-CAJ', 'en-TX', 'en-STR', 'en-MOB'];
+test('M2: All 7 English packs carry selective phonetic readings preserved by normalizeSegments(), en-MOB fixes, and >=4 en-US echo demos', () => {
+  const englishLangs: LanguageCode[] = ['en-US', 'en-GB', 'en-CAJ', 'en-TX', 'en-VAL', 'en-STR', 'en-MOB'];
 
   for (const lang of englishLangs) {
     const entries = collectPackSegments(lang);

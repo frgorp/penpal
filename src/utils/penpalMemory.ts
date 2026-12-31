@@ -602,6 +602,16 @@ const STARTER_FACTS_BY_LANGUAGE: Record<LanguageCode, StarterFactSpec> = {
       category: 'quirk',
     },
   },
+  'en-VAL': {
+    fresh: {
+      text: 'Always spots the best hidden patio seat for iced oat matcha on Ventura Boulevard.',
+      category: 'favorite',
+    },
+    fading: {
+      text: 'Keeps rose-tinted sunglasses perched on her head even during overcast June Gloom mornings.',
+      category: 'quirk',
+    },
+  },
   'zh-CL': {
     fresh: {
       text: 'Simmers fragrant Tang cake tea (團茶) by lantern light after evening rain.',

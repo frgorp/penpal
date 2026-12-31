@@ -242,6 +242,17 @@ export const DIALECT_VOICE_SPECS: Record<LanguageCode, DialectVoiceSpec> = {
       'clear, unhurried Texas man speaking with a warm, unmistakable Texas drawl and friendly Hill Country cadence',
     gender: 'male',
   },
+  'en-VAL': {
+    languageCode: 'en-US',
+    regionalVoiceId: 'Zephyr', // Bright, breezy multilingual Gemini 3.8 female voice (unique across all packs)
+    voiceDesignPrompt:
+      'A bright, bubbly, warm 23-year-old California woman from Sherman Oaks in the San Fernando Valley with an expressive feminine voice, speaking authentic modern Valley Girl Southern California English with unmistakable California vowel fronting, playful expressive uptalk intonation, crisp quotative like rhythm, gentle relaxed vocal fry on low sentence endings, and sunny friendly warmth.',
+    deliveryStyle:
+      'bright, bubbly, friendly young California woman from the San Fernando Valley speaking authentic Valley Girl English with expressive uptalk, fronted California vowels, and sunny conversational warmth',
+    slowDeliveryStyle:
+      'warm, clear young Southern California woman speaking unhurried, friendly Valley Girl English with distinct California vowel glides and gentle melodic intonation',
+    gender: 'female',
+  },
   'en-STR': {
     languageCode: 'en-US',
     regionalVoiceId: 'en-us-training-5', // California / West Coast male, deep, velvety, and unhurried
