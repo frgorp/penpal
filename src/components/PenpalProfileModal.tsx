@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AnimatedModal, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
@@ -25,7 +25,45 @@ export function PenpalProfileModal({
 }: PenpalProfileModalProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
-  const { settings, getPenpalFacts, togglePinPenpalFact, removePenpalFact } = usePenpal();
+  const {
+    settings,
+    activeLanguage,
+    activeConversation,
+    conversations,
+    deleteConversation,
+    getPenpalFacts,
+    togglePinPenpalFact,
+    removePenpalFact,
+  } = usePenpal();
+
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setConfirmDeleteOpen(false);
+    }
+  }, [visible, language]);
+
+  const targetConversation =
+    language === activeLanguage
+      ? activeConversation
+      : conversations.find((c) => c.language === language);
+
+  const handleRequestClose = () => {
+    if (confirmDeleteOpen) {
+      setConfirmDeleteOpen(false);
+      return;
+    }
+    onClose();
+  };
+
+  const handleConfirmDeleteChat = () => {
+    if (targetConversation) {
+      deleteConversation(targetConversation.id);
+    }
+    setConfirmDeleteOpen(false);
+    onClose();
+  };
 
   const pack = getLanguagePack(language);
   const profile = pack.profile;
@@ -46,10 +84,10 @@ export function PenpalProfileModal({
   return (
     <AnimatedModal
       visible={visible}
-      onRequestClose={onClose}
+      onRequestClose={handleRequestClose}
       variant="sheet"
       backdropStyle={styles.backdrop}
-      backdropAccessibilityLabel={ui.common.close}
+      backdropAccessibilityLabel={confirmDeleteOpen ? ui.common.cancel : ui.common.close}
       contentStyle={[
         styles.sheet,
         getPaperCardShadow(isDark),
@@ -306,7 +344,7 @@ export function PenpalProfileModal({
         </View>
       </ScrollView>
 
-      {/* Bottom Chunky Primary CTA */}
+      {/* Bottom Chunky Primary CTA + Delete Chat Action */}
       <View
         style={[
           styles.footer,
@@ -327,7 +365,94 @@ export function PenpalProfileModal({
             {ctaLabel}
           </Text>
         </TactilePressable>
+
+        {targetConversation ? (
+          <TactilePressable
+            pressedScale={0.97}
+            haptic="selection"
+            onPress={() => setConfirmDeleteOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={ui.profile.deleteChatBtn}
+            style={[
+              styles.deleteChatBtn,
+              {
+                backgroundColor: colors.dangerSoft,
+                borderColor: `${colors.danger}40`,
+              },
+            ]}>
+            <Ionicons name="trash-outline" size={14} color={colors.danger} />
+            <Text style={[styles.deleteChatBtnText, { color: colors.danger }]} numberOfLines={1}>
+              {ui.profile.deleteChatBtn}
+            </Text>
+          </TactilePressable>
+        ) : null}
       </View>
+
+      {/* Delete Chat Confirmation Overlay — tapping anywhere outside cancels */}
+      {confirmDeleteOpen ? (
+        <Pressable
+          onPress={() => setConfirmDeleteOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel={ui.common.cancel}
+          style={styles.confirmOverlay}>
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            accessible={false}
+            style={[
+              styles.confirmCard,
+              getPaperCardShadow(isDark),
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <View style={styles.confirmHeader}>
+              <View style={[styles.confirmIcon, { backgroundColor: colors.dangerSoft }]}>
+                <Ionicons name="trash-outline" size={18} color={colors.danger} />
+              </View>
+              <Text style={[styles.confirmTitle, { color: colors.text }]}>
+                {fmt(ui.profile.deleteChatTitle, { name: profile.name })}
+              </Text>
+            </View>
+
+            <Text style={[styles.confirmBody, { color: colors.textSecondary }]}>
+              {fmt(ui.profile.deleteChatBody, { name: profile.name })}
+            </Text>
+
+            <View style={styles.confirmActions}>
+              <TactilePressable
+                pressedScale={0.96}
+                haptic="selection"
+                onPress={() => setConfirmDeleteOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel={ui.common.cancel}
+                style={[
+                  styles.confirmCancelBtn,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <Text style={[styles.confirmCancelText, { color: colors.text }]}>
+                  {ui.common.cancel}
+                </Text>
+              </TactilePressable>
+
+              <TactilePressable
+                depth="chunky"
+                haptic="medium"
+                onPress={handleConfirmDeleteChat}
+                accessibilityRole="button"
+                accessibilityLabel={ui.profile.deleteChatConfirm}
+                style={[styles.confirmDeleteBtn, { backgroundColor: colors.danger }]}>
+                <Text style={styles.confirmDeleteText}>
+                  {ui.profile.deleteChatConfirm}
+                </Text>
+              </TactilePressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      ) : null}
     </AnimatedModal>
   );
 }
@@ -565,6 +690,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
+    gap: Spacing.sm,
   },
   ctaButton: {
     width: '100%',
@@ -580,5 +706,88 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: '700',
     flexShrink: 1,
+  },
+  deleteChatBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 9,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  deleteChatBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  confirmOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(22, 20, 18, 0.52)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.lg,
+    zIndex: 20,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  confirmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  confirmIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  confirmTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    flex: 1,
+  },
+  confirmBody: {
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: Spacing.sm,
+  },
+  confirmCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  confirmCancelText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  confirmDeleteBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+  },
+  confirmDeleteText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
 });

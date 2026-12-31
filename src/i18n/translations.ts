@@ -608,6 +608,10 @@ export interface UiTranslations {
     forgetMemory: string;
     startChatCta: string;
     viewProfileA11y: string;
+    deleteChatBtn: string;
+    deleteChatTitle: string;
+    deleteChatBody: string;
+    deleteChatConfirm: string;
     categories: Record<'life' | 'favorite' | 'quirk' | 'recent', string>;
   };
 }
@@ -1329,6 +1333,11 @@ const EN: UiTranslations = {
     forgetMemory: 'Forget memory',
     startChatCta: 'Keep chatting with {name}',
     viewProfileA11y: 'View {name}’s profile',
+    deleteChatBtn: 'Delete chat',
+    deleteChatTitle: 'Delete chat with {name}?',
+    deleteChatBody:
+      'This will permanently delete your current conversation with {name} and start fresh. Saved phrases and memories stay safe.',
+    deleteChatConfirm: 'Delete chat',
     categories: {
       life: 'Daily life',
       favorite: 'Favorite',
@@ -2029,6 +2038,11 @@ const ZH_TW: UiTranslations = {
     forgetMemory: '淡忘這條記憶',
     startChatCta: '繼續和 {name} 聊天',
     viewProfileA11y: '查看 {name} 的個人檔案',
+    deleteChatBtn: '刪除對話',
+    deleteChatTitle: '要刪除和 {name} 的對話嗎？',
+    deleteChatBody:
+      '這將永久刪除目前和 {name} 的對話並重新開始。收藏的片語與記憶會保留。',
+    deleteChatConfirm: '刪除對話',
     categories: {
       life: '日常',
       favorite: '最愛',
@@ -2729,6 +2743,11 @@ const ZH_CN: UiTranslations = {
     forgetMemory: '忘掉这条记忆',
     startChatCta: '继续和 {name} 聊天',
     viewProfileA11y: '查看 {name} 的个人资料',
+    deleteChatBtn: '删除对话',
+    deleteChatTitle: '确定要删除和 {name} 的对话吗？',
+    deleteChatBody:
+      '这将永久删除当前与 {name} 的对话并重新开始。收藏的短语和记忆会保留。',
+    deleteChatConfirm: '删除对话',
     categories: {
       life: '日常',
       favorite: '偏爱',
@@ -3426,6 +3445,11 @@ const YUE: UiTranslations = {
     forgetMemory: '忘記呢段回憶',
     startChatCta: '繼續同 {name} 傾偈',
     viewProfileA11y: '睇下 {name} 嘅個人檔案',
+    deleteChatBtn: '刪除對話',
+    deleteChatTitle: '確定刪除同 {name} 嘅對話？',
+    deleteChatBody:
+      '咁做會永久刪除而家同 {name} 嘅對話並重新開始。你收藏嘅語句同記憶會保留。',
+    deleteChatConfirm: '刪除對話',
     categories: {
       life: '日常',
       favorite: '心頭好',
@@ -4130,6 +4154,11 @@ const JA: UiTranslations = {
     forgetMemory: 'この記憶を忘れる',
     startChatCta: '{name} と話し続ける',
     viewProfileA11y: '{name} のプロフィールを見る',
+    deleteChatBtn: 'チャットを削除',
+    deleteChatTitle: '{name} とのチャットを削除しますか？',
+    deleteChatBody:
+      '{name} との現在の会話が完全に削除され、新しく始まります。保存したフレーズや記憶は残ります。',
+    deleteChatConfirm: 'チャットを削除',
     categories: {
       life: '暮らし',
       favorite: 'お気に入り',
@@ -4849,6 +4878,11 @@ const FR: UiTranslations = {
     forgetMemory: 'Oublier ce souvenir',
     startChatCta: 'Continuer à parler avec {name}',
     viewProfileA11y: 'Voir le profil de {name}',
+    deleteChatBtn: 'Supprimer la discussion',
+    deleteChatTitle: 'Supprimer la discussion avec {name} ?',
+    deleteChatBody:
+      'Cela supprimera définitivement la conversation actuelle avec {name} pour repartir à zéro. Tes phrases enregistrées et souvenirs restent intacts.',
+    deleteChatConfirm: 'Supprimer',
     categories: {
       life: 'Quotidien',
       favorite: 'Coup de cœur',
@@ -5552,6 +5586,11 @@ const KO: UiTranslations = {
     forgetMemory: '이 기억 잊기',
     startChatCta: '{name}에게 계속 말 걸기',
     viewProfileA11y: '{name} 프로필 보기',
+    deleteChatBtn: '대화 삭제',
+    deleteChatTitle: '{name} 대화를 삭제할까요?',
+    deleteChatBody:
+      '현재 진행 중인 {name} 대화가 영구적으로 삭제되고 새로 시작됩니다. 저장한 표현과 기억은 그대로 남습니다.',
+    deleteChatConfirm: '대화 삭제',
     categories: {
       life: '일상',
       favorite: '취향',
@@ -6271,6 +6310,11 @@ const ES: UiTranslations = {
     forgetMemory: 'Olvidar recuerdo',
     startChatCta: 'Seguir charlando con {name}',
     viewProfileA11y: 'Ver el perfil de {name}',
+    deleteChatBtn: 'Eliminar chat',
+    deleteChatTitle: '¿Eliminar el chat con {name}?',
+    deleteChatBody:
+      'Esto eliminará permanentemente tu conversación actual con {name} para empezar de nuevo. Las frases guardadas y los recuerdos se conservan.',
+    deleteChatConfirm: 'Eliminar chat',
     categories: {
       life: 'Día a día',
       favorite: 'Favorito',
@@ -6990,6 +7034,11 @@ const DE: UiTranslations = {
     forgetMemory: 'Erinnerung vergessen',
     startChatCta: 'Weiter mit {name} sprechen',
     viewProfileA11y: 'Profil von {name} ansehen',
+    deleteChatBtn: 'Chat löschen',
+    deleteChatTitle: 'Chat mit {name} löschen?',
+    deleteChatBody:
+      'Dein aktuelles Gespräch mit {name} wird dauerhaft gelöscht und neu gestartet. Gespeicherte Ausdrücke und Erinnerungen bleiben erhalten.',
+    deleteChatConfirm: 'Chat löschen',
     categories: {
       life: 'Alltag',
       favorite: 'Lieblingsdinge',
