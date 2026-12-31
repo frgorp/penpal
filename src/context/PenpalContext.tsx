@@ -14,6 +14,7 @@ import {
   DEFAULT_SETTINGS,
   PENPALS,
 } from '@/constants/penpals';
+import { pickOfflineLocalStarterGreeting } from '@/constants/starterGreetings';
 import { useAuth } from '@/context/AuthContext';
 import {
   ALL_LANGUAGES,
@@ -34,6 +35,7 @@ import {
   syncDialectProgressWithCloud,
   syncFullProgressWithCloud,
 } from '@/services/firebaseSync';
+import { generateLocalStarterGreetingWithGemini } from '@/services/gemini';
 import { prewarmDesignedVoiceForLanguage } from '@/services/geminiVoices';
 import {
   clearCachedLocalContext,
@@ -152,6 +154,7 @@ interface PenpalContextValue {
   localContext: LocalContextSnapshot | null;
   isRefreshingLocalContext: boolean;
   localContextError: LocalContextErrorReason | null;
+  isGeneratingStarterTopic: boolean;
   refreshLocalContextNow: (opts?: {
     useGps?: boolean;
     manualCity?: string;
@@ -277,6 +280,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [localContext, setLocalContext] = useState<LocalContextSnapshot | null>(null);
   const [isRefreshingLocalContext, setIsRefreshingLocalContext] = useState(false);
   const [localContextError, setLocalContextError] = useState<LocalContextErrorReason | null>(null);
+  const [isGeneratingStarterTopic, setIsGeneratingStarterTopic] = useState(false);
   const [pendingTalkPrompt, setPendingTalkPrompt] = useState<PendingTalkPrompt | null>(null);
   const [focusedPracticePhraseId, setFocusedPracticePhraseId] = useState<string | null>(null);
 
@@ -301,6 +305,8 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const autoRefreshAttemptedKeyRef = useRef<string | null>(null);
   const lastSyncedUidRef = useRef<string | null>(null);
   const recentStarterTextsRef = useRef<Partial<Record<LanguageCode, string[]>>>({});
+  const starterGenerationIdRef = useRef(0);
+  const appliedLocalStarterKeysRef = useRef<Set<string>>(new Set());
   const cloudEncryptionKeyRef = useRef<string | null>(null);
   const cloudEncryptionEnvelopeRef = useRef<CloudEncryptionEnvelope | null>(null);
   const encryptionCheckGenerationRef = useRef(0);
@@ -1524,27 +1530,187 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     [pushDialectProgressSnapshot],
   );
 
+  const enhanceStarterWithGeminiLocalTopic = useCallback(
+    (
+      conversationId: string,
+      language: LanguageCode,
+      contextSnapshot: LocalContextSnapshot,
+      excludeTexts: readonly string[],
+    ) => {
+      const currentSettings = latestStateRef.current.settings;
+      if (
+        !currentSettings.useLocalContext ||
+        !contextSnapshot.city?.trim() ||
+        !currentSettings.geminiApiKey.trim() ||
+        currentSettings.quotaSaverMode
+      ) {
+        return;
+      }
+
+      const genId = ++starterGenerationIdRef.current;
+      setIsGeneratingStarterTopic(true);
+
+      generateLocalStarterGreetingWithGemini({
+        apiKey: currentSettings.geminiApiKey,
+        model: currentSettings.chatModel,
+        language,
+        level: currentSettings.levels[language] ?? 'seedling',
+        localContext: contextSnapshot,
+        nativeLanguage: currentSettings.nativeLanguage,
+        excludeTexts,
+      })
+        .then((generated) => {
+          if (genId !== starterGenerationIdRef.current || !generated) return;
+          if (!latestStateRef.current.settings.useLocalContext) return;
+
+          const latest = latestStateRef.current;
+          const target = latest.conversations.find((c) => c.id === conversationId);
+          // Only upgrade if the conversation is still an untouched 1-message free-chat starter.
+          if (
+            !target ||
+            target.scenarioId ||
+            target.messages.length !== 1 ||
+            target.messages[0]?.role !== 'penpal'
+          ) {
+            return;
+          }
+
+          const existingMsg = target.messages[0];
+          const nextOpening: TurnMessage = {
+            ...generated,
+            id: existingMsg.id,
+            createdAt: existingMsg.createdAt,
+          };
+          const nextConversations = latest.conversations.map((c) =>
+            c.id === conversationId ? { ...c, messages: [nextOpening] } : c,
+          );
+          latestStateRef.current = { ...latest, conversations: nextConversations };
+          setConversations(nextConversations);
+
+          const chosenText = generated.text.trim();
+          if (chosenText) {
+            const prevHistory = recentStarterTextsRef.current[language] ?? [];
+            recentStarterTextsRef.current = {
+              ...recentStarterTextsRef.current,
+              [language]: [chosenText, ...prevHistory.filter((t) => t !== chosenText)].slice(0, 6),
+            };
+          }
+        })
+        .catch(() => {
+          // Offline or transient API error: keep the instant offline local starter seamlessly.
+        })
+        .finally(() => {
+          if (genId === starterGenerationIdRef.current) {
+            setIsGeneratingStarterTopic(false);
+          }
+        });
+    },
+    [],
+  );
+
+  // When Local Context is enabled and a city snapshot arrives while the active chat is still an
+  // untouched 1-message free-chat starter, upgrade it once to a location-aware starter topic.
+  useEffect(() => {
+    if (!hydrated || !settings.useLocalContext || !localContext?.city?.trim()) return;
+    const conv = activeConversation;
+    if (
+      !conv ||
+      conv.scenarioId ||
+      conv.messages.length !== 1 ||
+      conv.messages[0]?.role !== 'penpal'
+    ) {
+      return;
+    }
+
+    const applyKey = `${conv.id}:${localContext.city.trim().toLowerCase()}:${localContext.fetchedAt}`;
+    if (appliedLocalStarterKeysRef.current.has(applyKey)) {
+      return;
+    }
+    appliedLocalStarterKeysRef.current.add(applyKey);
+
+    const currentOpeningText = conv.messages[0].text;
+    const prevHistory = recentStarterTextsRef.current[conv.language] ?? [];
+    const excludeTexts = [
+      ...(currentOpeningText.trim() ? [currentOpeningText.trim()] : []),
+      ...prevHistory,
+    ];
+
+    const offlineLocal = pickOfflineLocalStarterGreeting(
+      conv.language,
+      localContext,
+      excludeTexts,
+    );
+    if (offlineLocal) {
+      const latest = latestStateRef.current;
+      const target = latest.conversations.find((c) => c.id === conv.id);
+      if (
+        target &&
+        !target.scenarioId &&
+        target.messages.length === 1 &&
+        target.messages[0]?.role === 'penpal'
+      ) {
+        const nextOpening: TurnMessage = {
+          ...offlineLocal.message,
+          id: target.messages[0].id,
+          createdAt: target.messages[0].createdAt,
+        };
+        const nextConversations = latest.conversations.map((c) =>
+          c.id === conv.id ? { ...c, messages: [nextOpening] } : c,
+        );
+        latestStateRef.current = { ...latest, conversations: nextConversations };
+        setConversations(nextConversations);
+        const chosenText = nextOpening.text.trim();
+        if (chosenText) {
+          recentStarterTextsRef.current = {
+            ...recentStarterTextsRef.current,
+            [conv.language]: [chosenText, ...excludeTexts.filter((t) => t !== chosenText)].slice(
+              0,
+              6,
+            ),
+          };
+        }
+      }
+    }
+
+    enhanceStarterWithGeminiLocalTopic(conv.id, conv.language, localContext, excludeTexts);
+  }, [
+    activeConversation,
+    enhanceStarterWithGeminiLocalTopic,
+    hydrated,
+    localContext,
+    settings.useLocalContext,
+  ]);
+
   const createVariedStarter = (
     language: LanguageCode,
     immediatePrevText?: string,
-  ): PenpalConversation => {
+  ): { conversation: PenpalConversation; excludeTexts: string[]; activeLocalContext: LocalContextSnapshot | null } => {
     const prevHistory = recentStarterTextsRef.current[language] ?? [];
     const excludeTexts = [
       ...(immediatePrevText?.trim() ? [immediatePrevText.trim()] : []),
       ...prevHistory,
     ];
+    const activeLocalContext =
+      latestStateRef.current.settings.useLocalContext && latestLocalContextRef.current?.city?.trim()
+        ? latestLocalContextRef.current
+        : null;
     const fresh = createStarterConversation(language, {
       excludeTexts: excludeTexts.length > 0 ? excludeTexts : [PENPALS[language].greeting.text],
+      localContext: activeLocalContext,
     });
+    if (activeLocalContext?.city?.trim()) {
+      const applyKey = `${fresh.id}:${activeLocalContext.city.trim().toLowerCase()}:${activeLocalContext.fetchedAt}`;
+      appliedLocalStarterKeysRef.current.add(applyKey);
+    }
     const chosenText = fresh.messages[0]?.text?.trim() ?? '';
     if (chosenText) {
-      const nextHistory = [chosenText, ...excludeTexts.filter((t) => t !== chosenText)].slice(0, 4);
+      const nextHistory = [chosenText, ...excludeTexts.filter((t) => t !== chosenText)].slice(0, 6);
       recentStarterTextsRef.current = {
         ...recentStarterTextsRef.current,
         [language]: nextHistory,
       };
     }
-    return fresh;
+    return { conversation: fresh, excludeTexts, activeLocalContext };
   };
 
   const startNewConversation = (language: LanguageCode = activeLanguage) => {
@@ -1554,7 +1720,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       snapshot.conversations.find((c) => c.id === currentId && c.language === language) ??
       snapshot.conversations.find((c) => c.language === language);
     const currentOpeningText = currentConv?.messages[0]?.text;
-    const fresh = createVariedStarter(language, currentOpeningText);
+    const {
+      conversation: fresh,
+      excludeTexts,
+      activeLocalContext,
+    } = createVariedStarter(language, currentOpeningText);
 
     // If the active chat for this penpal is still an untouched 1-message free-chat starter,
     // replace it in-place with the fresh topic instead of accumulating empty starter drafts.
@@ -1582,6 +1752,11 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     setActiveConversationIds((prev) => ({ ...prev, [language]: fresh.id }));
     setSettings(nextSettings);
     syncSettingsIfSignedIn(nextSettings);
+
+    if (activeLocalContext) {
+      enhanceStarterWithGeminiLocalTopic(fresh.id, language, activeLocalContext, excludeTexts);
+    }
+
     return fresh;
   };
 
@@ -1652,10 +1827,28 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     const stillHasLanguage = remaining.some((c) => c.language === target.language);
 
     let nextConversations: PenpalConversation[];
+    let pendingLocalEnhancement: {
+      convId: string;
+      language: LanguageCode;
+      context: LocalContextSnapshot;
+      excludeTexts: string[];
+    } | null = null;
     if (!stillHasLanguage) {
-      const replacement = createVariedStarter(target.language, target.messages[0]?.text);
+      const {
+        conversation: replacement,
+        excludeTexts,
+        activeLocalContext,
+      } = createVariedStarter(target.language, target.messages[0]?.text);
       nextConversations = [replacement, ...remaining];
       setActiveConversationIds((ids) => ({ ...ids, [target.language]: replacement.id }));
+      if (activeLocalContext) {
+        pendingLocalEnhancement = {
+          convId: replacement.id,
+          language: target.language,
+          context: activeLocalContext,
+          excludeTexts,
+        };
+      }
     } else {
       nextConversations = remaining;
       const nextForLanguage = remaining.find((c) => c.language === target.language);
@@ -1666,6 +1859,15 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
 
     latestStateRef.current = { ...snapshot, conversations: nextConversations };
     setConversations(nextConversations);
+
+    if (pendingLocalEnhancement) {
+      enhanceStarterWithGeminiLocalTopic(
+        pendingLocalEnhancement.convId,
+        pendingLocalEnhancement.language,
+        pendingLocalEnhancement.context,
+        pendingLocalEnhancement.excludeTexts,
+      );
+    }
 
     const encKey = cloudEncryptionKeyRef.current;
     if (firebaseConfigured && user?.uid && encKey) {
@@ -1928,6 +2130,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         localContext,
         isRefreshingLocalContext,
         localContextError,
+        isGeneratingStarterTopic,
         refreshLocalContextNow,
         setActiveLanguage,
         updateSettings,

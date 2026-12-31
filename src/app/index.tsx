@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -144,6 +145,7 @@ export default function TalkScreen() {
     recordLearnerTurnMemory,
     getLearnerMemoryForPrompt,
     recordPenpalFact,
+    isGeneratingStarterTopic,
     startNewConversation,
     appendExchange,
     isPhraseSaved,
@@ -1925,6 +1927,7 @@ export default function TalkScreen() {
                     <TactilePressable
                       pressedScale={0.96}
                       haptic="selection"
+                      disabled={isGeneratingStarterTopic}
                       onPress={() => {
                         void stopAllAudioPlayback();
                         setSparksOpen(false);
@@ -1938,9 +1941,14 @@ export default function TalkScreen() {
                         {
                           backgroundColor: colors.backgroundPaper,
                           borderColor: colors.border,
+                          opacity: isGeneratingStarterTopic ? 0.7 : 1,
                         },
                       ]}>
-                      <Ionicons name="shuffle-outline" size={14} color={accent} />
+                      {isGeneratingStarterTopic ? (
+                        <ActivityIndicator size="small" color={accent} />
+                      ) : (
+                        <Ionicons name="shuffle-outline" size={14} color={accent} />
+                      )}
                       <Text style={[styles.differentTopicBtnText, { color: accent }]}>
                         {ui.talk.differentTopic}
                       </Text>

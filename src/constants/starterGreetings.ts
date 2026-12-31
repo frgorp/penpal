@@ -1,10 +1,19 @@
 import { wordTokenSegments } from '@/languages/helpers';
 import { getLanguagePack } from '@/languages/registry';
-import type { LanguageCode, TextSegment, TurnMessage } from '@/types/penpal';
+import type {
+  LanguageCode,
+  LocalContextSnapshot,
+  TextSegment,
+  TurnMessage,
+} from '@/types/penpal';
+import {
+  filterConversationFriendlyHeadlines,
+  formatLocalTimeOfDay,
+} from '@/utils/localContextHelpers';
 
 export interface StarterGreetingOption {
   id: string;
-  topic: 'welcome' | 'media' | 'weekend' | 'moment' | 'travel';
+  topic: 'welcome' | 'media' | 'weekend' | 'moment' | 'travel' | 'local';
   message: Omit<TurnMessage, 'id' | 'createdAt'>;
 }
 
@@ -1516,6 +1525,1027 @@ export function pickStarterGreeting(
       : all.filter((opt) => opt.message.text.trim() !== (excludeTexts[0]?.trim() ?? ''));
 
   const pool = candidates.length > 0 ? candidates : all;
+  const idx = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * pool.length);
+  return pool[idx] ?? pool[0];
+}
+
+function splitPlainTextSegments(value: string): TextSegment[] {
+  return value
+    .split(/(\s+)/)
+    .filter((token) => token.length > 0)
+    .map((text) => ({ text }));
+}
+
+function buildLocalPlaceLabel(localContext: LocalContextSnapshot): string {
+  const city = localContext.city.trim();
+  return city;
+}
+
+/**
+ * Builds 2–3 instant, zero-network, dialect-authentic starter topics grounded in the learner's
+ * opt-in coarse `LocalContextSnapshot` (city, weather, time of day, and upbeat local headline).
+ * Used immediately on new chat / topic shuffle (and as the offline/quota-saver fallback when
+ * Gemini is unavailable).
+ */
+export function buildOfflineLocalStarterOptions(
+  language: LanguageCode,
+  localContext: LocalContextSnapshot,
+  now: Date = new Date(),
+): StarterGreetingOption[] {
+  const city = buildLocalPlaceLabel(localContext);
+  if (!city) return [];
+
+  const weather = localContext.weatherSummary?.trim() || '';
+  const headlines = filterConversationFriendlyHeadlines(localContext.headlines ?? [], 2);
+  const topHeadline = headlines[0] || '';
+  const secondHeadline = headlines[1] || '';
+  const timeOfDay = formatLocalTimeOfDay(now);
+
+  const citySegs: TextSegment[] = splitPlainTextSegments(city);
+  const weatherSegs: TextSegment[] = weather ? splitPlainTextSegments(weather) : [];
+  const headlineSegs: TextSegment[] = topHeadline ? splitPlainTextSegments(topHeadline) : [];
+  const options: StarterGreetingOption[] = [];
+
+  switch (language) {
+    case 'ja':
+      options.push(
+        {
+          id: 'ja_local_weather',
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  ...citySegs,
+                  { text: 'は' },
+                  { text: '今', reading: 'いま' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」なんだって？' },
+                  { text: 'そんな' },
+                  { text: '天気', reading: 'てんき' },
+                  { text: 'の' },
+                  { text: '日', reading: 'ひ' },
+                  { text: 'は' },
+                  { text: '何', reading: 'なに' },
+                  { text: 'して' },
+                  {
+                    text: '過ごす',
+                    reading: 'すごす',
+                    parts: [
+                      { text: '過', reading: 'す' },
+                      { text: 'ごす' },
+                    ],
+                  },
+                  { text: 'のが' },
+                  {
+                    text: '好き？',
+                    reading: 'すき？',
+                    parts: [
+                      { text: '好', reading: 'す' },
+                      { text: 'き？' },
+                    ],
+                  },
+                ]
+              : [
+                  ...citySegs,
+                  { text: 'の' },
+                  { text: '今日', reading: 'きょう' },
+                  { text: 'の' },
+                  { text: '雰囲気', reading: 'ふんいき' },
+                  { text: 'はどう？' },
+                  { text: '近く', reading: 'ちかく', parts: [{ text: '近', reading: 'ちか' }, { text: 'く' }] },
+                  { text: 'で' },
+                  {
+                    text: 'お気に入りの',
+                    reading: 'おきにいりの',
+                    parts: [
+                      { text: 'お' },
+                      { text: '気', reading: 'き' },
+                      { text: 'に' },
+                      { text: '入', reading: 'い' },
+                      { text: 'りの' },
+                    ],
+                  },
+                  { text: '場所', reading: 'ばしょ' },
+                  { text: 'って' },
+                  { text: 'ある？' },
+                ],
+            weather
+              ? `I heard it’s ${weather} in ${city} right now! On weather days like this, how do you like to spend your time?`
+              : `How’s the vibe in ${city} today? Do you have a favorite spot around town?`,
+          ),
+        },
+        {
+          id: 'ja_local_spot',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: 'もし' },
+              { text: '僕', reading: 'ぼく' },
+              { text: 'が' },
+              ...citySegs,
+              { text: 'に' },
+              { text: '遊び', reading: 'あそび', parts: [{ text: '遊', reading: 'あそ' }, { text: 'び' }] },
+              { text: 'に' },
+              { text: '行ったら、', reading: 'いったら、', parts: [{ text: '行', reading: 'い' }, { text: 'ったら、' }] },
+              { text: '最初', reading: 'さいしょ' },
+              { text: 'に' },
+              { text: 'どこへ' },
+              {
+                text: '案内',
+                reading: 'あんない',
+              },
+              { text: 'してくれる？' },
+            ],
+            `If I came to visit ${city}, where would you take me first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'ja_local_headline',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              ...citySegs,
+              { text: 'の' },
+              { text: '話題', reading: 'わだい' },
+              { text: 'で「' },
+              ...headlineSegs,
+              { text: '」って' },
+              { text: '見たよ！', reading: 'みたよ！', parts: [{ text: '見', reading: 'み' }, { text: 'たよ！' }] },
+              { text: '近く', reading: 'ちかく', parts: [{ text: '近', reading: 'ちか' }, { text: 'く' }] },
+              { text: 'でも' },
+              { text: '盛り上がってる？', reading: 'もりあがってる？', parts: [{ text: '盛', reading: 'も' }, { text: 'り' }, { text: '上', reading: 'あ' }, { text: 'がってる？' }] },
+            ],
+            `I saw "${topHeadline}" buzzing around ${city}! Are people talking about it near you?`,
+          ),
+        });
+      }
+      break;
+
+    case 'ja-TYO':
+      options.push(
+        {
+          id: 'ja_tyo_local_weather',
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  ...citySegs,
+                  { text: '、' },
+                  { text: '今', reading: 'いま' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」なんだね！' },
+                  { text: '今日', reading: 'きょう' },
+                  { text: 'は' },
+                  { text: '外', reading: 'そと' },
+                  { text: 'に' },
+                  { text: '出たくなる', reading: 'でたくなる', parts: [{ text: '出', reading: 'で' }, { text: 'たくなる' }] },
+                  { text: '感じ？', reading: 'かんじ？', parts: [{ text: '感', reading: 'かん' }, { text: 'じ？' }] },
+                  { text: 'それとも' },
+                  { text: 'おうち', reading: 'おうち' },
+                  { text: '派？', reading: 'は？' },
+                ]
+              : [
+                  ...citySegs,
+                  { text: 'って' },
+                  { text: 'どんな' },
+                  { text: '街', reading: 'まち' },
+                  { text: 'なの？' },
+                  { text: 'おすすめ' },
+                  { text: 'の' },
+                  { text: 'スポット' },
+                  { text: '教えてよ！', reading: 'おしえてよ！', parts: [{ text: '教', reading: 'おし' }, { text: 'えてよ！' }] },
+                ],
+            weather
+              ? `Oh, it’s ${weather} in ${city} right now! Does it make you want to head outside or stay cozy indoors?`
+              : `What’s ${city} like? Tell me one of your favorite spots there!`,
+          ),
+        },
+        {
+          id: 'ja_tyo_local_spot',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              ...citySegs,
+              { text: 'で' },
+              { text: '週末', reading: 'しゅうまつ' },
+              { text: 'に' },
+              { text: 'ふらっと' },
+              { text: '行く', reading: 'いく', parts: [{ text: '行', reading: 'い' }, { text: 'く' }] },
+              { text: 'なら、' },
+              { text: 'どこが' },
+              { text: '一番', reading: 'いちばん' },
+              { text: 'お気に入り？', reading: 'おきにいり？', parts: [{ text: 'お' }, { text: '気', reading: 'き' }, { text: 'に' }, { text: '入', reading: 'い' }, { text: 'り？' }] },
+            ],
+            `If you’re just wandering around ${city} on a weekend, what’s your favorite spot?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'ja_tyo_local_headline',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              ...citySegs,
+              { text: 'で「' },
+              ...headlineSegs,
+              { text: '」って' },
+              { text: 'ニュース' },
+              { text: '見かけたよ！', reading: 'みかけたよ！', parts: [{ text: '見', reading: 'み' }, { text: 'かけたよ！' }] },
+              { text: 'ちょっと' },
+              { text: '気にならない？', reading: 'きにならない？', parts: [{ text: '気', reading: 'き' }, { text: 'にならない？' }] },
+            ],
+            `I spotted "${topHeadline}" in ${city} news! Doesn’t that sound intriguing?`,
+          ),
+        });
+      }
+      break;
+
+    case 'ja-OSA':
+      options.push(
+        {
+          id: 'ja_osa_local_weather',
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  ...citySegs,
+                  { text: 'は' },
+                  { text: '今', reading: 'いま' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」なんやて？' },
+                  { text: 'こんな' },
+                  { text: '日', reading: 'ひ' },
+                  { text: 'は' },
+                  { text: '何', reading: 'なに' },
+                  { text: '食うたら', reading: 'くうたら', parts: [{ text: '食', reading: 'く' }, { text: 'うたら' }] },
+                  { text: '最高', reading: 'さいこう' },
+                  { text: 'やろな！' },
+                ]
+              : [
+                  ...citySegs,
+                  { text: 'で' },
+                  { text: 'めっちゃ' },
+                  { text: 'うまい' },
+                  { text: '店', reading: 'みせ' },
+                  { text: 'あったら' },
+                  { text: '教えてや！', reading: 'おしえてや！', parts: [{ text: '教', reading: 'おし' }, { text: 'えてや！' }] },
+                ],
+            weather
+              ? `Wait, it’s ${weather} in ${city} right now? What’s the ultimate food to eat on a day like that?!`
+              : `Got any seriously delicious spots in ${city}? Tell me all about them!`,
+          ),
+        },
+        {
+          id: 'ja_osa_local_spot',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: 'もし' },
+              { text: '俺', reading: 'おれ' },
+              { text: 'が' },
+              ...citySegs,
+              { text: '行ったら、', reading: 'いったら、', parts: [{ text: '行', reading: 'い' }, { text: 'ったら、' }] },
+              { text: '絶対', reading: 'ぜったい' },
+              { text: 'ここ' },
+              { text: '行っとけ！', reading: 'いっとけ！', parts: [{ text: '行', reading: 'い' }, { text: 'っとけ！' }] },
+              { text: 'って' },
+              { text: '場所', reading: 'ばしょ' },
+              { text: 'どこや？' },
+            ],
+            `If I visited ${city}, what’s the one place you’d tell me I absolutely have to check out?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'ja_osa_local_headline',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              ...citySegs,
+              { text: 'で「' },
+              ...headlineSegs,
+              { text: '」って' },
+              { text: 'ほんまなん？' },
+              { text: 'めっちゃ' },
+              { text: '面白そう', reading: 'おもしろそう', parts: [{ text: '面白', reading: 'おもしろ' }, { text: 'そう' }] },
+              { text: 'やん！' },
+            ],
+            `Is "${topHeadline}" really happening in ${city}? That sounds super interesting!`,
+          ),
+        });
+      }
+      break;
+
+    case 'ja-KYU':
+      options.push(
+        {
+          id: 'ja_kyu_local_weather',
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  ...citySegs,
+                  { text: 'は' },
+                  { text: '今', reading: 'いま' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」げなね！' },
+                  { text: 'そっちは' },
+                  { text: '過ごしやすか？', reading: 'すごしやすか？', parts: [{ text: '過', reading: 'す' }, { text: 'ごしやすか？' }] },
+                ]
+              : [
+                  ...citySegs,
+                  { text: 'で' },
+                  { text: '一番', reading: 'いちばん' },
+                  { text: '好いとう', reading: 'すいとう', parts: [{ text: '好', reading: 'す' }, { text: 'いとう' }] },
+                  { text: '場所', reading: 'ばしょ' },
+                  { text: 'って' },
+                  { text: 'どこ？' },
+                ],
+            weather
+              ? `I heard it’s ${weather} in ${city} right now! Is the weather feeling comfortable over there?`
+              : `What’s your favorite spot in ${city}?`,
+          ),
+        },
+        {
+          id: 'ja_kyu_local_spot',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              ...citySegs,
+              { text: 'の' },
+              { text: '名物', reading: 'めいぶつ' },
+              { text: 'とか' },
+              { text: 'よく' },
+              { text: '行く', reading: 'いく', parts: [{ text: '行', reading: 'い' }, { text: 'く' }] },
+              { text: 'お店', reading: 'おみせ', parts: [{ text: 'お' }, { text: '店', reading: 'みせ' }] },
+              { text: '、' },
+              { text: 'ばり' },
+              { text: '気になる', reading: 'きになる', parts: [{ text: '気', reading: 'き' }, { text: 'になる' }] },
+              { text: 'けん' },
+              { text: '教えて！', reading: 'おしえて！', parts: [{ text: '教', reading: 'おし' }, { text: 'えて！' }] },
+            ],
+            `I’m super curious about local specialties or your go-to spots in ${city} — tell me about them!`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'ja_kyu_local_headline',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              ...citySegs,
+              { text: 'で「' },
+              ...headlineSegs,
+              { text: '」って' },
+              { text: '話題', reading: 'わだい' },
+              { text: 'になっとう？' },
+              { text: 'よか' },
+              { text: '話', reading: 'はなし' },
+              { text: 'やね！' },
+            ],
+            `Is "${topHeadline}" making the rounds in ${city}? Sounds like a fun story!`,
+          ),
+        });
+      }
+      break;
+
+    case 'zh-TW':
+      options.push(
+        {
+          id: 'zh_tw_local_weather',
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  { text: '聽說', reading: 'tīngshuō' },
+                  ...citySegs,
+                  { text: '現在', reading: 'xiànzài' },
+                  { text: '天氣', reading: 'tiānqì' },
+                  { text: '是', reading: 'shì' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」耶', reading: 'ye' },
+                  { text: '！' },
+                  { text: '這種', reading: 'zhèzhǒng' },
+                  { text: '天氣', reading: 'tiānqì' },
+                  { text: '你', reading: 'nǐ' },
+                  { text: '最', reading: 'zuì' },
+                  { text: '喜歡', reading: 'xǐhuān' },
+                  { text: '做', reading: 'zuò' },
+                  { text: '什麼', reading: 'shénme' },
+                  { text: '？' },
+                ]
+              : [
+                  ...citySegs,
+                  { text: '最近', reading: 'zuìjìn' },
+                  { text: '天氣', reading: 'tiānqì' },
+                  { text: '舒服', reading: 'shūfu' },
+                  { text: '嗎', reading: 'ma' },
+                  { text: '？' },
+                  { text: '你', reading: 'nǐ' },
+                  { text: '平常', reading: 'píngcháng' },
+                  { text: '喜歡', reading: 'xǐhuān' },
+                  { text: '去', reading: 'qù' },
+                  { text: '附近', reading: 'fùjìn' },
+                  { text: '哪裡', reading: 'nǎlǐ' },
+                  { text: '逛逛', reading: 'guàngguang' },
+                  { text: '？' },
+                ],
+            weather
+              ? `I heard the weather in ${city} is ${weather} right now! What do you love doing on days like this?`
+              : `Has the weather in ${city} been comfortable lately? Where do you like to stroll nearby?`,
+          ),
+        },
+        {
+          id: 'zh_tw_local_spot',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '如果', reading: 'rúguǒ' },
+              { text: '我', reading: 'wǒ' },
+              { text: '去', reading: 'qù' },
+              ...citySegs,
+              { text: '玩', reading: 'wán' },
+              { text: '，' },
+              { text: '你', reading: 'nǐ' },
+              { text: '第一個', reading: 'dìyīgè' },
+              { text: '會', reading: 'huì' },
+              { text: '帶', reading: 'dài' },
+              { text: '我', reading: 'wǒ' },
+              { text: '去', reading: 'qù' },
+              { text: '吃', reading: 'chī' },
+              { text: '什麼', reading: 'shénme' },
+              { text: '或', reading: 'huò' },
+              { text: '逛', reading: 'guàng' },
+              { text: '哪裡', reading: 'nǎlǐ' },
+              { text: '呀', reading: 'ya' },
+              { text: '？' },
+            ],
+            `If I visited ${city}, where would you take me to eat or explore first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'zh_tw_local_headline',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '我', reading: 'wǒ' },
+              { text: '看到', reading: 'kàndào' },
+              ...citySegs,
+              { text: '這邊', reading: 'zhèbiān' },
+              { text: '有', reading: 'yǒu' },
+              { text: '個', reading: 'gè' },
+              { text: '消息', reading: 'xiāoxí' },
+              { text: '：' },
+              ...headlineSegs,
+              { text: '。' },
+              { text: '你', reading: 'nǐ' },
+              { text: '有', reading: 'yǒu' },
+              { text: '聽說', reading: 'tīngshuō' },
+              { text: '嗎', reading: 'ma' },
+              { text: '？' },
+            ],
+            `I saw a local buzz from ${city}: "${topHeadline}". Have you heard about it?`,
+          ),
+        });
+      }
+      break;
+
+    case 'yue':
+      options.push(
+        {
+          id: 'yue_local_weather',
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  { text: '聽講', reading: 'teng1 gong2' },
+                  ...citySegs,
+                  { text: '而家', reading: 'ji4 gaa1' },
+                  { text: '天氣', reading: 'tin1 hei3' },
+                  { text: '係', reading: 'hai6' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」喎', reading: 'wo3' },
+                  { text: '！' },
+                  { text: '呢種', reading: 'ni1 zung2' },
+                  { text: '天氣', reading: 'tin1 hei3' },
+                  { text: '你', reading: 'nei5' },
+                  { text: '最想', reading: 'zeoi3 soeng2' },
+                  { text: '做咩', reading: 'zou6 me1' },
+                  { text: '呀', reading: 'aa3' },
+                  { text: '？' },
+                ]
+              : [
+                  ...citySegs,
+                  { text: '嗰邊', reading: 'go2 bin1' },
+                  { text: '今日', reading: 'gam1 jat6' },
+                  { text: '點呀', reading: 'dim2 aa3' },
+                  { text: '？' },
+                  { text: '附近', reading: 'fu6 gan6' },
+                  { text: '有冇', reading: 'jau5 mou5' },
+                  { text: '咩', reading: 'me1' },
+                  { text: '正嘢', reading: 'zeng3 je5' },
+                  { text: '推介', reading: 'teoi1 gaai3' },
+                  { text: '？' },
+                ],
+            weather
+              ? `Heard it’s ${weather} over in ${city} right now! What do you feel like doing in weather like this?`
+              : `How’s it going over in ${city} today? Any awesome local spots to recommend?`,
+          ),
+        },
+        {
+          id: 'yue_local_spot',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '如果', reading: 'jyu4 gwo2' },
+              { text: '我', reading: 'ngo5' },
+              { text: '飛去', reading: 'fei1 heoi3' },
+              ...citySegs,
+              { text: '搵你', reading: 'wan2 nei5' },
+              { text: '，' },
+              { text: '你', reading: 'nei5' },
+              { text: '會', reading: 'wui5' },
+              { text: '帶', reading: 'daai3' },
+              { text: '我', reading: 'ngo5' },
+              { text: '去', reading: 'heoi3' },
+              { text: '邊度', reading: 'bin1 dou6' },
+              { text: '食好西', reading: 'sik6 hou2 sai1' },
+              { text: '先', reading: 'sin1' },
+              { text: '呀', reading: 'aa3' },
+              { text: '？' },
+            ],
+            `If I flew over to ${city} to visit you, where would you take me for great food first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'yue_local_headline',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '見倒', reading: 'gin3 dou2' },
+              ...citySegs,
+              { text: '有單', reading: 'jau5 daan1' },
+              { text: '新聞', reading: 'san1 man4' },
+              { text: '：' },
+              ...headlineSegs,
+              { text: '。' },
+              { text: '你', reading: 'nei5' },
+              { text: '有冇', reading: 'jau5 mou5' },
+              { text: '留意到', reading: 'lau4 ji3 dou2' },
+              { text: '呀', reading: 'aa3' },
+              { text: '？' },
+            ],
+            `Spotted a story from ${city}: "${topHeadline}". Did you catch that?`,
+          ),
+        });
+      }
+      break;
+
+    case 'zh-CL':
+      options.push(
+        {
+          id: 'zh_cl_local_weather',
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  { text: '聞君', reading: 'wén jūn' },
+                  { text: '所居', reading: 'suǒjū' },
+                  ...citySegs,
+                  { text: '今正', reading: 'jīn zhèng' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」' },
+                  { text: '，' },
+                  { text: '如此', reading: 'rúcǐ' },
+                  { text: '天色', reading: 'tiānsè' },
+                  { text: '，' },
+                  { text: '君', reading: 'jūn' },
+                  { text: '欲', reading: 'yù' },
+                  { text: '如何', reading: 'rúhé' },
+                  { text: '消遣', reading: 'xiāoqiǎn' },
+                  { text: '？' },
+                ]
+              : [
+                  { text: '久聞', reading: 'jiǔwén' },
+                  ...citySegs,
+                  { text: '風物', reading: 'fēngwù' },
+                  { text: '甚佳', reading: 'shèn jiā' },
+                  { text: '，' },
+                  { text: '不知', reading: 'bùzhī' },
+                  { text: '當地', reading: 'dāngdì' },
+                  { text: '可有', reading: 'kěyǒu' },
+                  { text: '佳景', reading: 'jiājǐng' },
+                  { text: '可賞', reading: 'kě shǎng' },
+                  { text: '？' },
+                ],
+            weather
+              ? `I hear it is ${weather} in ${city} just now. Beneath such skies, how do you wish to pass the time?`
+              : `I have long heard of the charm of ${city}. What fine scenery or sights do you treasure there?`,
+          ),
+        },
+        {
+          id: 'zh_cl_local_spot',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '倘若', reading: 'tǎngruò' },
+              { text: '墨卿', reading: 'Mòqīng' },
+              { text: '遠訪', reading: 'yuǎnfǎng' },
+              ...citySegs,
+              { text: '，' },
+              { text: '閣下', reading: 'géxià' },
+              { text: '首推', reading: 'shǒutuī' },
+              { text: '何處', reading: 'héchù' },
+              { text: '一遊', reading: 'yìyóu' },
+              { text: '？' },
+            ],
+            `If Moqing were to travel afar to visit ${city}, which place would you recommend first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'zh_cl_local_headline',
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '近聞', reading: 'jìnwén' },
+              ...citySegs,
+              { text: '有', reading: 'yǒu' },
+              { text: '一事', reading: 'yíshì' },
+              { text: '：' },
+              ...headlineSegs,
+              { text: '。' },
+              { text: '不知', reading: 'bùzhī' },
+              { text: '閣下', reading: 'géxià' },
+              { text: '意下如何', reading: 'yìxià rúhé' },
+              { text: '？' },
+            ],
+            `I recently heard talk in ${city}: "${topHeadline}". What are your thoughts on this?`,
+          ),
+        });
+      }
+      break;
+
+    case 'zh-HEN':
+    case 'zh-LM':
+    case 'zh-DJ':
+      options.push(
+        {
+          id: `${language}_local_weather`,
+          topic: 'local',
+          message: makePenpalOpener(
+            weather
+              ? [
+                  { text: '听说', reading: 'tīngshuō' },
+                  ...citySegs,
+                  { text: '现在', reading: 'xiànzài' },
+                  { text: '天气', reading: 'tiānqì' },
+                  { text: '是', reading: 'shì' },
+                  { text: '「' },
+                  ...weatherSegs,
+                  { text: '」' },
+                  { text: '！' },
+                  { text: '这', reading: 'zhè' },
+                  { text: '天儿', reading: 'tiānr' },
+                  { text: '你', reading: 'nǐ' },
+                  { text: '打算', reading: 'dǎsuàn' },
+                  { text: '出去', reading: 'chūqù' },
+                  { text: '转转', reading: 'zhuànzhuan' },
+                  { text: '还是', reading: 'háishì' },
+                  { text: '宅家', reading: 'zháijiā' },
+                  { text: '？' },
+                ]
+              : [
+                  ...citySegs,
+                  { text: '那边儿', reading: 'nàbiānr' },
+                  { text: '今天', reading: 'jīntiān' },
+                  { text: '咋样', reading: 'zǎyàng' },
+                  { text: '？' },
+                  { text: '有啥', reading: 'yǒu shá' },
+                  { text: '好玩儿', reading: 'hǎowánr' },
+                  { text: '的', reading: 'de' },
+                  { text: '地儿', reading: 'dìr' },
+                  { text: '聊聊', reading: 'liáoliao' },
+                  { text: '！' },
+                ],
+            weather
+              ? `Heard it’s ${weather} in ${city} right now! Planning to head out or chill at home in this weather?`
+              : `How’s it going over in ${city} today? Tell me about a fun local spot!`,
+          ),
+        },
+        {
+          id: `${language}_local_spot`,
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '要是', reading: 'yàoshi' },
+              { text: '去', reading: 'qù' },
+              ...citySegs,
+              { text: '找你', reading: 'zhǎonǐ' },
+              { text: '玩儿', reading: 'wánr' },
+              { text: '，' },
+              { text: '你', reading: 'nǐ' },
+              { text: '头一个', reading: 'tóuyīgè' },
+              { text: '带我', reading: 'dàiwǒ' },
+              { text: '逛', reading: 'guàng' },
+              { text: '哪儿', reading: 'nǎr' },
+              { text: '？' },
+            ],
+            `If I came to hang out with you in ${city}, where would you take me first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: `${language}_local_headline`,
+          topic: 'local',
+          message: makePenpalOpener(
+            [
+              { text: '刚', reading: 'gāng' },
+              { text: '刷到', reading: 'shuādào' },
+              ...citySegs,
+              { text: '的', reading: 'de' },
+              { text: '新鲜事儿', reading: 'xīnxiān shìr' },
+              { text: '：' },
+              ...headlineSegs,
+              { text: '。' },
+              { text: '你', reading: 'nǐ' },
+              { text: '听说了', reading: 'tīngshuō le' },
+              { text: '没', reading: 'méi' },
+              { text: '？' },
+            ],
+            `Just saw some local buzz from ${city}: "${topHeadline}". Have you heard about it?`,
+          ),
+        });
+      }
+      break;
+
+    case 'fr':
+      options.push(
+        {
+          id: 'fr_local_weather',
+          topic: 'local',
+          message: makeWordOpener(
+            weather
+              ? `Il paraît qu’il fait « ${weather} » à ${city} en ce moment ! Par un temps pareil, tu préfères sortir ou rester au chaud ?`
+              : `Comment est l’ambiance à ${city} ce ${timeOfDay === 'evening' || timeOfDay === 'late night' ? 'soir' : 'jour'} ? Tu as un coin préféré dans le quartier ?`,
+            weather
+              ? `I hear it’s ${weather} in ${city} right now! In weather like that, do you prefer heading out or staying cozy?`
+              : `How’s the vibe in ${city}? Do you have a favorite spot in your neighborhood?`,
+          ),
+        },
+        {
+          id: 'fr_local_spot',
+          topic: 'local',
+          message: makeWordOpener(
+            `Si je débarquais à ${city} pour un week-end, quel serait le premier endroit où tu m’emmènerais ?`,
+            `If I showed up in ${city} for a weekend, what’s the first place you’d take me?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'fr_local_headline',
+          topic: 'local',
+          message: makeWordOpener(
+            `J’ai vu passer une actu locale à ${city} : « ${topHeadline} ». Tu en as entendu parler ?`,
+            `I saw a local story from ${city}: "${topHeadline}". Have you heard about it?`,
+          ),
+        });
+      }
+      break;
+
+    case 'ko':
+      options.push(
+        {
+          id: 'ko_local_weather',
+          topic: 'local',
+          message: makeWordOpener(
+            weather
+              ? `${city} 쪽은 지금 '${weather}' 날씨라고 들었어요! 이런 날에는 보통 뭐 하면서 보내요?`
+              : `${city} 분위기는 오늘 어때요? 그 동네에서 제일 좋아하는 곳 있어요?`,
+            weather
+              ? `I heard it’s ${weather} over in ${city} right now! How do you usually spend a day like this?`
+              : `How’s the vibe in ${city} today? Do you have a favorite spot around town?`,
+          ),
+        },
+        {
+          id: 'ko_local_spot',
+          topic: 'local',
+          message: makeWordOpener(
+            `만약 제가 ${city}에 놀러 가면 제일 먼저 어디로 데려가 줄 거예요?`,
+            `If I came to visit ${city}, where would you take me first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'ko_local_headline',
+          topic: 'local',
+          message: makeWordOpener(
+            `${city} 소식 중에 '${topHeadline}' 봤어요! 거기서도 화제예요?`,
+            `I saw "${topHeadline}" in ${city} news! Are people talking about it there?`,
+          ),
+        });
+      }
+      break;
+
+    case 'es':
+      options.push(
+        {
+          id: 'es_local_weather',
+          topic: 'local',
+          message: makeWordOpener(
+            weather
+              ? `¡Me enteré que ahorita en ${city} está "${weather}"! ¿Con un clima así qué se te antoja hacer o comer?`
+              : `¿Cómo anda el ambiente por ${city} hoy? ¿Cuál es tu lugar favorito para pasar el rato allá?`,
+            weather
+              ? `I heard it’s ${weather} in ${city} right now! What do you feel like doing or eating in weather like that?`
+              : `How’s the vibe around ${city} today? What’s your favorite local hangout spot?`,
+          ),
+        },
+        {
+          id: 'es_local_spot',
+          topic: 'local',
+          message: makeWordOpener(
+            `Si fuera de visita a ${city} este fin de semana, ¿a dónde me llevarías primero?`,
+            `If I visited ${city} this weekend, where would you take me first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'es_local_headline',
+          topic: 'local',
+          message: makeWordOpener(
+            `Vi que por ${city} anda sonando esto: "${topHeadline}". ¿Ya habías escuchado de eso?`,
+            `I saw this making the rounds in ${city}: "${topHeadline}". Have you heard about it?`,
+          ),
+        });
+      }
+      break;
+
+    case 'de':
+      options.push(
+        {
+          id: 'de_local_weather',
+          topic: 'local',
+          message: makeWordOpener(
+            weather
+              ? `Bei dir in ${city} ist gerade „${weather}“, oder? Bist du bei dem Wetter lieber draußen unterwegs oder machst du es dir gemütlich?`
+              : `Wie ist die Stimmung heute in ${city}? Hast du dort einen Lieblingsplatz für entspannte Tage?`,
+            weather
+              ? `It’s ${weather} in ${city} right now, right? In that weather, do you prefer being outside or getting cozy?`
+              : `How’s the mood in ${city} today? Do you have a favorite spot there for relaxed days?`,
+          ),
+        },
+        {
+          id: 'de_local_spot',
+          topic: 'local',
+          message: makeWordOpener(
+            `Wenn ich dich mal in ${city} besuchen würde — wohin würdest du mich als Erstes mitnehmen?`,
+            `If I came to visit you in ${city}, where would you take me first?`,
+          ),
+        },
+      );
+      if (topHeadline) {
+        options.push({
+          id: 'de_local_headline',
+          topic: 'local',
+          message: makeWordOpener(
+            `Ich hab gerade was Lokales aus ${city} gesehen: „${topHeadline}“. Hast du davon schon gehört?`,
+            `I just spotted a local story from ${city}: "${topHeadline}". Have you heard about it?`,
+          ),
+        });
+      }
+      break;
+
+    default: {
+      // All 7 English regional personas (`en-US`, `en-GB`, `en-CAJ`, `en-TX`, `en-VAL`, `en-STR`, `en-MOB`)
+      const weatherLine: Record<string, string> = {
+        'en-US': weather
+          ? `Hey! Looks like it’s ${weather} over in ${city} this ${timeOfDay} — makes you wanna get out for a walk or stay cozy inside?`
+          : `Hey! How’s ${city} treating you this ${timeOfDay}? Got a go-to neighborhood spot you’ve been loving lately?`,
+        'en-GB': weather
+          ? `Right then — I hear it’s ${weather} over in ${city} this ${timeOfDay}! Proper stay-in weather, or are you braving the streets?`
+          : `How’s life in ${city} this ${timeOfDay}? What’s your favourite local spot for a relaxed afternoon?`,
+        'en-CAJ': weather
+          ? `Hey cher, looks like it’s ${weather} over in ${city} this ${timeOfDay}! What kind of trouble you gettin’ into on a day like that?`
+          : `How’s ${city} treatin’ you this ${timeOfDay}, cher? Got a favorite local spot you like to pass a good time at?`,
+        'en-TX': weather
+          ? `Howdy! Heard it’s ${weather} over in ${city} this ${timeOfDay} — good weather for gettin’ outside or kickin’ back indoors?`
+          : `Howdy! How’s ${city} treatin’ y’all this ${timeOfDay}? Where’s your favorite spot around town to unwind?`,
+        'en-VAL': weather
+          ? `Wait, it’s literally ${weather} in ${city} right now?! Okay, is that totally cozy stay-in weather or cute walk-around weather for you?`
+          : `Hiii! How’s the vibe in ${city} this ${timeOfDay}? Like, what’s your favorite local spot over there?`,
+        'en-STR': weather
+          ? `Yo, heard it’s ${weather} out in ${city} this ${timeOfDay} — what’s the move on a day like that?`
+          : `Yo, how’s ${city} lookin’ this ${timeOfDay}? What’s your go-to spot around the neighborhood?`,
+        'en-MOB': weather
+          ? `Hey, word is it’s ${weather} over in ${city} this ${timeOfDay} — tell me, you steppin’ out or keepin’ it cozy inside?`
+          : `Hey, how’s ${city} treatin’ ya this ${timeOfDay}? Gimme the best local spot in town — no tourist traps!`,
+      };
+
+      const spotLine: Record<string, string> = {
+        'en-US': `If I flew into ${city} for one afternoon, where’s the very first spot you’re taking me?`,
+        'en-GB': `Suppose I popped over to ${city} for the weekend — what’s the first local gem you’d show me?`,
+        'en-CAJ': `Say, if I drove over to ${city} this weekend, where’s the first place we gotta eat or hang out, yeah?`,
+        'en-TX': `Suppose I rolled into ${city} with a free afternoon — where’s the first local spot y’all would take me?`,
+        'en-VAL': `Okay imagine I’m visiting ${city} for one day — what’s the #1 spot we literally have to hit first?`,
+        'en-STR': `If I pulled up to ${city} for the weekend, where’s the first local spot we hittin’ up?`,
+        'en-MOB': `Suppose I’m visitin’ ${city} tonight — where’s the one neighborhood spot everybody in the know goes?`,
+      };
+
+      const wText = weatherLine[language] ?? weatherLine['en-US'];
+      const sText = spotLine[language] ?? spotLine['en-US'];
+
+      options.push(
+        {
+          id: `${language}_local_weather`,
+          topic: 'local',
+          message: makeWordOpener(wText, wText),
+        },
+        {
+          id: `${language}_local_spot`,
+          topic: 'local',
+          message: makeWordOpener(sText, sText),
+        },
+      );
+
+      if (topHeadline) {
+        const hText =
+          language === 'en-VAL'
+            ? `Wait, I just saw "${topHeadline}" buzzing around ${city} — have you heard about that?!`
+            : language === 'en-TX'
+              ? `Just caught word about "${topHeadline}" over in ${city} — y’all heard folks talkin’ about that?`
+              : language === 'en-GB'
+                ? `Spotted "${topHeadline}" making the rounds in ${city} — have people been chatting about that near you?`
+                : language === 'en-MOB'
+                  ? `Hey, I heard "${topHeadline}" is the talk of ${city} — what’s your take on it?`
+                  : `I just saw "${topHeadline}" popping up around ${city} — have you heard about that?`;
+        options.push({
+          id: `${language}_local_headline`,
+          topic: 'local',
+          message: makeWordOpener(hText, hText),
+        });
+      }
+      if (secondHeadline) {
+        const h2Text = `Also saw "${secondHeadline}" in ${city} — sounds like there’s plenty going on around town!`;
+        options.push({
+          id: `${language}_local_headline_2`,
+          topic: 'local',
+          message: makeWordOpener(h2Text, h2Text),
+        });
+      }
+      break;
+    }
+  }
+
+  return options;
+}
+
+/**
+ * Picks a location-grounded starter option for `language` when `localContext` is available,
+ * avoiding any starter text listed in `excludeTexts`. Returns `null` if `localContext` has no city.
+ */
+export function pickOfflineLocalStarterGreeting(
+  language: LanguageCode,
+  localContext: LocalContextSnapshot | null | undefined,
+  excludeTexts: readonly string[] = [],
+  randomFn: () => number = Math.random,
+  now: Date = new Date(),
+): StarterGreetingOption | null {
+  if (!localContext?.city?.trim()) return null;
+  const options = buildOfflineLocalStarterOptions(language, localContext, now);
+  if (options.length === 0) return null;
+
+  const excluded = new Set(
+    excludeTexts.map((t) => t.trim()).filter((t) => t.length > 0),
+  );
+  const freshPool = options.filter((opt) => !excluded.has(opt.message.text.trim()));
+  const candidates =
+    freshPool.length > 0
+      ? freshPool
+      : options.filter((opt) => opt.message.text.trim() !== (excludeTexts[0]?.trim() ?? ''));
+
+  const pool = candidates.length > 0 ? candidates : options;
   const idx = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * pool.length);
   return pool[idx] ?? pool[0];
 }

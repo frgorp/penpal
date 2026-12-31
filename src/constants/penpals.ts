@@ -1,4 +1,7 @@
-import { pickStarterGreeting } from '@/constants/starterGreetings';
+import {
+  pickOfflineLocalStarterGreeting,
+  pickStarterGreeting,
+} from '@/constants/starterGreetings';
 import {
   ALL_LANGUAGE_PACKS,
   ALL_LANGUAGES,
@@ -15,6 +18,7 @@ import type { PenpalProfile } from '@/languages/types';
 import type {
   AppSettings,
   LanguageCode,
+  LocalContextSnapshot,
   PenpalConversation,
   ProficiencyLevel,
   SavedPhrase,
@@ -109,13 +113,27 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export function createStarterConversation(
   language: LanguageCode,
-  options?: { excludeTexts?: readonly string[]; randomFn?: () => number },
+  options?: {
+    excludeTexts?: readonly string[];
+    randomFn?: () => number;
+    localContext?: LocalContextSnapshot | null;
+  },
 ): PenpalConversation {
   const { profile } = getLanguagePack(language);
+  const localStarter = options?.localContext?.city?.trim()
+    ? pickOfflineLocalStarterGreeting(
+        language,
+        options.localContext,
+        options?.excludeTexts,
+        options?.randomFn,
+      )
+    : null;
   const hasExclusions = Boolean(options?.excludeTexts && options.excludeTexts.length > 0);
-  const openingMessage = hasExclusions
-    ? pickStarterGreeting(language, options?.excludeTexts, options?.randomFn).message
-    : profile.greeting;
+  const openingMessage = localStarter
+    ? localStarter.message
+    : hasExclusions
+      ? pickStarterGreeting(language, options?.excludeTexts, options?.randomFn).message
+      : profile.greeting;
   const now = new Date().toISOString();
   const id = `letter_${language}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   return {

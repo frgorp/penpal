@@ -8,19 +8,23 @@ import {
 } from '@/services/geminiVoices';
 import {
   buildConversationHistoryContext,
+  buildLocalStarterPrompt,
   buildPenpalSystemInstruction,
   GeminiMalformedResponseError,
   getLevelTurnReminder,
+  getLocalStarterSchemaForLanguage,
   getTurnResponseSchemaForLanguage,
   type LearnerMemoryContext,
   normalizeSegments,
   parseExpressionNotes,
   parseGeminiTurnResponse,
+  parseLocalStarterResponse,
 } from '@/services/penpalPrompt';
 import type {
   GeminiTurnResponse,
   KeyPhrase,
   LanguageCode,
+  LocalContextSnapshot,
   NativeLanguageCode,
   PenpalExpression,
   ProficiencyLevel,
@@ -1260,6 +1264,61 @@ export async function synthesizePenpalSpeech(
   }
 
   return primaryDecoded.wavBytes;
+}
+
+export interface GenerateLocalStarterParams {
+  apiKey: string;
+  model: string;
+  language: LanguageCode;
+  level: ProficiencyLevel;
+  localContext: LocalContextSnapshot;
+  nativeLanguage?: NativeLanguageCode;
+  excludeTexts?: readonly string[];
+}
+
+export async function generateLocalStarterGreetingWithGemini(
+  params: GenerateLocalStarterParams,
+): Promise<Omit<TurnMessage, 'id' | 'createdAt'> | null> {
+  if (!params.apiKey.trim() || !params.localContext?.city?.trim()) {
+    return null;
+  }
+
+  const prompt = buildLocalStarterPrompt({
+    language: params.language,
+    level: params.level,
+    localContext: params.localContext,
+    nativeLanguage: params.nativeLanguage,
+    excludeTexts: params.excludeTexts,
+  });
+
+  const response = await callGenerateContent(
+    params.apiKey,
+    params.model,
+    {
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: prompt }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.75,
+        maxOutputTokens: 768,
+        responseMimeType: 'application/json',
+        responseSchema: getLocalStarterSchemaForLanguage(params.language),
+      },
+    },
+    { timeoutMs: REWRITE_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+  );
+
+  const textPart = response.candidates?.[0]?.content?.parts?.find(
+    (part) => typeof part.text === 'string' && part.text.trim().length > 0,
+  )?.text;
+  if (!textPart) {
+    return null;
+  }
+
+  return parseLocalStarterResponse(textPart, params.language);
 }
 
 export async function testGeminiConnection(apiKey: string, model: string): Promise<string> {

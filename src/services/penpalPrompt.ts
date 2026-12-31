@@ -920,6 +920,152 @@ export const COMPACT_TURN_RESPONSE_SCHEMA = {
   ],
 };
 
+export const LOCAL_STARTER_FULL_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    text: { type: 'STRING' },
+    segments: SEGMENT_ARRAY_SCHEMA,
+    meaning: { type: 'STRING' },
+    keyPhrases: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          segments: SEGMENT_ARRAY_SCHEMA,
+          meaning: { type: 'STRING' },
+        },
+        required: ['text', 'segments', 'meaning'],
+      },
+    },
+  },
+  required: ['text', 'segments', 'meaning'],
+};
+
+export const LOCAL_STARTER_COMPACT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    text: { type: 'STRING' },
+    meaning: { type: 'STRING' },
+    keyPhrases: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          meaning: { type: 'STRING' },
+        },
+        required: ['text', 'meaning'],
+      },
+    },
+  },
+  required: ['text', 'meaning'],
+};
+
+export function getLocalStarterSchemaForLanguage(language: LanguageCode) {
+  return supportsRubyReadings(language)
+    ? LOCAL_STARTER_FULL_SCHEMA
+    : LOCAL_STARTER_COMPACT_SCHEMA;
+}
+
+export function buildLocalStarterPrompt(params: {
+  language: LanguageCode;
+  level: ProficiencyLevel;
+  localContext: LocalContextSnapshot;
+  nativeLanguage?: NativeLanguageCode;
+  excludeTexts?: readonly string[];
+}): string {
+  const {
+    language,
+    level,
+    localContext,
+    nativeLanguage = 'en',
+    excludeTexts = [],
+  } = params;
+  const pack = getLanguagePack(language);
+  const explanationLangName = getNativeLanguagePromptName(nativeLanguage);
+  const contextBlock = formatLocalContextForPrompt(localContext);
+  const levelReminder = getLevelTurnReminder(level, language, nativeLanguage);
+  const recentExcluded = excludeTexts
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0)
+    .slice(0, 4);
+
+  return [
+    pack.personaPrompt,
+    '',
+    'TASK: Write ONE warm, natural conversation starter (1–2 short sentences) in your authentic dialect to kick off a brand-new chat with your friend, inspired by their real-world location context below.',
+    '',
+    'LEARNER’S LOCAL CONTEXT:',
+    contextBlock ?? `Location: ${localContext.city}`,
+    '',
+    'RULES:',
+    `- ${levelReminder}`,
+    '- Pick ONE lively angle from their location context (their current weather/time of day, one upbeat local event/headline, or a fun question about favorite spots/vibes in their city) and ask ONE easy, inviting question.',
+    '- Sound like a real friend texting or calling — warm, curious, and casual, NEVER like a robotic weather report or news anchor.',
+    '- Never mention GPS, tracking, or "your location data".',
+    `- Write "meaning" as a natural translation in ${explanationLangName}.`,
+    ...(recentExcluded.length > 0
+      ? [
+          `- Pick a FRESH angle — DO NOT repeat or paraphrase any of these recent starters:\n${recentExcluded.map((t) => `  • ${t}`).join('\n')}`,
+        ]
+      : []),
+    ...(supportsRubyReadings(language)
+      ? [pack.segmentationRules]
+      : ['Return valid JSON matching the schema.']),
+  ].join('\n');
+}
+
+export function parseLocalStarterResponse(
+  rawText: string,
+  language: LanguageCode,
+): Omit<TurnMessage, 'id' | 'createdAt'> | null {
+  try {
+    const cleaned = stripJsonFences(rawText);
+    const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    const text = typeof parsed.text === 'string' ? parsed.text.trim() : '';
+    if (!text) return null;
+    const segments = normalizeSegments(
+      Array.isArray(parsed.segments) ? (parsed.segments as TextSegment[]) : undefined,
+      text,
+      language,
+    );
+    const meaning =
+      typeof parsed.meaning === 'string' && parsed.meaning.trim().length > 0
+        ? parsed.meaning.trim()
+        : undefined;
+    const rawKeyPhrases = Array.isArray(parsed.keyPhrases) ? parsed.keyPhrases : [];
+    const keyPhrases: KeyPhrase[] = [];
+    for (const kp of rawKeyPhrases) {
+      if (!kp || typeof kp !== 'object') continue;
+      const obj = kp as Record<string, unknown>;
+      const kpText = typeof obj.text === 'string' ? obj.text.trim() : '';
+      const kpMeaning = typeof obj.meaning === 'string' ? obj.meaning.trim() : '';
+      if (!kpText || !kpMeaning) continue;
+      keyPhrases.push({
+        text: kpText,
+        segments: normalizeSegments(
+          Array.isArray(obj.segments) ? (obj.segments as TextSegment[]) : undefined,
+          kpText,
+          language,
+        ),
+        meaning: kpMeaning,
+      });
+      if (keyPhrases.length >= 2) break;
+    }
+
+    return {
+      role: 'penpal',
+      text,
+      segments,
+      ...(meaning ? { meaning } : {}),
+      ...(keyPhrases.length > 0 ? { keyPhrases } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Returns the optimal Gemini JSON schema for `language`:
  * - Ruby CJK packs (`ja`, `zh-*`, `yue`) use the full schema with ruby `segments`.

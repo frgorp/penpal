@@ -2,7 +2,7 @@
 
 > **AI-Generated Project Disclaimer:** This project — including its source code, UI design, character art, and offline sample language content — is **AI-generated**, guided by human product direction and review (**Google Antigravity** / **Gemini**). At runtime, Penpal also relies on the **Google Gemini API** for speech transcription, organic recasts, fluency/vibe reflections, concept & idiom notes, pronunciation coaching, level check-ins, replies, camera sign translation, and voice synthesis, so translations, readings, and dialect phrasing may occasionally contain inaccuracies and should be treated as an informal learning companion rather than an authoritative reference.
 
-An organic, mobile-first voice language-learning app for **13 languages, dialects & regional accents** — **Japanese**, **French**, **Traditional Chinese**, **Henan Dialect**, **Cantonese**, **Korean**, **Spanish**, **German**, **English (US)**, **English (UK)**, **Cajun English**, **Imperial Chinese (古风文言)**, plus a hidden **Back-Alley Bonus (Street Chinese · 流氓中文)** — built with **Expo (React Native + TypeScript)** and the **Gemini API**.
+An organic, mobile-first voice language-learning app for **21 languages, dialects & regional accents** — **Japanese (Kyoto, Tokyo, Osaka, Kyushu)**, **French**, **Traditional Chinese**, **Henan Dialect**, **Cantonese**, **Korean**, **Spanish**, **German**, **English (US, UK, Cajun, Texan, Valley Girl)**, **Imperial Chinese (古風文言)**, plus **4 hidden Back-Alley Bonus** personas (**Street Chinese · 流氓中文**, **Domineering CEO · 霸道总裁**, **Southside English**, and **Italian Mobster**) — built with **Expo (React Native + TypeScript)** and the **Gemini API**.
 
 Instead of grammar drills, streaks, or textbooks, Penpal lets you acquire languages the way a child does: **Talk** freely into your microphone with whimsical Ghibli-inspired penpals, **Practice** speaking aloud with gentle physical mouth-feel coaching, Vocab Flashcards, Conjugation Muscle, and Everyday Moments roleplays, point **Camera Lens** at real-world signs and menus to tap any word, and keep a searchable **Journal** of your letters and phrases — all with explanations in your chosen **Native Language** (`en`, `zh-TW`, `zh-CN`, `ja`, `fr`, `ko`, `es`, `de`, or `yue`).
 
@@ -13,6 +13,9 @@ Switch between penpals effortlessly via the compact **Penpal Dropdown**, or togg
 | Code | Language / Dialect | Penpal | City | Reading Aid & Signature Focus |
 | --- | --- | --- | --- | --- |
 | `ja` | Japanese (`日本語`) | Haru (`ハル`) | Kyoto | Hiragana **Furigana** above kanji · everyday Kyoto warmth |
+| `ja-TYO` | Japanese · Tokyo (`東京弁・標準語`) | Aoi (`アオイ`) | Tokyo | Hiragana **Furigana** · crisp Tokyo/Kanto cadence & casual endings |
+| `ja-OSA` | Japanese · Osaka (`大阪弁`) | Daiki (`ダイキ`) | Osaka | Hiragana **Furigana** · lively Kansai banter (`ほんま`, `めっちゃ`, `〜やん`) |
+| `ja-KYU` | Japanese · Kyushu (`九州弁・博多弁`) | Mio (`ミオ`) | Fukuoka | Hiragana **Furigana** · warm Hakata-ben (`ばり`, `〜けん`, `よか`) |
 | `fr` | French (`Français`) | Camille | Lyon | Word-level tap-to-hear + **Conjugation Muscle** spoken verbs |
 | `zh-TW` | Traditional Chinese (`繁體中文`) | An (`安安`) | Taipei | Tone-marked **Pinyin** · strictly Traditional Chinese & Taipei phrasing |
 | `zh-HEN` | Henan Dialect (`河南话`) | Lei (`小磊`) | Luoyang | Tone-marked **Pinyin** · warm Zhongyuan dialect (`中`, `俺`, `得劲`) |
@@ -23,30 +26,39 @@ Switch between penpals effortlessly via the compact **Penpal Dropdown**, or togg
 | `en-US` | English · US (`English · US`) | Maya | Brooklyn | General American / Brooklyn accent coaching (flap-`t`, rhotic `r`) |
 | `en-GB` | English · UK (`English · UK`) | Oliver | London | Southern British / London accent coaching (crisp `t`, non-rhotic `r`) |
 | `en-CAJ` | Cajun English (`Cajun English`) | Beau | Lafayette, LA | Warm Acadiana bayou cadence & Cajun-French heritage (`lagniappe`, `cher`) |
-| `zh-CL` | Imperial Chinese (`古风文言`) | Moqing (`墨卿`) | Chang’an | Tone-marked **Pinyin (`拼音`)** · chéngyǔ **Idiom & Lore** cards |
+| `en-TX` | Texan English (`Texan English`) | Wyatt | Austin, TX | Easygoing Texas drawl (`y’all`, `fixin’ to`, `reckon`) |
+| `en-VAL` | Valley Girl (`Valley Girl`) | Becky | Sherman Oaks, CA | Upbeat SoCal Valley cadence & uptalk (`literally`, `totally`, `as if`) |
+| `zh-CL` | Imperial Chinese (`古風文言`) | Moqing (`墨卿`) | Chang’an | Tone-marked **Pinyin (`拼音`)** · Traditional Chinese chéngyǔ **Idiom & Lore** cards |
 | `zh-LM` *(hidden bonus)* | Street Chinese (`流氓中文`) | Fei (`飞哥`) | Back-Alley BBQ | Tone-marked **Pinyin** · playful urban skewer-stall banter *(unlock via Settings footer Easter egg)* |
+| `zh-DJ` *(hidden bonus)* | Domineering CEO (`霸道总裁`) | Shen (`沈总`) | Shanghai | Tone-marked **Pinyin** · dramatic C-drama CEO banter |
+| `en-STR` *(hidden bonus)* | Southside English (`Southside English`) | Trey | Chicago | Relaxed Southside rhythm, slang & consonant flow |
+| `en-MOB` *(hidden bonus)* | Italian Mobster (`Italian Mobster`) | Sal | Bensonhurst, NY | Classic theatrical old-school Brooklyn mobster cadence & idioms |
 
 ## Screenshots
 
-| 13 Ghibli Penpals · Dropdown & Swap Dialects | Japanese · Haru (Furigana, Recast & Fluency) | 2-Level Hints (`Haru` Confused Expression) |
+| 21 Ghibli Penpals · Dropdown & Swap Dialects | Japanese · Haru (Furigana, Recast & Accent Hint) | 2-Level Hints (`Haru` Confused Expression) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/dropdown-penpals.png" alt="PenpalDropdown showing Ghibli-inspired portraits grouped by language family with level badges and phrase counts" width="260" /> | <img src="docs/screenshots/talk-japanese.png" alt="Japanese conversation with Haru showing Furigana, Fluency Meter, gentle recast, and collapsible mouth-feel cue" width="260" /> | <img src="docs/screenshots/talk-hints.png" alt="2-level collapsed hint drawer with Haru showing a thoughtful confused expression in the dropdown trigger" width="260" /> |
+| <img src="docs/screenshots/dropdown-penpals.png" alt="PenpalDropdown showing Ghibli-inspired portraits grouped by language family including Kyoto, Tokyo, Osaka, and Kyushu" width="260" /> | <img src="docs/screenshots/talk-japanese.png" alt="Japanese conversation with Haru showing Furigana, gentle recast, local upgrade, and collapsible accent hint" width="260" /> | <img src="docs/screenshots/talk-hints.png" alt="2-level collapsed hint drawer with Ask how to say and Haru showing a thoughtful confused expression" width="260" /> |
 
-| Camera Lens (Capture & `Haru` Surprised Inspector) | Practice · Echo & Shadow (Mouth-Feel Coaching) | Practice · Conjugation Muscle & Flashcards |
+| Location-Aware Starters & Topic Shuffle | Penpal Profile · Memory & Delete Chat | Camera Lens (Capture & `Haru` Surprised Inspector) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/lens-word-select.png" alt="Camera Lens frozen sign view with interactive word highlight, Furigana, and Haru surprised expression in the word inspector" width="260" /> | <img src="docs/screenshots/practice-echo.png" alt="Practice Echo and Shadow screen with reactive penpal portrait and Gemini mouth-feel speech coaching spotlight" width="260" /> | <img src="docs/screenshots/practice-conjugation.png" alt="Practice Conjugation Muscle spoken verb reflex card with tappable pattern chips" width="260" /> |
+| <img src="docs/screenshots/talk-location-starter.png" alt="Aoi in Tokyo opening a fresh chat using the learner's opt-in local context with Try another topic button" width="260" /> | <img src="docs/screenshots/penpal-profile.png" alt="Penpal profile sheet showing bio, organically decaying memories, accent guide, and Delete chat button" width="260" /> | <img src="docs/screenshots/lens-word-select.png" alt="Camera Lens frozen sign view with interactive word highlight, Furigana, and Haru surprised expression in the word inspector" width="260" /> |
 
-| Imperial Chinese · Moqing (Idiom & Lore Notes) | Traditional Chinese · An (Surprised Mood & Pinyin) | Practice · Everyday Moments Roleplays |
+| Practice · Echo & Shadow (Mouth-Feel Coaching) | Practice · Conjugation Muscle & Pattern Chips | Practice · Everyday Moments Roleplays |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/talk-imperial-chinese.png" alt="Classical Imperial Chinese conversation with Moqing showing tone-marked Pinyin and rich chéngyǔ Idiom and Lore expression notes" width="260" /> | <img src="docs/screenshots/talk-chinese.png" alt="Traditional Chinese conversation with An showing surprised expression, Pinyin, and gentle recast" width="260" /> | <img src="docs/screenshots/practice-moments.png" alt="Practice Everyday Moments roleplay cards with tap-to-hear pocket phrases" width="260" /> |
+| <img src="docs/screenshots/practice-echo.png" alt="Practice Echo and Shadow screen with reactive penpal portrait and mouth-feel speech coaching preview" width="260" /> | <img src="docs/screenshots/practice-conjugation.png" alt="Practice Conjugation Muscle spoken verb reflex card flipped to show tappable 4-form pattern chips" width="260" /> | <img src="docs/screenshots/practice-moments.png" alt="Practice Everyday Moments roleplay cards with tap-to-hear pocket phrases" width="260" /> |
 
-| Henan Dialect · Lei (河南话 & Pinyin) | French · Camille (Tap-to-Hear) | Journal · Searchable Letters |
+| Imperial Chinese · Moqing (Idiom & Lore Notes) | Traditional Chinese · An (Pinyin & Cultural Concepts) | Henan Dialect · Lei (河南话 & Pinyin) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/talk-henan.png" alt="Henan dialect conversation with Lei in Luoyang showing Pinyin and gentle recast" width="260" /> | <img src="docs/screenshots/talk-french.png" alt="French conversation with Camille showing tappable words and recast" width="260" /> | <img src="docs/screenshots/journal-letters.png" alt="Searchable Journal showing saved penpal letters and Everyday Moment badges across dialects" width="260" /> |
+| <img src="docs/screenshots/talk-imperial-chinese.png" alt="Classical Imperial Chinese conversation with Moqing showing Traditional Chinese, tone-marked Pinyin, and chéngyǔ Idiom and Lore notes" width="260" /> | <img src="docs/screenshots/talk-chinese.png" alt="Traditional Chinese conversation with An showing Pinyin and cultural concepts" width="260" /> | <img src="docs/screenshots/talk-henan.png" alt="Henan dialect conversation with Lei in Luoyang showing Pinyin and local expressions" width="260" /> |
 
-| Journal · Phrasebook & Familiarity | Settings · Native Language, Portraits & Cloud Sync |
-| :---: | :---: |
-| <img src="docs/screenshots/journal-phrasebook.png" alt="Saved phrasebook with Furigana, Pinyin, soft familiarity pills, source badges, and Practice aloud handoff" width="260" /> | <img src="docs/screenshots/settings.png" alt="Settings screen with Native Language picker, Ghibli penpal portrait, 1-min voice check-in, Swap Dialects list, Cloud Sync, and AI disclaimer" width="260" /> |
+| French · Camille (Tap-to-Hear & Concepts) | Journal · Searchable Letters | Journal · Phrasebook & Familiarity |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/talk-french.png" alt="French conversation with Camille showing tappable words and cultural concepts" width="260" /> | <img src="docs/screenshots/journal-letters.png" alt="Searchable Journal showing saved penpal letters across dialects" width="260" /> | <img src="docs/screenshots/journal-phrasebook.png" alt="Saved phrasebook with Furigana, soft familiarity pills, source badges, and Practice aloud handoff" width="260" /> |
+
+| Settings · 9-Locale UI, 5 Levels & Cloud Sync |
+| :---: |
+| <img src="docs/screenshots/settings.png" alt="Settings screen with 9-locale UI picker, 5-level comfort selector, penpal manager, Local Context, and E2EE Cloud Sync" width="260" /> |
 
 ## Features
 
