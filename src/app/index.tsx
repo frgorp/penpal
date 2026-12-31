@@ -1809,7 +1809,10 @@ export default function TalkScreen() {
               ref={scrollRef}
               testID="talk-chat-scroll"
               style={styles.flex}
-              contentContainerStyle={styles.messagesList}
+              contentContainerStyle={[
+                styles.messagesList,
+                activeConversation.messages.length <= 1 && styles.messagesListStarter,
+              ]}
               onLayout={(event) => {
                 const nextHeight = Math.round(event.nativeEvent.layout.height);
                 const prevHeight = scrollMetricsRef.current.viewportHeight;
@@ -2887,11 +2890,13 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
     overflow: 'hidden',
   },
+  messagesListStarter: {
+    justifyContent: 'flex-start',
+  },
   lastTurnWrap: {
     marginBottom: -Spacing.md,
   },
   starterTopBannerWrap: {
-    marginBottom: 'auto',
     paddingBottom: Spacing.md,
   },
   levelCheckStarterBanner: {
