@@ -4,6 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
+import {
+  detectIsAndroid,
+  detectIsIosSafari,
+  detectIsStandalone,
+  PENPAL_INSTALL_PROMPT_EVENT,
+  resolvePwaInstallState,
+  runDeferredInstallPrompt,
+  type BeforeInstallPromptEventLike,
+} from '../src/utils/pwaInstall.ts';
+
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 
 test('public/fonts/ionicons-v2.ttf exists and is byte-identical to @expo/vector-icons Ionicons.ttf', () => {
@@ -240,4 +250,241 @@ test('public/sw.js is a valid network-only Service Worker registered on Web with
   const swRule = (firebaseCfg.hosting?.headers ?? []).find((r) => r.source === '/sw.js');
   const swCache = swRule?.headers?.find((h) => h.key?.toLowerCase() === 'cache-control')?.value;
   assert.equal(swCache, 'no-cache', 'firebase.json must serve /sw.js with Cache-Control: no-cache');
+});
+
+test('firebase.json serves /manifest.json with Content-Type: application/manifest+json and Cache-Control: no-cache', () => {
+  const firebaseCfg = JSON.parse(
+    fs.readFileSync(path.join(ROOT_DIR, 'firebase.json'), 'utf8'),
+  ) as {
+    hosting?: {
+      headers?: Array<{
+        source?: string;
+        headers?: Array<{ key?: string; value?: string }>;
+      }>;
+    };
+  };
+
+  const manifestRule = (firebaseCfg.hosting?.headers ?? []).find(
+    (r) => r.source === '/manifest.json',
+  );
+  assert.ok(manifestRule, 'firebase.json must define a headers rule for /manifest.json');
+
+  const getHeader = (name: string) =>
+    manifestRule.headers?.find((h) => h.key?.toLowerCase() === name.toLowerCase())?.value;
+
+  assert.equal(
+    getHeader('Content-Type'),
+    'application/manifest+json',
+    'firebase.json must serve /manifest.json with Content-Type: application/manifest+json',
+  );
+  assert.equal(
+    getHeader('Cache-Control'),
+    'no-cache',
+    'firebase.json must serve /manifest.json with Cache-Control: no-cache',
+  );
+});
+
+test('public/index.html and src/app/+html.tsx capture beforeinstallprompt early in <head>', () => {
+  for (const relPath of ['public/index.html', 'src/app/+html.tsx']) {
+    const source = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+
+    assert.ok(
+      source.includes('beforeinstallprompt'),
+      `${relPath} must listen to beforeinstallprompt`,
+    );
+    assert.ok(
+      source.includes('e.preventDefault()'),
+      `${relPath} must call e.preventDefault() on beforeinstallprompt`,
+    );
+    assert.ok(
+      source.includes('window.__penpalInstallPrompt'),
+      `${relPath} must stash deferred prompt on window.__penpalInstallPrompt`,
+    );
+    assert.ok(
+      source.includes(PENPAL_INSTALL_PROMPT_EVENT),
+      `${relPath} must dispatch ${PENPAL_INSTALL_PROMPT_EVENT}`,
+    );
+    assert.ok(
+      source.includes('appinstalled'),
+      `${relPath} must clear window.__penpalInstallPrompt on appinstalled`,
+    );
+
+    const headCloseIdx = source.indexOf('</head>');
+    assert.ok(headCloseIdx > 0, `${relPath} must contain </head>`);
+    if (relPath === 'public/index.html') {
+      const captureIdx = source.indexOf('beforeinstallprompt');
+      assert.ok(
+        captureIdx > 0 && captureIdx < headCloseIdx,
+        'public/index.html must attach beforeinstallprompt listener inside <head> before deferred JS bundles load',
+      );
+    } else {
+      const scriptTagIdx = source.indexOf('INSTALL_PROMPT_CAPTURE_SCRIPT');
+      const headScriptIdx = source.indexOf('INSTALL_PROMPT_CAPTURE_SCRIPT', scriptTagIdx + 1);
+      assert.ok(
+        headScriptIdx > 0 && headScriptIdx < headCloseIdx,
+        'src/app/+html.tsx must inject INSTALL_PROMPT_CAPTURE_SCRIPT inside <head>',
+      );
+    }
+  }
+});
+
+test('pwaInstall helper accurately classifies platforms, standalone state, and prompt lifecycle', async () => {
+  const androidChromeUa =
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36';
+  const iosSafariUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  const iosChromeUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/128.0.6613.98 Mobile/15E148 Safari/604.1';
+  const iosFirefoxUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/128.0 Mobile/15E148 Safari/605.1.15';
+  const iosEdgeUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/128.0 Mobile/15E148 Safari/605.1.15';
+  const macDesktopUa =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+
+  // Standalone checks
+  assert.equal(detectIsStandalone({ displayModeStandalone: true }), true);
+  assert.equal(detectIsStandalone({ navigatorStandalone: true }), true);
+  assert.equal(
+    detectIsStandalone({ displayModeStandalone: false, navigatorStandalone: false }),
+    false,
+  );
+
+  // iOS Safari vs third-party iOS browsers & iPadOS desktop mode
+  assert.equal(detectIsIosSafari(iosSafariUa), true);
+  assert.equal(detectIsIosSafari(iosChromeUa), false);
+  assert.equal(detectIsIosSafari(iosFirefoxUa), false);
+  assert.equal(detectIsIosSafari(iosEdgeUa), false);
+  assert.equal(detectIsIosSafari(androidChromeUa), false);
+  assert.equal(detectIsIosSafari(macDesktopUa, 0), false);
+  assert.equal(detectIsIosSafari(macDesktopUa, 5), true);
+
+  // Android UA check
+  assert.equal(detectIsAndroid(androidChromeUa), true);
+  assert.equal(detectIsAndroid(iosSafariUa), false);
+
+  // Native platforms: strict no-op (never show card)
+  for (const nativeOs of ['ios', 'android'] as const) {
+    assert.deepEqual(
+      resolvePwaInstallState({
+        platformOs: nativeOs,
+        userAgent: androidChromeUa,
+        hasDeferredPrompt: true,
+      }),
+      {
+        isWeb: false,
+        isStandalone: false,
+        isIosSafari: false,
+        isAndroid: false,
+        shouldShowCard: false,
+        canPromptInstall: false,
+      },
+    );
+  }
+
+  // Android Chrome on Web with captured beforeinstallprompt -> actionable Install CTA
+  assert.deepEqual(
+    resolvePwaInstallState({
+      platformOs: 'web',
+      userAgent: androidChromeUa,
+      hasDeferredPrompt: true,
+    }),
+    {
+      isWeb: true,
+      isStandalone: false,
+      isIosSafari: false,
+      isAndroid: true,
+      shouldShowCard: true,
+      canPromptInstall: true,
+    },
+  );
+
+  // Android Chrome on Web without captured prompt -> fallback menu guidance
+  assert.deepEqual(
+    resolvePwaInstallState({
+      platformOs: 'web',
+      userAgent: androidChromeUa,
+      hasDeferredPrompt: false,
+    }),
+    {
+      isWeb: true,
+      isStandalone: false,
+      isIosSafari: false,
+      isAndroid: true,
+      shouldShowCard: true,
+      canPromptInstall: false,
+    },
+  );
+
+  // iOS Safari on Web -> iOS Share guidance
+  assert.deepEqual(
+    resolvePwaInstallState({
+      platformOs: 'web',
+      userAgent: iosSafariUa,
+      hasDeferredPrompt: false,
+    }),
+    {
+      isWeb: true,
+      isStandalone: false,
+      isIosSafari: true,
+      isAndroid: false,
+      shouldShowCard: true,
+      canPromptInstall: false,
+    },
+  );
+
+  // Already standalone or freshly installed -> card disappears completely
+  assert.equal(
+    resolvePwaInstallState({
+      platformOs: 'web',
+      userAgent: androidChromeUa,
+      displayModeStandalone: true,
+      hasDeferredPrompt: true,
+    }).shouldShowCard,
+    false,
+  );
+  assert.equal(
+    resolvePwaInstallState({
+      platformOs: 'web',
+      userAgent: iosSafariUa,
+      navigatorStandalone: true,
+    }).shouldShowCard,
+    false,
+  );
+  assert.equal(
+    resolvePwaInstallState({
+      platformOs: 'web',
+      userAgent: androidChromeUa,
+      isInstalled: true,
+      hasDeferredPrompt: true,
+    }).shouldShowCard,
+    false,
+  );
+
+  // Prompt invocation outcomes
+  assert.equal(await runDeferredInstallPrompt(null), 'unavailable');
+
+  let prompted = 0;
+  const acceptedEvent: BeforeInstallPromptEventLike = {
+    prompt: async () => {
+      prompted += 1;
+    },
+    userChoice: Promise.resolve({ outcome: 'accepted' }),
+  };
+  assert.equal(await runDeferredInstallPrompt(acceptedEvent), 'accepted');
+  assert.equal(prompted, 1);
+
+  const dismissedEvent: BeforeInstallPromptEventLike = {
+    prompt: async () => {},
+    userChoice: Promise.resolve({ outcome: 'dismissed' }),
+  };
+  assert.equal(await runDeferredInstallPrompt(dismissedEvent), 'dismissed');
+
+  const failingEvent: BeforeInstallPromptEventLike = {
+    prompt: async () => {
+      throw new Error('User gesture required');
+    },
+    userChoice: Promise.resolve({ outcome: 'dismissed' }),
+  };
+  assert.equal(await runDeferredInstallPrompt(failingEvent), 'dismissed');
 });

@@ -583,6 +583,11 @@ export interface UiTranslations {
     localContextReady: string;
     localContextNoCity: string;
     localContextUpdated: string;
+    installAppTitle: string;
+    installAppDesc: string;
+    installAppCta: string;
+    installAppIosHint: string;
+    installAppBrowserHint: string;
   };
   speechBanner: {
     designingVoice: string;
@@ -1309,6 +1314,12 @@ const EN: UiTranslations = {
     easterEggWhisper3: '1 more tap...',
     managePenpalsCta: 'Manage {count} active penpals',
     firebaseFooterNote: 'Cloud sync off — add Firebase keys in .env to enable Google sync.',
+    installAppTitle: 'Install Penpal App',
+    installAppDesc:
+      'Add Penpal to your home screen for a full-screen, app-like experience.',
+    installAppCta: 'Install app',
+    installAppIosHint: 'Tap Share → Add to Home Screen',
+    installAppBrowserHint: 'Open your browser’s ⋮ menu → Add to Home screen → Install',
     localContextTitle: 'Local weather & topics',
     localContextSubtitle:
       'Let your penpal naturally weave in your city’s weather, time of day, and upbeat local happenings.',
@@ -2040,6 +2051,11 @@ const ZH_TW: UiTranslations = {
     easterEggWhisper3: '再點 1 下…',
     managePenpalsCta: '管理 {count} 位啟用中的筆友',
     firebaseFooterNote: '雲端同步已關閉——在 .env 加入 Firebase 金鑰即可啟用 Google 同步。',
+    installAppTitle: '安裝 Penpal 應用程式',
+    installAppDesc: '將 Penpal 加入主畫面，享受全螢幕、如原生 App 般的體驗。',
+    installAppCta: '安裝應用程式',
+    installAppIosHint: '點擊「分享」→「加入主畫面」',
+    installAppBrowserHint: '開啟瀏覽器的 ⋮ 選單 →「加入主畫面」→「安裝」',
     localContextTitle: '在地天氣與生活話題',
     localContextSubtitle:
       '讓筆友在聊天時自然融入你所在城市的天氣、時段與輕鬆的在地新鮮事。',
@@ -2767,6 +2783,11 @@ const ZH_CN: UiTranslations = {
     easterEggWhisper3: '再点 1 下…',
     managePenpalsCta: '管理 {count} 位启用中的笔友',
     firebaseFooterNote: '云端同步已关闭——在 .env 添加 Firebase 密钥即可开启 Google 同步。',
+    installAppTitle: '安装 Penpal 应用',
+    installAppDesc: '将 Penpal 添加到主屏幕，获得全屏、接近原生应用的体验。',
+    installAppCta: '安装应用',
+    installAppIosHint: '轻点“分享”→“添加到主屏幕”',
+    installAppBrowserHint: '打开浏览器 ⋮ 菜单 →“添加到主屏幕”→“安装”',
     localContextTitle: '本地天气与生活话题',
     localContextSubtitle:
       '让笔友在聊天时自然融入你所在城市的天气、时段与轻松的本地新鲜事。',
@@ -3491,6 +3512,11 @@ const YUE: UiTranslations = {
     easterEggWhisper3: '再撳多 1 下…',
     managePenpalsCta: '管理 {count} 位使用緊嘅筆友',
     firebaseFooterNote: '雲端同步未開——喺 .env 加返 Firebase 密匙就用到 Google 同步。',
+    installAppTitle: '安裝 Penpal App',
+    installAppDesc: '將 Penpal 加入主畫面，用起嚟全螢幕好似原生 App 咁順手。',
+    installAppCta: '安裝 App',
+    installAppIosHint: '撳「分享」→「加入主畫面」',
+    installAppBrowserHint: '開瀏覽器右上角 ⋮ 選單 →「加入主畫面」→「安裝」',
     localContextTitle: '本地天氣同生活話題',
     localContextSubtitle:
       '俾筆友傾偈嗰陣自然提起你個城市嘅天氣、時段同輕鬆嘅本地熱話。',
@@ -4219,6 +4245,11 @@ const JA: UiTranslations = {
     easterEggWhisper3: 'あと1回タップ…',
     managePenpalsCta: '有効なペンパル {count}人を管理',
     firebaseFooterNote: 'クラウド同期オフ・.env に Firebase キーを追加すると Google 同期が使えます。',
+    installAppTitle: 'Penpal アプリをインストール',
+    installAppDesc: 'ホーム画面に追加すると、全画面でアプリのように快適に使えます。',
+    installAppCta: 'アプリをインストール',
+    installAppIosHint: '「共有」をタップ →「ホーム画面に追加」',
+    installAppBrowserHint: 'ブラウザの ⋮ メニュー →「ホーム画面に追加」→「インストール」',
     localContextTitle: '地元の天気と話題',
     localContextSubtitle:
       'あなたの街の天気や時間帯、明るい地元の話題をペンパルが会話に自然に取り入れます。',
@@ -4965,6 +4996,13 @@ const FR: UiTranslations = {
     easterEggWhisper3: 'Encore 1 touche…',
     managePenpalsCta: 'Gérer {count} correspondants actifs',
     firebaseFooterNote: 'Synchro cloud désactivée — ajoute les clés Firebase dans .env pour activer Google.',
+    installAppTitle: 'Installer l’app Penpal',
+    installAppDesc:
+      'Ajoute Penpal à ton écran d’accueil pour en profiter en plein écran, comme une app.',
+    installAppCta: 'Installer l’app',
+    installAppIosHint: 'Touche Partager → Sur l’écran d’accueil',
+    installAppBrowserHint:
+      'Ouvre le menu ⋮ du navigateur → Ajouter à l’écran d’accueil → Installer',
     localContextTitle: 'Météo et actus locales',
     localContextSubtitle:
       'Laisse ton penpal glisser naturellement la météo, le moment de la journée et les nouvelles positives de ta ville.',
@@ -5699,6 +5737,11 @@ const KO: UiTranslations = {
     easterEggWhisper3: '1번 더 탭…',
     managePenpalsCta: '활성 펜팔 {count}명 관리',
     firebaseFooterNote: '클라우드 동기화 꺼짐 — Google 동기화를 켜려면 .env에 Firebase 키를 추가하세요.',
+    installAppTitle: 'Penpal 앱 설치',
+    installAppDesc: '홈 화면에 추가하면 전체 화면으로 앱처럼 편하게 사용할 수 있어요.',
+    installAppCta: '앱 설치',
+    installAppIosHint: '공유 탭 → 홈 화면에 추가',
+    installAppBrowserHint: '브라우저 ⋮ 메뉴 → 홈 화면에 추가 → 설치',
     localContextTitle: '현지 날씨와 이야기거리',
     localContextSubtitle:
       '펜팔이 내 도시의 날씨, 시간대, 밝은 지역 소식을 대화 속에 자연스럽게 녹여 줍니다.',
@@ -6444,6 +6487,13 @@ const ES: UiTranslations = {
     easterEggWhisper3: '1 toque más…',
     managePenpalsCta: 'Gestionar {count} penpals activos',
     firebaseFooterNote: 'Sincronización en la nube desactivada — añade claves Firebase en .env para activar Google.',
+    installAppTitle: 'Instalar la app Penpal',
+    installAppDesc:
+      'Añade Penpal a tu pantalla de inicio para usarla en pantalla completa como una app.',
+    installAppCta: 'Instalar app',
+    installAppIosHint: 'Toca Compartir → Añadir a pantalla de inicio',
+    installAppBrowserHint:
+      'Abre el menú ⋮ del navegador → Añadir a pantalla de inicio → Instalar',
     localContextTitle: 'Clima y temas locales',
     localContextSubtitle:
       'Deja que tu amigo mencione de forma natural el clima, la hora del día y noticias positivas de tu ciudad.',
@@ -7192,6 +7242,13 @@ const DE: UiTranslations = {
     easterEggWhisper3: 'Noch 1 Mal tippen…',
     managePenpalsCta: '{count} aktive Penpals verwalten',
     firebaseFooterNote: 'Cloud-Sync aus — füge Firebase-Schlüssel in .env hinzu, um Google-Sync zu aktivieren.',
+    installAppTitle: 'Penpal-App installieren',
+    installAppDesc:
+      'Füge Penpal zum Startbildschirm hinzu – für ein Vollbild-Erlebnis wie eine echte App.',
+    installAppCta: 'App installieren',
+    installAppIosHint: 'Teilen tippen → Zum Home-Bildschirm',
+    installAppBrowserHint:
+      'Browser-Menü ⋮ öffnen → Zum Startbildschirm hinzufügen → Installieren',
     localContextTitle: 'Lokales Wetter & Themen',
     localContextSubtitle:
       'Dein Brieffreund kann Wetter, Tageszeit und freundliche Neuigkeiten deiner Stadt locker einfließen lassen.',

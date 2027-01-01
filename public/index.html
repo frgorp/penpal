@@ -66,6 +66,19 @@
         }
       }
     </style>
+    <script>
+      (function () {
+        window.__penpalInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', function (e) {
+          e.preventDefault();
+          window.__penpalInstallPrompt = e;
+          window.dispatchEvent(new Event('penpal:installprompt'));
+        });
+        window.addEventListener('appinstalled', function () {
+          window.__penpalInstallPrompt = null;
+        });
+      })();
+    </script>
   </head>
 
   <body>

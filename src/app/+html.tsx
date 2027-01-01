@@ -34,6 +34,20 @@ body {
 }
 `;
 
+const INSTALL_PROMPT_CAPTURE_SCRIPT = `
+(function () {
+  window.__penpalInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    window.__penpalInstallPrompt = e;
+    window.dispatchEvent(new Event('penpal:installprompt'));
+  });
+  window.addEventListener('appinstalled', function () {
+    window.__penpalInstallPrompt = null;
+  });
+})();
+`;
+
 const SW_REGISTER_SCRIPT = `
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
@@ -81,6 +95,7 @@ export default function Root({ children }: PropsWithChildren) {
 
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: PWA_ROOT_STYLES }} />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_CAPTURE_SCRIPT }} />
 
         {headNodes}
       </head>

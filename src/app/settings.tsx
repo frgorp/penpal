@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Switch,
@@ -32,6 +33,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
+import { usePwaInstall } from '@/hooks/use-pwa-install';
 import { useTheme } from '@/hooks/use-theme';
 import {
   getNativeLanguageOption,
@@ -57,6 +59,14 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
+  const {
+    shouldShowCard: showInstallCard,
+    canPromptInstall,
+    isIosSafari,
+    isStandalone,
+    installing: installingPwa,
+    promptInstall,
+  } = usePwaInstall();
   const {
     firebaseConfigured,
     signingIn,
@@ -354,6 +364,99 @@ export default function SettingsScreen() {
               {ui.settings.subtitle}
             </Text>
           </View>
+
+          {/* Calm Web-only Install Penpal App card (disappears once installed / standalone) */}
+          {Platform.OS === 'web' && !isStandalone && showInstallCard ? (
+            <View
+              testID="pwa-install-card"
+              style={[
+                styles.card,
+                styles.installCard,
+                paperShadow,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <View style={styles.installHeaderRow}>
+                <View
+                  style={[
+                    styles.installIconBadge,
+                    { backgroundColor: activeSoftBg },
+                  ]}>
+                  <Ionicons
+                    name="phone-portrait-outline"
+                    size={18}
+                    color={activeAccent}
+                  />
+                </View>
+                <View style={styles.installCopy}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                    {ui.settings.installAppTitle}
+                  </Text>
+                  <Text style={[styles.installDescText, { color: colors.textSecondary }]}>
+                    {ui.settings.installAppDesc}
+                  </Text>
+                </View>
+              </View>
+
+              {canPromptInstall ? (
+                <TactilePressable
+                  testID="pwa-install-cta"
+                  depth="chunky"
+                  haptic="light"
+                  disabled={installingPwa}
+                  onPress={() => void promptInstall()}
+                  accessibilityRole="button"
+                  accessibilityLabel={ui.settings.installAppCta}
+                  style={[
+                    styles.installCtaBtn,
+                    {
+                      backgroundColor: activeAccent,
+                      opacity: installingPwa ? 0.72 : 1,
+                    },
+                  ]}>
+                  {installingPwa ? (
+                    <ActivityIndicator size="small" color={primaryTextOnAccent} />
+                  ) : (
+                    <>
+                      <Ionicons
+                        name="download-outline"
+                        size={16}
+                        color={primaryTextOnAccent}
+                      />
+                      <Text
+                        style={[
+                          styles.installCtaBtnText,
+                          { color: primaryTextOnAccent },
+                        ]}>
+                        {ui.settings.installAppCta}
+                      </Text>
+                    </>
+                  )}
+                </TactilePressable>
+              ) : (
+                <View
+                  testID="pwa-install-hint"
+                  style={[
+                    styles.installHintStrip,
+                    { backgroundColor: colors.backgroundElement },
+                  ]}>
+                  <Ionicons
+                    name={isIosSafari ? 'share-outline' : 'ellipsis-vertical'}
+                    size={14}
+                    color={activeAccent}
+                  />
+                  <Text
+                    style={[styles.installHintText, { color: colors.textSecondary }]}>
+                    {isIosSafari
+                      ? ui.settings.installAppIosHint
+                      : ui.settings.installAppBrowserHint}
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) : null}
 
           {/* Account & Firebase Cloud Sync — shown near the top ONLY when configured */}
           {firebaseConfigured ? (
@@ -1935,6 +2038,63 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.lg,
     gap: Spacing.md,
+  },
+  installCard: {
+    padding: Spacing.md + 2,
+    gap: Spacing.sm + 2,
+  },
+  installHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm + 2,
+  },
+  installIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: 1,
+  },
+  installCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  installDescText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  installCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    minHeight: 40,
+  },
+  installCtaBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  installHintStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+  },
+  installHintText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '500',
   },
   sectionTitle: {
     fontSize: 16,
