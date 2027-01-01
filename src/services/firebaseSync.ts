@@ -130,6 +130,12 @@ function userRootRef(uid: string) {
   return doc(db, 'users', uid);
 }
 
+function metaCollectionRef(uid: string) {
+  const db = getFirebaseDb();
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  return collection(db, 'users', uid, 'meta');
+}
+
 function preferencesDocRef(uid: string) {
   const db = getFirebaseDb();
   if (!db) throw new Error('Firebase Firestore is not configured.');
@@ -315,14 +321,17 @@ export async function purgeLegacyCloudUserProfileDoc(uid: string): Promise<void>
  * Permanently deletes ALL cloud Firestore documents for `uid`:
  * - Every per-dialect doc plus nested `conversations` and `phrases` subcollections
  * - Any legacy flat `conversations` and `phrases` collections
- * - `meta/preferences`, `meta/encryption`, and any legacy root `users/{uid}` doc
- * Works even if the user forgot their encryption passphrase.
+ * - Every `meta/*` document (`meta/preferences`, `meta/encryption`, any legacy `meta/profile`
+ *   or `meta/settings`), and any legacy root `users/{uid}` doc
+ * Works even if the user forgot their encryption passphrase and is idempotent when
+ * subcollections or documents do not exist.
  */
 export async function deleteAllCloudUserData(uid: string): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
 
-  const [dialectsSnap, legacyConvSnap, legacyPhraseSnap] = await Promise.all([
+  const [metaSnap, dialectsSnap, legacyConvSnap, legacyPhraseSnap] = await Promise.all([
+    getDocs(metaCollectionRef(uid)),
     getDocs(dialectsCollectionRef(uid)),
     getDocs(legacyConversationsCollectionRef(uid)),
     getDocs(legacyPhrasesCollectionRef(uid)),
@@ -333,7 +342,10 @@ export async function deleteAllCloudUserData(uid: string): Promise<void> {
     dialectIds.add(d.id);
   }
 
-  const refsToDelete: DocumentReference[] = [];
+  const refsByPath = new Map<string, DocumentReference>();
+  const addRef = (ref: DocumentReference) => {
+    refsByPath.set(ref.path, ref);
+  };
 
   // Query every dialect's conversations & phrases subcollections in parallel so even
   // orphaned subcollections without parent dialect docs are completely removed.
@@ -351,21 +363,30 @@ export async function deleteAllCloudUserData(uid: string): Promise<void> {
   );
 
   for (const refs of perDialectRefs) {
-    refsToDelete.push(...refs);
+    for (const ref of refs) addRef(ref);
   }
   for (const d of dialectsSnap.docs) {
-    refsToDelete.push(d.ref);
+    addRef(d.ref);
   }
   for (const c of legacyConvSnap.docs) {
-    refsToDelete.push(c.ref);
+    addRef(c.ref);
   }
   for (const p of legacyPhraseSnap.docs) {
-    refsToDelete.push(p.ref);
+    addRef(p.ref);
+  }
+  for (const m of metaSnap.docs) {
+    addRef(m.ref);
   }
 
-  refsToDelete.push(preferencesDocRef(uid), encryptionDocRef(uid), userRootRef(uid));
+  // Always explicitly queue core & legacy meta docs + root user doc (Firestore batch.delete
+  // is idempotent on non-existent docs, guaranteeing zero stale encryption envelopes remain).
+  addRef(preferencesDocRef(uid));
+  addRef(encryptionDocRef(uid));
+  addRef(doc(db, 'users', uid, 'meta', 'profile'));
+  addRef(doc(db, 'users', uid, 'meta', 'settings'));
+  addRef(userRootRef(uid));
 
-  await commitBatchedDeletes(db, refsToDelete);
+  await commitBatchedDeletes(db, Array.from(refsByPath.values()));
 }
 
 export async function pushDialectProgressToCloud(

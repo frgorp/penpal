@@ -639,6 +639,25 @@ export interface UiTranslations {
     resetVaultConfirmCta: string;
     cancelCta: string;
   };
+  resetVault: {
+    dangerBadge: string;
+    titleForgotPassword: string;
+    titleWipeAll: string;
+    cannotBeUndoneLead: string;
+    bulletConversationsCloud: string;
+    bulletConversationsLocal: string;
+    bulletPhrasesMemories: string;
+    bulletEncryptionReset: string;
+    bulletEncryptionWipe: string;
+    bulletSettingsLocal: string;
+    typeToConfirmPrompt: string;
+    cancelKeepData: string;
+    confirmForgotPasswordCta: string;
+    confirmWipeAllCta: string;
+    deletingProgress: string;
+    resetSuccessBanner: string;
+    forgotPasswordButton: string;
+  };
 }
 
 const EN: UiTranslations = {
@@ -1399,6 +1418,26 @@ const EN: UiTranslations = {
     resetVaultConfirmCta: 'Delete cloud data & start fresh',
     cancelCta: 'Cancel',
   },
+  resetVault: {
+    dangerBadge: 'PERMANENT DATA LOSS',
+    titleForgotPassword: 'Permanently delete all data & reset password?',
+    titleWipeAll: 'Permanently delete all your Penpal data?',
+    cannotBeUndoneLead: 'This cannot be undone. Everything below will be permanently erased:',
+    bulletConversationsCloud: 'All synced & local conversations across every penpal',
+    bulletConversationsLocal: 'All local conversations across every penpal on this device',
+    bulletPhrasesMemories: 'All saved phrases, flashcard progress & penpal memories',
+    bulletEncryptionReset:
+      'Your old encryption key (you will set a brand-new sync password right after)',
+    bulletEncryptionWipe: 'Your synced preferences & encryption key in Firebase Cloud',
+    bulletSettingsLocal: 'All local preferences & device settings',
+    typeToConfirmPrompt: 'Type DELETE to unlock permanent deletion',
+    cancelKeepData: 'Cancel — keep my data',
+    confirmForgotPasswordCta: 'Delete everything & reset password',
+    confirmWipeAllCta: 'Delete all my data',
+    deletingProgress: 'Deleting all data…',
+    resetSuccessBanner: 'Old data erased. Set a brand-new sync password below.',
+    forgotPasswordButton: 'Forgot password? Delete data & reset',
+  },
 };
 
 const ZH_TW: UiTranslations = {
@@ -2130,6 +2169,25 @@ const ZH_TW: UiTranslations = {
       '這會永久刪除 {email} 所有已同步的對話、收藏片語與本機資料，讓你設定新的同步密碼。此動作無法復原。',
     resetVaultConfirmCta: '刪除雲端資料並重新開始',
     cancelCta: '取消',
+  },
+  resetVault: {
+    dangerBadge: '永久資料遺失',
+    titleForgotPassword: '要永久刪除所有資料並重設密碼嗎？',
+    titleWipeAll: '要永久刪除你所有的 Penpal 資料嗎？',
+    cannotBeUndoneLead: '此動作無法復原，以下項目將會被永久清除：',
+    bulletConversationsCloud: '所有筆友在雲端與本機的對話紀錄',
+    bulletConversationsLocal: '此裝置上所有筆友的本機對話紀錄',
+    bulletPhrasesMemories: '所有收藏片語、閃卡進度與筆友記憶',
+    bulletEncryptionReset: '你原本的加密金鑰（刪除後即可馬上設定全新的同步密碼）',
+    bulletEncryptionWipe: '你在 Firebase 雲端的同步偏好設定與加密金鑰',
+    bulletSettingsLocal: '此裝置上的所有本機偏好與設定',
+    typeToConfirmPrompt: '輸入 DELETE 以解鎖永久刪除',
+    cancelKeepData: '取消 — 保留我的資料',
+    confirmForgotPasswordCta: '全部刪除並重設密碼',
+    confirmWipeAllCta: '永久刪除我的所有資料',
+    deletingProgress: '正在永久刪除所有資料…',
+    resetSuccessBanner: '舊資料已全部清除，請在下方設定全新的同步密碼。',
+    forgotPasswordButton: '忘記密碼？刪除資料並重設',
   },
 };
 
@@ -2863,6 +2921,25 @@ const ZH_CN: UiTranslations = {
     resetVaultConfirmCta: '删除云端数据并重新开始',
     cancelCta: '取消',
   },
+  resetVault: {
+    dangerBadge: '永久数据丢失',
+    titleForgotPassword: '要永久删除所有数据并重设密码吗？',
+    titleWipeAll: '要永久删除你所有的 Penpal 数据吗？',
+    cannotBeUndoneLead: '此操作无法撤销，以下内容将被永久清除：',
+    bulletConversationsCloud: '所有笔友在云端与本地的对话记录',
+    bulletConversationsLocal: '此设备上所有笔友的本地对话记录',
+    bulletPhrasesMemories: '所有收藏短语、闪卡进度与笔友记忆',
+    bulletEncryptionReset: '你原有的加密密钥（删除后即可立即设置全新的同步密码）',
+    bulletEncryptionWipe: '你在 Firebase 云端的同步偏好设置与加密密钥',
+    bulletSettingsLocal: '此设备上的所有本地偏好与设置',
+    typeToConfirmPrompt: '输入 DELETE 以解锁永久删除',
+    cancelKeepData: '取消 — 保留我的数据',
+    confirmForgotPasswordCta: '全部删除并重设密码',
+    confirmWipeAllCta: '永久删除我的所有数据',
+    deletingProgress: '正在永久删除所有数据…',
+    resetSuccessBanner: '旧数据已全部清除，请在下方设置全新的同步密码。',
+    forgotPasswordButton: '忘记密码？删除数据并重设',
+  },
 };
 
 const YUE: UiTranslations = {
@@ -3591,6 +3668,25 @@ const YUE: UiTranslations = {
       '呢個動作會永久刪除 {email} 所有已同步嘅對話、收藏短語同本機資料，方便你設定新嘅同步密碼，刪除之後無辦法還原。',
     resetVaultConfirmCta: '刪除雲端資料並重新開始',
     cancelCta: '取消',
+  },
+  resetVault: {
+    dangerBadge: '永久遺失資料',
+    titleForgotPassword: '要永久刪除晒所有資料並重設密碼？',
+    titleWipeAll: '要永久刪除晒你所有 Penpal 資料？',
+    cannotBeUndoneLead: '呢個動作冇得還原，以下所有內容將會被永久清走：',
+    bulletConversationsCloud: '全部筆友喺雲端同呢部機嘅傾偈紀錄',
+    bulletConversationsLocal: '呢部機入面全部筆友嘅傾偈紀錄',
+    bulletPhrasesMemories: '全部收藏語句、生字卡進度同筆友記憶',
+    bulletEncryptionReset: '你原本嘅加密密匙（刪除之後即刻可以設定全新同步密碼）',
+    bulletEncryptionWipe: '你喺 Firebase 雲端嘅同步偏好同加密密匙',
+    bulletSettingsLocal: '呢部機入面嘅所有本機偏好同設定',
+    typeToConfirmPrompt: '輸入 DELETE 解鎖永久刪除',
+    cancelKeepData: '取消 — 保留我嘅資料',
+    confirmForgotPasswordCta: '全部刪除並重設密碼',
+    confirmWipeAllCta: '永久刪除晒我嘅資料',
+    deletingProgress: '正在永久刪除所有資料…',
+    resetSuccessBanner: '舊資料已經清晒，請喺下面設定全新同步密碼。',
+    forgotPasswordButton: '唔記得密碼？刪除資料並重設',
   },
 };
 
@@ -4328,6 +4424,27 @@ const JA: UiTranslations = {
       '{email} の同期済み会話、保存したフレーズ、端末内データをすべて完全に削除し、新しいパスフレーズを設定できるようにします。元に戻すことはできません。',
     resetVaultConfirmCta: 'クラウドデータを削除してやり直す',
     cancelCta: 'キャンセル',
+  },
+  resetVault: {
+    dangerBadge: '完全なデータ削除',
+    titleForgotPassword: 'すべてのデータを完全削除してパスワードを再設定しますか？',
+    titleWipeAll: 'すべての Penpal データを完全に削除しますか？',
+    cannotBeUndoneLead: 'この操作は取り消せません。以下がすべて完全に消去されます：',
+    bulletConversationsCloud: 'すべてのペンパルとのクラウド同期済み・端末内の会話',
+    bulletConversationsLocal: 'この端末内のすべてのペンパルとの会話',
+    bulletPhrasesMemories: '保存したフレーズ、フラッシュカードの進捗、ペンパルの記憶',
+    bulletEncryptionReset:
+      '以前の暗号化キー（削除後すぐに新しい同期パスワードを設定できます）',
+    bulletEncryptionWipe: 'Firebase クラウド上の同期設定と暗号化キー',
+    bulletSettingsLocal: 'この端末内のすべての設定',
+    typeToConfirmPrompt: '完全削除を有効にするには DELETE と入力してください',
+    cancelKeepData: 'キャンセル — データを残す',
+    confirmForgotPasswordCta: 'すべて削除してパスワードを再設定',
+    confirmWipeAllCta: 'すべてのデータを完全に削除',
+    deletingProgress: 'すべてのデータを削除中…',
+    resetSuccessBanner:
+      '古いデータを消去しました。下に新しい同期パスワードを設定してください。',
+    forgotPasswordButton: 'パスワードを忘れた場合：データ削除して再設定',
   },
 };
 
@@ -5084,6 +5201,32 @@ const FR: UiTranslations = {
     resetVaultConfirmCta: 'Supprimer le cloud et repartir à zéro',
     cancelCta: 'Annuler',
   },
+  resetVault: {
+    dangerBadge: 'PERTE DÉFINITIVE DES DONNÉES',
+    titleForgotPassword:
+      'Supprimer définitivement tes données et réinitialiser le mot de passe ?',
+    titleWipeAll: 'Supprimer définitivement toutes tes données Penpal ?',
+    cannotBeUndoneLead: 'Action irréversible. Tout ce qui suit sera définitivement effacé :',
+    bulletConversationsCloud:
+      'Toutes les conversations synchronisées et locales avec chaque penpal',
+    bulletConversationsLocal:
+      'Toutes les conversations locales avec chaque penpal sur cet appareil',
+    bulletPhrasesMemories:
+      'Toutes les phrases enregistrées, progrès de cartes et souvenirs',
+    bulletEncryptionReset:
+      'Ton ancienne clé de chiffrement (tu choisiras un nouveau mot de passe juste après)',
+    bulletEncryptionWipe:
+      'Tes réglages synchronisés et ta clé de chiffrement dans Firebase Cloud',
+    bulletSettingsLocal: 'Toutes les préférences et réglages de cet appareil',
+    typeToConfirmPrompt: 'Tape DELETE pour débloquer la suppression définitive',
+    cancelKeepData: 'Annuler — garder mes données',
+    confirmForgotPasswordCta: 'Tout supprimer et réinitialiser',
+    confirmWipeAllCta: 'Supprimer toutes mes données',
+    deletingProgress: 'Suppression définitive en cours…',
+    resetSuccessBanner:
+      'Anciennes données effacées. Choisis un nouveau mot de passe de synchro ci-dessous.',
+    forgotPasswordButton: 'Mot de passe oublié ? Supprimer et réinitialiser',
+  },
 };
 
 const KO: UiTranslations = {
@@ -5819,6 +5962,27 @@ const KO: UiTranslations = {
       '{email} 계정의 동기화된 대화, 저장한 표현, 기기 내 데이터를 모두 영구 삭제하고 새 동기화 암호를 만들 수 있게 합니다. 삭제 후에는 되돌릴 수 없어요.',
     resetVaultConfirmCta: '클라우드 데이터 삭제 후 새로 시작',
     cancelCta: '취소',
+  },
+  resetVault: {
+    dangerBadge: '영구 데이터 삭제',
+    titleForgotPassword: '모든 데이터를 영구 삭제하고 암호를 재설정할까요?',
+    titleWipeAll: '모든 Penpal 데이터를 영구적으로 삭제할까요?',
+    cannotBeUndoneLead: '이 작업은 되돌릴 수 없습니다. 아래 항목이 모두 영구 삭제됩니다:',
+    bulletConversationsCloud: '모든 펜팔과의 클라우드 동기화 및 기기 내 대화 전체',
+    bulletConversationsLocal: '이 기기에 저장된 모든 펜팔과의 대화 전체',
+    bulletPhrasesMemories: '저장한 표현, 플래시카드 진행도, 펜팔 기억 전체',
+    bulletEncryptionReset:
+      '기존 암호화 키 (삭제 직후 새 동기화 암호를 바로 설정하게 됩니다)',
+    bulletEncryptionWipe: 'Firebase 클라우드의 동기화 설정 및 암호화 키',
+    bulletSettingsLocal: '이 기기의 모든 환경설정',
+    typeToConfirmPrompt: '영구 삭제를 활성화하려면 DELETE 를 입력하세요',
+    cancelKeepData: '취소 — 내 데이터 유지',
+    confirmForgotPasswordCta: '모두 삭제하고 암호 재설정',
+    confirmWipeAllCta: '내 데이터 모두 삭제',
+    deletingProgress: '모든 데이터를 삭제하는 중…',
+    resetSuccessBanner:
+      '기존 데이터가 모두 삭제되었습니다. 아래에서 새 동기화 암호를 설정해 주세요.',
+    forgotPasswordButton: '암호를 잊으셨나요? 데이터 삭제 후 재설정',
   },
 };
 
@@ -6575,6 +6739,31 @@ const ES: UiTranslations = {
     resetVaultConfirmCta: 'Eliminar datos y empezar de cero',
     cancelCta: 'Cancelar',
   },
+  resetVault: {
+    dangerBadge: 'PÉRDIDA PERMANENTE DE DATOS',
+    titleForgotPassword: '¿Eliminar todos tus datos y restablecer la contraseña?',
+    titleWipeAll: '¿Eliminar permanentemente todos tus datos de Penpal?',
+    cannotBeUndoneLead: 'Esta acción no se puede deshacer. Perderás permanentemente:',
+    bulletConversationsCloud:
+      'Todas las conversaciones sincronizadas y locales con cada amigo',
+    bulletConversationsLocal:
+      'Todas las conversaciones locales con cada amigo en este dispositivo',
+    bulletPhrasesMemories:
+      'Todas las frases guardadas, progreso de tarjetas y recuerdos',
+    bulletEncryptionReset:
+      'Tu clave de cifrado anterior (crearás una nueva contraseña justo después)',
+    bulletEncryptionWipe:
+      'Tus ajustes sincronizados y clave de cifrado en Firebase Cloud',
+    bulletSettingsLocal: 'Todas las preferencias y ajustes de este dispositivo',
+    typeToConfirmPrompt: 'Escribe DELETE para habilitar la eliminación permanente',
+    cancelKeepData: 'Cancelar — conservar mis datos',
+    confirmForgotPasswordCta: 'Eliminar todo y restablecer contraseña',
+    confirmWipeAllCta: 'Eliminar todos mis datos',
+    deletingProgress: 'Eliminando todos los datos…',
+    resetSuccessBanner:
+      'Datos anteriores eliminados. Crea una nueva contraseña de sincronización abajo.',
+    forgotPasswordButton: '¿Olvidaste tu contraseña? Borrar datos y restablecer',
+  },
 };
 
 const DE: UiTranslations = {
@@ -7329,6 +7518,33 @@ const DE: UiTranslations = {
       'Dadurch werden alle synchronisierten Gespräche, gespeicherten Ausdrücke und lokalen Daten von {email} dauerhaft gelöscht, damit du eine neue Passphrase festlegen kannst. Dies kann nicht rückgängig gemacht werden.',
     resetVaultConfirmCta: 'Cloud-Daten löschen & neu starten',
     cancelCta: 'Abbrechen',
+  },
+  resetVault: {
+    dangerBadge: 'DAUERHAFTER DATENVERLUST',
+    titleForgotPassword: 'Alle Daten dauerhaft löschen & Passwort zurücksetzen?',
+    titleWipeAll: 'Alle deine Penpal-Daten dauerhaft löschen?',
+    cannotBeUndoneLead:
+      'Dies kann nicht rückgängig gemacht werden. Dauerhaft gelöscht werden:',
+    bulletConversationsCloud:
+      'Alle synchronisierten und lokalen Gespräche mit jedem Brieffreund',
+    bulletConversationsLocal:
+      'Alle lokalen Gespräche mit jedem Brieffreund auf diesem Gerät',
+    bulletPhrasesMemories:
+      'Alle gespeicherten Ausdrücke, Kartenfortschritte und Erinnerungen',
+    bulletEncryptionReset:
+      'Dein alter Verschlüsselungsschlüssel (danach legst du sofort ein neues Sync-Passwort fest)',
+    bulletEncryptionWipe:
+      'Deine synchronisierten Einstellungen und dein Schlüssel in Firebase Cloud',
+    bulletSettingsLocal: 'Alle lokalen Einstellungen auf diesem Gerät',
+    typeToConfirmPrompt:
+      'Tippe DELETE ein, um das dauerhafte Löschen freizuschalten',
+    cancelKeepData: 'Abbrechen — meine Daten behalten',
+    confirmForgotPasswordCta: 'Alles löschen & Passwort zurücksetzen',
+    confirmWipeAllCta: 'Alle meine Daten löschen',
+    deletingProgress: 'Alle Daten werden gelöscht…',
+    resetSuccessBanner:
+      'Alte Daten gelöscht. Lege unten ein neues Sync-Passwort fest.',
+    forgotPasswordButton: 'Passwort vergessen? Daten löschen & zurücksetzen',
   },
 };
 

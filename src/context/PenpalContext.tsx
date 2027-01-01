@@ -1164,6 +1164,15 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       }
 
       encryptionCheckGenerationRef.current += 1;
+      starterGenerationIdRef.current += 1;
+      setGeneratingStarterConversationId(null);
+      appliedLocalStarterKeysRef.current.clear();
+      recentStarterTextsRef.current = {};
+      recentStarterTopicsRef.current = [];
+      recentStarterPromptIdsRef.current = [];
+      recentStarterCategoriesRef.current = [];
+      setPendingTalkPrompt(null);
+      setFocusedPracticePhraseId(null);
       cloudEncryptionKeyRef.current = null;
       cloudEncryptionEnvelopeRef.current = null;
       clearLocalContextState();

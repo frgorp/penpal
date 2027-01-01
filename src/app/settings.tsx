@@ -14,9 +14,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LevelCheckModal } from '@/components/LevelCheckModal';
-import { AnimatedExpand, AnimatedModal, TactilePressable } from '@/components/Motion';
+import { AnimatedExpand, TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { PenpalDropdown } from '@/components/PenpalDropdown';
+import {
+  ResetVaultConfirmModal,
+  type ResetVaultConfirmMode,
+} from '@/components/ResetVaultConfirmModal';
 import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_TTS_MODEL,
@@ -111,8 +115,7 @@ export default function SettingsScreen() {
   const [passphraseSubmitting, setPassphraseSubmitting] = useState(false);
   const [passphraseError, setPassphraseError] = useState<string | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deletingAllData, setDeletingAllData] = useState(false);
-  const [deleteDataError, setDeleteDataError] = useState<string | null>(null);
+  const [deleteModalMode, setDeleteModalMode] = useState<ResetVaultConfirmMode>('wipe_all');
   const [deleteDataDoneNotice, setDeleteDataDoneNotice] = useState(false);
 
   useEffect(() => {
@@ -310,25 +313,17 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleConfirmDeleteAllData = async () => {
-    if (deletingAllData) return;
-    setDeletingAllData(true);
-    setDeleteDataError(null);
-    try {
-      const res = await deleteAllUserData();
-      if (!res.ok) {
-        setDeleteDataError(res.error ?? 'Could not delete all data.');
-        return;
-      }
-      setDeleteModalOpen(false);
-      setDeleteDataDoneNotice(true);
-      setSampleLoadedNotice(false);
-      setPassphraseInput('');
-      setConfirmPassphraseInput('');
-      setPassphraseError(null);
-    } finally {
-      setDeletingAllData(false);
+  const handleConfirmDeleteAllData = async (): Promise<{ ok: boolean; error?: string }> => {
+    const res = await deleteAllUserData();
+    if (!res.ok) {
+      return { ok: false, error: res.error ?? 'Could not delete all data.' };
     }
+    setDeleteDataDoneNotice(true);
+    setSampleLoadedNotice(false);
+    setPassphraseInput('');
+    setConfirmPassphraseInput('');
+    setPassphraseError(null);
+    return { ok: true };
   };
 
   const handleTestKey = async () => {
@@ -715,14 +710,15 @@ export default function SettingsScreen() {
 
                       {cloudEncryptionState === 'needs_unlock' ? (
                         <TactilePressable
+                          testID="settings-forgot-passphrase-btn"
                           pressedScale={0.98}
                           onPress={() => {
-                            setDeleteDataError(null);
+                            setDeleteModalMode('forgot_password');
                             setDeleteModalOpen(true);
                           }}
                           style={styles.forgotLinkBtn}>
                           <Text style={[styles.forgotLinkText, { color: colors.danger }]}>
-                            {ui.settings.e2eeForgotPassphrase}
+                            {ui.resetVault.forgotPasswordButton}
                           </Text>
                         </TactilePressable>
                       ) : null}
@@ -1621,10 +1617,11 @@ export default function SettingsScreen() {
 
             <View style={styles.previewRow}>
               <TactilePressable
+                testID="settings-delete-all-data-btn"
                 pressedScale={0.96}
                 haptic="medium"
                 onPress={() => {
-                  setDeleteDataError(null);
+                  setDeleteModalMode('wipe_all');
                   setDeleteDataDoneNotice(false);
                   setDeleteModalOpen(true);
                 }}
@@ -1926,82 +1923,18 @@ export default function SettingsScreen() {
         onClose={() => setLevelCheckOpen(false)}
       />
 
-      <AnimatedModal
+      <ResetVaultConfirmModal
         visible={deleteModalOpen}
-        variant="dialog"
-        onRequestClose={() => {
-          if (!deletingAllData) setDeleteModalOpen(false);
-        }}
-        closeOnBackdropPress={!deletingAllData}
-        backdropAccessibilityLabel={ui.common.cancel}
-        contentStyle={[
-          styles.deleteModalCard,
-          paperShadow,
-          {
-            backgroundColor: colors.backgroundPaper,
-            borderColor: colors.border,
-          },
-        ]}>
-        <View style={styles.deleteModalHeader}>
-          <View style={[styles.deleteModalIcon, { backgroundColor: colors.dangerSoft }]}>
-            <Ionicons name="trash-outline" size={20} color={colors.danger} />
-          </View>
-          <Text style={[styles.deleteModalTitle, { color: colors.text }]}>
-            {ui.settings.deleteAllDataTitle}
-          </Text>
-        </View>
-
-        <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-          {user && firebaseConfigured
-            ? ui.settings.deleteAllDataBodySignedIn
-            : ui.settings.deleteAllDataBody}
-        </Text>
-
-        {deleteDataError ? (
-          <Text style={[styles.testResultText, { color: colors.danger }]}>
-            {deleteDataError}
-          </Text>
-        ) : null}
-
-        <View style={styles.deleteModalActions}>
-          <TactilePressable
-            pressedScale={0.96}
-            disabled={deletingAllData}
-            onPress={() => setDeleteModalOpen(false)}
-            style={[
-              styles.outlineBtn,
-              {
-                backgroundColor: colors.backgroundElement,
-                borderColor: colors.border,
-              },
-            ]}>
-            <Text style={[styles.outlineBtnText, { color: colors.text }]}>
-              {ui.common.cancel}
-            </Text>
-          </TactilePressable>
-
-          <TactilePressable
-            depth="chunky"
-            haptic="medium"
-            disabled={deletingAllData}
-            onPress={() => void handleConfirmDeleteAllData()}
-            style={[
-              styles.dangerPrimaryBtn,
-              {
-                backgroundColor: colors.danger,
-                opacity: deletingAllData ? 0.7 : 1,
-              },
-            ]}>
-            {deletingAllData ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.dangerPrimaryBtnText}>
-                {ui.settings.deleteAllDataConfirm}
-              </Text>
-            )}
-          </TactilePressable>
-        </View>
-      </AnimatedModal>
+        mode={deleteModalMode}
+        accountEmail={
+          user && firebaseConfigured
+            ? user.email || user.displayName || ui.settings.googleAccountFallback
+            : null
+        }
+        includesCloudData={Boolean(user && firebaseConfigured)}
+        onConfirm={handleConfirmDeleteAllData}
+        onClose={() => setDeleteModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -2677,51 +2610,6 @@ const styles = StyleSheet.create({
   },
   dangerOutlineBtnText: {
     fontSize: 13,
-    fontWeight: '700',
-  },
-  deleteModalCard: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  deleteModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  deleteModalIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteModalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    flex: 1,
-  },
-  deleteModalActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: Spacing.sm,
-    paddingTop: Spacing.xs,
-  },
-  dangerPrimaryBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    minWidth: 120,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerPrimaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
     fontWeight: '700',
   },
 });

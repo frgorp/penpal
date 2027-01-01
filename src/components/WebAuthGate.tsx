@@ -12,6 +12,7 @@ import {
 
 import { TactilePressable } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
+import { ResetVaultConfirmModal } from '@/components/ResetVaultConfirmModal';
 import {
   Fonts,
   getPaperCardShadow,
@@ -41,9 +42,10 @@ interface WebAuthGateProps {
  * local/offline Web builds, renders `children` directly with zero blocking.
  *
  * Always keeps `children` (Expo Router `<Tabs>`) mounted underneath and renders the
- * gate as an opaque `StyleSheet.absoluteFill` overlay (`zIndex: 9999`) with DOM
- * `inert`/`aria-hidden` isolation so Expo Router's root navigator never unmounts or
- * remounts across auth or passcode state transitions.
+ * gate as an opaque `StyleSheet.absoluteFill` overlay (`zIndex: 5000`, strictly below
+ * React Native Web `<Modal>` at `9999` so danger dialogs always sit cleanly above the gate)
+ * with DOM `inert`/`aria-hidden` isolation so Expo Router's root navigator never unmounts
+ * or remounts across auth or passcode state transitions.
  */
 export function WebAuthGate({ children }: WebAuthGateProps) {
   const { colors, isDark } = useTheme();
@@ -77,27 +79,29 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
   const [revealPassphrase, setRevealPassphrase] = useState(false);
   const [passphraseSubmitting, setPassphraseSubmitting] = useState(false);
   const [passphraseError, setPassphraseError] = useState<string | null>(null);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [resettingVault, setResettingVault] = useState(false);
-  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [justResetVault, setJustResetVault] = useState(false);
 
   const childrenWrapRef = useRef<ComponentRef<typeof View>>(null);
   const confirmInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
-  // Reset BYOK bypass whenever the signed-in user changes or signs out.
+  // Reset BYOK bypass and post-reset banner whenever the signed-in user changes or signs out.
   useEffect(() => {
     setAllowByokBypass(false);
+    setJustResetVault(false);
   }, [user?.uid]);
 
-  // Clear local passphrase & confirmation state whenever user or encryption stage changes
+  // Clear local passphrase & confirmation modal state whenever user or encryption stage changes
   // so passphrases never linger in React state after unlock, lock, or sign-out.
   useEffect(() => {
     setPassphraseInput('');
     setConfirmPassphraseInput('');
     setPassphraseError(null);
     setRevealPassphrase(false);
-    setResetConfirmOpen(false);
-    setResetError(null);
+    setResetModalOpen(false);
+    if (cloudEncryptionState !== 'needs_setup') {
+      setJustResetVault(false);
+    }
   }, [user?.uid, cloudEncryptionState]);
 
   const isGateActive = isWebAuthGateActive({
@@ -125,7 +129,7 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
     user?.email || user?.displayName || ui.settings.googleAccountFallback;
 
   const handleSubmitPassphrase = async () => {
-    if (passphraseSubmitting || resettingVault) return;
+    if (passphraseSubmitting) return;
     setPassphraseError(null);
 
     if (stage === 'setup_passcode') {
@@ -181,24 +185,17 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
     }
   };
 
-  const handleConfirmResetVault = async () => {
-    if (resettingVault || passphraseSubmitting) return;
-    setResettingVault(true);
-    setResetError(null);
-    try {
-      const res = await deleteAllUserData();
-      if (!res.ok) {
-        setResetError(res.error ?? ui.webAuth.vaultErrorBody);
-        return;
-      }
-      setResetConfirmOpen(false);
-      setPassphraseInput('');
-      setConfirmPassphraseInput('');
-      setPassphraseError(null);
-      setRevealPassphrase(false);
-    } finally {
-      setResettingVault(false);
+  const handleConfirmResetVault = async (): Promise<{ ok: boolean; error?: string }> => {
+    const res = await deleteAllUserData();
+    if (!res.ok) {
+      return { ok: false, error: res.error ?? ui.webAuth.vaultErrorBody };
     }
+    setJustResetVault(true);
+    setPassphraseInput('');
+    setConfirmPassphraseInput('');
+    setPassphraseError(null);
+    setRevealPassphrase(false);
+    return { ok: true };
   };
 
   const renderAccountPill = () => (
@@ -484,298 +481,233 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
     const inlinePasscodeError =
       passphraseError || (!isSetup ? cloudSyncError : null);
 
-    if (!isSetup && resetConfirmOpen) {
-      gateContent = (
-        <>
+    gateContent = (
+      <>
+        <View style={styles.avatarBadgeWrap}>
+          <PenpalAvatar language={activeLanguage} expression="happy" size={64} />
           <View
             style={[
-              styles.dangerIconWrap,
-              { backgroundColor: colors.dangerSoft },
+              styles.avatarLockBadge,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
             ]}>
-            <Ionicons name="trash-outline" size={26} color={colors.danger} />
+            <Ionicons name="lock-closed-outline" size={14} color={activeAccent} />
           </View>
+        </View>
 
-          {renderAccountPill()}
+        {renderAccountPill()}
 
-          <Text style={[styles.title, { color: colors.text }]}>
-            {ui.webAuth.resetVaultConfirmTitle}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {fmt(ui.webAuth.resetVaultConfirmBody, { email: accountLabel })}
-          </Text>
+        {isSetup && justResetVault ? (
+          <View
+            testID="web-auth-reset-success-banner"
+            style={[
+              styles.resetSuccessBanner,
+              {
+                backgroundColor: colors.sageSoft,
+                borderColor: `${colors.sage}55`,
+              },
+            ]}>
+            <Ionicons name="checkmark-circle" size={16} color={colors.sage} />
+            <Text style={[styles.resetSuccessText, { color: colors.sage }]}>
+              {ui.resetVault.resetSuccessBanner}
+            </Text>
+          </View>
+        ) : null}
 
-          {resetError ? (
-            <View
-              style={[
-                styles.errorBanner,
-                {
-                  backgroundColor: colors.dangerSoft,
-                },
-              ]}>
-              <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
-              <Text style={[styles.errorText, { color: colors.danger }]}>
-                {resetError}
-              </Text>
-            </View>
-          ) : null}
+        <Text style={[styles.title, { color: colors.text }]}>
+          {isSetup ? ui.settings.e2eeSetupTitle : ui.settings.e2eeUnlockTitle}
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {isSetup ? ui.settings.e2eeSetupDesc : ui.settings.e2eeUnlockDesc}
+        </Text>
 
-          <View style={styles.actionsStack}>
-            <TactilePressable
-              depth="chunky"
-              haptic="medium"
-              disabled={resettingVault}
-              onPress={() => {
-                void handleConfirmResetVault();
+        <View style={styles.formStack}>
+          <View style={styles.inputRow}>
+            <TextInput
+              value={passphraseInput}
+              onChangeText={(val) => {
+                setPassphraseInput(val);
+                setPassphraseError(null);
               }}
-              accessibilityRole="button"
-              accessibilityLabel={ui.webAuth.resetVaultConfirmCta}
-              style={[
-                styles.primaryBtn,
-                {
-                  backgroundColor: colors.danger,
-                  opacity: resettingVault ? 0.72 : 1,
-                },
-              ]}>
-              {resettingVault ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Ionicons name="trash-outline" size={17} color="#FFFFFF" />
-              )}
-              <Text style={[styles.primaryBtnText, { color: '#FFFFFF' }]}>
-                {ui.webAuth.resetVaultConfirmCta}
-              </Text>
-            </TactilePressable>
-
-            <TactilePressable
-              haptic="selection"
-              disabled={resettingVault}
-              onPress={() => {
-                setResetConfirmOpen(false);
-                setResetError(null);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={ui.webAuth.cancelCta}
-              style={[
-                styles.secondaryBtn,
-                {
-                  backgroundColor: colors.backgroundElement,
-                  borderColor: colors.border,
-                  opacity: resettingVault ? 0.6 : 1,
-                },
-              ]}>
-              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                {ui.webAuth.cancelCta}
-              </Text>
-            </TactilePressable>
-          </View>
-        </>
-      );
-    } else {
-      gateContent = (
-        <>
-          <View style={styles.avatarBadgeWrap}>
-            <PenpalAvatar language={activeLanguage} expression="happy" size={64} />
-            <View
-              style={[
-                styles.avatarLockBadge,
-                {
-                  backgroundColor: colors.backgroundPaper,
-                  borderColor: colors.border,
-                },
-              ]}>
-              <Ionicons name="lock-closed-outline" size={14} color={activeAccent} />
-            </View>
-          </View>
-
-          {renderAccountPill()}
-
-          <Text style={[styles.title, { color: colors.text }]}>
-            {isSetup ? ui.settings.e2eeSetupTitle : ui.settings.e2eeUnlockTitle}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {isSetup ? ui.settings.e2eeSetupDesc : ui.settings.e2eeUnlockDesc}
-          </Text>
-
-          <View style={styles.formStack}>
-            <View style={styles.inputRow}>
-              <TextInput
-                value={passphraseInput}
-                onChangeText={(val) => {
-                  setPassphraseInput(val);
-                  setPassphraseError(null);
-                }}
-                placeholder={ui.settings.e2eePassphrasePlaceholder}
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry={!revealPassphrase}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete={isSetup ? 'new-password' : 'current-password'}
-                textContentType={isSetup ? 'newPassword' : 'password'}
-                editable={!passphraseSubmitting}
-                returnKeyType={isSetup ? 'next' : 'done'}
-                onSubmitEditing={() => {
-                  if (isSetup) {
-                    confirmInputRef.current?.focus();
-                  } else {
-                    void handleSubmitPassphrase();
-                  }
-                }}
-                style={[
-                  styles.passphraseInput,
-                  {
-                    backgroundColor: colors.background,
-                    borderColor: colors.border,
-                    color: colors.text,
-                  },
-                ]}
-              />
-              <TactilePressable
-                pressedScale={0.94}
-                disabled={passphraseSubmitting}
-                onPress={() => setRevealPassphrase((v) => !v)}
-                accessibilityRole="button"
-                accessibilityLabel={revealPassphrase ? 'Hide passphrase' : 'Show passphrase'}
-                style={[
-                  styles.eyeBtn,
-                  {
-                    backgroundColor: colors.background,
-                    borderColor: colors.border,
-                  },
-                ]}>
-                <Ionicons
-                  name={revealPassphrase ? 'eye-off-outline' : 'eye-outline'}
-                  size={18}
-                  color={colors.textSecondary}
-                />
-              </TactilePressable>
-            </View>
-
-            {isSetup ? (
-              <TextInput
-                ref={confirmInputRef}
-                value={confirmPassphraseInput}
-                onChangeText={(val) => {
-                  setConfirmPassphraseInput(val);
-                  setPassphraseError(null);
-                }}
-                placeholder={ui.settings.e2eeConfirmPlaceholder}
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry={!revealPassphrase}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="new-password"
-                textContentType="newPassword"
-                editable={!passphraseSubmitting}
-                returnKeyType="done"
-                onSubmitEditing={() => {
+              placeholder={ui.settings.e2eePassphrasePlaceholder}
+              placeholderTextColor={colors.textMuted}
+              secureTextEntry={!revealPassphrase}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete={isSetup ? 'new-password' : 'current-password'}
+              textContentType={isSetup ? 'newPassword' : 'password'}
+              editable={!passphraseSubmitting}
+              returnKeyType={isSetup ? 'next' : 'done'}
+              onSubmitEditing={() => {
+                if (isSetup) {
+                  confirmInputRef.current?.focus();
+                } else {
                   void handleSubmitPassphrase();
-                }}
-                style={[
-                  styles.confirmInput,
-                  {
-                    backgroundColor: colors.background,
-                    borderColor: colors.border,
-                    color: colors.text,
-                  },
-                ]}
-              />
-            ) : null}
-          </View>
-
-          {inlinePasscodeError ? (
-            <View
+                }
+              }}
               style={[
-                styles.errorBanner,
+                styles.passphraseInput,
                 {
-                  backgroundColor: colors.dangerSoft,
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                  color: colors.text,
+                },
+              ]}
+            />
+            <TactilePressable
+              pressedScale={0.94}
+              disabled={passphraseSubmitting}
+              onPress={() => setRevealPassphrase((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel={revealPassphrase ? 'Hide passphrase' : 'Show passphrase'}
+              style={[
+                styles.eyeBtn,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
                 },
               ]}>
-              <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
-              <Text style={[styles.errorText, { color: colors.danger }]}>
-                {inlinePasscodeError}
-              </Text>
-            </View>
-          ) : null}
+              <Ionicons
+                name={revealPassphrase ? 'eye-off-outline' : 'eye-outline'}
+                size={18}
+                color={colors.textSecondary}
+              />
+            </TactilePressable>
+          </View>
 
-          <View style={styles.actionsStack}>
-            <TactilePressable
-              depth="chunky"
-              haptic="light"
-              disabled={passphraseSubmitting}
-              onPress={() => {
+          {isSetup ? (
+            <TextInput
+              ref={confirmInputRef}
+              value={confirmPassphraseInput}
+              onChangeText={(val) => {
+                setConfirmPassphraseInput(val);
+                setPassphraseError(null);
+              }}
+              placeholder={ui.settings.e2eeConfirmPlaceholder}
+              placeholderTextColor={colors.textMuted}
+              secureTextEntry={!revealPassphrase}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              textContentType="newPassword"
+              editable={!passphraseSubmitting}
+              returnKeyType="done"
+              onSubmitEditing={() => {
                 void handleSubmitPassphrase();
               }}
-              accessibilityRole="button"
-              accessibilityLabel={
-                isSetup
-                  ? ui.settings.e2eeEncryptAndSync
-                  : ui.settings.e2eeUnlockAndSync
-              }
               style={[
-                styles.primaryBtn,
+                styles.confirmInput,
                 {
-                  backgroundColor: activeAccent,
-                  opacity: passphraseSubmitting ? 0.74 : 1,
-                },
-              ]}>
-              {passphraseSubmitting ? (
-                <ActivityIndicator size="small" color={onAccentText} />
-              ) : (
-                <Ionicons
-                  name={isSetup ? 'lock-closed-outline' : 'lock-open-outline'}
-                  size={17}
-                  color={onAccentText}
-                />
-              )}
-              <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
-                {isSetup
-                  ? ui.settings.e2eeEncryptAndSync
-                  : ui.settings.e2eeUnlockAndSync}
-              </Text>
-            </TactilePressable>
-
-            <TactilePressable
-              haptic="selection"
-              disabled={passphraseSubmitting}
-              onPress={() => {
-                void signOut();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={ui.webAuth.signOutCta}
-              style={[
-                styles.secondaryBtn,
-                {
-                  backgroundColor: colors.backgroundElement,
+                  backgroundColor: colors.background,
                   borderColor: colors.border,
-                  opacity: passphraseSubmitting ? 0.6 : 1,
+                  color: colors.text,
                 },
-              ]}>
-              <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
-              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                {ui.webAuth.signOutCta}
-              </Text>
-            </TactilePressable>
-          </View>
-
-          {!isSetup ? (
-            <TactilePressable
-              pressedScale={0.98}
-              disabled={passphraseSubmitting}
-              onPress={() => {
-                setResetError(null);
-                setResetConfirmOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={ui.settings.e2eeForgotPassphrase}
-              style={styles.forgotLinkBtn}>
-              <Text style={[styles.forgotLinkText, { color: colors.danger }]}>
-                {ui.settings.e2eeForgotPassphrase}
-              </Text>
-            </TactilePressable>
+              ]}
+            />
           ) : null}
-        </>
-      );
-    }
+        </View>
+
+        {inlinePasscodeError ? (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: colors.dangerSoft,
+              },
+            ]}>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+            <Text style={[styles.errorText, { color: colors.danger }]}>
+              {inlinePasscodeError}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.actionsStack}>
+          <TactilePressable
+            depth="chunky"
+            haptic="light"
+            disabled={passphraseSubmitting}
+            onPress={() => {
+              void handleSubmitPassphrase();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isSetup
+                ? ui.settings.e2eeEncryptAndSync
+                : ui.settings.e2eeUnlockAndSync
+            }
+            style={[
+              styles.primaryBtn,
+              {
+                backgroundColor: activeAccent,
+                opacity: passphraseSubmitting ? 0.74 : 1,
+              },
+            ]}>
+            {passphraseSubmitting ? (
+              <ActivityIndicator size="small" color={onAccentText} />
+            ) : (
+              <Ionicons
+                name={isSetup ? 'lock-closed-outline' : 'lock-open-outline'}
+                size={17}
+                color={onAccentText}
+              />
+            )}
+            <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
+              {isSetup
+                ? ui.settings.e2eeEncryptAndSync
+                : ui.settings.e2eeUnlockAndSync}
+            </Text>
+          </TactilePressable>
+
+          <TactilePressable
+            haptic="selection"
+            disabled={passphraseSubmitting}
+            onPress={() => {
+              void signOut();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={ui.webAuth.signOutCta}
+            style={[
+              styles.secondaryBtn,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.border,
+                opacity: passphraseSubmitting ? 0.6 : 1,
+              },
+            ]}>
+            <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
+            <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+              {ui.webAuth.signOutCta}
+            </Text>
+          </TactilePressable>
+        </View>
+
+        {!isSetup ? (
+          <TactilePressable
+            testID="web-auth-forgot-password-btn"
+            pressedScale={0.98}
+            disabled={passphraseSubmitting}
+            onPress={() => setResetModalOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={ui.resetVault.forgotPasswordButton}
+            style={[
+              styles.forgotDangerBtn,
+              {
+                backgroundColor: colors.dangerSoft,
+                borderColor: `${colors.danger}55`,
+                opacity: passphraseSubmitting ? 0.6 : 1,
+              },
+            ]}>
+            <Ionicons name="warning-outline" size={15} color={colors.danger} />
+            <Text style={[styles.forgotDangerBtnText, { color: colors.danger }]}>
+              {ui.resetVault.forgotPasswordButton}
+            </Text>
+          </TactilePressable>
+        ) : null}
+      </>
+    );
   }
 
   const isBlocking = gateContent !== null;
@@ -836,6 +768,15 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
           </ScrollView>
         </View>
       ) : null}
+
+      <ResetVaultConfirmModal
+        visible={resetModalOpen}
+        mode="forgot_password"
+        accountEmail={accountLabel}
+        includesCloudData
+        onConfirm={handleConfirmResetVault}
+        onClose={() => setResetModalOpen(false)}
+      />
     </View>
   );
 }
@@ -851,8 +792,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   overlay: {
-    zIndex: 9999,
-    elevation: 9999,
+    zIndex: 5000,
+    elevation: 5000,
   },
   overlayScroll: {
     flex: 1,
@@ -937,13 +878,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dangerIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
+  resetSuccessBanner: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
     marginBottom: Spacing.md,
+  },
+  resetSuccessText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
   },
   accountPill: {
     flexDirection: 'row',
@@ -1063,15 +1013,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  forgotLinkBtn: {
+  forgotDangerBtn: {
+    width: '100%',
     marginTop: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    paddingHorizontal: Spacing.sm,
+    minHeight: 42,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs + 2,
   },
-  forgotLinkText: {
+  forgotDangerBtnText: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     textAlign: 'center',
+    flexShrink: 1,
   },
 });

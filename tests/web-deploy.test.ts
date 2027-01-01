@@ -18,6 +18,10 @@ import {
   WEB_GEMINI_KEY_COOKIE_NAME,
 } from '../src/services/webKeyCookie.ts';
 import {
+  DELETE_CONFIRM_KEYWORD,
+  isDeleteConfirmationValid,
+} from '../src/utils/resetVaultConfirm.ts';
+import {
   isWebAuthGateActive,
   isWebAuthGatePending,
   resolveWebAuthGateStage,
@@ -693,4 +697,164 @@ test('deploy-web.sh --check accurately reports Firebase Web Auth readiness with 
   });
   assert.match(warnOutput, /\[WARN\]\s+Firebase Web:.*missing/i);
   assert.match(warnOutput, /Google Sign-In & WebAuthGate will be hidden/i);
+});
+
+test('resetVaultConfirm: isDeleteConfirmationValid accepts DELETE case-insensitively with whitespace and rejects partial/wrong input', () => {
+  assert.equal(DELETE_CONFIRM_KEYWORD, 'DELETE');
+
+  // Valid confirmations
+  assert.equal(isDeleteConfirmationValid('DELETE'), true);
+  assert.equal(isDeleteConfirmationValid('delete'), true);
+  assert.equal(isDeleteConfirmationValid('DeLeTe'), true);
+  assert.equal(isDeleteConfirmationValid('   DELETE   '), true);
+  assert.equal(isDeleteConfirmationValid('\t delete \n'), true);
+
+  // Invalid confirmations
+  for (const invalid of [
+    '',
+    '   ',
+    'DEL',
+    'DELET',
+    'DELETES',
+    'DELETE!',
+    'DELETE ALL',
+    'DELETE ME',
+    'CONFIRM',
+    'YES',
+    'REMOVE',
+    'D E L E T E',
+  ]) {
+    assert.equal(
+      isDeleteConfirmationValid(invalid),
+      false,
+      `Expected isDeleteConfirmationValid(${JSON.stringify(invalid)}) to be false`,
+    );
+  }
+});
+
+test('ResetVaultConfirmModal is wired into WebAuthGate and Settings with Web z-index safety and full cloud wipe', () => {
+  const modalSource = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'components', 'ResetVaultConfirmModal.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    modalSource.includes('isDeleteConfirmationValid'),
+    'ResetVaultConfirmModal must validate typed keyword with isDeleteConfirmationValid',
+  );
+  assert.ok(
+    modalSource.includes('disabled={!canConfirm || deleting}'),
+    'ResetVaultConfirmModal must keep destructive button strictly disabled until DELETE is typed',
+  );
+  assert.ok(
+    modalSource.includes('AnimatedModal'),
+    'ResetVaultConfirmModal must render inside AnimatedModal',
+  );
+
+  const webAuthGateSource = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'components', 'WebAuthGate.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    webAuthGateSource.includes('ResetVaultConfirmModal'),
+    'WebAuthGate must use shared ResetVaultConfirmModal',
+  );
+  assert.ok(
+    webAuthGateSource.includes('mode="forgot_password"'),
+    'WebAuthGate must open ResetVaultConfirmModal in forgot_password mode',
+  );
+  const overlayZIndexMatch = webAuthGateSource.match(/overlay:\s*\{[\s\S]*?zIndex:\s*(\d+)/);
+  assert.ok(overlayZIndexMatch, 'WebAuthGate must declare overlay.zIndex');
+  const overlayZIndex = Number(overlayZIndexMatch[1]);
+  assert.ok(
+    overlayZIndex > 1000 && overlayZIndex < 9999,
+    `WebAuthGate overlay zIndex (${overlayZIndex}) must sit above in-app banners (>1000) and strictly below RNW Modal (<9999)`,
+  );
+
+  const settingsSource = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'app', 'settings.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    settingsSource.includes('ResetVaultConfirmModal'),
+    'Settings screen must use shared ResetVaultConfirmModal',
+  );
+  assert.ok(
+    settingsSource.includes("'forgot_password'") && settingsSource.includes("'wipe_all'"),
+    'Settings screen must support both forgot_password and wipe_all modes',
+  );
+
+  const firebaseSyncSource = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'services', 'firebaseSync.ts'),
+    'utf8',
+  );
+  assert.ok(
+    firebaseSyncSource.includes('metaCollectionRef(uid)'),
+    'deleteAllCloudUserData must enumerate users/{uid}/meta collection',
+  );
+  assert.ok(
+    firebaseSyncSource.includes('encryptionDocRef(uid)') &&
+      firebaseSyncSource.includes('preferencesDocRef(uid)') &&
+      firebaseSyncSource.includes("'profile'") &&
+      firebaseSyncSource.includes("'settings'"),
+    'deleteAllCloudUserData must explicitly remove encryption, preferences, profile, and settings meta docs',
+  );
+});
+
+test('all 9 UI locales include complete ui.resetVault.* scary confirmation strings quoting DELETE', () => {
+  const expectedKeys = [
+    'dangerBadge',
+    'titleForgotPassword',
+    'titleWipeAll',
+    'cannotBeUndoneLead',
+    'bulletConversationsCloud',
+    'bulletConversationsLocal',
+    'bulletPhrasesMemories',
+    'bulletEncryptionReset',
+    'bulletEncryptionWipe',
+    'bulletSettingsLocal',
+    'typeToConfirmPrompt',
+    'cancelKeepData',
+    'confirmForgotPasswordCta',
+    'confirmWipeAllCta',
+    'deletingProgress',
+    'resetSuccessBanner',
+    'forgotPasswordButton',
+  ] as const;
+
+  for (const locale of Object.keys(UI_TRANSLATIONS) as UiLocale[]) {
+    const resetVault = UI_TRANSLATIONS[locale].resetVault;
+    assert.ok(resetVault, `Missing resetVault table for locale ${locale}`);
+    for (const key of expectedKeys) {
+      assert.ok(
+        typeof resetVault[key] === 'string' && resetVault[key].trim().length > 0,
+        `Missing or empty ${locale}.resetVault.${key}`,
+      );
+    }
+    assert.ok(
+      resetVault.typeToConfirmPrompt.includes(DELETE_CONFIRM_KEYWORD),
+      `${locale}.resetVault.typeToConfirmPrompt must explicitly quote "${DELETE_CONFIRM_KEYWORD}"`,
+    );
+    if (locale !== 'en') {
+      assert.notEqual(
+        resetVault.dangerBadge,
+        UI_TRANSLATIONS.en.resetVault.dangerBadge,
+        `${locale}.resetVault.dangerBadge should be localized`,
+      );
+      assert.notEqual(
+        resetVault.titleWipeAll,
+        UI_TRANSLATIONS.en.resetVault.titleWipeAll,
+        `${locale}.resetVault.titleWipeAll should be localized`,
+      );
+      assert.notEqual(
+        resetVault.confirmForgotPasswordCta,
+        UI_TRANSLATIONS.en.resetVault.confirmForgotPasswordCta,
+        `${locale}.resetVault.confirmForgotPasswordCta should be localized`,
+      );
+      assert.notEqual(
+        resetVault.cancelKeepData,
+        UI_TRANSLATIONS.en.resetVault.cancelKeepData,
+        `${locale}.resetVault.cancelKeepData should be localized`,
+      );
+    }
+  }
 });
