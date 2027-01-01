@@ -220,8 +220,11 @@ npx firebase-tools login
 # 2. Verify App ID (auto-reuses EXPO_PUBLIC_FIREBASE_ANDROID_APP_ID from .env), CLI, and APK
 make distribute-check
 
-# 3. Bump version, build a fresh release APK, and upload privately (auto-generates release notes)
+# 3. Bump version, build & upload a fresh release APK, AND deploy Web/PWA (Firebase Hosting + rules)
 make distribute
+
+# Optional: build & upload Android APK only (skipping Web deploy)
+make distribute-apk
 
 # Optional: notify specific Firebase tester group(s) or tester email(s) and add custom notes
 make distribute GROUPS=friends NOTES="Updated portraits and settings sync"

@@ -6,7 +6,7 @@ MCJ_DIR  ?= $(CURDIR)/.mcj
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env-init mcj apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export web-build web-deploy web-deploy-only web-check web-upload-key web-add-tester web-remove-tester web-list-testers web-sync-testers clean-native
+.PHONY: help env-init mcj apk apk-debug apk-clean apk-eas apk-check distribute distribute-apk distribute-build distribute-only distribute-check check web-export web-build web-deploy web-deploy-only web-check web-upload-key web-add-tester web-remove-tester web-list-testers web-sync-testers clean-native
 
 SHELL_QUOTE = '$(subst ','\'',$(1))'
 
@@ -51,7 +51,11 @@ apk-check: ## Check Node, mcj, Android SDK, and app.json readiness
 	@MCJ_REPO=$(call SHELL_QUOTE,$(MCJ_REPO)) MCJ_REF=$(call SHELL_QUOTE,$(MCJ_REF)) MCJ_DIR=$(call SHELL_QUOTE,$(MCJ_DIR)) \
 	 bash scripts/build-apk.sh --check
 
-distribute: ## Bump version, build release APK, and upload via Firebase App Distribution
+distribute: ## Build & upload Android APK (App Distribution) and deploy Web/PWA (Firebase Hosting)
+	@$(MAKE) distribute-apk
+	@$(MAKE) web-deploy
+
+distribute-apk: ## Bump version, build release APK, and upload via Firebase App Distribution
 	@MCJ_REPO=$(call SHELL_QUOTE,$(MCJ_REPO)) MCJ_REF=$(call SHELL_QUOTE,$(MCJ_REF)) MCJ_DIR=$(call SHELL_QUOTE,$(MCJ_DIR)) \
 	 PENPAL_ABI=$(call SHELL_QUOTE,$(ABI)) \
 	 PENPAL_DIST_GROUPS=$(call SHELL_QUOTE,$(GROUPS)) \
@@ -60,7 +64,7 @@ distribute: ## Bump version, build release APK, and upload via Firebase App Dist
 	 PENPAL_DIST_APK=$(call SHELL_QUOTE,$(APK)) \
 	 bash scripts/distribute-apk.sh --build
 
-distribute-build: distribute ## Alias for 'make distribute' (build + upload)
+distribute-build: distribute ## Alias for 'make distribute' (APK + Web deploy)
 
 distribute-only: ## Upload existing ./penpal.apk without rebuilding
 	@PENPAL_DIST_GROUPS=$(call SHELL_QUOTE,$(GROUPS)) \
