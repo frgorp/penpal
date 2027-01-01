@@ -188,10 +188,27 @@ test('public/manifest.json and PWA icons are valid and lightweight (< 100 KB)', 
   const manifestPath = path.join(ROOT_DIR, 'public', 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
     display?: string;
+    background_color?: string;
+    theme_color?: string;
     icons?: Array<{ src?: string; sizes?: string; type?: string }>;
   };
 
   assert.equal(manifest.display, 'standalone');
+  assert.equal(
+    manifest.background_color,
+    '#FAF6F0',
+    'manifest.json background_color must match warm paper (#FAF6F0)',
+  );
+  assert.equal(
+    manifest.theme_color,
+    '#FAF6F0',
+    'manifest.json theme_color must match warm paper (#FAF6F0, never orange #C85A32) so Android WebAPK system bars never render orange',
+  );
+  assert.notEqual(
+    manifest.theme_color?.toUpperCase(),
+    '#C85A32',
+    'manifest.json theme_color must never be terracotta orange #C85A32',
+  );
   assert.ok(Array.isArray(manifest.icons), 'manifest.json must declare icons');
   assert.ok(
     manifest.icons.some((icon) => icon.src === '/icon-192.png'),

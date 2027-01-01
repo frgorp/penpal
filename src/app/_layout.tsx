@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useMemo } from 'react';
-import { Easing, Platform, StyleSheet, View } from 'react-native';
+import { Easing, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -134,8 +134,12 @@ function WebCenteredTabBar(props: BottomTabBarProps) {
         {
           backgroundColor: colors.backgroundPaper,
           borderTopColor: colors.border,
-          paddingBottom: props.insets.bottom,
         },
+        Platform.OS === 'web'
+          ? ({
+              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            } as unknown as ViewStyle)
+          : { paddingBottom: props.insets.bottom },
       ]}>
       <BottomTabBar {...props} />
     </View>
@@ -160,7 +164,43 @@ function PenpalTabsNavigator() {
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
-  }, [colors.background]);
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.style.backgroundColor = colors.background;
+      document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+      document.body.style.backgroundColor = colors.background;
+      const rootEl = document.getElementById('root');
+      if (rootEl) {
+        rootEl.style.backgroundColor = colors.background;
+      }
+
+      const themeMetas = Array.from(
+        document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+      );
+      let hasFallbackMeta = false;
+      for (const meta of themeMetas) {
+        const media = (meta.getAttribute('media') ?? '').toLowerCase();
+        if (media.includes('prefers-color-scheme: light')) {
+          if (!isDark) {
+            meta.setAttribute('content', colors.background);
+          }
+        } else if (media.includes('prefers-color-scheme: dark')) {
+          if (isDark) {
+            meta.setAttribute('content', colors.background);
+          }
+        } else {
+          meta.setAttribute('content', colors.background);
+          hasFallbackMeta = true;
+        }
+      }
+      if (!hasFallbackMeta) {
+        const meta = document.createElement('meta');
+        meta.setAttribute('name', 'theme-color');
+        meta.setAttribute('content', colors.background);
+        document.head.appendChild(meta);
+      }
+    }
+  }, [colors.background, isDark]);
 
   const navTheme = useMemo(() => {
     const base = isDark ? DarkTheme : DefaultTheme;

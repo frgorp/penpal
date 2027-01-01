@@ -73,6 +73,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Penpal" />
+        <meta name="color-scheme" content="light dark" />
         <meta
           name="theme-color"
           media="(prefers-color-scheme: light)"
@@ -83,6 +84,7 @@ export default function Root({ children }: PropsWithChildren) {
           media="(prefers-color-scheme: dark)"
           content="#161412"
         />
+        <meta name="theme-color" content="#FAF6F0" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link

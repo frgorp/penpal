@@ -162,6 +162,8 @@ test('public/manifest.json has complete Android Chrome PWA fields and verified P
     scope?: string;
     display?: string;
     prefer_related_applications?: boolean;
+    background_color?: string;
+    theme_color?: string;
     icons?: Array<{ src?: string; sizes?: string; type?: string; purpose?: string }>;
   };
 
@@ -170,6 +172,16 @@ test('public/manifest.json has complete Android Chrome PWA fields and verified P
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.prefer_related_applications, false);
+  assert.equal(
+    manifest.background_color,
+    '#FAF6F0',
+    'manifest.json background_color must be warm paper #FAF6F0',
+  );
+  assert.equal(
+    manifest.theme_color,
+    '#FAF6F0',
+    'manifest.json theme_color must be warm paper #FAF6F0 (not terracotta orange #C85A32) so Android WebAPK system bars match the stationery chrome',
+  );
   assert.ok(Array.isArray(manifest.icons), 'manifest.json must declare icons');
 
   for (const [src, sizes] of [
@@ -487,4 +499,43 @@ test('pwaInstall helper accurately classifies platforms, standalone state, and p
     userChoice: Promise.resolve({ outcome: 'dismissed' }),
   };
   assert.equal(await runDeferredInstallPrompt(failingEvent), 'dismissed');
+});
+
+test('PWA HTML shell and _layout.tsx keep theme-color and Web safe-area bottom bar matched to paper/dark surfaces', () => {
+  for (const relPath of ['public/index.html', 'src/app/+html.tsx']) {
+    const html = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+    assert.ok(
+      html.includes('prefers-color-scheme: light') && html.includes('#FAF6F0'),
+      `${relPath} must declare light theme-color #FAF6F0`,
+    );
+    assert.ok(
+      html.includes('prefers-color-scheme: dark') && html.includes('#161412'),
+      `${relPath} must declare dark theme-color #161412`,
+    );
+    assert.ok(
+      !html.toUpperCase().includes('#C85A32'),
+      `${relPath} must never set terracotta orange #C85A32 as theme-color or root background`,
+    );
+  }
+
+  const layoutSource = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'app', '_layout.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    layoutSource.includes("env(safe-area-inset-bottom, 0px)"),
+    'src/app/_layout.tsx WebCenteredTabBar must apply env(safe-area-inset-bottom, 0px) on Web',
+  );
+  assert.ok(
+    layoutSource.includes('document.documentElement.style.backgroundColor = colors.background'),
+    'src/app/_layout.tsx must sync documentElement backgroundColor with active theme on Web',
+  );
+  assert.ok(
+    layoutSource.includes('document.body.style.backgroundColor = colors.background'),
+    'src/app/_layout.tsx must sync document.body backgroundColor with active theme on Web',
+  );
+  assert.ok(
+    layoutSource.includes('meta[name="theme-color"]'),
+    'src/app/_layout.tsx must sync <meta name="theme-color"> with active theme on Web',
+  );
 });
