@@ -429,9 +429,17 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     settings.ttsModel,
   ]);
 
+  const isWebAuthPending =
+    Platform.OS === 'web' &&
+    firebaseConfigured &&
+    process.env.EXPO_PUBLIC_WEB_REQUIRE_AUTH !== 'false' &&
+    (!authReady || !user);
+
   // Pre-warm designed dialect voices (e.g. Henan, Taiwanese, Cajun) quietly on switch so Listen is snappy.
   useEffect(() => {
-    if (!hydrated || !settings.geminiApiKey.trim() || settings.quotaSaverMode) return;
+    if (!hydrated || isWebAuthPending || !settings.geminiApiKey.trim() || settings.quotaSaverMode) {
+      return;
+    }
     void prewarmDesignedVoiceForLanguage(
       settings.geminiApiKey,
       settings.activeLanguage,
@@ -439,6 +447,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     );
   }, [
     hydrated,
+    isWebAuthPending,
     settings.activeLanguage,
     settings.geminiApiKey,
     settings.quotaSaverMode,
@@ -732,7 +741,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   // Privacy-first background refresh: NEVER prompt GPS on startup.
   // Only refresh silently when opt-in is enabled, the cache is stale, and we already know a city.
   useEffect(() => {
-    if (!hydrated || !settings.useLocalContext) return;
+    if (!hydrated || isWebAuthPending || !settings.useLocalContext) return;
     if (isRefreshingLocalContextRef.current) return;
 
     const savedManualCity = settings.manualCity?.trim() || '';
@@ -769,6 +778,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     refreshLocalContextNow,
     settings.manualCity,
     settings.useLocalContext,
+    isWebAuthPending,
   ]);
 
   const pushDialectProgressSnapshot = useCallback(
@@ -1907,7 +1917,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   // When Local Context is enabled and a city snapshot arrives while the active chat is still an
   // untouched 1-message free-chat starter, upgrade it once to a location-aware starter topic.
   useEffect(() => {
-    if (!hydrated || !settings.useLocalContext || !localContext?.city?.trim()) return;
+    if (!hydrated || isWebAuthPending || !settings.useLocalContext || !localContext?.city?.trim()) {
+      return;
+    }
     const conv = activeConversation;
     if (
       !conv ||
@@ -1954,6 +1966,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     activeConversation,
     enhanceStarterWithGeminiTopic,
     hydrated,
+    isWebAuthPending,
     localContext,
     settings.useLocalContext,
   ]);

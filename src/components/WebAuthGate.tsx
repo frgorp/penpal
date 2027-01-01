@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -33,6 +33,11 @@ interface WebAuthGateProps {
  * Only activates when `Platform.OS === 'web'`, Firebase is configured, and
  * `EXPO_PUBLIC_WEB_REQUIRE_AUTH !== 'false'`. On native platforms or unconfigured
  * local/offline Web builds, renders `children` directly with zero blocking.
+ *
+ * Always keeps `children` (Expo Router `<Tabs>`) mounted underneath and renders the
+ * gate as an opaque `StyleSheet.absoluteFill` overlay (`zIndex: 9999`) with DOM
+ * `inert`/`aria-hidden` isolation so Expo Router's root navigator never unmounts or
+ * remounts across auth state transitions.
  */
 export function WebAuthGate({ children }: WebAuthGateProps) {
   const { colors, isDark } = useTheme();
@@ -54,6 +59,7 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
   } = usePenpal();
 
   const [allowByokBypass, setAllowByokBypass] = useState(false);
+  const childrenWrapRef = useRef<ComponentRef<typeof View>>(null);
 
   // Reset BYOK bypass whenever the signed-in user changes or signs out.
   useEffect(() => {
@@ -65,203 +71,249 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
     firebaseConfigured &&
     process.env.EXPO_PUBLIC_WEB_REQUIRE_AUTH !== 'false';
 
-  if (!isGateActive) {
-    return <>{children}</>;
-  }
-
   const authLoading = !authReady || !hydrated;
   const activeAccent = getPenpalAccent(activeLanguage, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const paperShadow = getPaperCardShadow(isDark);
 
-  const renderCardFrame = (content: React.ReactNode) => (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        <View
-          style={[
-            styles.card,
-            paperShadow,
-            {
-              backgroundColor: colors.backgroundPaper,
-              borderColor: colors.border,
-              borderTopColor: activeAccent,
-            },
-          ]}>
-          {content}
-        </View>
-      </ScrollView>
-    </View>
-  );
+  let gateContent: React.ReactNode = null;
 
-  // 1. Resolving Firebase auth session or fetching host-provisioned shared Gemini key
-  if (authLoading || (user && webSharedKeyStatus === 'loading')) {
-    return renderCardFrame(
-      <View style={styles.loadingWrap}>
-        <PenpalAvatar language={activeLanguage} expression="happy" size={68} />
-        <ActivityIndicator
-          size="small"
-          color={activeAccent}
-          style={styles.loadingSpinner}
-        />
-        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-          {ui.webAuth.checkingAccess}
-        </Text>
-      </View>,
-    );
-  }
-
-  // 2. Signed out -> welcoming stationery Google Sign-In card
-  if (!user) {
-    return renderCardFrame(
-      <>
-        <View style={styles.avatarTrio} accessibilityLabel="Penpal friends">
-          <View style={styles.avatarSideLeft}>
-            <PenpalAvatar language="fr" expression="happy" size={52} />
-          </View>
-          <View style={styles.avatarCenter}>
-            <PenpalAvatar language="ja" expression="happy" size={68} />
-          </View>
-          <View style={styles.avatarSideRight}>
-            <PenpalAvatar language="zh-TW" expression="happy" size={52} />
-          </View>
-        </View>
-
-        <Text style={[styles.title, { color: colors.text }]}>
-          {ui.webAuth.title}
-        </Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          {ui.webAuth.subtitle}
-        </Text>
-
-        {authError ? (
-          <View
-            style={[
-              styles.errorBanner,
-              {
-                backgroundColor: colors.dangerSoft,
-              },
-            ]}>
-            <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
-            <Text style={[styles.errorText, { color: colors.danger }]}>
-              {authError}
-            </Text>
-          </View>
-        ) : null}
-
-        <TactilePressable
-          depth="chunky"
-          haptic="light"
-          disabled={signingIn}
-          onPress={() => {
-            void signInWithGoogle();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
-          style={[
-            styles.primaryBtn,
-            {
-              backgroundColor: activeAccent,
-              opacity: signingIn ? 0.76 : 1,
-            },
-          ]}>
-          {signingIn ? (
-            <ActivityIndicator size="small" color={onAccentText} />
-          ) : (
-            <Ionicons name="logo-google" size={18} color={onAccentText} />
-          )}
-          <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
-            {signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
+  if (isGateActive) {
+    // 1. Resolving Firebase auth session or fetching host-provisioned shared Gemini key
+    if (authLoading || (user && webSharedKeyStatus === 'loading')) {
+      gateContent = (
+        <View style={styles.loadingWrap}>
+          <PenpalAvatar language={activeLanguage} expression="happy" size={68} />
+          <ActivityIndicator
+            size="small"
+            color={activeAccent}
+            style={styles.loadingSpinner}
+          />
+          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+            {ui.webAuth.checkingAccess}
           </Text>
-        </TactilePressable>
-      </>,
-    );
-  }
-
-  // 3. Signed in, not on host tester allowlist, and no personal Gemini key yet
-  if (
-    webSharedKeyStatus === 'unauthorized' &&
-    !allowByokBypass &&
-    !settings.geminiApiKey.trim()
-  ) {
-    return renderCardFrame(
-      <>
-        <View style={styles.singleAvatarWrap}>
-          <PenpalAvatar language={activeLanguage} expression="confused" size={64} />
         </View>
-
-        <Text style={[styles.title, { color: colors.text }]}>
-          {ui.webAuth.notAllowedTitle}
-        </Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          {fmt(ui.webAuth.notAllowedBody, { email: user.email ?? '' })}
-        </Text>
-
-        {authError ? (
-          <View
-            style={[
-              styles.errorBanner,
-              {
-                backgroundColor: colors.dangerSoft,
-              },
-            ]}>
-            <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
-            <Text style={[styles.errorText, { color: colors.danger }]}>
-              {authError}
-            </Text>
+      );
+    } else if (!user) {
+      // 2. Signed out -> welcoming stationery Google Sign-In card
+      gateContent = (
+        <>
+          <View style={styles.avatarTrio} accessibilityLabel="Penpal friends">
+            <View style={styles.avatarSideLeft}>
+              <PenpalAvatar language="fr" expression="happy" size={52} />
+            </View>
+            <View style={styles.avatarCenter}>
+              <PenpalAvatar language="ja" expression="happy" size={68} />
+            </View>
+            <View style={styles.avatarSideRight}>
+              <PenpalAvatar language="zh-TW" expression="happy" size={52} />
+            </View>
           </View>
-        ) : null}
 
-        <View style={styles.actionsStack}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            {ui.webAuth.title}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {ui.webAuth.subtitle}
+          </Text>
+
+          {authError ? (
+            <View
+              style={[
+                styles.errorBanner,
+                {
+                  backgroundColor: colors.dangerSoft,
+                },
+              ]}>
+              <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+              <Text style={[styles.errorText, { color: colors.danger }]}>
+                {authError}
+              </Text>
+            </View>
+          ) : null}
+
           <TactilePressable
             depth="chunky"
             haptic="light"
-            onPress={() => setAllowByokBypass(true)}
+            disabled={signingIn}
+            onPress={() => {
+              void signInWithGoogle();
+            }}
             accessibilityRole="button"
-            accessibilityLabel={ui.webAuth.useOwnKeyCta}
+            accessibilityLabel={signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
             style={[
               styles.primaryBtn,
               {
                 backgroundColor: activeAccent,
+                opacity: signingIn ? 0.76 : 1,
               },
             ]}>
-            <Ionicons name="key-outline" size={17} color={onAccentText} />
+            {signingIn ? (
+              <ActivityIndicator size="small" color={onAccentText} />
+            ) : (
+              <Ionicons name="logo-google" size={18} color={onAccentText} />
+            )}
             <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
-              {ui.webAuth.useOwnKeyCta}
+              {signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
             </Text>
           </TactilePressable>
+        </>
+      );
+    } else if (
+      webSharedKeyStatus === 'unauthorized' &&
+      !allowByokBypass &&
+      !settings.geminiApiKey.trim()
+    ) {
+      // 3. Signed in, not on host tester allowlist, and no personal Gemini key yet
+      gateContent = (
+        <>
+          <View style={styles.singleAvatarWrap}>
+            <PenpalAvatar language={activeLanguage} expression="confused" size={64} />
+          </View>
 
-          <TactilePressable
-            haptic="selection"
-            onPress={() => {
-              void signOut();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={ui.webAuth.signOutCta}
-            style={[
-              styles.secondaryBtn,
-              {
-                backgroundColor: colors.backgroundElement,
-                borderColor: colors.border,
-              },
-            ]}>
-            <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
-            <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-              {ui.webAuth.signOutCta}
-            </Text>
-          </TactilePressable>
-        </View>
-      </>,
-    );
+          <Text style={[styles.title, { color: colors.text }]}>
+            {ui.webAuth.notAllowedTitle}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {fmt(ui.webAuth.notAllowedBody, { email: user.email ?? '' })}
+          </Text>
+
+          {authError ? (
+            <View
+              style={[
+                styles.errorBanner,
+                {
+                  backgroundColor: colors.dangerSoft,
+                },
+              ]}>
+              <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+              <Text style={[styles.errorText, { color: colors.danger }]}>
+                {authError}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.actionsStack}>
+            <TactilePressable
+              depth="chunky"
+              haptic="light"
+              onPress={() => setAllowByokBypass(true)}
+              accessibilityRole="button"
+              accessibilityLabel={ui.webAuth.useOwnKeyCta}
+              style={[
+                styles.primaryBtn,
+                {
+                  backgroundColor: activeAccent,
+                },
+              ]}>
+              <Ionicons name="key-outline" size={17} color={onAccentText} />
+              <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
+                {ui.webAuth.useOwnKeyCta}
+              </Text>
+            </TactilePressable>
+
+            <TactilePressable
+              haptic="selection"
+              onPress={() => {
+                void signOut();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={ui.webAuth.signOutCta}
+              style={[
+                styles.secondaryBtn,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
+              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+                {ui.webAuth.signOutCta}
+              </Text>
+            </TactilePressable>
+          </View>
+        </>
+      );
+    }
   }
 
-  return <>{children}</>;
+  const isBlocking = gateContent !== null;
+
+  // Keep underlying tab DOM completely non-interactive and hidden from keyboard/AT while gated.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = childrenWrapRef.current as unknown as HTMLElement | null;
+    if (!node) return;
+    if ('inert' in node) {
+      node.inert = isBlocking;
+    }
+    if (isBlocking) {
+      node.setAttribute('aria-hidden', 'true');
+    } else {
+      node.removeAttribute('aria-hidden');
+    }
+  }, [isBlocking]);
+
+  if (!isGateActive) {
+    return <>{children}</>;
+  }
+
+  return (
+    <View style={styles.container}>
+      <View
+        ref={childrenWrapRef}
+        style={styles.childrenWrap}
+        pointerEvents={isBlocking ? 'none' : 'auto'}
+        accessibilityElementsHidden={isBlocking}
+        importantForAccessibility={isBlocking ? 'no-hide-descendants' : 'auto'}>
+        {children}
+      </View>
+
+      {isBlocking ? (
+        <View
+          style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: colors.background }]}
+          accessibilityViewIsModal>
+          <ScrollView
+            style={styles.overlayScroll}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            <View
+              style={[
+                styles.card,
+                paperShadow,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <View style={styles.cardClip}>
+                <View style={[styles.cardAccentBar, { backgroundColor: activeAccent }]} />
+                <View style={styles.cardBody}>{gateContent}</View>
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  container: {
+    flex: 1,
+    width: '100%',
+    position: 'relative',
+  },
+  childrenWrap: {
+    flex: 1,
+    width: '100%',
+  },
+  overlay: {
+    zIndex: 9999,
+    elevation: 9999,
+  },
+  overlayScroll: {
     flex: 1,
     width: '100%',
   },
@@ -277,7 +329,18 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderTopWidth: 3,
+  },
+  cardClip: {
+    width: '100%',
+    borderRadius: Radius.lg - 1,
+    overflow: 'hidden',
+  },
+  cardAccentBar: {
+    width: '100%',
+    height: 3.5,
+  },
+  cardBody: {
+    width: '100%',
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.xxl,
     alignItems: 'center',

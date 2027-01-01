@@ -39,7 +39,7 @@ import {
 } from '@/components/Motion';
 import { PenpalAvatar } from '@/components/PenpalAvatar';
 import { getPenpalAccent, PENPALS } from '@/constants/penpals';
-import { Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { primeWebAudioForPlayback, stopAllAudioPlayback } from '@/services/speech';
@@ -472,6 +472,7 @@ export function PushToTalkDock({
           borderTopColor: colors.border,
         },
       ]}>
+      <View style={styles.dockInner}>
       {isProcessing ? (
         <Reanimated.View
           entering={EXPAND_ENTERING}
@@ -719,15 +720,22 @@ export function PushToTalkDock({
           </View>
         </Reanimated.View>
       )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   dockContainer: {
+    width: '100%',
     borderTopWidth: 1,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.md,
+  },
+  dockInner: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: Spacing.lg,
     gap: Spacing.sm,
   },

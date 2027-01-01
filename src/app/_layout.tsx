@@ -340,10 +340,12 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    width: '100%',
   },
   webTabBarOuter: {
     width: '100%',
     alignItems: 'center',
+    flexShrink: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   tabIconWrap: {

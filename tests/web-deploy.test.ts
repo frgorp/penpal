@@ -128,18 +128,25 @@ test('firestore.rules secures config/sharedKey, locks allowedTesters, and preser
   );
 });
 
-test('firebase.json configures Hosting dist SPA rewrite and firestore.rules', () => {
+test('firebase.json configures Hosting dist SPA rewrite, firestore.rules, and never ignores node_modules assets', () => {
   const firebaseJsonPath = path.join(ROOT_DIR, 'firebase.json');
   const config = JSON.parse(fs.readFileSync(firebaseJsonPath, 'utf8')) as {
     firestore?: { rules?: string };
     hosting?: {
       public?: string;
+      ignore?: string[];
       rewrites?: Array<{ source?: string; destination?: string }>;
+      headers?: Array<{ source?: string; headers?: Array<{ key?: string; value?: string }> }>;
     };
   };
 
   assert.equal(config.firestore?.rules, 'firestore.rules');
   assert.equal(config.hosting?.public, 'dist');
+  assert.ok(Array.isArray(config.hosting?.ignore), 'hosting.ignore must be an array');
+  assert.ok(
+    !config.hosting.ignore.some((pattern) => pattern.includes('node_modules')),
+    'hosting.ignore must NEVER exclude node_modules (Expo exports @expo/vector-icons fonts under dist/assets/node_modules/)',
+  );
   assert.ok(Array.isArray(config.hosting?.rewrites), 'hosting.rewrites must be an array');
   assert.ok(
     config.hosting.rewrites.some(
@@ -147,6 +154,18 @@ test('firebase.json configures Hosting dist SPA rewrite and firestore.rules', ()
     ),
     'hosting.rewrites must map ** -> /index.html',
   );
+  // Ensure no restrictive Cross-Origin-Opener-Policy blocks Firebase Auth signInWithPopup
+  const allHeaders = (config.hosting?.headers ?? []).flatMap((rule) => rule.headers ?? []);
+  const coop = allHeaders.find(
+    (h) => h.key?.toLowerCase() === 'cross-origin-opener-policy',
+  );
+  if (coop) {
+    assert.equal(
+      coop.value,
+      'same-origin-allow-popups',
+      'Cross-Origin-Opener-Policy must not block Firebase Auth signInWithPopup',
+    );
+  }
 });
 
 test('public/manifest.json and PWA icons are valid and lightweight (< 100 KB)', () => {
@@ -178,7 +197,7 @@ test('public/manifest.json and PWA icons are valid and lightweight (< 100 KB)', 
     );
   }
 
-  // Verify SPA HTML template carries iOS Safari PWA meta tags & 100dvh layout
+  // Verify SPA HTML template & +html.tsx carry explicit full-viewport CSS reset + iOS Safari PWA meta tags
   const indexHtmlPath = path.join(ROOT_DIR, 'public', 'index.html');
   assert.ok(fs.existsSync(indexHtmlPath), 'Expected public/index.html SPA template to exist');
   const indexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
@@ -187,12 +206,25 @@ test('public/manifest.json and PWA icons are valid and lightweight (< 100 KB)', 
     'apple-mobile-web-app-capable',
     'apple-touch-icon.png',
     'manifest.json',
+    'margin: 0',
+    'padding: 0',
+    'width: 100%',
     '100dvh',
     'theme-color',
   ]) {
     assert.ok(
       indexHtml.includes(requiredToken),
       `public/index.html must include ${requiredToken}`,
+    );
+  }
+
+  const plusHtmlPath = path.join(ROOT_DIR, 'src', 'app', '+html.tsx');
+  assert.ok(fs.existsSync(plusHtmlPath), 'Expected src/app/+html.tsx to exist');
+  const plusHtml = fs.readFileSync(plusHtmlPath, 'utf8');
+  for (const requiredToken of ['margin: 0', 'padding: 0', 'width: 100%', '100dvh']) {
+    assert.ok(
+      plusHtml.includes(requiredToken),
+      `src/app/+html.tsx must include ${requiredToken}`,
     );
   }
 });

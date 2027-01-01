@@ -31,6 +31,7 @@ import { WordInspectorCard } from '@/components/WordInspectorCard';
 import { CAMERA_SAMPLE_SIGNS } from '@/constants/cameraSamples';
 import { PENPALS } from '@/constants/penpals';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
 import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
@@ -127,6 +128,7 @@ export default function CameraLensScreen() {
   const isFocused = useIsFocused();
   const { colors, isDark } = useTheme();
   const { ui, fmt } = useI18n();
+  const { firebaseConfigured, authReady, user } = useAuth();
   const {
     settings,
     activeLanguage,
@@ -179,8 +181,15 @@ export default function CameraLensScreen() {
   const languageSamples = CAMERA_SAMPLE_SIGNS[activeLanguage];
   const currentSample = languageSamples[sampleIndex % languageSamples.length] ?? languageSamples[0];
 
+  const isWebAuthPending =
+    Platform.OS === 'web' &&
+    firebaseConfigured &&
+    process.env.EXPO_PUBLIC_WEB_REQUIRE_AUTH !== 'false' &&
+    (!authReady || !user);
+
   const shouldMountCamera =
     isFocused &&
+    !isWebAuthPending &&
     viewMode === 'live' &&
     Boolean(permission?.granted) &&
     cameraAvailable &&

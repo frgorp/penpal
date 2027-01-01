@@ -3,13 +3,26 @@ import type { PropsWithChildren } from 'react';
 
 const PWA_ROOT_STYLES = `
 html,
-body,
-#root {
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
   height: 100%;
   height: 100dvh;
   background-color: #FAF6F0;
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  flex: 1;
+  min-height: 0;
+  background-color: #FAF6F0;
 }
 
 @media (prefers-color-scheme: dark) {

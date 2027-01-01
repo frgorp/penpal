@@ -2457,51 +2457,51 @@ export default function TalkScreen() {
             </Animated.View>
           ) : null}
 
-          {/* Bottom Push-to-Talk Mic Dock */}
-          <PushToTalkDock
-            language={activeLanguage}
-            isProcessing={isProcessing}
-            disabled={isDeferringStarterMessage}
-            statusMessage={statusMessage}
-            customMicHint={
-              focusedDrill
-                ? fmt(ui.talk.micHintDrill, { text: focusedDrill.text })
-                : pendingVoiceReview
-                  ? ui.talk.micHintRetryReply
-                  : activePracticeTarget
-                    ? fmt(ui.talk.micHintPracticePhrase, {
-                        phrase: activePracticeTarget.target.text,
-                      })
-                    : echoReview && needsEchoStep
-                      ? ui.talk.micHintRetryEcho
-                      : needsEchoStep
-                        ? latestPenpalMessage?.practiceTarget
-                          ? fmt(ui.talk.micHintPracticePhrase, {
-                              phrase: latestPenpalMessage.practiceTarget.text,
-                            })
-                          : fmt(ui.talk.micHintEchoStep1, { name: penpal.name })
-                        : echoStep2Ready
-                          ? fmt(ui.talk.micHintEchoStep2, { name: penpal.name })
-                          : undefined
-            }
-            sparksOpen={sparksOpen}
-            onToggleSparks={() => {
-              setAskHowToSayDraft(null);
-              setSparksOpen((prev) => !prev);
-            }}
-            onRecordingChange={(recording) => {
-              setIsRecording(recording);
-              if (recording) {
-                setPlayingPracticeStripAudio(false);
-                setAskHowToSayDraft(null);
-                setPracticeDoneNotice(false);
-              }
-            }}
-            onAudioRecorded={handleAudioRecorded}
-            onSendText={handleSendText}
-            onError={(msg) => setErrorBanner(msg)}
-          />
+          {/* Bottom Push-to-Talk Mic Dock (full-width paper bar with centered 680px controls on desktop) */}
         </View>
+        <PushToTalkDock
+          language={activeLanguage}
+          isProcessing={isProcessing}
+          disabled={isDeferringStarterMessage}
+          statusMessage={statusMessage}
+          customMicHint={
+            focusedDrill
+              ? fmt(ui.talk.micHintDrill, { text: focusedDrill.text })
+              : pendingVoiceReview
+                ? ui.talk.micHintRetryReply
+                : activePracticeTarget
+                  ? fmt(ui.talk.micHintPracticePhrase, {
+                      phrase: activePracticeTarget.target.text,
+                    })
+                  : echoReview && needsEchoStep
+                    ? ui.talk.micHintRetryEcho
+                    : needsEchoStep
+                      ? latestPenpalMessage?.practiceTarget
+                        ? fmt(ui.talk.micHintPracticePhrase, {
+                            phrase: latestPenpalMessage.practiceTarget.text,
+                          })
+                        : fmt(ui.talk.micHintEchoStep1, { name: penpal.name })
+                      : echoStep2Ready
+                        ? fmt(ui.talk.micHintEchoStep2, { name: penpal.name })
+                        : undefined
+          }
+          sparksOpen={sparksOpen}
+          onToggleSparks={() => {
+            setAskHowToSayDraft(null);
+            setSparksOpen((prev) => !prev);
+          }}
+          onRecordingChange={(recording) => {
+            setIsRecording(recording);
+            if (recording) {
+              setPlayingPracticeStripAudio(false);
+              setAskHowToSayDraft(null);
+              setPracticeDoneNotice(false);
+            }
+          }}
+          onAudioRecorded={handleAudioRecorded}
+          onSendText={handleSendText}
+          onError={(msg) => setErrorBanner(msg)}
+        />
 
         <LetterTakeawaysModal
           visible={takeawaysOpen}
