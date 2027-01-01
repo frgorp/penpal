@@ -563,6 +563,7 @@ ${rule3Section}
    - STRICTLY obey the "${levelProfile.label}" sentence budget, grammar ceiling, and vocabulary rules above!
    - Put the learner's topic front and center: respond directly to the specific meaning, details, and emotion of what they just shared, like a genuinely attentive real friend.
    - Express your reply in your natural ${languageName} voice/dialect, WITHOUT dragging the conversation back to your bio hobbies, signature foods/drinks, or greeting props!
+   - Carry the momentum for shy or terse learners: if the learner gives a very short, terse, or hesitant reply (e.g. 1–3 words, "yes/no", "good", "not really", "I don't know", or a minimal answer), warmly take the conversational lead so they never feel stuck! React warmly, share a quick concrete 1-line detail, mini-opinion, or playful tidbit of your own to give them something effortless to react to, and end with an easy, low-pressure follow-up — ideally a fun either/or (A or B) choice or concrete pick-one question (or smoothly offer a fresh neighboring angle if the current thread feels tapped out). NEVER put a shy learner on the spot with a vague, high-pressure question like "Tell me more!" or "Why?".
    - End with a light, natural follow-up question or curiosity directly about THEIR topic (at the learner's exact level) to keep them talking.
    - Write your reply strictly in ${languageName} (no ${nativeName} explanations inside "penpalReplyText"). Put the natural ${nativeName} meaning only in "penpalReplyMeaning".
 5. Key phrases ("keyPhrases"):
@@ -611,6 +612,84 @@ ${rule3Section}
 ${segmentationTokenGuidance}
 
 Return ONLY valid JSON matching the requested schema.`;
+}
+
+const CJK_KANA_HANGUL_CHAR_REGEX =
+  /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u{20000}-\u{2a6df}]/gu;
+
+/**
+ * Returns true when a learner's reply is notably brief/terse (e.g. "yes", "not really", "はい",
+ * "不知道", "oui ça va") and NOT a direct question — signaling that the penpal should warmly
+ * carry the conversational momentum with a concrete tidbit and an easy A-or-B follow-up.
+ */
+export function isTerseLearnerReply(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  // A learner asking a question (even a short one like "Really?" or "何それ？") is engaging actively.
+  if (/[?？]\s*$/.test(trimmed)) return false;
+
+  const stripped = trimmed
+    .replace(/[.,!?;:¿¡()«»「」『』“”"、。！？…—–~～\-\s]+/g, ' ')
+    .trim();
+  if (!stripped) return false;
+
+  const cjkMatches = stripped.match(CJK_KANA_HANGUL_CHAR_REGEX);
+  const cjkCount = cjkMatches ? cjkMatches.length : 0;
+  const nonCjkText = stripped.replace(CJK_KANA_HANGUL_CHAR_REGEX, ' ').trim();
+  const latinWords = nonCjkText ? nonCjkText.split(/\s+/).filter(Boolean) : [];
+
+  // Primarily CJK/Kana/Hangul utterance
+  if (cjkCount > 0 && latinWords.length === 0) {
+    return cjkCount <= 6;
+  }
+  // Mixed CJK + Latin
+  if (cjkCount > 0 && latinWords.length > 0) {
+    return cjkCount <= 4 && latinWords.length <= 2;
+  }
+  // Space-delimited Latin/other scripts
+  return latinWords.length <= 3;
+}
+
+/**
+ * Builds a concise per-turn momentum nudge when the learner's latest reply (or recent replies)
+ * are terse/minimal, guiding the penpal to carry the chat warmly with concrete tidbits and easy
+ * either/or follow-ups instead of putting the learner on the spot.
+ */
+export function buildTerseReplyMomentumNote(
+  history: TurnMessage[],
+  latestUserText?: string,
+): string | null {
+  const recentUserTexts = history
+    .filter((m) => m.role === 'user' && m.text.trim().length > 0)
+    .slice(-2)
+    .map((m) => m.text.trim());
+
+  const latestIsTerse =
+    typeof latestUserText === 'string' ? isTerseLearnerReply(latestUserText) : false;
+
+  let consecutiveTerse = latestIsTerse ? 1 : 0;
+  for (let i = recentUserTexts.length - 1; i >= 0; i -= 1) {
+    if (isTerseLearnerReply(recentUserTexts[i])) {
+      consecutiveTerse += 1;
+    } else {
+      break;
+    }
+  }
+
+  // For voice turns (where latestUserText isn't known yet), only add an extra history nudge if
+  // the learner's previous turn was already terse.
+  if (typeof latestUserText !== 'string' && consecutiveTerse === 0) {
+    return null;
+  }
+  if (typeof latestUserText === 'string' && !latestIsTerse) {
+    return null;
+  }
+
+  if (consecutiveTerse >= 2) {
+    return 'CONVERSATION MOMENTUM (SHY/TERSE LEARNER): The learner has given very short answers for a couple of turns and may feel shy or out of ideas on this thread. Warmly carry the conversation forward: share a quick fun detail or mini-opinion of your own, and gently introduce an easy, fresh related angle with a playful A-or-B / pick-one question they can answer effortlessly (NEVER ask a vague "tell me more" or repeat your previous question).';
+  }
+
+  return 'CONVERSATION MOMENTUM (TERSE REPLY): The learner gave a very short reply and may appreciate help keeping the flow going. Warmly carry the chat forward: react naturally, add a brief concrete tidbit or playful take of your own, and end with an easy, low-pressure A-or-B or pick-one question (NEVER ask a vague "tell me more" or "why?").';
 }
 
 export function buildConversationHistoryContext(messages: TurnMessage[]): string {

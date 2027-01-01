@@ -26,9 +26,11 @@ import {
 } from '../src/constants/penpals.ts';
 import {
   buildPenpalSystemInstruction,
+  buildTerseReplyMomentumNote,
   fallbackSegmentText,
   GEMINI_TURN_RESPONSE_SCHEMA,
   GeminiMalformedResponseError,
+  isTerseLearnerReply,
   normalizeSegments,
   parseGeminiTurnResponse,
 } from '../src/services/penpalPrompt.ts';
@@ -1654,4 +1656,64 @@ test('parseGeminiTurnResponse throws friendly GeminiMalformedResponseError on tr
       },
     );
   }
+});
+
+test('all 21 penpal prompts carry momentum for shy/terse learners and detect terse replies accurately', () => {
+  // System instruction covers all 21 packs without needing per-persona edits
+  for (const lang of ALL_LANGUAGES) {
+    const prompt = buildPenpalSystemInstruction(lang, 'seedling');
+    assert.match(
+      prompt,
+      /Carry the momentum for shy or terse learners/i,
+      `${lang} must include shy/terse learner momentum coaching`,
+    );
+    assert.match(
+      prompt,
+      /either\/or \(A or B\)/i,
+      `${lang} should suggest easy A-or-B follow-ups for terse replies`,
+    );
+  }
+
+  // Terse reply detector across scripts
+  for (const terse of ['Yes', 'Not really', "I don't know", 'Oui, ça va', 'はい', 'うん、好き', '不知道', '네 좋아요']) {
+    assert.equal(isTerseLearnerReply(terse), true, `"${terse}" should be flagged as terse`);
+  }
+  for (const engaged of [
+    'I went hiking near the lake with some friends today',
+    '昨日は友達と京都のカフェでコーヒーを飲みました',
+    '我今天去了夜市买了珍珠奶茶',
+    'Really?',
+    '何それ？',
+    '',
+  ]) {
+    assert.equal(isTerseLearnerReply(engaged), false, `"${engaged}" should NOT be flagged as terse`);
+  }
+
+  const makeUserTurn = (text: string) => ({
+    id: `u_${text}`,
+    role: 'user' as const,
+    createdAt: '2026-12-31T00:00:00Z',
+    text,
+    segments: [{ text }],
+  });
+
+  // Single terse reply -> low-pressure momentum nudge
+  const singleNote = buildTerseReplyMomentumNote([], 'Not really');
+  assert.ok(singleNote && singleNote.includes('TERSE REPLY'));
+  assert.ok(singleNote.includes('A-or-B'));
+
+  // Two consecutive terse replies -> escalates to gently introducing a fresh related angle
+  const multiNote = buildTerseReplyMomentumNote([makeUserTurn('はい')], 'うん');
+  assert.ok(multiNote && multiNote.includes('SHY/TERSE LEARNER'));
+  assert.ok(multiNote.includes('fresh related angle'));
+
+  // Full reply -> no terse nudge needed
+  assert.equal(
+    buildTerseReplyMomentumNote(
+      [makeUserTurn('はい')],
+      'Actually I tried a new ramen place downtown last night!',
+    ),
+    null,
+  );
+  assert.equal(buildTerseReplyMomentumNote([]), null);
 });

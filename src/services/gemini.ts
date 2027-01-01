@@ -11,6 +11,7 @@ import {
   buildConversationHistoryContext,
   buildPenpalSystemInstruction,
   buildStarterGreetingPrompt,
+  buildTerseReplyMomentumNote,
   GeminiMalformedResponseError,
   getLevelTurnReminder,
   getLocalStarterSchemaForLanguage,
@@ -599,6 +600,7 @@ export async function sendVoiceTurnToGemini(
   );
   const responseSchema = getTurnResponseSchemaForLanguage(params.language);
   const antiRepeatNote = buildAntiRepetitionPromptNote(params.history);
+  const terseMomentumNote = buildTerseReplyMomentumNote(params.history);
 
   const requestPayload = {
     systemInstruction: {
@@ -609,7 +611,7 @@ export async function sendVoiceTurnToGemini(
         role: 'user',
         parts: [
           {
-            text: `Recent conversation so far:\n${historyText}\n\nNow listen closely and critically to the learner's raw voice recording below. Transcribe VERBATIM what was actually spoken (do NOT autocorrect misspoken words, wrong particles, verb forms, tenses, gender, measure words, or grammar slips into the expected word, and never invent words from mumbling or noise). Keep their exact spoken words in "heardText", put any natural fix in "recast" with a brief friendly "grammarTip" if a grammar/word slip happened, actively listen for non-native accent habits (vowels, tones/pitch, consonant release, regional cadence) and give a concrete native-accent hint in "pronunciationCue" whenever a physical tweak would help them sound more local, be candid in "fluency", and reply in your natural voice/dialect while staying 100% focused on the learner's topic (directly address the exact meaning of what THEY just said, answer any question they asked, and ask a follow-up about THEIR topic — NEVER recite generic persona catchphrases/gimmicks or pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
+            text: `Recent conversation so far:\n${historyText}\n\nNow listen closely and critically to the learner's raw voice recording below. Transcribe VERBATIM what was actually spoken (do NOT autocorrect misspoken words, wrong particles, verb forms, tenses, gender, measure words, or grammar slips into the expected word, and never invent words from mumbling or noise). Keep their exact spoken words in "heardText", put any natural fix in "recast" with a brief friendly "grammarTip" if a grammar/word slip happened, actively listen for non-native accent habits (vowels, tones/pitch, consonant release, regional cadence) and give a concrete native-accent hint in "pronunciationCue" whenever a physical tweak would help them sound more local, be candid in "fluency", and reply in your natural voice/dialect while staying 100% focused on the learner's topic (directly address the exact meaning of what THEY just said, answer any question they asked, and ask a follow-up about THEIR topic — NEVER recite generic persona catchphrases/gimmicks or pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up). If their spoken reply is very short or terse (e.g. just "yes/no", "good", or a few hesitant words), warmly carry the conversation forward with a quick relatable detail of your own and an easy A-or-B / pick-one follow-up question (or gently offer a fresh related angle if the thread feels tapped out).${terseMomentumNote ? `\n\n${terseMomentumNote}` : ''}${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
           },
           {
             inlineData: {
@@ -697,6 +699,7 @@ export async function sendTextTurnToGemini(
   );
   const responseSchema = getTurnResponseSchemaForLanguage(params.language);
   const antiRepeatNote = buildAntiRepetitionPromptNote(params.history, params.userText);
+  const terseMomentumNote = buildTerseReplyMomentumNote(params.history, params.userText);
 
   const requestPayload = {
     systemInstruction: {
@@ -707,7 +710,7 @@ export async function sendTextTurnToGemini(
         role: 'user',
         parts: [
           {
-            text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message verbatim in "heardText" (with segments/readings), offer a gentle natural recast and a brief friendly "grammarTip" if there was a grammar or word-choice slip, reflect their organic fluency vibe (leave "pronunciationCue" null since this was typed), and reply warmly in your natural voice/dialect while staying 100% focused on the learner's topic (directly address the exact meaning of what THEY just said, answer any question they asked, and ask a follow-up about THEIR topic — NEVER recite generic persona catchphrases/gimmicks or pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
+            text: `Recent conversation so far:\n${historyText}\n\nThe learner typed this message:\n"${params.userText}"\n\nKeep their exact message verbatim in "heardText" (with segments/readings), offer a gentle natural recast and a brief friendly "grammarTip" if there was a grammar or word-choice slip, reflect their organic fluency vibe (leave "pronunciationCue" null since this was typed), and reply warmly in your natural voice/dialect while staying 100% focused on the learner's topic (directly address the exact meaning of what THEY just said, answer any question they asked, and ask a follow-up about THEIR topic — NEVER recite generic persona catchphrases/gimmicks or pivot back to your bio hobbies, signature foods/drinks, or greeting props unless they brought them up).${terseMomentumNote ? `\n\n${terseMomentumNote}` : ''}${antiRepeatNote ? `\n\n${antiRepeatNote}` : ''}\n\n${getLevelTurnReminder(params.level, params.language, params.nativeLanguage)}`,
           },
         ],
       },
