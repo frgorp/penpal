@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 
@@ -22,13 +23,18 @@ import { usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { getPenpalAccent } from '@/languages/registry';
+import { CLOUD_ENCRYPTION_MIN_PASSPHRASE_LENGTH } from '@/utils/cloudEncryption';
+import {
+  isWebAuthGateActive,
+  resolveWebAuthGateStage,
+} from '@/utils/webAuthGate';
 
 interface WebAuthGateProps {
   children: React.ReactNode;
 }
 
 /**
- * Full-screen warm stationery sign-in gate for hosted Web deployments.
+ * Full-screen warm stationery sign-in & E2EE passcode gate for hosted Web deployments.
  *
  * Only activates when `Platform.OS === 'web'`, Firebase is configured, and
  * `EXPO_PUBLIC_WEB_REQUIRE_AUTH !== 'false'`. On native platforms or unconfigured
@@ -37,7 +43,7 @@ interface WebAuthGateProps {
  * Always keeps `children` (Expo Router `<Tabs>`) mounted underneath and renders the
  * gate as an opaque `StyleSheet.absoluteFill` overlay (`zIndex: 9999`) with DOM
  * `inert`/`aria-hidden` isolation so Expo Router's root navigator never unmounts or
- * remounts across auth state transitions.
+ * remounts across auth or passcode state transitions.
  */
 export function WebAuthGate({ children }: WebAuthGateProps) {
   const { colors, isDark } = useTheme();
@@ -56,129 +62,449 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
     settings,
     activeLanguage,
     webSharedKeyStatus,
+    cloudEncryptionState,
+    cloudSyncStatus,
+    cloudSyncError,
+    syncNow,
+    setupCloudEncryption,
+    unlockCloudSync,
+    deleteAllUserData,
   } = usePenpal();
 
   const [allowByokBypass, setAllowByokBypass] = useState(false);
+  const [passphraseInput, setPassphraseInput] = useState('');
+  const [confirmPassphraseInput, setConfirmPassphraseInput] = useState('');
+  const [revealPassphrase, setRevealPassphrase] = useState(false);
+  const [passphraseSubmitting, setPassphraseSubmitting] = useState(false);
+  const [passphraseError, setPassphraseError] = useState<string | null>(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resettingVault, setResettingVault] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+
   const childrenWrapRef = useRef<ComponentRef<typeof View>>(null);
+  const confirmInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Reset BYOK bypass whenever the signed-in user changes or signs out.
   useEffect(() => {
     setAllowByokBypass(false);
   }, [user?.uid]);
 
-  const isGateActive =
-    Platform.OS === 'web' &&
-    firebaseConfigured &&
-    process.env.EXPO_PUBLIC_WEB_REQUIRE_AUTH !== 'false';
+  // Clear local passphrase & confirmation state whenever user or encryption stage changes
+  // so passphrases never linger in React state after unlock, lock, or sign-out.
+  useEffect(() => {
+    setPassphraseInput('');
+    setConfirmPassphraseInput('');
+    setPassphraseError(null);
+    setRevealPassphrase(false);
+    setResetConfirmOpen(false);
+    setResetError(null);
+  }, [user?.uid, cloudEncryptionState]);
 
-  const authLoading = !authReady || !hydrated;
+  const isGateActive = isWebAuthGateActive({
+    platformOs: Platform.OS,
+    firebaseConfigured,
+    requireAuthEnv: process.env.EXPO_PUBLIC_WEB_REQUIRE_AUTH,
+  });
+
+  const stage = resolveWebAuthGateStage({
+    isGateActive,
+    authReady,
+    hydrated,
+    hasUser: Boolean(user),
+    webSharedKeyStatus,
+    allowByokBypass,
+    hasManualGeminiKey: settings.geminiApiKey.trim().length > 0,
+    cloudEncryptionState,
+    cloudSyncStatus,
+  });
+
   const activeAccent = getPenpalAccent(activeLanguage, isDark);
   const onAccentText = isDark ? '#161412' : '#FFFFFF';
   const paperShadow = getPaperCardShadow(isDark);
+  const accountLabel =
+    user?.email || user?.displayName || ui.settings.googleAccountFallback;
+
+  const handleSubmitPassphrase = async () => {
+    if (passphraseSubmitting || resettingVault) return;
+    setPassphraseError(null);
+
+    if (stage === 'setup_passcode') {
+      if (passphraseInput.length < CLOUD_ENCRYPTION_MIN_PASSPHRASE_LENGTH) {
+        setPassphraseError(ui.settings.e2eePassphraseTooShort);
+        return;
+      }
+      if (passphraseInput !== confirmPassphraseInput) {
+        setPassphraseError(ui.settings.e2eePassphraseMismatch);
+        return;
+      }
+      setPassphraseSubmitting(true);
+      try {
+        const res = await setupCloudEncryption(passphraseInput);
+        if (!res.ok) {
+          setPassphraseError(
+            res.errorCode === 'invalid_passphrase'
+              ? ui.settings.e2eePassphraseTooShort
+              : (res.error ?? ui.settings.e2eeWrongPassphrase),
+          );
+        } else {
+          setPassphraseInput('');
+          setConfirmPassphraseInput('');
+          setRevealPassphrase(false);
+        }
+      } finally {
+        setPassphraseSubmitting(false);
+      }
+      return;
+    }
+
+    if (stage === 'unlock_passcode') {
+      if (!passphraseInput) {
+        setPassphraseError(ui.settings.e2eeWrongPassphrase);
+        return;
+      }
+      setPassphraseSubmitting(true);
+      try {
+        const res = await unlockCloudSync(passphraseInput);
+        if (!res.ok) {
+          setPassphraseError(
+            res.errorCode === 'wrong_passphrase'
+              ? ui.settings.e2eeWrongPassphrase
+              : (res.error ?? ui.settings.e2eeWrongPassphrase),
+          );
+        } else {
+          setPassphraseInput('');
+          setRevealPassphrase(false);
+        }
+      } finally {
+        setPassphraseSubmitting(false);
+      }
+    }
+  };
+
+  const handleConfirmResetVault = async () => {
+    if (resettingVault || passphraseSubmitting) return;
+    setResettingVault(true);
+    setResetError(null);
+    try {
+      const res = await deleteAllUserData();
+      if (!res.ok) {
+        setResetError(res.error ?? ui.webAuth.vaultErrorBody);
+        return;
+      }
+      setResetConfirmOpen(false);
+      setPassphraseInput('');
+      setConfirmPassphraseInput('');
+      setPassphraseError(null);
+      setRevealPassphrase(false);
+    } finally {
+      setResettingVault(false);
+    }
+  };
+
+  const renderAccountPill = () => (
+    <View
+      style={[
+        styles.accountPill,
+        {
+          backgroundColor: colors.backgroundElement,
+          borderColor: colors.border,
+        },
+      ]}>
+      <Ionicons name="person-circle-outline" size={15} color={colors.textSecondary} />
+      <Text
+        style={[styles.accountPillText, { color: colors.textSecondary }]}
+        numberOfLines={1}>
+        {accountLabel}
+      </Text>
+    </View>
+  );
 
   let gateContent: React.ReactNode = null;
 
-  if (isGateActive) {
-    // 1. Resolving Firebase auth session or fetching host-provisioned shared Gemini key
-    if (authLoading || (user && webSharedKeyStatus === 'loading')) {
-      gateContent = (
-        <View style={styles.loadingWrap}>
-          <PenpalAvatar language={activeLanguage} expression="happy" size={68} />
-          <ActivityIndicator
-            size="small"
-            color={activeAccent}
-            style={styles.loadingSpinner}
-          />
-          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-            {ui.webAuth.checkingAccess}
-          </Text>
-        </View>
-      );
-    } else if (!user) {
-      // 2. Signed out -> welcoming stationery Google Sign-In card
-      gateContent = (
-        <>
-          <View style={styles.avatarTrio} accessibilityLabel="Penpal friends">
-            <View style={styles.avatarSideLeft}>
-              <PenpalAvatar language="fr" expression="happy" size={52} />
-            </View>
-            <View style={styles.avatarCenter}>
-              <PenpalAvatar language="ja" expression="happy" size={68} />
-            </View>
-            <View style={styles.avatarSideRight}>
-              <PenpalAvatar language="zh-TW" expression="happy" size={52} />
-            </View>
+  if (stage === 'loading') {
+    gateContent = (
+      <View style={styles.loadingWrap}>
+        <PenpalAvatar language={activeLanguage} expression="happy" size={68} />
+        <ActivityIndicator
+          size="small"
+          color={activeAccent}
+          style={styles.loadingSpinner}
+        />
+        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+          {ui.webAuth.checkingAccess}
+        </Text>
+      </View>
+    );
+  } else if (stage === 'sign_in') {
+    gateContent = (
+      <>
+        <View style={styles.avatarTrio} accessibilityLabel="Penpal friends">
+          <View style={styles.avatarSideLeft}>
+            <PenpalAvatar language="fr" expression="happy" size={52} />
           </View>
+          <View style={styles.avatarCenter}>
+            <PenpalAvatar language="ja" expression="happy" size={68} />
+          </View>
+          <View style={styles.avatarSideRight}>
+            <PenpalAvatar language="zh-TW" expression="happy" size={52} />
+          </View>
+        </View>
 
-          <Text style={[styles.title, { color: colors.text }]}>
-            {ui.webAuth.title}
+        <Text style={[styles.title, { color: colors.text }]}>
+          {ui.webAuth.title}
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {ui.webAuth.subtitle}
+        </Text>
+
+        {authError ? (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: colors.dangerSoft,
+              },
+            ]}>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+            <Text style={[styles.errorText, { color: colors.danger }]}>
+              {authError}
+            </Text>
+          </View>
+        ) : null}
+
+        <TactilePressable
+          depth="chunky"
+          haptic="light"
+          disabled={signingIn}
+          onPress={() => {
+            void signInWithGoogle();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
+          style={[
+            styles.primaryBtn,
+            {
+              backgroundColor: activeAccent,
+              opacity: signingIn ? 0.76 : 1,
+            },
+          ]}>
+          {signingIn ? (
+            <ActivityIndicator size="small" color={onAccentText} />
+          ) : (
+            <Ionicons name="logo-google" size={18} color={onAccentText} />
+          )}
+          <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
+            {signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
           </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {ui.webAuth.subtitle}
-          </Text>
+        </TactilePressable>
+      </>
+    );
+  } else if (stage === 'unauthorized') {
+    gateContent = (
+      <>
+        <View style={styles.singleAvatarWrap}>
+          <PenpalAvatar language={activeLanguage} expression="confused" size={64} />
+        </View>
 
-          {authError ? (
-            <View
-              style={[
-                styles.errorBanner,
-                {
-                  backgroundColor: colors.dangerSoft,
-                },
-              ]}>
-              <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
-              <Text style={[styles.errorText, { color: colors.danger }]}>
-                {authError}
-              </Text>
-            </View>
-          ) : null}
+        <Text style={[styles.title, { color: colors.text }]}>
+          {ui.webAuth.notAllowedTitle}
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {fmt(ui.webAuth.notAllowedBody, { email: user?.email ?? '' })}
+        </Text>
 
+        {authError ? (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: colors.dangerSoft,
+              },
+            ]}>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+            <Text style={[styles.errorText, { color: colors.danger }]}>
+              {authError}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.actionsStack}>
           <TactilePressable
             depth="chunky"
             haptic="light"
-            disabled={signingIn}
-            onPress={() => {
-              void signInWithGoogle();
-            }}
+            onPress={() => setAllowByokBypass(true)}
             accessibilityRole="button"
-            accessibilityLabel={signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
+            accessibilityLabel={ui.webAuth.useOwnKeyCta}
             style={[
               styles.primaryBtn,
               {
                 backgroundColor: activeAccent,
-                opacity: signingIn ? 0.76 : 1,
               },
             ]}>
-            {signingIn ? (
-              <ActivityIndicator size="small" color={onAccentText} />
-            ) : (
-              <Ionicons name="logo-google" size={18} color={onAccentText} />
-            )}
+            <Ionicons name="key-outline" size={17} color={onAccentText} />
             <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
-              {signingIn ? ui.webAuth.signingIn : ui.webAuth.signInCta}
+              {ui.webAuth.useOwnKeyCta}
             </Text>
           </TactilePressable>
-        </>
-      );
-    } else if (
-      webSharedKeyStatus === 'unauthorized' &&
-      !allowByokBypass &&
-      !settings.geminiApiKey.trim()
-    ) {
-      // 3. Signed in, not on host tester allowlist, and no personal Gemini key yet
+
+          <TactilePressable
+            haptic="selection"
+            onPress={() => {
+              void signOut();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={ui.webAuth.signOutCta}
+            style={[
+              styles.secondaryBtn,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
+            <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+              {ui.webAuth.signOutCta}
+            </Text>
+          </TactilePressable>
+        </View>
+      </>
+    );
+  } else if (stage === 'checking_passcode') {
+    gateContent = (
+      <View style={styles.loadingWrap}>
+        <View style={styles.avatarBadgeWrap}>
+          <PenpalAvatar language={activeLanguage} expression="happy" size={68} />
+          <View
+            style={[
+              styles.avatarLockBadge,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="lock-closed-outline" size={14} color={activeAccent} />
+          </View>
+        </View>
+        <ActivityIndicator
+          size="small"
+          color={activeAccent}
+          style={styles.loadingSpinner}
+        />
+        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+          {ui.webAuth.checkingVault}
+        </Text>
+      </View>
+    );
+  } else if (stage === 'passcode_error') {
+    gateContent = (
+      <>
+        <View style={styles.avatarBadgeWrap}>
+          <PenpalAvatar language={activeLanguage} expression="confused" size={64} />
+          <View
+            style={[
+              styles.avatarLockBadge,
+              {
+                backgroundColor: colors.backgroundPaper,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="cloud-offline-outline" size={14} color={colors.danger} />
+          </View>
+        </View>
+
+        {renderAccountPill()}
+
+        <Text style={[styles.title, { color: colors.text }]}>
+          {ui.webAuth.vaultErrorTitle}
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {ui.webAuth.vaultErrorBody}
+        </Text>
+
+        {cloudSyncError ? (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: colors.dangerSoft,
+              },
+            ]}>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+            <Text style={[styles.errorText, { color: colors.danger }]}>
+              {cloudSyncError}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.actionsStack}>
+          <TactilePressable
+            depth="chunky"
+            haptic="light"
+            onPress={() => {
+              void syncNow();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={ui.common.retry}
+            style={[
+              styles.primaryBtn,
+              {
+                backgroundColor: activeAccent,
+              },
+            ]}>
+            <Ionicons name="refresh-outline" size={17} color={onAccentText} />
+            <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
+              {ui.common.retry}
+            </Text>
+          </TactilePressable>
+
+          <TactilePressable
+            haptic="selection"
+            onPress={() => {
+              void signOut();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={ui.webAuth.signOutCta}
+            style={[
+              styles.secondaryBtn,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.border,
+              },
+            ]}>
+            <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
+            <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+              {ui.webAuth.signOutCta}
+            </Text>
+          </TactilePressable>
+        </View>
+      </>
+    );
+  } else if (stage === 'setup_passcode' || stage === 'unlock_passcode') {
+    const isSetup = stage === 'setup_passcode';
+    const inlinePasscodeError =
+      passphraseError || (!isSetup ? cloudSyncError : null);
+
+    if (!isSetup && resetConfirmOpen) {
       gateContent = (
         <>
-          <View style={styles.singleAvatarWrap}>
-            <PenpalAvatar language={activeLanguage} expression="confused" size={64} />
+          <View
+            style={[
+              styles.dangerIconWrap,
+              { backgroundColor: colors.dangerSoft },
+            ]}>
+            <Ionicons name="trash-outline" size={26} color={colors.danger} />
           </View>
 
+          {renderAccountPill()}
+
           <Text style={[styles.title, { color: colors.text }]}>
-            {ui.webAuth.notAllowedTitle}
+            {ui.webAuth.resetVaultConfirmTitle}
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {fmt(ui.webAuth.notAllowedBody, { email: user.email ?? '' })}
+            {fmt(ui.webAuth.resetVaultConfirmBody, { email: accountLabel })}
           </Text>
 
-          {authError ? (
+          {resetError ? (
             <View
               style={[
                 styles.errorBanner,
@@ -188,7 +514,185 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
               ]}>
               <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
               <Text style={[styles.errorText, { color: colors.danger }]}>
-                {authError}
+                {resetError}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.actionsStack}>
+            <TactilePressable
+              depth="chunky"
+              haptic="medium"
+              disabled={resettingVault}
+              onPress={() => {
+                void handleConfirmResetVault();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={ui.webAuth.resetVaultConfirmCta}
+              style={[
+                styles.primaryBtn,
+                {
+                  backgroundColor: colors.danger,
+                  opacity: resettingVault ? 0.72 : 1,
+                },
+              ]}>
+              {resettingVault ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="trash-outline" size={17} color="#FFFFFF" />
+              )}
+              <Text style={[styles.primaryBtnText, { color: '#FFFFFF' }]}>
+                {ui.webAuth.resetVaultConfirmCta}
+              </Text>
+            </TactilePressable>
+
+            <TactilePressable
+              haptic="selection"
+              disabled={resettingVault}
+              onPress={() => {
+                setResetConfirmOpen(false);
+                setResetError(null);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={ui.webAuth.cancelCta}
+              style={[
+                styles.secondaryBtn,
+                {
+                  backgroundColor: colors.backgroundElement,
+                  borderColor: colors.border,
+                  opacity: resettingVault ? 0.6 : 1,
+                },
+              ]}>
+              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+                {ui.webAuth.cancelCta}
+              </Text>
+            </TactilePressable>
+          </View>
+        </>
+      );
+    } else {
+      gateContent = (
+        <>
+          <View style={styles.avatarBadgeWrap}>
+            <PenpalAvatar language={activeLanguage} expression="happy" size={64} />
+            <View
+              style={[
+                styles.avatarLockBadge,
+                {
+                  backgroundColor: colors.backgroundPaper,
+                  borderColor: colors.border,
+                },
+              ]}>
+              <Ionicons name="lock-closed-outline" size={14} color={activeAccent} />
+            </View>
+          </View>
+
+          {renderAccountPill()}
+
+          <Text style={[styles.title, { color: colors.text }]}>
+            {isSetup ? ui.settings.e2eeSetupTitle : ui.settings.e2eeUnlockTitle}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {isSetup ? ui.settings.e2eeSetupDesc : ui.settings.e2eeUnlockDesc}
+          </Text>
+
+          <View style={styles.formStack}>
+            <View style={styles.inputRow}>
+              <TextInput
+                value={passphraseInput}
+                onChangeText={(val) => {
+                  setPassphraseInput(val);
+                  setPassphraseError(null);
+                }}
+                placeholder={ui.settings.e2eePassphrasePlaceholder}
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry={!revealPassphrase}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete={isSetup ? 'new-password' : 'current-password'}
+                textContentType={isSetup ? 'newPassword' : 'password'}
+                editable={!passphraseSubmitting}
+                returnKeyType={isSetup ? 'next' : 'done'}
+                onSubmitEditing={() => {
+                  if (isSetup) {
+                    confirmInputRef.current?.focus();
+                  } else {
+                    void handleSubmitPassphrase();
+                  }
+                }}
+                style={[
+                  styles.passphraseInput,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+              />
+              <TactilePressable
+                pressedScale={0.94}
+                disabled={passphraseSubmitting}
+                onPress={() => setRevealPassphrase((v) => !v)}
+                accessibilityRole="button"
+                accessibilityLabel={revealPassphrase ? 'Hide passphrase' : 'Show passphrase'}
+                style={[
+                  styles.eyeBtn,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: colors.border,
+                  },
+                ]}>
+                <Ionicons
+                  name={revealPassphrase ? 'eye-off-outline' : 'eye-outline'}
+                  size={18}
+                  color={colors.textSecondary}
+                />
+              </TactilePressable>
+            </View>
+
+            {isSetup ? (
+              <TextInput
+                ref={confirmInputRef}
+                value={confirmPassphraseInput}
+                onChangeText={(val) => {
+                  setConfirmPassphraseInput(val);
+                  setPassphraseError(null);
+                }}
+                placeholder={ui.settings.e2eeConfirmPlaceholder}
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry={!revealPassphrase}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="new-password"
+                textContentType="newPassword"
+                editable={!passphraseSubmitting}
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  void handleSubmitPassphrase();
+                }}
+                style={[
+                  styles.confirmInput,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+              />
+            ) : null}
+          </View>
+
+          {inlinePasscodeError ? (
+            <View
+              style={[
+                styles.errorBanner,
+                {
+                  backgroundColor: colors.dangerSoft,
+                },
+              ]}>
+              <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+              <Text style={[styles.errorText, { color: colors.danger }]}>
+                {inlinePasscodeError}
               </Text>
             </View>
           ) : null}
@@ -197,23 +701,42 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
             <TactilePressable
               depth="chunky"
               haptic="light"
-              onPress={() => setAllowByokBypass(true)}
+              disabled={passphraseSubmitting}
+              onPress={() => {
+                void handleSubmitPassphrase();
+              }}
               accessibilityRole="button"
-              accessibilityLabel={ui.webAuth.useOwnKeyCta}
+              accessibilityLabel={
+                isSetup
+                  ? ui.settings.e2eeEncryptAndSync
+                  : ui.settings.e2eeUnlockAndSync
+              }
               style={[
                 styles.primaryBtn,
                 {
                   backgroundColor: activeAccent,
+                  opacity: passphraseSubmitting ? 0.74 : 1,
                 },
               ]}>
-              <Ionicons name="key-outline" size={17} color={onAccentText} />
+              {passphraseSubmitting ? (
+                <ActivityIndicator size="small" color={onAccentText} />
+              ) : (
+                <Ionicons
+                  name={isSetup ? 'lock-closed-outline' : 'lock-open-outline'}
+                  size={17}
+                  color={onAccentText}
+                />
+              )}
               <Text style={[styles.primaryBtnText, { color: onAccentText }]}>
-                {ui.webAuth.useOwnKeyCta}
+                {isSetup
+                  ? ui.settings.e2eeEncryptAndSync
+                  : ui.settings.e2eeUnlockAndSync}
               </Text>
             </TactilePressable>
 
             <TactilePressable
               haptic="selection"
+              disabled={passphraseSubmitting}
               onPress={() => {
                 void signOut();
               }}
@@ -224,6 +747,7 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
                 {
                   backgroundColor: colors.backgroundElement,
                   borderColor: colors.border,
+                  opacity: passphraseSubmitting ? 0.6 : 1,
                 },
               ]}>
               <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
@@ -232,6 +756,23 @@ export function WebAuthGate({ children }: WebAuthGateProps) {
               </Text>
             </TactilePressable>
           </View>
+
+          {!isSetup ? (
+            <TactilePressable
+              pressedScale={0.98}
+              disabled={passphraseSubmitting}
+              onPress={() => {
+                setResetError(null);
+                setResetConfirmOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={ui.settings.e2eeForgotPassphrase}
+              style={styles.forgotLinkBtn}>
+              <Text style={[styles.forgotLinkText, { color: colors.danger }]}>
+                {ui.settings.e2eeForgotPassphrase}
+              </Text>
+            </TactilePressable>
+          ) : null}
         </>
       );
     }
@@ -381,19 +922,95 @@ const styles = StyleSheet.create({
   singleAvatarWrap: {
     marginBottom: Spacing.lg,
   },
+  avatarBadgeWrap: {
+    position: 'relative',
+    marginBottom: Spacing.md,
+  },
+  avatarLockBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
+  },
+  accountPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs + 2,
+    maxWidth: '100%',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    marginBottom: Spacing.md,
+  },
+  accountPillText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
   title: {
     fontFamily: Fonts?.serif,
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: 25,
+    lineHeight: 31,
     fontWeight: '700',
     textAlign: 'center',
     marginBottom: Spacing.sm,
   },
   subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14.5,
+    lineHeight: 21,
     textAlign: 'center',
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
+  },
+  formStack: {
+    width: '100%',
+    gap: Spacing.sm + 2,
+    marginBottom: Spacing.lg,
+  },
+  inputRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  passphraseInput: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    fontSize: 15,
+  },
+  eyeBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmInput: {
+    width: '100%',
+    minHeight: 46,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    fontSize: 15,
   },
   errorBanner: {
     width: '100%',
@@ -445,5 +1062,16 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  forgotLinkBtn: {
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+    paddingHorizontal: Spacing.sm,
+  },
+  forgotLinkText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });

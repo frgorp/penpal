@@ -34,6 +34,14 @@ body {
 }
 `;
 
+const SW_REGISTER_SCRIPT = `
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+  });
+}
+`;
+
 export default function Root({ children }: PropsWithChildren) {
   const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } = useServerDocumentContext();
 
@@ -63,6 +71,13 @@ export default function Root({ children }: PropsWithChildren) {
         />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link
+          rel="preload"
+          href="/fonts/ionicons-v2.ttf"
+          as="font"
+          type="font/ttf"
+          crossOrigin="anonymous"
+        />
 
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: PWA_ROOT_STYLES }} />
@@ -72,6 +87,7 @@ export default function Root({ children }: PropsWithChildren) {
       <body {...bodyAttributes}>
         {children}
         {bodyNodes}
+        <script dangerouslySetInnerHTML={{ __html: SW_REGISTER_SCRIPT }} />
       </body>
     </html>
   );

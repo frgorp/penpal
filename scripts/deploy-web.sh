@@ -473,6 +473,36 @@ if [[ "$MODE" == "build-and-deploy" || "$MODE" == "build-only" ]]; then
     exit 1
   fi
 
+  # Guarantee cache-busted Ionicons font is always shipped in dist/fonts/ionicons-v2.ttf
+  IONICONS_DIST_FONT="$DIST_DIR/fonts/ionicons-v2.ttf"
+  IONICONS_PUBLIC_FONT="$ROOT_DIR/public/fonts/ionicons-v2.ttf"
+  IONICONS_NODE_FONT="$ROOT_DIR/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf"
+  if [[ ! -s "$IONICONS_DIST_FONT" ]]; then
+    mkdir -p "$DIST_DIR/fonts"
+    if [[ -s "$IONICONS_PUBLIC_FONT" ]]; then
+      cp "$IONICONS_PUBLIC_FONT" "$IONICONS_DIST_FONT"
+    elif [[ -s "$IONICONS_NODE_FONT" ]]; then
+      cp "$IONICONS_NODE_FONT" "$IONICONS_DIST_FONT"
+    else
+      echo "Error: Could not locate Ionicons.ttf to populate '$IONICONS_DIST_FONT'." >&2
+      exit 1
+    fi
+  fi
+  echo "[OK]      Icon font:      dist/fonts/ionicons-v2.ttf verified."
+
+  # Guarantee PWA manifest, service worker, and install icons exist in dist/
+  for pwa_asset in sw.js manifest.json icon-192.png icon-512.png; do
+    if [[ ! -s "$DIST_DIR/$pwa_asset" ]]; then
+      if [[ -s "$ROOT_DIR/public/$pwa_asset" ]]; then
+        cp "$ROOT_DIR/public/$pwa_asset" "$DIST_DIR/$pwa_asset"
+      else
+        echo "Error: Required PWA asset missing: '$DIST_DIR/$pwa_asset'." >&2
+        exit 1
+      fi
+    fi
+  done
+  echo "[OK]      PWA assets:     dist/{sw.js,manifest.json,icon-192.png,icon-512.png} verified."
+
   scan_dist_for_gemini_key_leak
   print_firebase_web_auth_status "build"
 

@@ -121,6 +121,10 @@ import {
   stampUpdatedSettings,
   SYNCABLE_SETTING_FIELDS,
 } from '@/utils/syncMerge';
+import {
+  isWebAuthGateActive,
+  isWebAuthGatePending,
+} from '@/utils/webAuthGate';
 
 export type CloudSyncStatus = 'idle' | 'locked' | 'syncing' | 'synced' | 'error';
 
@@ -360,6 +364,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const webKeyFromCookieRef = useRef(false);
   const lastWebKeyUidRef = useRef<string | null>(null);
   const webKeyFetchGenerationRef = useRef(0);
+  const webSharedKeyNeedsRefreshAfterResetRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -429,11 +434,39 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     settings.ttsModel,
   ]);
 
-  const isWebAuthPending =
+  const effectiveWebSharedKeyStatus: WebSharedKeyStatus =
     Platform.OS === 'web' &&
     firebaseConfigured &&
-    process.env.EXPO_PUBLIC_WEB_REQUIRE_AUTH !== 'false' &&
-    (!authReady || !user);
+    hydrated &&
+    authReady &&
+    Boolean(user?.uid) &&
+    lastWebKeyUidRef.current !== user?.uid &&
+    webSharedKeyStatus === 'idle' &&
+    !settings.geminiApiKey.trim()
+      ? 'loading'
+      : webSharedKeyStatus;
+
+  const effectiveCloudEncryptionState: CloudEncryptionState =
+    firebaseConfigured &&
+    hydrated &&
+    authReady &&
+    Boolean(user?.uid) &&
+    lastSyncedUidRef.current !== user?.uid &&
+    cloudEncryptionState === 'none'
+      ? 'checking'
+      : cloudEncryptionState;
+
+  const isWebAuthPending = isWebAuthGatePending({
+    isGateActive: isWebAuthGateActive({
+      platformOs: Platform.OS,
+      firebaseConfigured,
+      requireAuthEnv: process.env.EXPO_PUBLIC_WEB_REQUIRE_AUTH,
+    }),
+    authReady,
+    hasUser: Boolean(user),
+    webSharedKeyStatus: effectiveWebSharedKeyStatus,
+    cloudEncryptionState: effectiveCloudEncryptionState,
+  });
 
   // Pre-warm designed dialect voices (e.g. Henan, Taiwanese, Cajun) quietly on switch so Listen is snappy.
   useEffect(() => {
@@ -517,47 +550,29 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Web shared Gemini key lifecycle: hydrate from SameSite=Strict cookie or fetch from Firestore
-  // once Firebase auth settles, and immediately wipe both cookie & in-memory key on sign-out.
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !hydrated || !authReady || !firebaseConfigured) return;
+  const loadWebSharedKeyForUser = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (Platform.OS !== 'web' || !firebaseConfigured) return;
 
-    if (!user?.uid) {
-      webKeyFetchGenerationRef.current += 1;
-      lastWebKeyUidRef.current = null;
-      clearWebCookieKeyFromMemory();
-      setWebSharedKeyStatus('idle');
-      return;
-    }
+      const currentKey = latestStateRef.current.settings.geminiApiKey.trim();
+      if (currentKey && !webKeyFromCookieRef.current) {
+        setWebSharedKeyStatus('loaded');
+        return;
+      }
 
-    if (lastWebKeyUidRef.current === user.uid) {
-      return;
-    }
+      const cookieKey = readWebGeminiKeyCookie().trim();
+      if (cookieKey) {
+        applyWebCookieGeminiKeyInMemory(cookieKey);
+        setWebSharedKeyStatus('loaded');
+        return;
+      }
 
-    const switchedAccount =
-      lastWebKeyUidRef.current !== null && lastWebKeyUidRef.current !== user.uid;
-    lastWebKeyUidRef.current = user.uid;
-    if (switchedAccount) {
-      clearWebCookieKeyFromMemory();
-    }
-
-    const currentKey = latestStateRef.current.settings.geminiApiKey.trim();
-    if (currentKey && !webKeyFromCookieRef.current) {
-      setWebSharedKeyStatus('loaded');
-      return;
-    }
-
-    const cookieKey = readWebGeminiKeyCookie().trim();
-    if (cookieKey) {
-      applyWebCookieGeminiKeyInMemory(cookieKey);
-      setWebSharedKeyStatus('loaded');
-      return;
-    }
-
-    const generation = ++webKeyFetchGenerationRef.current;
-    setWebSharedKeyStatus('loading');
-    fetchSharedGeminiApiKey()
-      .then((res) => {
+      const generation = ++webKeyFetchGenerationRef.current;
+      if (!options?.silent) {
+        setWebSharedKeyStatus('loading');
+      }
+      try {
+        const res = await fetchSharedGeminiApiKey();
         if (webKeyFetchGenerationRef.current !== generation) return;
         if (res.status === 'ok') {
           const latest = latestStateRef.current;
@@ -576,17 +591,47 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         } else {
           setWebSharedKeyStatus('error');
         }
-      })
-      .catch(() => {
+      } catch {
         if (webKeyFetchGenerationRef.current !== generation) return;
         setWebSharedKeyStatus('error');
-      });
+      }
+    },
+    [applyWebCookieGeminiKeyInMemory, clearWebCookieKeyFromMemory, firebaseConfigured],
+  );
+
+  // Web shared Gemini key lifecycle: hydrate from SameSite=Strict cookie or fetch from Firestore
+  // once Firebase auth settles, and immediately wipe both cookie & in-memory key on sign-out.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !hydrated || !authReady || !firebaseConfigured) return;
+
+    if (!user?.uid) {
+      webKeyFetchGenerationRef.current += 1;
+      lastWebKeyUidRef.current = null;
+      webSharedKeyNeedsRefreshAfterResetRef.current = false;
+      clearWebCookieKeyFromMemory();
+      setWebSharedKeyStatus('idle');
+      return;
+    }
+
+    if (lastWebKeyUidRef.current === user.uid) {
+      return;
+    }
+
+    const switchedAccount =
+      lastWebKeyUidRef.current !== null && lastWebKeyUidRef.current !== user.uid;
+    lastWebKeyUidRef.current = user.uid;
+    webSharedKeyNeedsRefreshAfterResetRef.current = false;
+    if (switchedAccount) {
+      clearWebCookieKeyFromMemory();
+    }
+
+    void loadWebSharedKeyForUser();
   }, [
-    applyWebCookieGeminiKeyInMemory,
     authReady,
     clearWebCookieKeyFromMemory,
     firebaseConfigured,
     hydrated,
+    loadWebSharedKeyForUser,
     user?.uid,
   ]);
 
@@ -925,6 +970,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     async (uid: string) => {
       const generation = ++encryptionCheckGenerationRef.current;
       setCloudEncryptionState('checking');
+      setCloudSyncStatus('syncing');
       setCloudSyncError(null);
 
       try {
@@ -1016,13 +1062,16 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         // Double-check remote envelope first in case another device set one up already.
         const existing = await fetchCloudEncryptionEnvelope(user.uid);
         if (existing) {
+          const existingMsg =
+            'Encrypted sync is already set up on another device. Enter your passphrase to unlock.';
           cloudEncryptionEnvelopeRef.current = existing;
           setCloudEncryptionState('needs_unlock');
           setCloudSyncStatus('locked');
+          setCloudSyncError(existingMsg);
           return {
             ok: false,
             errorCode: 'failed',
-            error: 'Encrypted sync is already set up on another device. Enter your passphrase to unlock.',
+            error: existingMsg,
           };
         }
 
@@ -1031,6 +1080,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         await saveCachedCloudEncryptionKey(user.uid, keyBase64);
         cloudEncryptionEnvelopeRef.current = envelope;
         cloudEncryptionKeyRef.current = keyBase64;
+        if (Platform.OS === 'web' && webSharedKeyNeedsRefreshAfterResetRef.current) {
+          webSharedKeyNeedsRefreshAfterResetRef.current = false;
+          await loadWebSharedKeyForUser({ silent: true });
+        }
         setCloudEncryptionState('unlocked');
         await runEncryptedFullSync(user.uid, keyBase64);
         return { ok: true };
@@ -1045,7 +1098,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [firebaseConfigured, runEncryptedFullSync, user?.uid],
+    [firebaseConfigured, loadWebSharedKeyForUser, runEncryptedFullSync, user?.uid],
   );
 
   const unlockCloudSync = useCallback(
@@ -1068,6 +1121,10 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         const keyBase64 = await unlockCloudEncryptionEnvelope(user.uid, passphrase, envelope);
         await saveCachedCloudEncryptionKey(user.uid, keyBase64);
         cloudEncryptionKeyRef.current = keyBase64;
+        if (Platform.OS === 'web' && webSharedKeyNeedsRefreshAfterResetRef.current) {
+          webSharedKeyNeedsRefreshAfterResetRef.current = false;
+          await loadWebSharedKeyForUser({ silent: true });
+        }
         setCloudEncryptionState('unlocked');
         await runEncryptedFullSync(user.uid, keyBase64);
         return { ok: true };
@@ -1082,7 +1139,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [firebaseConfigured, runEncryptedFullSync, user?.uid],
+    [firebaseConfigured, loadWebSharedKeyForUser, runEncryptedFullSync, user?.uid],
   );
 
   const lockCloudSync = useCallback(async () => {
@@ -1114,6 +1171,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         webKeyFetchGenerationRef.current += 1;
         clearWebGeminiKeyCookie();
         webKeyFromCookieRef.current = false;
+        webSharedKeyNeedsRefreshAfterResetRef.current = Boolean(firebaseConfigured && uid);
       }
       await clearAllLocalStorage(uid);
 
@@ -2409,18 +2467,6 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const effectiveWebSharedKeyStatus: WebSharedKeyStatus =
-    Platform.OS === 'web' &&
-    firebaseConfigured &&
-    hydrated &&
-    authReady &&
-    Boolean(user?.uid) &&
-    lastWebKeyUidRef.current !== user?.uid &&
-    webSharedKeyStatus === 'idle' &&
-    !settings.geminiApiKey.trim()
-      ? 'loading'
-      : webSharedKeyStatus;
-
   return (
     <PenpalContext.Provider
       value={{
@@ -2435,7 +2481,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         cloudSyncStatus,
         cloudSyncError,
         lastSyncedAt,
-        cloudEncryptionState,
+        cloudEncryptionState: effectiveCloudEncryptionState,
         webSharedKeyStatus: effectiveWebSharedKeyStatus,
         syncNow,
         setupCloudEncryption,

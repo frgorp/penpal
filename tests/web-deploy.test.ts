@@ -17,6 +17,12 @@ import {
   WEB_GEMINI_KEY_COOKIE_MAX_AGE_SECONDS,
   WEB_GEMINI_KEY_COOKIE_NAME,
 } from '../src/services/webKeyCookie.ts';
+import {
+  isWebAuthGateActive,
+  isWebAuthGatePending,
+  resolveWebAuthGateStage,
+  type ResolveWebAuthGateStageParams,
+} from '../src/utils/webAuthGate.ts';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 
@@ -242,11 +248,18 @@ test('all 9 UI locales include complete ui.webAuth.* strings with {email} parity
     'signInCta',
     'signingIn',
     'checkingAccess',
+    'checkingVault',
+    'vaultErrorTitle',
+    'vaultErrorBody',
     'notAllowedTitle',
     'notAllowedBody',
     'useOwnKeyCta',
     'signOutCta',
     'hostKeyActiveNote',
+    'resetVaultConfirmTitle',
+    'resetVaultConfirmBody',
+    'resetVaultConfirmCta',
+    'cancelCta',
   ] as const;
 
   for (const locale of Object.keys(UI_TRANSLATIONS) as UiLocale[]) {
@@ -262,14 +275,260 @@ test('all 9 UI locales include complete ui.webAuth.* strings with {email} parity
       webAuth.notAllowedBody.includes('{email}'),
       `${locale}.webAuth.notAllowedBody must keep the {email} placeholder`,
     );
+    assert.ok(
+      webAuth.resetVaultConfirmBody.includes('{email}'),
+      `${locale}.webAuth.resetVaultConfirmBody must keep the {email} placeholder`,
+    );
     if (locale !== 'en') {
       assert.notEqual(
         webAuth.signInCta,
         UI_TRANSLATIONS.en.webAuth.signInCta,
         `${locale}.webAuth.signInCta should be localized`,
       );
+      assert.notEqual(
+        webAuth.checkingVault,
+        UI_TRANSLATIONS.en.webAuth.checkingVault,
+        `${locale}.webAuth.checkingVault should be localized`,
+      );
+      assert.notEqual(
+        webAuth.resetVaultConfirmTitle,
+        UI_TRANSLATIONS.en.webAuth.resetVaultConfirmTitle,
+        `${locale}.webAuth.resetVaultConfirmTitle should be localized`,
+      );
     }
   }
+});
+
+test('webAuthGate: isWebAuthGateActive enforces hosted-Web-only activation with env & native bypasses', () => {
+  assert.equal(
+    isWebAuthGateActive({ platformOs: 'web', firebaseConfigured: true }),
+    true,
+  );
+  assert.equal(
+    isWebAuthGateActive({
+      platformOs: 'web',
+      firebaseConfigured: true,
+      requireAuthEnv: 'true',
+    }),
+    true,
+  );
+  assert.equal(
+    isWebAuthGateActive({
+      platformOs: 'web',
+      firebaseConfigured: true,
+      requireAuthEnv: 'false',
+    }),
+    false,
+    'EXPO_PUBLIC_WEB_REQUIRE_AUTH=false must disable WebAuthGate',
+  );
+  assert.equal(
+    isWebAuthGateActive({ platformOs: 'web', firebaseConfigured: false }),
+    false,
+    'Unconfigured local Web builds must bypass WebAuthGate',
+  );
+  assert.equal(
+    isWebAuthGateActive({ platformOs: 'ios', firebaseConfigured: true }),
+    false,
+    'iOS native builds must bypass WebAuthGate',
+  );
+  assert.equal(
+    isWebAuthGateActive({ platformOs: 'android', firebaseConfigured: true }),
+    false,
+    'Android native builds must bypass WebAuthGate',
+  );
+});
+
+test('webAuthGate: resolveWebAuthGateStage enforces login -> tester/BYOK -> E2EE passcode -> open', () => {
+  const base: ResolveWebAuthGateStageParams = {
+    isGateActive: true,
+    authReady: true,
+    hydrated: true,
+    hasUser: true,
+    webSharedKeyStatus: 'loaded',
+    allowByokBypass: false,
+    hasManualGeminiKey: false,
+    cloudEncryptionState: 'unlocked',
+    cloudSyncStatus: 'synced',
+  };
+
+  // Native / EXPO_PUBLIC_WEB_REQUIRE_AUTH=false / unconfigured bypass
+  assert.equal(
+    resolveWebAuthGateStage({
+      ...base,
+      isGateActive: false,
+      authReady: false,
+      hasUser: false,
+      cloudEncryptionState: 'needs_unlock',
+    }),
+    'open',
+  );
+
+  // 1. Loading stages (auth, hydration, shared key)
+  assert.equal(resolveWebAuthGateStage({ ...base, authReady: false, hasUser: false }), 'loading');
+  assert.equal(resolveWebAuthGateStage({ ...base, hydrated: false, hasUser: false }), 'loading');
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, webSharedKeyStatus: 'loading', cloudEncryptionState: 'none' }),
+    'loading',
+  );
+
+  // 2. Signed out -> Google Sign-In
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, hasUser: false, webSharedKeyStatus: 'idle', cloudEncryptionState: 'none' }),
+    'sign_in',
+  );
+
+  // 3. Unauthorized tester without BYOK bypass or manual key
+  assert.equal(
+    resolveWebAuthGateStage({
+      ...base,
+      webSharedKeyStatus: 'unauthorized',
+      cloudEncryptionState: 'needs_unlock',
+    }),
+    'unauthorized',
+  );
+
+  // BYOK bypass and manual Gemini key still enforce E2EE passcode before entering the app
+  assert.equal(
+    resolveWebAuthGateStage({
+      ...base,
+      webSharedKeyStatus: 'unauthorized',
+      allowByokBypass: true,
+      cloudEncryptionState: 'needs_unlock',
+    }),
+    'unlock_passcode',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({
+      ...base,
+      webSharedKeyStatus: 'unauthorized',
+      allowByokBypass: true,
+      cloudEncryptionState: 'needs_setup',
+    }),
+    'setup_passcode',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({
+      ...base,
+      webSharedKeyStatus: 'unauthorized',
+      hasManualGeminiKey: true,
+      cloudEncryptionState: 'needs_unlock',
+    }),
+    'unlock_passcode',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({
+      ...base,
+      webSharedKeyStatus: 'unauthorized',
+      allowByokBypass: true,
+      cloudEncryptionState: 'unlocked',
+    }),
+    'open',
+  );
+
+  // 4. E2EE passcode check / transient Firestore error / setup / unlock / open
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, cloudEncryptionState: 'none', cloudSyncStatus: 'idle' }),
+    'checking_passcode',
+    'Signed-in pre-check frame must block as checking_passcode rather than flashing open',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, cloudEncryptionState: 'checking', cloudSyncStatus: 'syncing' }),
+    'checking_passcode',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, cloudEncryptionState: 'checking', cloudSyncStatus: 'error' }),
+    'passcode_error',
+    'Firestore check error must transition to retryable passcode_error instead of spinning forever',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, cloudEncryptionState: 'needs_setup', cloudSyncStatus: 'locked' }),
+    'setup_passcode',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, cloudEncryptionState: 'needs_unlock', cloudSyncStatus: 'locked' }),
+    'unlock_passcode',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, cloudEncryptionState: 'unlocked', cloudSyncStatus: 'synced' }),
+    'open',
+  );
+  assert.equal(
+    resolveWebAuthGateStage({ ...base, cloudEncryptionState: 'unlocked', cloudSyncStatus: 'error' }),
+    'open',
+    'Post-unlock transient sync errors must not re-lock an already unlocked session',
+  );
+
+  // Host shared key missing/error still enforces passcode gate
+  assert.equal(
+    resolveWebAuthGateStage({
+      ...base,
+      webSharedKeyStatus: 'missing',
+      cloudEncryptionState: 'needs_setup',
+    }),
+    'setup_passcode',
+  );
+});
+
+test('webAuthGate: isWebAuthGatePending pauses background network work until unlocked on gated Web', () => {
+  // Inactive gate never pauses background work
+  assert.equal(
+    isWebAuthGatePending({
+      isGateActive: false,
+      authReady: false,
+      hasUser: false,
+      webSharedKeyStatus: 'idle',
+      cloudEncryptionState: 'none',
+    }),
+    false,
+  );
+
+  // Active gate pauses while auth, shared key, or E2EE vault are not unlocked
+  for (const state of ['none', 'checking', 'needs_setup', 'needs_unlock'] as const) {
+    assert.equal(
+      isWebAuthGatePending({
+        isGateActive: true,
+        authReady: true,
+        hasUser: true,
+        webSharedKeyStatus: 'loaded',
+        cloudEncryptionState: state,
+      }),
+      true,
+      `Expected background work paused while cloudEncryptionState=${state}`,
+    );
+  }
+
+  assert.equal(
+    isWebAuthGatePending({
+      isGateActive: true,
+      authReady: true,
+      hasUser: true,
+      webSharedKeyStatus: 'loading',
+      cloudEncryptionState: 'unlocked',
+    }),
+    true,
+  );
+  assert.equal(
+    isWebAuthGatePending({
+      isGateActive: true,
+      authReady: true,
+      hasUser: false,
+      webSharedKeyStatus: 'idle',
+      cloudEncryptionState: 'none',
+    }),
+    true,
+  );
+
+  // Only resumes once signed in, shared key resolved, and E2EE unlocked
+  assert.equal(
+    isWebAuthGatePending({
+      isGateActive: true,
+      authReady: true,
+      hasUser: true,
+      webSharedKeyStatus: 'loaded',
+      cloudEncryptionState: 'unlocked',
+    }),
+    false,
+  );
 });
 
 test('firebaseConfig: resolveFirebaseOptions enables Web Auth & Firestore with apiKey + projectId and optional appId', () => {

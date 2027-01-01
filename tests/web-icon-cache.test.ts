@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+const ROOT_DIR = path.resolve(import.meta.dirname, '..');
+
+test('public/fonts/ionicons-v2.ttf exists and is byte-identical to @expo/vector-icons Ionicons.ttf', () => {
+  const publicFontPath = path.join(ROOT_DIR, 'public', 'fonts', 'ionicons-v2.ttf');
+  const nodeFontPath = path.join(
+    ROOT_DIR,
+    'node_modules',
+    '@expo',
+    'vector-icons',
+    'build',
+    'vendor',
+    'react-native-vector-icons',
+    'Fonts',
+    'Ionicons.ttf',
+  );
+
+  assert.ok(fs.existsSync(publicFontPath), 'Expected public/fonts/ionicons-v2.ttf to exist');
+  assert.ok(fs.existsSync(nodeFontPath), 'Expected @expo/vector-icons Ionicons.ttf to exist');
+
+  const publicBytes = fs.readFileSync(publicFontPath);
+  const nodeBytes = fs.readFileSync(nodeFontPath);
+
+  assert.ok(publicBytes.length > 100_000, 'ionicons-v2.ttf should be a full TrueType font binary');
+  // TrueType sfntVersion magic bytes: 0x00010000
+  assert.deepEqual(
+    [publicBytes[0], publicBytes[1], publicBytes[2], publicBytes[3]],
+    [0x00, 0x01, 0x00, 0x00],
+    'ionicons-v2.ttf must start with TrueType sfntVersion header',
+  );
+  assert.ok(
+    publicBytes.equals(nodeBytes),
+    'public/fonts/ionicons-v2.ttf must be byte-identical to @expo/vector-icons Ionicons.ttf',
+  );
+});
+
+test('src/app/_layout.tsx registers ionicons from /fonts/ionicons-v2.ttf at module scope on Web', () => {
+  const layoutPath = path.join(ROOT_DIR, 'src', 'app', '_layout.tsx');
+  const source = fs.readFileSync(layoutPath, 'utf8');
+
+  assert.match(source, /import\s+\*\s+as\s+Font\s+from\s+['"]expo-font['"]\s*;/);
+
+  const loadCallMatch = source.match(
+    /if\s*\(\s*Platform\.OS\s*===\s*['"]web['"]\s*&&\s*typeof\s+window\s*!==\s*['"]undefined['"]\s*\)\s*\{[\s\S]*?Font\.loadAsync\(\s*\{\s*ionicons:\s*['"]\/fonts\/ionicons-v2\.ttf['"]\s*\}\s*\)/,
+  );
+  assert.ok(
+    loadCallMatch && loadCallMatch.index !== undefined,
+    'src/app/_layout.tsx must call Font.loadAsync({ ionicons: "/fonts/ionicons-v2.ttf" }) guarded by Web window check',
+  );
+
+  // Must run at module scope BEFORE any component renders so expo-font populates
+  // loadPromises['ionicons'] before any <Ionicons>.componentDidMount() can fetch
+  // the legacy poisoned /assets/node_modules/.../Ionicons.*.ttf URL.
+  const firstComponentIdx = source.indexOf('function AnimatedTabIcon');
+  assert.ok(firstComponentIdx > 0, 'Expected AnimatedTabIcon component in _layout.tsx');
+  assert.ok(
+    loadCallMatch.index < firstComponentIdx,
+    'Web Ionicons Font.loadAsync call must appear at module top level before components',
+  );
+});
+
+test('public/index.html and src/app/+html.tsx preload /fonts/ionicons-v2.ttf', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'public', 'index.html'), 'utf8');
+  const plusHtml = fs.readFileSync(path.join(ROOT_DIR, 'src', 'app', '+html.tsx'), 'utf8');
+
+  for (const [label, html] of [
+    ['public/index.html', indexHtml],
+    ['src/app/+html.tsx', plusHtml],
+  ] as const) {
+    assert.match(
+      html,
+      /<link\b[^>]*rel=["']preload["'][^>]*href=["']\/fonts\/ionicons-v2\.ttf["'][^>]*as=["']font["'][^>]*type=["']font\/ttf["'][^>]*>/,
+      `${label} must include a <link rel="preload" href="/fonts/ionicons-v2.ttf" as="font" type="font/ttf" ...> tag`,
+    );
+  }
+});
+
+test('firebase.json serves no-cache on SPA routes (**) and never sets immutable on /assets/** or /fonts/**', () => {
+  const config = JSON.parse(
+    fs.readFileSync(path.join(ROOT_DIR, 'firebase.json'), 'utf8'),
+  ) as {
+    hosting?: {
+      headers?: Array<{
+        source?: string;
+        headers?: Array<{ key?: string; value?: string }>;
+      }>;
+    };
+  };
+
+  const rules = config.hosting?.headers ?? [];
+  const findCacheControl = (source: string): string | undefined => {
+    const rule = rules.find((r) => r.source === source);
+    return rule?.headers?.find((h) => h.key?.toLowerCase() === 'cache-control')?.value;
+  };
+
+  assert.equal(
+    findCacheControl('**'),
+    'no-cache',
+    'firebase.json must set Cache-Control: no-cache on ** so / and SPA routes never serve stale HTML',
+  );
+
+  const assetsCache = findCacheControl('/assets/**');
+  assert.ok(assetsCache, 'firebase.json must define Cache-Control for /assets/**');
+  assert.ok(
+    !assetsCache.toLowerCase().includes('immutable'),
+    `/assets/** must NOT use immutable (got "${assetsCache}") so rewritten fallbacks can never poison browser cache for 1 year`,
+  );
+
+  const fontsCache = findCacheControl('/fonts/**');
+  assert.ok(fontsCache, 'firebase.json must define Cache-Control for /fonts/**');
+  assert.ok(
+    !fontsCache.toLowerCase().includes('immutable'),
+    `/fonts/** must NOT use immutable (got "${fontsCache}")`,
+  );
+
+  const expoStaticCache = findCacheControl('/_expo/static/**');
+  assert.ok(expoStaticCache, 'firebase.json must define Cache-Control for /_expo/static/**');
+  assert.ok(
+    !expoStaticCache.toLowerCase().includes('immutable'),
+    `/_expo/static/** must NOT use immutable (got "${expoStaticCache}")`,
+  );
+});
+
+test('scripts/deploy-web.sh passes syntax check and verifies dist/fonts/ionicons-v2.ttf and PWA assets', () => {
+  const scriptPath = path.join(ROOT_DIR, 'scripts', 'deploy-web.sh');
+  execFileSync('bash', ['-n', scriptPath], { cwd: ROOT_DIR });
+  const script = fs.readFileSync(scriptPath, 'utf8');
+  assert.ok(
+    script.includes('fonts/ionicons-v2.ttf'),
+    'scripts/deploy-web.sh must verify/populate dist/fonts/ionicons-v2.ttf during build',
+  );
+  for (const asset of ['sw.js', 'manifest.json', 'icon-192.png', 'icon-512.png']) {
+    assert.ok(
+      script.includes(asset),
+      `scripts/deploy-web.sh must verify ${asset} in dist/ during build`,
+    );
+  }
+});
+
+test('public/manifest.json has complete Android Chrome PWA fields and verified PNG dimensions', () => {
+  const manifestPath = path.join(ROOT_DIR, 'public', 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+    id?: string;
+    name?: string;
+    short_name?: string;
+    start_url?: string;
+    scope?: string;
+    display?: string;
+    prefer_related_applications?: boolean;
+    icons?: Array<{ src?: string; sizes?: string; type?: string; purpose?: string }>;
+  };
+
+  assert.equal(manifest.id, '/');
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.prefer_related_applications, false);
+  assert.ok(Array.isArray(manifest.icons), 'manifest.json must declare icons');
+
+  for (const [src, sizes] of [
+    ['/icon-192.png', '192x192'],
+    ['/icon-512.png', '512x512'],
+  ] as const) {
+    for (const purpose of ['any', 'maskable'] as const) {
+      assert.ok(
+        manifest.icons.some(
+          (i) => i.src === src && i.sizes === sizes && i.type === 'image/png' && i.purpose === purpose,
+        ),
+        `manifest.json must declare a separate ${sizes} ${purpose} icon entry for ${src}`,
+      );
+    }
+  }
+  assert.ok(
+    !manifest.icons.some((i) => (i.purpose ?? '').includes(' ')),
+    'manifest.json must keep "any" and "maskable" as separate icon entries (not combined)',
+  );
+
+  // Verify actual PNG binary header & dimensions match declared sizes
+  const expectedDims: Array<[string, number, number]> = [
+    ['icon-192.png', 192, 192],
+    ['icon-512.png', 512, 512],
+    ['apple-touch-icon.png', 180, 180],
+  ];
+  for (const [filename, expectedW, expectedH] of expectedDims) {
+    const buf = fs.readFileSync(path.join(ROOT_DIR, 'public', filename));
+    assert.equal(
+      buf.subarray(0, 8).toString('hex'),
+      '89504e470d0a1a0a',
+      `public/${filename} must be a valid PNG`,
+    );
+    assert.equal(buf.readUInt32BE(16), expectedW, `public/${filename} width must be ${expectedW}`);
+    assert.equal(buf.readUInt32BE(20), expectedH, `public/${filename} height must be ${expectedH}`);
+  }
+});
+
+test('public/sw.js is a valid network-only Service Worker registered on Web with no-cache headers', () => {
+  const swPath = path.join(ROOT_DIR, 'public', 'sw.js');
+  assert.ok(fs.existsSync(swPath), 'Expected public/sw.js to exist');
+  execFileSync(process.execPath, ['--check', swPath], { cwd: ROOT_DIR });
+
+  const sw = fs.readFileSync(swPath, 'utf8');
+  assert.match(sw, /addEventListener\(\s*['"]install['"]/);
+  assert.match(sw, /skipWaiting\(\)/);
+  assert.match(sw, /addEventListener\(\s*['"]activate['"]/);
+  assert.match(sw, /clients\.claim\(\)/);
+  assert.match(sw, /addEventListener\(\s*['"]fetch['"]/);
+  assert.match(sw, /event\.respondWith\(\s*fetch\(\s*event\.request\s*\)\s*\)/);
+  assert.ok(
+    !/caches\.open|cache\.put|cache\.add/.test(sw),
+    'public/sw.js must stay strictly network-only (never write to Cache Storage)',
+  );
+
+  for (const relPath of ['public/index.html', 'src/app/+html.tsx']) {
+    const html = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+    assert.ok(
+      html.includes("'serviceWorker' in navigator"),
+      `${relPath} must guard SW registration with 'serviceWorker' in navigator`,
+    );
+    assert.ok(
+      html.includes("register('/sw.js'"),
+      `${relPath} must register /sw.js`,
+    );
+  }
+
+  const firebaseCfg = JSON.parse(
+    fs.readFileSync(path.join(ROOT_DIR, 'firebase.json'), 'utf8'),
+  ) as {
+    hosting?: {
+      headers?: Array<{
+        source?: string;
+        headers?: Array<{ key?: string; value?: string }>;
+      }>;
+    };
+  };
+  const swRule = (firebaseCfg.hosting?.headers ?? []).find((r) => r.source === '/sw.js');
+  const swCache = swRule?.headers?.find((h) => h.key?.toLowerCase() === 'cache-control')?.value;
+  assert.equal(swCache, 'no-cache', 'firebase.json must serve /sw.js with Cache-Control: no-cache');
+});

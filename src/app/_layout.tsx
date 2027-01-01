@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Font from 'expo-font';
 import { DarkTheme, DefaultTheme, Tabs, ThemeProvider } from 'expo-router';
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs';
 import * as SplashScreen from 'expo-splash-screen';
@@ -25,6 +26,15 @@ import { useTheme } from '@/hooks/use-theme';
 import { getPenpalAccent } from '@/languages/registry';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Bust any browser cache poisoned by earlier deploys that rewrote missing
+// `/assets/node_modules/.../Ionicons.*.ttf` requests to `200 text/html` with
+// `immutable`. Registering `'ionicons'` synchronously at module scope populates
+// `expo-font`'s `loadPromises['ionicons']` before any `<Ionicons>` child mounts,
+// so icon components never fetch the poisoned Metro asset URL.
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  void Font.loadAsync({ ionicons: '/fonts/ionicons-v2.ttf' }).catch(() => {});
+}
 
 function AnimatedTabIcon({
   focused,

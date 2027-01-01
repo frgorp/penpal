@@ -621,11 +621,18 @@ export interface UiTranslations {
     signInCta: string;
     signingIn: string;
     checkingAccess: string;
+    checkingVault: string;
+    vaultErrorTitle: string;
+    vaultErrorBody: string;
     notAllowedTitle: string;
     notAllowedBody: string;
     useOwnKeyCta: string;
     signOutCta: string;
     hostKeyActiveNote: string;
+    resetVaultConfirmTitle: string;
+    resetVaultConfirmBody: string;
+    resetVaultConfirmCta: string;
+    cancelCta: string;
   };
 }
 
@@ -1365,12 +1372,21 @@ const EN: UiTranslations = {
     signInCta: 'Sign in with Google',
     signingIn: 'Signing in…',
     checkingAccess: 'Checking your access…',
+    checkingVault: 'Checking your encrypted vault…',
+    vaultErrorTitle: 'Could not reach encrypted sync',
+    vaultErrorBody:
+      'We couldn’t verify your encrypted cloud vault right now. Check your connection and try again.',
     notAllowedTitle: 'Tester access needed',
     notAllowedBody:
       'You’re signed in as {email}, which isn’t on the tester list yet. Ask the host to add your email, or bring your own Gemini key in Settings.',
     useOwnKeyCta: 'Continue with my own API key',
     signOutCta: 'Sign out',
     hostKeyActiveNote: 'Gemini key loaded from your signed-in account cookie.',
+    resetVaultConfirmTitle: 'Reset encrypted vault?',
+    resetVaultConfirmBody:
+      'This permanently deletes all synced conversations, saved phrases, and local data for {email} so you can create a new passphrase. This cannot be undone.',
+    resetVaultConfirmCta: 'Delete cloud data & start fresh',
+    cancelCta: 'Cancel',
   },
 };
 
@@ -2084,12 +2100,20 @@ const ZH_TW: UiTranslations = {
     signInCta: '使用 Google 登入',
     signingIn: '正在登入…',
     checkingAccess: '正在確認存取權限…',
+    checkingVault: '正在確認你的加密同步狀態…',
+    vaultErrorTitle: '無法連線至加密同步',
+    vaultErrorBody: '目前無法驗證你的雲端加密資料，請檢查網路連線後再試一次。',
     notAllowedTitle: '需要測試者權限',
     notAllowedBody:
       '你目前已使用 {email} 登入，但此信箱尚未加入測試名單。請聯繫主辦人加入你的電子郵件，或前往設定使用你自己的 Gemini API 金鑰。',
     useOwnKeyCta: '改用我自己的 API 金鑰繼續',
     signOutCta: '登出',
     hostKeyActiveNote: '已從登入帳號的 Cookie 載入 Gemini 金鑰。',
+    resetVaultConfirmTitle: '重設加密同步資料？',
+    resetVaultConfirmBody:
+      '這會永久刪除 {email} 所有已同步的對話、收藏片語與本機資料，讓你設定新的同步密碼。此動作無法復原。',
+    resetVaultConfirmCta: '刪除雲端資料並重新開始',
+    cancelCta: '取消',
   },
 };
 
@@ -2803,12 +2827,20 @@ const ZH_CN: UiTranslations = {
     signInCta: '使用 Google 登录',
     signingIn: '正在登录…',
     checkingAccess: '正在检查访问权限…',
+    checkingVault: '正在检查加密同步状态…',
+    vaultErrorTitle: '无法连接加密同步',
+    vaultErrorBody: '暂时无法验证你的云端加密数据，请检查网络连接后重试。',
     notAllowedTitle: '需要测试者权限',
     notAllowedBody:
       '你当前已使用 {email} 登录，但该邮箱尚未加入测试名单。请联系管理员添加你的邮箱，或前往设置使用你自己的 Gemini 密钥。',
     useOwnKeyCta: '使用我自己的 API 密钥继续',
     signOutCta: '退出登录',
     hostKeyActiveNote: '已从登录账号的 Cookie 加载 Gemini 密钥。',
+    resetVaultConfirmTitle: '重置加密同步数据？',
+    resetVaultConfirmBody:
+      '这将永久删除 {email} 所有已同步的对话、收藏短语与本地数据，以便你设置新的同步密码。此操作无法撤销。',
+    resetVaultConfirmCta: '删除云端数据并重新开始',
+    cancelCta: '取消',
   },
 };
 
@@ -3519,12 +3551,20 @@ const YUE: UiTranslations = {
     signInCta: '用 Google 登入',
     signingIn: '登入緊…',
     checkingAccess: '檢查緊存取權限…',
+    checkingVault: '檢查緊你嘅加密同步狀態…',
+    vaultErrorTitle: '連唔到加密同步',
+    vaultErrorBody: '暫時驗證唔到你嘅雲端加密資料，請檢查網絡連線之後再試多次。',
     notAllowedTitle: '需要測試者權限',
     notAllowedBody:
       '你而家用 {email} 登入咗，但呢個電郵仲未喺測試名單入面。你可以叫負責人加你個電郵，或者去設定入返你自己嘅 Gemini 密匙。',
     useOwnKeyCta: '用我自己嘅 API 密匙繼續',
     signOutCta: '登出',
     hostKeyActiveNote: '已從登入帳戶嘅 Cookie 載入 Gemini 密匙。',
+    resetVaultConfirmTitle: '重設加密同步資料？',
+    resetVaultConfirmBody:
+      '呢個動作會永久刪除 {email} 所有已同步嘅對話、收藏短語同本機資料，方便你設定新嘅同步密碼，刪除之後無辦法還原。',
+    resetVaultConfirmCta: '刪除雲端資料並重新開始',
+    cancelCta: '取消',
   },
 };
 
@@ -4242,12 +4282,21 @@ const JA: UiTranslations = {
     signInCta: 'Google でログイン',
     signingIn: 'ログイン中…',
     checkingAccess: 'アクセス権限を確認中…',
+    checkingVault: '暗号化同期を確認中…',
+    vaultErrorTitle: '暗号化同期に接続できません',
+    vaultErrorBody:
+      'クラウドの暗号化データを確認できませんでした。通信状況を確認してもう一度お試しください。',
     notAllowedTitle: 'テスター権限が必要です',
     notAllowedBody:
       '{email} でログイン中ですが、まだテスター一覧に登録されていません。管理者にメールアドレスの追加をお願いするか、設定からご自身の Gemini API キーを入力して続けられます。',
     useOwnKeyCta: '自分の API キーで続ける',
     signOutCta: 'ログアウト',
     hostKeyActiveNote: 'ログイン中アカウントの Cookie から Gemini キーを読み込みました。',
+    resetVaultConfirmTitle: '暗号化データをリセットしますか？',
+    resetVaultConfirmBody:
+      '{email} の同期済み会話、保存したフレーズ、端末内データをすべて完全に削除し、新しいパスフレーズを設定できるようにします。元に戻すことはできません。',
+    resetVaultConfirmCta: 'クラウドデータを削除してやり直す',
+    cancelCta: 'キャンセル',
   },
 };
 
@@ -4981,12 +5030,21 @@ const FR: UiTranslations = {
     signInCta: 'Se connecter avec Google',
     signingIn: 'Connexion…',
     checkingAccess: 'Vérification de l’accès…',
+    checkingVault: 'Vérification du coffre chiffré…',
+    vaultErrorTitle: 'Impossible de joindre la synchro chiffrée',
+    vaultErrorBody:
+      'Nous n’avons pas pu vérifier ton coffre chiffré dans le cloud. Vérifie ta connexion et réessaie.',
     notAllowedTitle: 'Accès testeur requis',
     notAllowedBody:
       'Tu es connecté avec {email}, qui n’est pas encore sur la liste des testeurs. Demande à l’hôte d’ajouter ton adresse, ou utilise ta propre clé Gemini dans les Réglages.',
     useOwnKeyCta: 'Continuer avec ma propre clé API',
     signOutCta: 'Déconnexion',
     hostKeyActiveNote: 'Clé Gemini chargée depuis le cookie de ton compte connecté.',
+    resetVaultConfirmTitle: 'Réinitialiser le coffre chiffré ?',
+    resetVaultConfirmBody:
+      'Cela supprime définitivement toutes les conversations synchronisées, phrases enregistrées et données locales de {email} afin que tu puisses créer une nouvelle phrase secrète. Cette action est irréversible.',
+    resetVaultConfirmCta: 'Supprimer le cloud et repartir à zéro',
+    cancelCta: 'Annuler',
   },
 };
 
@@ -5703,12 +5761,21 @@ const KO: UiTranslations = {
     signInCta: 'Google로 로그인',
     signingIn: '로그인 중…',
     checkingAccess: '접근 권한을 확인하는 중…',
+    checkingVault: '암호화 동기화 상태를 확인하는 중…',
+    vaultErrorTitle: '암호화 동기화에 연결할 수 없어요',
+    vaultErrorBody:
+      '클라우드 암호화 보관함을 확인할 수 없었어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.',
     notAllowedTitle: '테스터 권한이 필요해요',
     notAllowedBody:
       '현재 {email} 계정으로 로그인되어 있으며, 아직 테스터 목록에 등록되지 않았어요. 관리자에게 이메일 추가를 요청하거나 설정에서 직접 Gemini API 키를 입력해 계속할 수 있어요.',
     useOwnKeyCta: '내 API 키로 계속하기',
     signOutCta: '로그아웃',
     hostKeyActiveNote: '로그인된 계정의 쿠키에서 Gemini 키를 불러왔어요.',
+    resetVaultConfirmTitle: '암호화 보관함을 초기화할까요?',
+    resetVaultConfirmBody:
+      '{email} 계정의 동기화된 대화, 저장한 표현, 기기 내 데이터를 모두 영구 삭제하고 새 동기화 암호를 만들 수 있게 합니다. 삭제 후에는 되돌릴 수 없어요.',
+    resetVaultConfirmCta: '클라우드 데이터 삭제 후 새로 시작',
+    cancelCta: '취소',
   },
 };
 
@@ -6442,12 +6509,21 @@ const ES: UiTranslations = {
     signInCta: 'Iniciar sesión con Google',
     signingIn: 'Iniciando sesión…',
     checkingAccess: 'Comprobando tu acceso…',
+    checkingVault: 'Comprobando tu bóveda cifrada…',
+    vaultErrorTitle: 'No se pudo conectar con la sincronización cifrada',
+    vaultErrorBody:
+      'No pudimos verificar tu bóveda cifrada en la nube en este momento. Revisa tu conexión e inténtalo de nuevo.',
     notAllowedTitle: 'Se necesita acceso de prueba',
     notAllowedBody:
       'Iniciaste sesión como {email}, pero esa cuenta aún no está en la lista de pruebas. Pide al anfitrión que agregue tu correo o usa tu propia clave de Gemini en Ajustes.',
     useOwnKeyCta: 'Continuar con mi propia clave API',
     signOutCta: 'Cerrar sesión',
     hostKeyActiveNote: 'Clave de Gemini cargada desde la cookie de tu cuenta iniciada.',
+    resetVaultConfirmTitle: '¿Restablecer la bóveda cifrada?',
+    resetVaultConfirmBody:
+      'Esto eliminará de forma permanente todas las conversaciones sincronizadas, frases guardadas y datos locales de {email} para que puedas crear una nueva frase secreta. Esta acción no se puede deshacer.',
+    resetVaultConfirmCta: 'Eliminar datos y empezar de cero',
+    cancelCta: 'Cancelar',
   },
 };
 
@@ -7181,12 +7257,21 @@ const DE: UiTranslations = {
     signInCta: 'Mit Google anmelden',
     signingIn: 'Anmeldung läuft…',
     checkingAccess: 'Zugriff wird geprüft…',
+    checkingVault: 'Verschlüsselter Tresor wird geprüft…',
+    vaultErrorTitle: 'Verschlüsselte Synchronisierung nicht erreichbar',
+    vaultErrorBody:
+      'Dein verschlüsselter Cloud-Tresor konnte gerade nicht geprüft werden. Prüfe deine Verbindung und versuche es erneut.',
     notAllowedTitle: 'Tester-Zugang erforderlich',
     notAllowedBody:
       'Du bist als {email} angemeldet, stehst aber noch nicht auf der Testerliste. Bitte den Gastgeber, deine E-Mail hinzuzufügen, oder nutze deinen eigenen Gemini-Schlüssel in den Einstellungen.',
     useOwnKeyCta: 'Mit eigenem API-Schlüssel fortfahren',
     signOutCta: 'Abmelden',
     hostKeyActiveNote: 'Gemini-Schlüssel aus dem Cookie deines angemeldeten Kontos geladen.',
+    resetVaultConfirmTitle: 'Verschlüsselten Tresor zurücksetzen?',
+    resetVaultConfirmBody:
+      'Dadurch werden alle synchronisierten Gespräche, gespeicherten Ausdrücke und lokalen Daten von {email} dauerhaft gelöscht, damit du eine neue Passphrase festlegen kannst. Dies kann nicht rückgängig gemacht werden.',
+    resetVaultConfirmCta: 'Cloud-Daten löschen & neu starten',
+    cancelCta: 'Abbrechen',
   },
 };
 
