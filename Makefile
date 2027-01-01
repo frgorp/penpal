@@ -6,7 +6,7 @@ MCJ_DIR  ?= $(CURDIR)/.mcj
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env-init mcj apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export web-build web-deploy web-deploy-only web-check clean-native
+.PHONY: help env-init mcj apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export web-build web-deploy web-deploy-only web-check web-upload-key web-add-tester web-remove-tester web-list-testers web-sync-testers clean-native
 
 SHELL_QUOTE = '$(subst ','\'',$(1))'
 
@@ -89,6 +89,21 @@ web-deploy-only: ## Deploy existing dist/ & firestore.rules to Firebase without 
 
 web-check: ## Check Node, Firebase config, CLI, and firebase.json readiness for Web deploy
 	@$(if $(PROJECT),PENPAL_FIREBASE_PROJECT=$(call SHELL_QUOTE,$(PROJECT))) bash scripts/deploy-web.sh --check
+
+web-upload-key: ## Upload EXPO_PUBLIC_GEMINI_API_KEY from .env to Firestore config/sharedKey
+	@node scripts/web-admin.mjs upload-key $(if $(PROJECT),--project $(call SHELL_QUOTE,$(PROJECT)))
+
+web-add-tester: ## Add trusted tester email(s) to Firestore allowedTesters (EMAIL=a@b.com or TESTERS=a@b.com,c@d.com)
+	@node scripts/web-admin.mjs add-tester $(if $(PROJECT),--project $(call SHELL_QUOTE,$(PROJECT))) $(if $(EMAIL),$(call SHELL_QUOTE,$(EMAIL))) $(if $(TESTERS),--testers $(call SHELL_QUOTE,$(TESTERS)))
+
+web-remove-tester: ## Remove tester email(s) from Firestore allowedTesters (EMAIL=a@b.com)
+	@node scripts/web-admin.mjs remove-tester $(if $(PROJECT),--project $(call SHELL_QUOTE,$(PROJECT))) $(if $(EMAIL),$(call SHELL_QUOTE,$(EMAIL))) $(if $(TESTERS),--testers $(call SHELL_QUOTE,$(TESTERS)))
+
+web-list-testers: ## List Firestore allowedTesters and check config/sharedKey status
+	@node scripts/web-admin.mjs list-testers $(if $(PROJECT),--project $(call SHELL_QUOTE,$(PROJECT)))
+
+web-sync-testers: ## Sync testers from .env / Firebase App Distribution groups into Firestore allowedTesters (GROUPS=... TESTERS=...)
+	@node scripts/web-admin.mjs sync-testers $(if $(PROJECT),--project $(call SHELL_QUOTE,$(PROJECT))) $(if $(GROUPS),--groups $(call SHELL_QUOTE,$(GROUPS))) $(if $(TESTERS),--testers $(call SHELL_QUOTE,$(TESTERS))) $(if $(ALL_APP_TESTERS),--all-app-testers)
 
 clean-native: ## Remove generated Expo CNG folders (android/, ios/), cached APK shell, and ./penpal.apk
 	@rm -rf android ios .mcj-apk-cache penpal.apk
