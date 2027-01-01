@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
+import { deleteApp, initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getFirestore, terminate } from 'firebase/firestore';
+
 import { UI_TRANSLATIONS, type UiLocale } from '../src/i18n/translations.ts';
+import { resolveFirebaseOptions } from '../src/services/firebaseConfig.ts';
 import {
   buildClearGeminiKeyCookieHeader,
   buildGeminiKeyCookieHeader,
@@ -264,4 +270,168 @@ test('all 9 UI locales include complete ui.webAuth.* strings with {email} parity
       );
     }
   }
+});
+
+test('firebaseConfig: resolveFirebaseOptions enables Web Auth & Firestore with apiKey + projectId and optional appId', () => {
+  // Web without appId (only sharedApiKey + projectId) -> valid, omits empty optional fields
+  const webNoAppId = resolveFirebaseOptions('web', {
+    sharedApiKey: '  AIzaDummyKey000  ',
+    projectId: '  gorp-penpal  ',
+    platformAppId: '',
+    sharedAppId: '   ',
+    storageBucket: '',
+    messagingSenderId: '  ',
+  });
+  assert.deepEqual(webNoAppId, {
+    apiKey: 'AIzaDummyKey000',
+    authDomain: 'gorp-penpal.firebaseapp.com',
+    projectId: 'gorp-penpal',
+  });
+  assert.equal('appId' in webNoAppId, false, 'Empty appId must be omitted on Web');
+  assert.equal('storageBucket' in webNoAppId, false, 'Empty storageBucket must be omitted');
+  assert.equal('messagingSenderId' in webNoAppId, false, 'Empty messagingSenderId must be omitted');
+
+  // Web with platform overrides + appId + custom authDomain
+  const webWithOverrides = resolveFirebaseOptions('web', {
+    sharedApiKey: 'shared-key',
+    platformApiKey: 'web-specific-key',
+    sharedAppId: '1:123:web:shared',
+    platformAppId: '1:123:web:override',
+    projectId: 'gorp-penpal',
+    authDomain: 'auth.penpal.example',
+    storageBucket: 'gorp-penpal.firebasestorage.app',
+    messagingSenderId: '123456789',
+  });
+  assert.deepEqual(webWithOverrides, {
+    apiKey: 'web-specific-key',
+    authDomain: 'auth.penpal.example',
+    projectId: 'gorp-penpal',
+    storageBucket: 'gorp-penpal.firebasestorage.app',
+    messagingSenderId: '123456789',
+    appId: '1:123:web:override',
+  });
+
+  // Web falls back to sharedAppId when platformAppId is absent
+  const webSharedAppId = resolveFirebaseOptions('web', {
+    sharedApiKey: 'shared-key',
+    sharedAppId: '1:123:web:shared',
+    projectId: 'gorp-penpal',
+  });
+  assert.equal(webSharedAppId?.appId, '1:123:web:shared');
+
+  // Web returns null if apiKey or projectId is missing/whitespace
+  assert.equal(
+    resolveFirebaseOptions('web', { sharedApiKey: '   ', projectId: 'gorp-penpal' }),
+    null,
+  );
+  assert.equal(
+    resolveFirebaseOptions('web', { sharedApiKey: 'AIzaDummyKey000', projectId: '' }),
+    null,
+  );
+
+  // Native (android / ios) still requires appId alongside apiKey + projectId
+  assert.equal(
+    resolveFirebaseOptions('android', {
+      sharedApiKey: 'AIzaDummyKey000',
+      projectId: 'gorp-penpal',
+    }),
+    null,
+  );
+  assert.equal(
+    resolveFirebaseOptions('ios', {
+      sharedApiKey: 'AIzaDummyKey000',
+      projectId: 'gorp-penpal',
+      platformAppId: '   ',
+    }),
+    null,
+  );
+  const androidFull = resolveFirebaseOptions('android', {
+    sharedApiKey: 'AIzaDummyKey000',
+    projectId: 'gorp-penpal',
+    platformAppId: '1:123:android:abc',
+  });
+  assert.deepEqual(androidFull, {
+    apiKey: 'AIzaDummyKey000',
+    authDomain: 'gorp-penpal.firebaseapp.com',
+    projectId: 'gorp-penpal',
+    appId: '1:123:android:abc',
+  });
+});
+
+test('firebase.ts preserves static EXPO_PUBLIC_FIREBASE_* env reads and SDK initializes without appId', async () => {
+  const firebaseSource = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'services', 'firebase.ts'),
+    'utf8',
+  );
+  for (const envKey of [
+    'process.env.EXPO_PUBLIC_FIREBASE_API_KEY',
+    'process.env.EXPO_PUBLIC_FIREBASE_WEB_API_KEY',
+    'process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID',
+    'process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN',
+    'process.env.EXPO_PUBLIC_FIREBASE_APP_ID',
+    'process.env.EXPO_PUBLIC_FIREBASE_WEB_APP_ID',
+  ]) {
+    assert.ok(
+      firebaseSource.includes(envKey),
+      `src/services/firebase.ts must keep static ${envKey} read for Metro inlining`,
+    );
+  }
+
+  const options = resolveFirebaseOptions('web', {
+    sharedApiKey: 'AIzaDummyTestKeyForVerificationOnly000',
+    projectId: 'dummy-penpal-test',
+  });
+  assert.ok(options, 'Expected non-null Web FirebaseOptions without appId');
+  assert.equal('appId' in options, false);
+
+  const app = initializeApp(options, `web-no-appid-${Date.now()}`);
+  try {
+    const auth = getAuth(app);
+    assert.equal(auth.config.apiKey, options.apiKey);
+    assert.equal(auth.config.authDomain, 'dummy-penpal-test.firebaseapp.com');
+    const provider = new GoogleAuthProvider();
+    assert.equal(provider.providerId, 'google.com');
+
+    const db = getFirestore(app);
+    assert.equal(db.type, 'firestore');
+    await terminate(db);
+  } finally {
+    await deleteApp(app);
+  }
+});
+
+test('deploy-web.sh --check accurately reports Firebase Web Auth readiness with or without appId', () => {
+  const scriptPath = path.join(ROOT_DIR, 'scripts', 'deploy-web.sh');
+
+  // Case 1: apiKey + projectId present, appId explicitly empty -> [OK] with App ID optional note
+  const okOutput = execFileSync('bash', [scriptPath, '--check'], {
+    cwd: ROOT_DIR,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      EXPO_PUBLIC_FIREBASE_API_KEY: 'AIzaDummyTestKeyForVerificationOnly000',
+      EXPO_PUBLIC_FIREBASE_WEB_API_KEY: '',
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'dummy-penpal-test',
+      EXPO_PUBLIC_FIREBASE_APP_ID: '',
+      EXPO_PUBLIC_FIREBASE_WEB_APP_ID: '',
+    },
+  });
+  assert.match(okOutput, /\[OK\]\s+Firebase Web:.*App ID optional/i);
+  assert.match(okOutput, /Google Sign-In & WebAuthGate enabled/i);
+
+  // Case 2: missing API key -> loud [WARN] noting Google Sign-In & WebAuthGate will be hidden
+  const warnOutput = execFileSync('bash', [scriptPath, '--check'], {
+    cwd: ROOT_DIR,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      EXPO_PUBLIC_FIREBASE_API_KEY: '',
+      EXPO_PUBLIC_FIREBASE_WEB_API_KEY: '',
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'dummy-penpal-test',
+      EXPO_PUBLIC_FIREBASE_APP_ID: '',
+      EXPO_PUBLIC_FIREBASE_WEB_APP_ID: '',
+    },
+  });
+  assert.match(warnOutput, /\[WARN\]\s+Firebase Web:.*missing/i);
+  assert.match(warnOutput, /Google Sign-In & WebAuthGate will be hidden/i);
 });

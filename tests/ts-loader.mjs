@@ -39,7 +39,8 @@ registerHooks({
     if (
       (specifier.startsWith('./') || specifier.startsWith('../')) &&
       context.parentURL &&
-      context.parentURL.startsWith('file://')
+      context.parentURL.startsWith('file://') &&
+      !context.parentURL.includes('/node_modules/')
     ) {
       const parentDir = path.dirname(fileURLToPath(context.parentURL));
       const targetBase = path.resolve(parentDir, specifier);

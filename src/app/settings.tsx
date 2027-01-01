@@ -705,6 +705,8 @@ export default function SettingsScreen() {
                     haptic="light"
                     onPress={() => void signInWithGoogle()}
                     disabled={signingIn}
+                    accessibilityRole="button"
+                    accessibilityLabel={ui.settings.signInGoogle}
                     style={[
                       styles.googleBtn,
                       {

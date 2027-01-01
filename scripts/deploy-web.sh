@@ -92,8 +92,10 @@ trim_whitespace() {
 
 DOTENV_PENPAL_PROJECT=""
 DOTENV_FIREBASE_PROJECT_ID=""
-DOTENV_HAS_FIREBASE_API_KEY=false
-DOTENV_HAS_FIREBASE_APP_ID=false
+DOTENV_HAS_FIREBASE_SHARED_API_KEY=false
+DOTENV_HAS_FIREBASE_WEB_API_KEY=false
+DOTENV_HAS_FIREBASE_SHARED_APP_ID=false
+DOTENV_HAS_FIREBASE_WEB_APP_ID=false
 GEMINI_KEYS_FOR_LEAK_SCAN=()
 
 record_gemini_key_for_scan() {
@@ -169,11 +171,17 @@ load_dotenv_file() {
       EXPO_PUBLIC_FIREBASE_PROJECT_ID)
         DOTENV_FIREBASE_PROJECT_ID="$val"
         ;;
-      EXPO_PUBLIC_FIREBASE_API_KEY|EXPO_PUBLIC_FIREBASE_WEB_API_KEY)
-        DOTENV_HAS_FIREBASE_API_KEY=true
+      EXPO_PUBLIC_FIREBASE_API_KEY)
+        DOTENV_HAS_FIREBASE_SHARED_API_KEY=true
         ;;
-      EXPO_PUBLIC_FIREBASE_APP_ID|EXPO_PUBLIC_FIREBASE_WEB_APP_ID)
-        DOTENV_HAS_FIREBASE_APP_ID=true
+      EXPO_PUBLIC_FIREBASE_WEB_API_KEY)
+        DOTENV_HAS_FIREBASE_WEB_API_KEY=true
+        ;;
+      EXPO_PUBLIC_FIREBASE_APP_ID)
+        DOTENV_HAS_FIREBASE_SHARED_APP_ID=true
+        ;;
+      EXPO_PUBLIC_FIREBASE_WEB_APP_ID)
+        DOTENV_HAS_FIREBASE_WEB_APP_ID=true
         ;;
       EXPO_PUBLIC_GEMINI_API_KEY)
         record_gemini_key_for_scan "$val"
@@ -233,15 +241,77 @@ elif [[ -n "$FIREBASERC_PROJECT" ]]; then
   PROJECT_ID_SOURCE=".firebaserc (projects.default)"
 fi
 
+# Resolve effective Expo-inlined Firebase Web config (shell env overrides .env,
+# including explicit empty exports such as VAR="").
+effective_has_var() {
+  local env_is_set="$1"
+  local env_val="$2"
+  local dotenv_has="$3"
+  if [[ "$env_is_set" == "1" ]]; then
+    [[ -n "$(trim_whitespace "$env_val")" ]]
+    return $?
+  fi
+  [[ "$dotenv_has" == "true" ]]
+}
+
 HAS_FIREBASE_WEB_API_KEY=false
-if [[ -n "${EXPO_PUBLIC_FIREBASE_WEB_API_KEY:-}" || -n "${EXPO_PUBLIC_FIREBASE_API_KEY:-}" ]] || $DOTENV_HAS_FIREBASE_API_KEY; then
+if effective_has_var "${EXPO_PUBLIC_FIREBASE_WEB_API_KEY+1}" "${EXPO_PUBLIC_FIREBASE_WEB_API_KEY:-}" "$DOTENV_HAS_FIREBASE_WEB_API_KEY" || \
+   effective_has_var "${EXPO_PUBLIC_FIREBASE_API_KEY+1}" "${EXPO_PUBLIC_FIREBASE_API_KEY:-}" "$DOTENV_HAS_FIREBASE_SHARED_API_KEY"; then
   HAS_FIREBASE_WEB_API_KEY=true
 fi
 
+DOTENV_HAS_FIREBASE_PROJECT_ID=false
+if [[ -n "$DOTENV_FIREBASE_PROJECT_ID" ]]; then
+  DOTENV_HAS_FIREBASE_PROJECT_ID=true
+fi
+
+HAS_FIREBASE_WEB_PROJECT_ID=false
+if effective_has_var "${EXPO_PUBLIC_FIREBASE_PROJECT_ID+1}" "${EXPO_PUBLIC_FIREBASE_PROJECT_ID:-}" "$DOTENV_HAS_FIREBASE_PROJECT_ID"; then
+  HAS_FIREBASE_WEB_PROJECT_ID=true
+fi
+
 HAS_FIREBASE_WEB_APP_ID=false
-if [[ -n "${EXPO_PUBLIC_FIREBASE_WEB_APP_ID:-}" || -n "${EXPO_PUBLIC_FIREBASE_APP_ID:-}" ]] || $DOTENV_HAS_FIREBASE_APP_ID; then
+if effective_has_var "${EXPO_PUBLIC_FIREBASE_WEB_APP_ID+1}" "${EXPO_PUBLIC_FIREBASE_WEB_APP_ID:-}" "$DOTENV_HAS_FIREBASE_WEB_APP_ID" || \
+   effective_has_var "${EXPO_PUBLIC_FIREBASE_APP_ID+1}" "${EXPO_PUBLIC_FIREBASE_APP_ID:-}" "$DOTENV_HAS_FIREBASE_SHARED_APP_ID"; then
   HAS_FIREBASE_WEB_APP_ID=true
 fi
+
+print_firebase_web_auth_status() {
+  local context="$1" # "check" or "build"
+  if $HAS_FIREBASE_WEB_API_KEY && $HAS_FIREBASE_WEB_PROJECT_ID; then
+    if $HAS_FIREBASE_WEB_APP_ID; then
+      echo "[OK]      Firebase Web:   configured (API key + project ID + optional App ID present — Google Sign-In & WebAuthGate enabled)"
+    else
+      echo "[OK]      Firebase Web:   configured (API key + project ID present; App ID optional for Web Auth & Firestore — Google Sign-In & WebAuthGate enabled)"
+    fi
+    return 0
+  fi
+
+  local missing_parts=()
+  if ! $HAS_FIREBASE_WEB_API_KEY; then
+    missing_parts+=("EXPO_PUBLIC_FIREBASE_API_KEY (or EXPO_PUBLIC_FIREBASE_WEB_API_KEY)")
+  fi
+  if ! $HAS_FIREBASE_WEB_PROJECT_ID; then
+    missing_parts+=("EXPO_PUBLIC_FIREBASE_PROJECT_ID")
+  fi
+
+  local missing_desc=""
+  if (( ${#missing_parts[@]} == 2 )); then
+    missing_desc="${missing_parts[0]} and ${missing_parts[1]}"
+  else
+    missing_desc="${missing_parts[0]}"
+  fi
+
+  if [[ "$context" == "build" ]]; then
+    echo ""
+    echo "[WARN]    Firebase Web:   MISSING ${missing_desc}!"
+    echo "[WARN]    Google Sign-In & WebAuthGate will be HIDDEN in this ./dist bundle!"
+    echo "[WARN]    Set EXPO_PUBLIC_FIREBASE_API_KEY (or EXPO_PUBLIC_FIREBASE_WEB_API_KEY) and EXPO_PUBLIC_FIREBASE_PROJECT_ID in .env (App ID is optional for Web Auth & Firestore)."
+    echo ""
+  else
+    echo "[WARN]    Firebase Web:   missing ${missing_desc} — Google Sign-In & WebAuthGate will be hidden in Web builds (App ID is optional for Web Auth & Firestore)"
+  fi
+}
 
 # ---------------------------------------------------------------------------
 # Detect Node & Firebase CLI (prefer installed `firebase`, fallback to `npx`)
@@ -342,11 +412,7 @@ if [[ "$MODE" == "check" ]]; then
     ok=false
   fi
 
-  if $HAS_FIREBASE_WEB_API_KEY && $HAS_FIREBASE_WEB_APP_ID; then
-    echo "[OK]      Firebase Web cfg: API key & App ID present in env/.env"
-  else
-    echo "[INFO]    Firebase Web cfg: EXPO_PUBLIC_FIREBASE_(WEB_)API_KEY or APP_ID not set yet (Google sign-in & sync require these in .env)"
-  fi
+  print_firebase_web_auth_status "check"
 
   if (( ${#GEMINI_KEYS_FOR_LEAK_SCAN[@]} > 0 )); then
     echo "[OK]      Zero-key guard:  local Gemini key detected — will be stripped during export & leak-scanned in dist/"
@@ -408,6 +474,7 @@ if [[ "$MODE" == "build-and-deploy" || "$MODE" == "build-only" ]]; then
   fi
 
   scan_dist_for_gemini_key_leak
+  print_firebase_web_auth_status "build"
 
   dist_size="$(du -sh "$DIST_DIR" | awk '{print $1}')"
   echo "[OK]      Web bundle ready at ./dist ($dist_size)."
