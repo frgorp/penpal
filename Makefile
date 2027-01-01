@@ -6,7 +6,7 @@ MCJ_DIR  ?= $(CURDIR)/.mcj
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env-init mcj apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export clean-native
+.PHONY: help env-init mcj apk apk-debug apk-clean apk-eas apk-check distribute distribute-build distribute-only distribute-check check web-export web-build web-deploy web-deploy-only web-check clean-native
 
 SHELL_QUOTE = '$(subst ','\'',$(1))'
 
@@ -77,6 +77,18 @@ check: ## Run TypeScript typecheck and unit test suites
 
 web-export: ## Export static web bundle to dist/
 	@npx expo export -p web
+
+web-build: ## Export zero-key Web/PWA bundle to dist/ with secret leak check
+	@$(if $(PROJECT),PENPAL_FIREBASE_PROJECT=$(call SHELL_QUOTE,$(PROJECT))) bash scripts/deploy-web.sh --build-only
+
+web-deploy: ## Build zero-key Web/PWA bundle and deploy Hosting & firestore.rules to Firebase
+	@$(if $(PROJECT),PENPAL_FIREBASE_PROJECT=$(call SHELL_QUOTE,$(PROJECT))) bash scripts/deploy-web.sh
+
+web-deploy-only: ## Deploy existing dist/ & firestore.rules to Firebase without rebuilding
+	@$(if $(PROJECT),PENPAL_FIREBASE_PROJECT=$(call SHELL_QUOTE,$(PROJECT))) bash scripts/deploy-web.sh --deploy-only
+
+web-check: ## Check Node, Firebase config, CLI, and firebase.json readiness for Web deploy
+	@$(if $(PROJECT),PENPAL_FIREBASE_PROJECT=$(call SHELL_QUOTE,$(PROJECT))) bash scripts/deploy-web.sh --check
 
 clean-native: ## Remove generated Expo CNG folders (android/, ios/), cached APK shell, and ./penpal.apk
 	@rm -rf android ios .mcj-apk-cache penpal.apk

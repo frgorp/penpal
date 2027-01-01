@@ -73,6 +73,50 @@ export interface CloudSyncResult {
   syncedAt: string;
 }
 
+export type SharedGeminiKeyResult =
+  | { status: 'ok'; apiKey: string }
+  | { status: 'unauthorized' | 'missing' | 'error' };
+
+/**
+ * Fetches the host-provisioned Gemini API key from `config/sharedKey` for an
+ * allowlisted Google tester. Firestore security rules enforce that only verified
+ * accounts present in `allowedTesters/{email}` can read this document.
+ */
+export async function fetchSharedGeminiApiKey(): Promise<SharedGeminiKeyResult> {
+  const db = getFirebaseDb();
+  if (!db) {
+    return { status: 'error' };
+  }
+
+  try {
+    const snap = await getDoc(doc(db, 'config', 'sharedKey'));
+    if (!snap.exists()) {
+      return { status: 'missing' };
+    }
+    const data = snap.data() as Record<string, unknown> | undefined;
+    if (data && typeof data.geminiApiKey === 'string' && data.geminiApiKey.trim()) {
+      return { status: 'ok', apiKey: data.geminiApiKey.trim() };
+    }
+    return { status: 'missing' };
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '').toLowerCase()
+        : '';
+    const message = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+    if (
+      code.includes('permission-denied') ||
+      code.includes('unauthenticated') ||
+      message.includes('permission-denied') ||
+      message.includes('missing or insufficient permissions') ||
+      message.includes('unauthenticated')
+    ) {
+      return { status: 'unauthorized' };
+    }
+    return { status: 'error' };
+  }
+}
+
 interface BatchedSetOp {
   ref: DocumentReference;
   data: Record<string, unknown>;

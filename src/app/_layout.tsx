@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DarkTheme, DefaultTheme, Tabs, ThemeProvider } from 'expo-router';
+import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -15,6 +16,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SMOOTH_EASING, TactilePressable } from '@/components/Motion';
 import { SpeechStatusBanner } from '@/components/SpeechStatusBanner';
+import { WebAuthGate } from '@/components/WebAuthGate';
+import { MaxContentWidth } from '@/constants/theme';
 import { AuthProvider } from '@/context/AuthContext';
 import { PenpalProvider, usePenpal } from '@/context/PenpalContext';
 import { useI18n } from '@/hooks/use-i18n';
@@ -112,6 +115,27 @@ const renderTabBarButton = (props: TabBarButtonProps) => (
   <TactileTabBarButton {...props} />
 );
 
+function WebCenteredTabBar(props: BottomTabBarProps) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.webTabBarOuter,
+        {
+          backgroundColor: colors.backgroundPaper,
+          borderTopColor: colors.border,
+          paddingBottom: props.insets.bottom,
+        },
+      ]}>
+      <BottomTabBar {...props} />
+    </View>
+  );
+}
+
+const renderWebCenteredTabBar = (props: BottomTabBarProps) => (
+  <WebCenteredTabBar {...props} />
+);
+
 function PenpalTabsNavigator() {
   const { colors, isDark } = useTheme();
   const { ui } = useI18n();
@@ -148,63 +172,71 @@ function PenpalTabsNavigator() {
   return (
     <ThemeProvider value={navTheme}>
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <SpeechStatusBanner />
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          animation: 'shift',
-          sceneStyle: {
-            backgroundColor: colors.background,
-          },
-          transitionSpec: {
-            animation: 'timing',
-            config: {
-              duration: 210,
-              easing: Easing.out(Easing.cubic),
-            },
-          },
-          tabBarButton: renderTabBarButton,
-          tabBarActiveTintColor: activeAccent,
-          tabBarInactiveTintColor: colors.textMuted,
-          tabBarStyle: {
-            backgroundColor: colors.backgroundPaper,
-            borderTopColor: colors.border,
-            ...(Platform.OS === 'web'
-              ? {
-                  height: 64,
-                  paddingTop: 4,
-                  paddingBottom: 4,
-                }
-              : {}),
-          },
-          ...(Platform.OS === 'web'
-            ? {
-                tabBarItemStyle: {
-                  height: 56,
-                  paddingVertical: 4,
-                  justifyContent: 'center',
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <WebAuthGate>
+          <SpeechStatusBanner />
+          <Tabs
+            tabBar={Platform.OS === 'web' ? renderWebCenteredTabBar : undefined}
+            screenOptions={{
+              headerShown: false,
+              animation: 'shift',
+              sceneStyle: {
+                backgroundColor: colors.background,
+              },
+              transitionSpec: {
+                animation: 'timing',
+                config: {
+                  duration: 210,
+                  easing: Easing.out(Easing.cubic),
                 },
-                tabBarIconStyle: {
-                  flexGrow: 0,
-                  flexShrink: 0,
-                  flexBasis: 'auto',
-                  height: 26,
-                  marginBottom: 2,
-                },
-              }
-            : {}),
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '600',
-            ...(Platform.OS === 'web'
-              ? {
-                  lineHeight: 14,
-                  flexShrink: 0,
-                }
-              : {}),
-          },
-        }}>
+              },
+              tabBarButton: renderTabBarButton,
+              tabBarActiveTintColor: activeAccent,
+              tabBarInactiveTintColor: colors.textMuted,
+              tabBarStyle: {
+                backgroundColor: Platform.OS === 'web' ? 'transparent' : colors.backgroundPaper,
+                borderTopColor: Platform.OS === 'web' ? 'transparent' : colors.border,
+                ...(Platform.OS === 'web'
+                  ? {
+                      borderTopWidth: 0,
+                      elevation: 0,
+                      width: '100%',
+                      maxWidth: MaxContentWidth,
+                      alignSelf: 'center',
+                      height: 64,
+                      paddingTop: 4,
+                      paddingBottom: 4,
+                    }
+                  : {}),
+              },
+              ...(Platform.OS === 'web'
+                ? {
+                    tabBarLabelPosition: 'below-icon',
+                    tabBarItemStyle: {
+                      height: 56,
+                      paddingVertical: 4,
+                      justifyContent: 'center',
+                    },
+                    tabBarIconStyle: {
+                      flexGrow: 0,
+                      flexShrink: 0,
+                      flexBasis: 'auto',
+                      height: 26,
+                      marginBottom: 2,
+                    },
+                  }
+                : {}),
+              tabBarLabelStyle: {
+                fontSize: 11,
+                fontWeight: '600',
+                ...(Platform.OS === 'web'
+                  ? {
+                      lineHeight: 14,
+                      flexShrink: 0,
+                    }
+                  : {}),
+              },
+            }}>
         <Tabs.Screen
           name="index"
           options={{
@@ -285,7 +317,8 @@ function PenpalTabsNavigator() {
             ),
           }}
         />
-      </Tabs>
+        </Tabs>
+        </WebAuthGate>
       </View>
     </ThemeProvider>
   );
@@ -307,6 +340,11 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  webTabBarOuter: {
+    width: '100%',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   tabIconWrap: {
     alignItems: 'center',

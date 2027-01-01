@@ -12,6 +12,7 @@ import {
 } from '@/services/gemini';
 import { simpleStringHash } from '@/services/geminiVoices';
 import type { LanguageCode } from '@/types/penpal';
+import { base64ToUint8Array } from '@/utils/audioWav';
 import {
   clampPlaybackRate,
   estimateAudioWatchdogMs,
@@ -85,6 +86,10 @@ type SpeechStatusListener = (status: SpeechStatus) => void;
 const SLOW_RATE_THRESHOLD = 0.85;
 /** Fallback max duration for recorded clips whose length is unknown before metadata loads. */
 const DEFAULT_UNKNOWN_CLIP_WATCHDOG_MS = 35_000;
+/** Tiny valid silent WAV used to unlock iOS Safari HTMLAudioElement synchronously inside a gesture. */
+const SILENT_UNLOCK_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+const DATA_AUDIO_BASE64_REGEX = /^data:(audio\/[^,]*?);base64,([\s\S]+)$/i;
 
 let speechEngineConfig: SpeechEngineConfig = {
   apiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '',
@@ -96,7 +101,14 @@ let currentSpeechStatus: SpeechStatus = { phase: 'idle' };
 const speechStatusListeners = new Set<SpeechStatusListener>();
 
 let activePlayer: AudioPlayer | null = null;
+let sharedWebAudio: HTMLAudioElement | null = null;
 let activeWebAudio: HTMLAudioElement | null = null;
+let activeWebObjectUrl: string | null = null;
+let webAudioUnlocked = false;
+let webAudioUnlockInFlight = false;
+let isPlayingRealWebAudio = false;
+let webAudioSlotId = 0;
+let webAudioGestureListenersAttached = false;
 let activeSpeechController: AbortController | null = null;
 let activeCleanup: (() => void) | null = null;
 let errorClearTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,6 +116,191 @@ let speechGeneration = 0;
 
 let cachedDeviceVoices: DeviceVoiceCandidate[] | null = null;
 let inflightDeviceVoicesPromise: Promise<DeviceVoiceCandidate[]> | null = null;
+
+function isNotAllowedAudioError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const maybeErr = err as { name?: unknown; message?: unknown };
+  if (maybeErr.name === 'NotAllowedError') return true;
+  if (
+    typeof maybeErr.message === 'string' &&
+    /notallowederror|not allowed by the user agent|user didn't interact|autoplay/i.test(
+      maybeErr.message,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function revokeActiveWebObjectUrl(): void {
+  if (!activeWebObjectUrl) return;
+  const urlToRevoke = activeWebObjectUrl;
+  activeWebObjectUrl = null;
+  try {
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(urlToRevoke);
+    }
+  } catch {
+    // Ignore ObjectURL cleanup errors.
+  }
+}
+
+function clearWebAudioHandlers(audio: HTMLAudioElement): void {
+  audio.onended = null;
+  audio.onerror = null;
+  audio.onplaying = null;
+  audio.ontimeupdate = null;
+  audio.onloadedmetadata = null;
+  audio.ondurationchange = null;
+}
+
+function getOrCreateSharedWebAudio(): HTMLAudioElement | null {
+  if (Platform.OS !== 'web' || typeof Audio === 'undefined') {
+    return null;
+  }
+  if (!sharedWebAudio) {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    if (typeof audio.setAttribute === 'function') {
+      audio.setAttribute('playsinline', 'true');
+      audio.setAttribute('webkit-playsinline', 'true');
+    }
+    sharedWebAudio = audio;
+  }
+  return sharedWebAudio;
+}
+
+function handleUserGestureForWebAudio(): void {
+  primeWebAudioForPlayback();
+}
+
+function attachWebAudioGestureListeners(): void {
+  if (
+    webAudioGestureListenersAttached ||
+    Platform.OS !== 'web' ||
+    typeof window === 'undefined' ||
+    typeof window.addEventListener !== 'function'
+  ) {
+    return;
+  }
+  webAudioGestureListenersAttached = true;
+  const options: AddEventListenerOptions = { capture: true, passive: true };
+  window.addEventListener('pointerdown', handleUserGestureForWebAudio, options);
+  window.addEventListener('touchend', handleUserGestureForWebAudio, options);
+  window.addEventListener('keydown', handleUserGestureForWebAudio, options);
+}
+
+function detachWebAudioGestureListeners(): void {
+  if (
+    !webAudioGestureListenersAttached ||
+    typeof window === 'undefined' ||
+    typeof window.removeEventListener !== 'function'
+  ) {
+    return;
+  }
+  webAudioGestureListenersAttached = false;
+  const options: EventListenerOptions = { capture: true };
+  window.removeEventListener('pointerdown', handleUserGestureForWebAudio, options);
+  window.removeEventListener('touchend', handleUserGestureForWebAudio, options);
+  window.removeEventListener('keydown', handleUserGestureForWebAudio, options);
+}
+
+/**
+ * Synchronously unlocks the shared Web `HTMLAudioElement` inside a user gesture by
+ * playing a tiny silent WAV clip and pausing immediately on resolve. This allows
+ * iOS Safari to play subsequent async Gemini TTS responses after `fetch()` finishes.
+ * Safe no-op on native platforms, SSR, or when already unlocked / playing real audio.
+ */
+export function primeWebAudioForPlayback(): void {
+  if (Platform.OS !== 'web' || typeof Audio === 'undefined') {
+    return;
+  }
+  if (webAudioUnlocked || webAudioUnlockInFlight || isPlayingRealWebAudio) {
+    return;
+  }
+
+  const audio = getOrCreateSharedWebAudio();
+  if (!audio) return;
+
+  webAudioUnlockInFlight = true;
+  const unlockSlot = ++webAudioSlotId;
+
+  try {
+    clearWebAudioHandlers(audio);
+    audio.muted = false;
+    audio.src = SILENT_UNLOCK_WAV_DATA_URI;
+    const playResult = audio.play();
+    if (playResult && typeof playResult.then === 'function') {
+      playResult
+        .then(() => {
+          webAudioUnlockInFlight = false;
+          webAudioUnlocked = true;
+          detachWebAudioGestureListeners();
+          if (webAudioSlotId === unlockSlot && !isPlayingRealWebAudio) {
+            try {
+              audio.pause();
+              audio.currentTime = 0;
+            } catch {
+              // Ignore silent unlock pause/reset errors.
+            }
+          }
+        })
+        .catch(() => {
+          webAudioUnlockInFlight = false;
+          if (!webAudioUnlocked) {
+            attachWebAudioGestureListeners();
+          }
+        });
+    } else {
+      webAudioUnlockInFlight = false;
+      webAudioUnlocked = true;
+      detachWebAudioGestureListeners();
+      if (webAudioSlotId === unlockSlot && !isPlayingRealWebAudio) {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch {
+          // Ignore silent unlock pause/reset errors.
+        }
+      }
+    }
+  } catch {
+    webAudioUnlockInFlight = false;
+    if (!webAudioUnlocked) {
+      attachWebAudioGestureListeners();
+    }
+  }
+}
+
+function resolveWebPlaybackSource(uri: string): {
+  playbackSrc: string;
+  objectUrl: string | null;
+} {
+  const match = uri.trim().match(DATA_AUDIO_BASE64_REGEX);
+  if (
+    match &&
+    typeof Blob !== 'undefined' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function'
+  ) {
+    try {
+      const mimeType = match[1] || 'audio/wav';
+      const bytes = base64ToUint8Array(match[2]);
+      if (bytes.byteLength > 0) {
+        const blob = new Blob([bytes as unknown as BlobPart], { type: mimeType });
+        const objectUrl = URL.createObjectURL(blob);
+        return { playbackSrc: objectUrl, objectUrl };
+      }
+    } catch {
+      // Fall back to direct data URI if Blob conversion fails.
+    }
+  }
+  return { playbackSrc: uri, objectUrl: null };
+}
+
+// Arm passive gesture capture listeners once on Web load.
+attachWebAudioGestureListeners();
 
 function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -242,13 +439,10 @@ function preemptActivePlayback(): number {
   }
 
   if (activeWebAudio) {
+    webAudioSlotId += 1;
+    isPlayingRealWebAudio = false;
     try {
-      activeWebAudio.onended = null;
-      activeWebAudio.onerror = null;
-      activeWebAudio.onplaying = null;
-      activeWebAudio.ontimeupdate = null;
-      activeWebAudio.onloadedmetadata = null;
-      activeWebAudio.ondurationchange = null;
+      clearWebAudioHandlers(activeWebAudio);
       activeWebAudio.pause();
       activeWebAudio.currentTime = 0;
     } catch {
@@ -256,6 +450,7 @@ function preemptActivePlayback(): number {
     }
     activeWebAudio = null;
   }
+  revokeActiveWebObjectUrl();
 
   if (activePlayer) {
     try {
@@ -446,13 +641,24 @@ async function playAudioUriInternal(
   }
 
   if (Platform.OS === 'web' && typeof Audio !== 'undefined') {
-    await new Promise<void>((resolve, reject) => {
-      const audio = new Audio(uri);
-      audio.playbackRate = rate;
-      if ('preservesPitch' in audio) {
-        (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+    const audio = getOrCreateSharedWebAudio();
+    if (!audio) {
+      if (myGen === speechGeneration) {
+        emitSpeechStatus({ phase: 'idle' });
       }
+      options?.onFinish?.();
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      webAudioSlotId += 1;
+      webAudioUnlockInFlight = false;
+      isPlayingRealWebAudio = true;
       activeWebAudio = audio;
+
+      revokeActiveWebObjectUrl();
+      const { playbackSrc, objectUrl } = resolveWebPlaybackSource(uri);
+      activeWebObjectUrl = objectUrl;
 
       let settled = false;
       let playbackStarted = false;
@@ -472,14 +678,27 @@ async function playAudioUriInternal(
         }
       };
 
+      const applyRateAndPitch = () => {
+        try {
+          audio.defaultPlaybackRate = rate;
+          audio.playbackRate = rate;
+          const pitchAudio = audio as HTMLAudioElement & {
+            preservesPitch?: boolean;
+            webkitPreservesPitch?: boolean;
+          };
+          if (typeof pitchAudio.preservesPitch === 'boolean') {
+            pitchAudio.preservesPitch = true;
+          } else if (typeof pitchAudio.webkitPreservesPitch === 'boolean') {
+            pitchAudio.webkitPreservesPitch = true;
+          }
+        } catch {
+          // Ignore playbackRate errors on browsers before metadata loads.
+        }
+      };
+
       const releaseWebAudio = () => {
         try {
-          audio.onended = null;
-          audio.onerror = null;
-          audio.onplaying = null;
-          audio.ontimeupdate = null;
-          audio.onloadedmetadata = null;
-          audio.ondurationchange = null;
+          clearWebAudioHandlers(audio);
           audio.pause();
           audio.currentTime = 0;
         } catch {
@@ -487,6 +706,10 @@ async function playAudioUriInternal(
         }
         if (activeWebAudio === audio) {
           activeWebAudio = null;
+        }
+        isPlayingRealWebAudio = false;
+        if (objectUrl && activeWebObjectUrl === objectUrl) {
+          revokeActiveWebObjectUrl();
         }
       };
 
@@ -531,6 +754,9 @@ async function playAudioUriInternal(
       const markStarted = () => {
         if (playbackStarted || settled) return;
         playbackStarted = true;
+        webAudioUnlocked = true;
+        detachWebAudioGestureListeners();
+        applyRateAndPitch();
         if (startStallTimer !== null) {
           clearTimeout(startStallTimer);
           startStallTimer = null;
@@ -538,8 +764,9 @@ async function playAudioUriInternal(
       };
 
       const maybeRefineDuration = () => {
+        if (settled) return;
+        applyRateAndPitch();
         if (
-          settled ||
           refinedDuration ||
           hasExplicitMax ||
           !Number.isFinite(audio.duration) ||
@@ -555,6 +782,11 @@ async function playAudioUriInternal(
         }
         maxDurationTimer = setTimeout(finish, remaining);
       };
+
+      clearWebAudioHandlers(audio);
+      audio.muted = false;
+      audio.src = playbackSrc;
+      applyRateAndPitch();
 
       audio.onplaying = markStarted;
       audio.ontimeupdate = () => {
@@ -573,17 +805,39 @@ async function playAudioUriInternal(
       try {
         const playResult = audio.play();
         if (playResult && typeof playResult.then === 'function') {
-          playResult.catch((err) => {
-            if (settled) return;
-            if (myGen !== speechGeneration) {
-              finish();
-              return;
-            }
-            failStart(err);
-          });
+          playResult
+            .then(() => {
+              if (!settled && myGen === speechGeneration) {
+                webAudioUnlocked = true;
+                detachWebAudioGestureListeners();
+                applyRateAndPitch();
+              }
+            })
+            .catch((err) => {
+              if (settled) return;
+              if (myGen !== speechGeneration) {
+                finish();
+                return;
+              }
+              if (isNotAllowedAudioError(err)) {
+                // Autoplay blocked by browser policy (e.g. un-gestured autoPlayReply on iOS Safari).
+                // Re-arm gesture listeners and settle silently so one tap on Listen replays the cached clip.
+                webAudioUnlocked = false;
+                attachWebAudioGestureListeners();
+                finish();
+                return;
+              }
+              failStart(err);
+            });
         }
       } catch (err) {
         if (myGen !== speechGeneration) {
+          finish();
+          return;
+        }
+        if (isNotAllowedAudioError(err)) {
+          webAudioUnlocked = false;
+          attachWebAudioGestureListeners();
           finish();
           return;
         }
@@ -751,6 +1005,8 @@ export async function playAudioUri(
   options?: PlayAudioUriOptions,
 ): Promise<void> {
   const myGen = preemptActivePlayback();
+  // Synchronously unlock iOS Safari audio before any await.
+  primeWebAudioForPlayback();
   await stopExpoSpeechSafely();
   if (myGen !== speechGeneration) {
     options?.onFinish?.();
@@ -784,6 +1040,8 @@ export async function speakWithGeminiVoice(
   };
 
   const myGen = preemptActivePlayback();
+  // Synchronously unlock iOS Safari audio inside the tap gesture before any async TTS fetch.
+  primeWebAudioForPlayback();
   const controller =
     typeof AbortController !== 'undefined' ? new AbortController() : null;
   activeSpeechController = controller;

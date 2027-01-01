@@ -17,6 +17,7 @@ import {
   Text,
   TextInput,
   View,
+  type ViewStyle,
 } from 'react-native';
 import Reanimated, {
   cancelAnimation,
@@ -41,7 +42,7 @@ import { getPenpalAccent, PENPALS } from '@/constants/penpals';
 import { Radius, Spacing } from '@/constants/theme';
 import { useI18n } from '@/hooks/use-i18n';
 import { useTheme } from '@/hooks/use-theme';
-import { stopAllAudioPlayback } from '@/services/speech';
+import { primeWebAudioForPlayback, stopAllAudioPlayback } from '@/services/speech';
 import type { LanguageCode } from '@/types/penpal';
 
 interface PushToTalkDockProps {
@@ -60,6 +61,38 @@ interface PushToTalkDockProps {
 }
 
 const MIN_RECORDING_DURATION_MS = 450;
+
+/** Prevents iOS Safari long-press text-selection & copy callout menus on push-to-talk controls. */
+const WEB_NO_SELECT_STYLE: ViewStyle | undefined =
+  Platform.OS === 'web'
+    ? ({
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
+        touchAction: 'manipulation',
+      } as unknown as ViewStyle)
+    : undefined;
+
+let cachedWebMicPermissionGranted = false;
+
+function isMicPermissionError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const maybeErr = err as { name?: unknown; message?: unknown };
+  if (
+    maybeErr.name === 'NotAllowedError' ||
+    maybeErr.name === 'PermissionDeniedError' ||
+    maybeErr.name === 'SecurityError'
+  ) {
+    return true;
+  }
+  if (
+    typeof maybeErr.message === 'string' &&
+    /notallowederror|permission|not allowed|denied/i.test(maybeErr.message)
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function formatTimer(millis: number): string {
   const totalSeconds = Math.floor(millis / 1000);
@@ -100,6 +133,8 @@ export function PushToTalkDock({
   const recordingStartRef = useRef<number>(0);
   const isStartingRef = useRef<boolean>(false);
   const pendingStopAfterStartRef = useRef<boolean>(false);
+  const stoppingOnTapRef = useRef<boolean>(false);
+  const webMicPermissionGrantedRef = useRef<boolean>(cachedWebMicPermissionGranted);
   const recorderDurationRef = useRef<number>(0);
   recorderDurationRef.current = recorderState.durationMillis ?? 0;
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -227,10 +262,23 @@ export function PushToTalkDock({
 
     try {
       await stopAllAudioPlayback();
-      const permission = await requestRecordingPermissionsAsync();
-      if (!permission.granted) {
-        onError(ui.dock.micPermissionError);
-        return;
+      const skipWebPermissionRoundTrip =
+        Platform.OS === 'web' && webMicPermissionGrantedRef.current;
+
+      if (!skipWebPermissionRoundTrip) {
+        const permission = await requestRecordingPermissionsAsync();
+        if (!permission.granted) {
+          if (Platform.OS === 'web') {
+            webMicPermissionGrantedRef.current = false;
+            cachedWebMicPermissionGranted = false;
+          }
+          onError(ui.dock.micPermissionError);
+          return;
+        }
+        if (Platform.OS === 'web') {
+          webMicPermissionGrantedRef.current = true;
+          cachedWebMicPermissionGranted = true;
+        }
       }
 
       if (Platform.OS !== 'web') {
@@ -255,7 +303,38 @@ export function PushToTalkDock({
         return;
       }
 
-      await recorder.prepareToRecordAsync();
+      try {
+        await recorder.prepareToRecordAsync();
+      } catch (prepareErr) {
+        if (
+          Platform.OS === 'web' &&
+          skipWebPermissionRoundTrip &&
+          isMicPermissionError(prepareErr)
+        ) {
+          // Cached Safari permission was revoked or stale — re-request once cleanly.
+          webMicPermissionGrantedRef.current = false;
+          cachedWebMicPermissionGranted = false;
+          const retryPermission = await requestRecordingPermissionsAsync();
+          if (!retryPermission.granted) {
+            onError(ui.dock.micPermissionError);
+            return;
+          }
+          webMicPermissionGrantedRef.current = true;
+          cachedWebMicPermissionGranted = true;
+          if (pendingStopAfterStartRef.current) {
+            pendingStopAfterStartRef.current = false;
+            onError(ui.dock.shortRecordingError);
+            return;
+          }
+          await recorder.prepareToRecordAsync();
+        } else {
+          if (Platform.OS === 'web' && isMicPermissionError(prepareErr)) {
+            webMicPermissionGrantedRef.current = false;
+            cachedWebMicPermissionGranted = false;
+          }
+          throw prepareErr;
+        }
+      }
 
       if (pendingStopAfterStartRef.current) {
         pendingStopAfterStartRef.current = false;
@@ -341,17 +420,25 @@ export function PushToTalkDock({
   const handleMicPressIn = () => {
     if (disabled || isProcessing || isStartingRef.current) return;
     if (isRecording) {
-      // Tapping while already recording stops and sends.
+      // Tapping while already recording stops and sends — unlock Safari audio synchronously.
       pressStartRef.current = null;
+      stoppingOnTapRef.current = true;
+      primeWebAudioForPlayback();
       void stopRecording(false);
       return;
     }
 
+    stoppingOnTapRef.current = false;
     pressStartRef.current = Date.now();
     void startRecording();
   };
 
   const handleMicPressOut = () => {
+    if (stoppingOnTapRef.current) {
+      stoppingOnTapRef.current = false;
+      primeWebAudioForPlayback();
+      return;
+    }
     if (!pressStartRef.current) return;
     const heldMs = Date.now() - pressStartRef.current;
     pressStartRef.current = null;
@@ -359,6 +446,7 @@ export function PushToTalkDock({
     // If user held the button (> 400ms), treat as hold-to-talk and send on release.
     // If they tapped briefly (< 400ms), keep recording hands-free until they tap again.
     if (heldMs >= 400) {
+      primeWebAudioForPlayback();
       if (isRecording) {
         void stopRecording(false);
       } else if (isStartingRef.current) {
@@ -370,6 +458,7 @@ export function PushToTalkDock({
   const handleSubmitText = () => {
     const cleaned = draftText.trim();
     if (!cleaned || isProcessing || disabled) return;
+    primeWebAudioForPlayback();
     setDraftText('');
     onSendText(cleaned);
   };
@@ -402,7 +491,11 @@ export function PushToTalkDock({
           <TactilePressable
             pressedScale={0.94}
             onPress={() => setShowKeyboard(false)}
-            style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
+            style={[
+              styles.sideButton,
+              WEB_NO_SELECT_STYLE,
+              { backgroundColor: colors.backgroundElement },
+            ]}
             accessibilityRole="button"
             accessibilityLabel={ui.dock.a11ySwitchToMic}>
             <Ionicons name="mic-outline" size={20} color={colors.text} />
@@ -431,6 +524,7 @@ export function PushToTalkDock({
             accessibilityLabel={ui.common.send}
             style={[
               styles.sendTextButton,
+              WEB_NO_SELECT_STYLE,
               {
                 backgroundColor:
                   draftText.trim() && !isProcessing && !disabled
@@ -448,13 +542,17 @@ export function PushToTalkDock({
       ) : (
         <Reanimated.View
           entering={FadeIn.duration(180).easing(SMOOTH_EASING)}
-          style={styles.voiceDockContent}>
+          style={[styles.voiceDockContent, WEB_NO_SELECT_STYLE]}>
           <View style={styles.sideSlot}>
             {isRecording ? (
               <TactilePressable
                 pressedScale={0.94}
                 onPress={() => stopRecording(true)}
-                style={[styles.sideButton, { backgroundColor: colors.dangerSoft }]}
+                style={[
+                  styles.sideButton,
+                  WEB_NO_SELECT_STYLE,
+                  { backgroundColor: colors.dangerSoft },
+                ]}
                 accessibilityRole="button"
                 accessibilityLabel={ui.dock.a11yCancelRecording}>
                 <Ionicons name="close" size={20} color={colors.danger} />
@@ -464,7 +562,11 @@ export function PushToTalkDock({
                 pressedScale={0.94}
                 onPress={() => setShowKeyboard(true)}
                 disabled={isProcessing}
-                style={[styles.sideButton, { backgroundColor: colors.backgroundElement }]}
+                style={[
+                  styles.sideButton,
+                  WEB_NO_SELECT_STYLE,
+                  { backgroundColor: colors.backgroundElement },
+                ]}
                 accessibilityRole="button"
                 accessibilityLabel={ui.dock.a11yTypeInstead}>
                 <Ionicons name="keypad-outline" size={18} color={colors.textSecondary} />
@@ -472,8 +574,8 @@ export function PushToTalkDock({
             )}
           </View>
 
-          <View style={styles.micCenterColumn}>
-            <View style={styles.micHaloWrapper}>
+          <View style={[styles.micCenterColumn, WEB_NO_SELECT_STYLE]}>
+            <View style={[styles.micHaloWrapper, WEB_NO_SELECT_STYLE]}>
               {isRecording ? (
                 <>
                   <Animated.View
@@ -533,6 +635,7 @@ export function PushToTalkDock({
                   const isDepressed = pressed && !isProcessing && !disabled;
                   return [
                     styles.micButton,
+                    WEB_NO_SELECT_STYLE,
                     {
                       backgroundColor: micBgColor,
                       borderBottomWidth: 4,
@@ -556,6 +659,7 @@ export function PushToTalkDock({
               <View style={styles.recordingHintRow}>
                 <RecordingWaveform color={colors.danger} />
                 <Text
+                  selectable={false}
                   style={[
                     styles.micHint,
                     {
@@ -567,6 +671,7 @@ export function PushToTalkDock({
               </View>
             ) : (
               <Text
+                selectable={false}
                 style={[
                   styles.micHint,
                   {
@@ -588,6 +693,7 @@ export function PushToTalkDock({
                 disabled={isProcessing}
                 style={[
                   styles.sideButton,
+                  WEB_NO_SELECT_STYLE,
                   {
                     backgroundColor: sparksOpen
                       ? isDark

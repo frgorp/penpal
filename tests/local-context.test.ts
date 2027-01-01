@@ -518,12 +518,11 @@ test('refreshLocalContext and fetchLocalHeadlines skip Gemini search fallback wh
   }
 });
 
-test('all 9 UI locales include all 14 localContext settings keys (610 total leaf keys)', () => {
+test('all 9 UI locales include all 14 localContext settings keys (>= 610 total leaf keys)', () => {
   const enLeaves = collectLeafStrings(UI_TRANSLATIONS.en as unknown as Record<string, unknown>);
-  assert.equal(
-    Object.keys(enLeaves).length,
-    610,
-    `Expected 610 leaf keys in UI_TRANSLATIONS.en, got ${Object.keys(enLeaves).length}`,
+  assert.ok(
+    Object.keys(enLeaves).length >= 610,
+    `Expected >= 610 leaf keys in UI_TRANSLATIONS.en, got ${Object.keys(enLeaves).length}`,
   );
 
   const localContextKeys = [

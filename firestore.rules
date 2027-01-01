@@ -32,5 +32,23 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
+
+    // Host-managed shared Gemini key for allowlisted Web/PWA testers.
+    // Only verified signed-in users whose email exists in `allowedTesters` can read.
+    match /config/sharedKey {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email != null
+        && (
+          exists(/databases/$(database)/documents/allowedTesters/$(request.auth.token.email.lower()))
+          || exists(/databases/$(database)/documents/allowedTesters/$(request.auth.token.email))
+        );
+      allow write: if false;
+    }
+
+    // Tester allowlist managed solely via Firebase Console / Admin SDK.
+    match /allowedTesters/{email} {
+      allow read, write: if false;
+    }
   }
 }

@@ -235,6 +235,28 @@ Every `make apk` / `make distribute` automatically increments Android `versionCo
 
 You can also save default `FIREBASE_APP_DISTRIBUTION_GROUPS` / `FIREBASE_APP_DISTRIBUTION_TESTERS` in your gitignored `.env` — because those variables don't start with `EXPO_PUBLIC_`, Expo never bundles them into the APK.
 
+### Deploying Web & iOS Safari PWA (Firebase Hosting)
+
+Penpal ships a Firebase-only Web & iOS Safari Home-Screen PWA deployment workflow (`make web-check`, `make web-build`, `make web-deploy`) that **never** bakes your local `EXPO_PUBLIC_GEMINI_API_KEY` into the public JavaScript bundle:
+
+```bash
+# 1. Verify Node, firebase.json, firestore.rules, project ID, and CLI readiness
+make web-check
+
+# 2. Build a zero-key static Web/PWA bundle to ./dist with automatic secret leak scan
+make web-build
+
+# 3. Build & deploy Firebase Hosting + firestore.rules (prints your https://<project>.web.app URL)
+make web-deploy
+```
+
+One-time Firebase Console setup for allowlisted Web testers:
+1. Create a Firestore document at `config/sharedKey` with string field `geminiApiKey`.
+2. Add an empty document at `allowedTesters/<lowercase-email>` for each invited tester.
+3. Confirm `<project>.web.app` is listed under **Authentication → Settings → Authorized domains**.
+
+Signed-in allowlisted testers receive the shared key cleanly in a 7-day `SameSite=Strict` browser cookie (cleared automatically on sign-out), while non-allowlisted users can still enter their own BYOK key in Settings.
+
 ## Development & Verification
 
 ```bash

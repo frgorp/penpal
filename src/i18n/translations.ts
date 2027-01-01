@@ -615,6 +615,18 @@ export interface UiTranslations {
     deleteChatConfirm: string;
     categories: Record<'life' | 'favorite' | 'quirk' | 'recent', string>;
   };
+  webAuth: {
+    title: string;
+    subtitle: string;
+    signInCta: string;
+    signingIn: string;
+    checkingAccess: string;
+    notAllowedTitle: string;
+    notAllowedBody: string;
+    useOwnKeyCta: string;
+    signOutCta: string;
+    hostKeyActiveNote: string;
+  };
 }
 
 const EN: UiTranslations = {
@@ -1347,6 +1359,19 @@ const EN: UiTranslations = {
       recent: 'Recent',
     },
   },
+  webAuth: {
+    title: 'Welcome to Penpal',
+    subtitle: 'Sign in with your Google account to open your penpals and sync your progress.',
+    signInCta: 'Sign in with Google',
+    signingIn: 'Signing in…',
+    checkingAccess: 'Checking your access…',
+    notAllowedTitle: 'Tester access needed',
+    notAllowedBody:
+      'You’re signed in as {email}, which isn’t on the tester list yet. Ask the host to add your email, or bring your own Gemini key in Settings.',
+    useOwnKeyCta: 'Continue with my own API key',
+    signOutCta: 'Sign out',
+    hostKeyActiveNote: 'Gemini key loaded from your signed-in account cookie.',
+  },
 };
 
 const ZH_TW: UiTranslations = {
@@ -2052,6 +2077,19 @@ const ZH_TW: UiTranslations = {
       quirk: '小習慣',
       recent: '近況',
     },
+  },
+  webAuth: {
+    title: '歡迎來到 Penpal',
+    subtitle: '使用 Google 帳號登入，即可開啟你的筆友並同步學習進度。',
+    signInCta: '使用 Google 登入',
+    signingIn: '正在登入…',
+    checkingAccess: '正在確認存取權限…',
+    notAllowedTitle: '需要測試者權限',
+    notAllowedBody:
+      '你目前已使用 {email} 登入，但此信箱尚未加入測試名單。請聯繫主辦人加入你的電子郵件，或前往設定使用你自己的 Gemini API 金鑰。',
+    useOwnKeyCta: '改用我自己的 API 金鑰繼續',
+    signOutCta: '登出',
+    hostKeyActiveNote: '已從登入帳號的 Cookie 載入 Gemini 金鑰。',
   },
 };
 
@@ -2759,6 +2797,19 @@ const ZH_CN: UiTranslations = {
       recent: '近况',
     },
   },
+  webAuth: {
+    title: '欢迎来到 Penpal',
+    subtitle: '使用 Google 账号登录，即可打开你的笔友并同步学习进度。',
+    signInCta: '使用 Google 登录',
+    signingIn: '正在登录…',
+    checkingAccess: '正在检查访问权限…',
+    notAllowedTitle: '需要测试者权限',
+    notAllowedBody:
+      '你当前已使用 {email} 登录，但该邮箱尚未加入测试名单。请联系管理员添加你的邮箱，或前往设置使用你自己的 Gemini 密钥。',
+    useOwnKeyCta: '使用我自己的 API 密钥继续',
+    signOutCta: '退出登录',
+    hostKeyActiveNote: '已从登录账号的 Cookie 加载 Gemini 密钥。',
+  },
 };
 
 const YUE: UiTranslations = {
@@ -3461,6 +3512,19 @@ const YUE: UiTranslations = {
       quirk: '小習慣',
       recent: '近況',
     },
+  },
+  webAuth: {
+    title: '歡迎嚟到 Penpal',
+    subtitle: '用 Google 帳戶登入，即刻搵你嘅筆友傾偈同同步進度。',
+    signInCta: '用 Google 登入',
+    signingIn: '登入緊…',
+    checkingAccess: '檢查緊存取權限…',
+    notAllowedTitle: '需要測試者權限',
+    notAllowedBody:
+      '你而家用 {email} 登入咗，但呢個電郵仲未喺測試名單入面。你可以叫負責人加你個電郵，或者去設定入返你自己嘅 Gemini 密匙。',
+    useOwnKeyCta: '用我自己嘅 API 密匙繼續',
+    signOutCta: '登出',
+    hostKeyActiveNote: '已從登入帳戶嘅 Cookie 載入 Gemini 密匙。',
   },
 };
 
@@ -4171,6 +4235,19 @@ const JA: UiTranslations = {
       quirk: 'ちょっとした癖',
       recent: '最近のこと',
     },
+  },
+  webAuth: {
+    title: 'Penpal へようこそ',
+    subtitle: 'Google アカウントでログインすると、ペンパルとの会話や学習記録を同期できます。',
+    signInCta: 'Google でログイン',
+    signingIn: 'ログイン中…',
+    checkingAccess: 'アクセス権限を確認中…',
+    notAllowedTitle: 'テスター権限が必要です',
+    notAllowedBody:
+      '{email} でログイン中ですが、まだテスター一覧に登録されていません。管理者にメールアドレスの追加をお願いするか、設定からご自身の Gemini API キーを入力して続けられます。',
+    useOwnKeyCta: '自分の API キーで続ける',
+    signOutCta: 'ログアウト',
+    hostKeyActiveNote: 'ログイン中アカウントの Cookie から Gemini キーを読み込みました。',
   },
 };
 
@@ -4897,6 +4974,20 @@ const FR: UiTranslations = {
       recent: 'Nouveau',
     },
   },
+  webAuth: {
+    title: 'Bienvenue sur Penpal',
+    subtitle:
+      'Connecte-toi avec ton compte Google pour retrouver tes correspondants et synchroniser ta progression.',
+    signInCta: 'Se connecter avec Google',
+    signingIn: 'Connexion…',
+    checkingAccess: 'Vérification de l’accès…',
+    notAllowedTitle: 'Accès testeur requis',
+    notAllowedBody:
+      'Tu es connecté avec {email}, qui n’est pas encore sur la liste des testeurs. Demande à l’hôte d’ajouter ton adresse, ou utilise ta propre clé Gemini dans les Réglages.',
+    useOwnKeyCta: 'Continuer avec ma propre clé API',
+    signOutCta: 'Déconnexion',
+    hostKeyActiveNote: 'Clé Gemini chargée depuis le cookie de ton compte connecté.',
+  },
 };
 
 const KO: UiTranslations = {
@@ -5605,6 +5696,19 @@ const KO: UiTranslations = {
       quirk: '작은 습관',
       recent: '근황',
     },
+  },
+  webAuth: {
+    title: 'Penpal에 오신 것을 환영해요',
+    subtitle: 'Google 계정으로 로그인해 펜팔과 대화를 시작하고 학습 기록을 동기화하세요.',
+    signInCta: 'Google로 로그인',
+    signingIn: '로그인 중…',
+    checkingAccess: '접근 권한을 확인하는 중…',
+    notAllowedTitle: '테스터 권한이 필요해요',
+    notAllowedBody:
+      '현재 {email} 계정으로 로그인되어 있으며, 아직 테스터 목록에 등록되지 않았어요. 관리자에게 이메일 추가를 요청하거나 설정에서 직접 Gemini API 키를 입력해 계속할 수 있어요.',
+    useOwnKeyCta: '내 API 키로 계속하기',
+    signOutCta: '로그아웃',
+    hostKeyActiveNote: '로그인된 계정의 쿠키에서 Gemini 키를 불러왔어요.',
   },
 };
 
@@ -6331,6 +6435,20 @@ const ES: UiTranslations = {
       recent: 'Novedad',
     },
   },
+  webAuth: {
+    title: 'Te damos la bienvenida a Penpal',
+    subtitle:
+      'Inicia sesión con tu cuenta de Google para abrir tus amigos por correspondencia y sincronizar tu progreso.',
+    signInCta: 'Iniciar sesión con Google',
+    signingIn: 'Iniciando sesión…',
+    checkingAccess: 'Comprobando tu acceso…',
+    notAllowedTitle: 'Se necesita acceso de prueba',
+    notAllowedBody:
+      'Iniciaste sesión como {email}, pero esa cuenta aún no está en la lista de pruebas. Pide al anfitrión que agregue tu correo o usa tu propia clave de Gemini en Ajustes.',
+    useOwnKeyCta: 'Continuar con mi propia clave API',
+    signOutCta: 'Cerrar sesión',
+    hostKeyActiveNote: 'Clave de Gemini cargada desde la cookie de tu cuenta iniciada.',
+  },
 };
 
 const DE: UiTranslations = {
@@ -7055,6 +7173,20 @@ const DE: UiTranslations = {
       quirk: 'Eigenart',
       recent: 'Neulich',
     },
+  },
+  webAuth: {
+    title: 'Willkommen bei Penpal',
+    subtitle:
+      'Melde dich mit deinem Google-Konto an, um deine Brieffreunde zu öffnen und deinen Fortschritt zu synchronisieren.',
+    signInCta: 'Mit Google anmelden',
+    signingIn: 'Anmeldung läuft…',
+    checkingAccess: 'Zugriff wird geprüft…',
+    notAllowedTitle: 'Tester-Zugang erforderlich',
+    notAllowedBody:
+      'Du bist als {email} angemeldet, stehst aber noch nicht auf der Testerliste. Bitte den Gastgeber, deine E-Mail hinzuzufügen, oder nutze deinen eigenen Gemini-Schlüssel in den Einstellungen.',
+    useOwnKeyCta: 'Mit eigenem API-Schlüssel fortfahren',
+    signOutCta: 'Abmelden',
+    hostKeyActiveNote: 'Gemini-Schlüssel aus dem Cookie deines angemeldeten Kontos geladen.',
   },
 };
 

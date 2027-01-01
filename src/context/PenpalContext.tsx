@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { Platform } from 'react-native';
 
 import {
   createSampleConversations,
@@ -34,6 +35,7 @@ import {
   deleteConversationFromCloud,
   deletePhraseFromCloud,
   fetchCloudEncryptionEnvelope,
+  fetchSharedGeminiApiKey,
   pushConversationToCloud,
   pushDialectProgressToCloud,
   pushPhraseToCloud,
@@ -52,6 +54,11 @@ import {
 } from '@/services/localContext';
 import type { LearnerMemoryContext } from '@/services/penpalPrompt';
 import { configureSpeechEngine } from '@/services/speech';
+import {
+  clearWebGeminiKeyCookie,
+  readWebGeminiKeyCookie,
+  writeWebGeminiKeyCookie,
+} from '@/services/webKeyCookie';
 import { configureWordLookup } from '@/services/wordLookup';
 import {
   clearAllLocalStorage,
@@ -117,6 +124,14 @@ import {
 
 export type CloudSyncStatus = 'idle' | 'locked' | 'syncing' | 'synced' | 'error';
 
+export type WebSharedKeyStatus =
+  | 'idle'
+  | 'loading'
+  | 'loaded'
+  | 'unauthorized'
+  | 'missing'
+  | 'error';
+
 export type CloudEncryptionState =
   | 'none'
   | 'checking'
@@ -153,6 +168,7 @@ interface PenpalContextValue {
   cloudSyncError: string | null;
   lastSyncedAt: string | null;
   cloudEncryptionState: CloudEncryptionState;
+  webSharedKeyStatus: WebSharedKeyStatus;
   syncNow: () => Promise<void>;
   setupCloudEncryption: (passphrase: string) => Promise<CloudEncryptionActionResult>;
   unlockCloudSync: (passphrase: string) => Promise<CloudEncryptionActionResult>;
@@ -279,7 +295,7 @@ function sanitizeSettingsWithVisibility(candidate: AppSettings): AppSettings {
 }
 
 export function PenpalProvider({ children }: { children: React.ReactNode }) {
-  const { user, firebaseConfigured } = useAuth();
+  const { user, firebaseConfigured, authReady } = useAuth();
 
   const [hydrated, setHydrated] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(() => ({
@@ -301,6 +317,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [cloudEncryptionState, setCloudEncryptionState] = useState<CloudEncryptionState>('none');
+  const [webSharedKeyStatus, setWebSharedKeyStatus] = useState<WebSharedKeyStatus>('idle');
   const [localContext, setLocalContext] = useState<LocalContextSnapshot | null>(null);
   const [isRefreshingLocalContext, setIsRefreshingLocalContext] = useState(false);
   const [localContextError, setLocalContextError] = useState<LocalContextErrorReason | null>(null);
@@ -340,6 +357,9 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
   const cloudEncryptionKeyRef = useRef<string | null>(null);
   const cloudEncryptionEnvelopeRef = useRef<CloudEncryptionEnvelope | null>(null);
   const encryptionCheckGenerationRef = useRef(0);
+  const webKeyFromCookieRef = useRef(false);
+  const lastWebKeyUidRef = useRef<string | null>(null);
+  const webKeyFetchGenerationRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -427,8 +447,139 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    saveSettings(settings).catch(() => {});
+    // Never persist a Web shared-key cookie value into localStorage; keep it memory + cookie only.
+    const settingsToPersist =
+      Platform.OS === 'web' && webKeyFromCookieRef.current
+        ? { ...settings, geminiApiKey: '' }
+        : settings;
+    saveSettings(settingsToPersist).catch(() => {});
   }, [hydrated, settings]);
+
+  const applyWebCookieGeminiKeyInMemory = useCallback((apiKey: string) => {
+    const trimmed = apiKey.trim();
+    if (!trimmed) return;
+    const latest = latestStateRef.current;
+    if (!webKeyFromCookieRef.current && latest.settings.geminiApiKey.trim().length > 0) {
+      return;
+    }
+    webKeyFromCookieRef.current = true;
+    const nextSettings: AppSettings = {
+      ...latest.settings,
+      geminiApiKey: trimmed,
+    };
+    latestStateRef.current = { ...latest, settings: nextSettings };
+    setSettings(nextSettings);
+    configureSpeechEngine({
+      apiKey: trimmed,
+      ttsModel: nextSettings.ttsModel,
+      useGeminiVoice: true,
+    });
+    configureWordLookup({
+      apiKey: trimmed,
+      chatModel: nextSettings.chatModel,
+      nativeLanguage: nextSettings.nativeLanguage,
+      quotaSaverMode: Boolean(nextSettings.quotaSaverMode),
+    });
+  }, []);
+
+  const clearWebCookieKeyFromMemory = useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    clearWebGeminiKeyCookie();
+    if (webKeyFromCookieRef.current) {
+      webKeyFromCookieRef.current = false;
+      const latest = latestStateRef.current;
+      const nextSettings: AppSettings = {
+        ...latest.settings,
+        geminiApiKey: '',
+      };
+      latestStateRef.current = { ...latest, settings: nextSettings };
+      setSettings(nextSettings);
+      configureSpeechEngine({
+        apiKey: '',
+        ttsModel: nextSettings.ttsModel,
+        useGeminiVoice: true,
+      });
+      configureWordLookup({
+        apiKey: '',
+        chatModel: nextSettings.chatModel,
+        nativeLanguage: nextSettings.nativeLanguage,
+        quotaSaverMode: Boolean(nextSettings.quotaSaverMode),
+      });
+    }
+  }, []);
+
+  // Web shared Gemini key lifecycle: hydrate from SameSite=Strict cookie or fetch from Firestore
+  // once Firebase auth settles, and immediately wipe both cookie & in-memory key on sign-out.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !hydrated || !authReady || !firebaseConfigured) return;
+
+    if (!user?.uid) {
+      webKeyFetchGenerationRef.current += 1;
+      lastWebKeyUidRef.current = null;
+      clearWebCookieKeyFromMemory();
+      setWebSharedKeyStatus('idle');
+      return;
+    }
+
+    if (lastWebKeyUidRef.current === user.uid) {
+      return;
+    }
+
+    const switchedAccount =
+      lastWebKeyUidRef.current !== null && lastWebKeyUidRef.current !== user.uid;
+    lastWebKeyUidRef.current = user.uid;
+    if (switchedAccount) {
+      clearWebCookieKeyFromMemory();
+    }
+
+    const currentKey = latestStateRef.current.settings.geminiApiKey.trim();
+    if (currentKey && !webKeyFromCookieRef.current) {
+      setWebSharedKeyStatus('loaded');
+      return;
+    }
+
+    const cookieKey = readWebGeminiKeyCookie().trim();
+    if (cookieKey) {
+      applyWebCookieGeminiKeyInMemory(cookieKey);
+      setWebSharedKeyStatus('loaded');
+      return;
+    }
+
+    const generation = ++webKeyFetchGenerationRef.current;
+    setWebSharedKeyStatus('loading');
+    fetchSharedGeminiApiKey()
+      .then((res) => {
+        if (webKeyFetchGenerationRef.current !== generation) return;
+        if (res.status === 'ok') {
+          const latest = latestStateRef.current;
+          if (!webKeyFromCookieRef.current && latest.settings.geminiApiKey.trim().length > 0) {
+            setWebSharedKeyStatus('loaded');
+            return;
+          }
+          writeWebGeminiKeyCookie(res.apiKey);
+          applyWebCookieGeminiKeyInMemory(res.apiKey);
+          setWebSharedKeyStatus('loaded');
+        } else if (res.status === 'unauthorized') {
+          clearWebCookieKeyFromMemory();
+          setWebSharedKeyStatus('unauthorized');
+        } else if (res.status === 'missing') {
+          setWebSharedKeyStatus('missing');
+        } else {
+          setWebSharedKeyStatus('error');
+        }
+      })
+      .catch(() => {
+        if (webKeyFetchGenerationRef.current !== generation) return;
+        setWebSharedKeyStatus('error');
+      });
+  }, [
+    applyWebCookieGeminiKeyInMemory,
+    authReady,
+    clearWebCookieKeyFromMemory,
+    firebaseConfigured,
+    hydrated,
+    user?.uid,
+  ]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -684,7 +835,12 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         });
 
         const withStarters = ensureAllLanguageStarters(result.conversations);
-        const nextSettings = sanitizeSettingsWithVisibility(result.settings);
+        const syncedSettings = sanitizeSettingsWithVisibility(result.settings);
+        const latestAfterSync = latestStateRef.current;
+        const nextSettings: AppSettings =
+          !syncedSettings.geminiApiKey.trim() && latestAfterSync.settings.geminiApiKey.trim()
+            ? { ...syncedSettings, geminiApiKey: latestAfterSync.settings.geminiApiKey }
+            : syncedSettings;
         const nextLearnerMemory: LearnerMemoryByLanguage = { ...snapshot.learnerMemory };
         for (const [lang, prog] of Object.entries(result.dialectProgressByLanguage) as [
           LanguageCode,
@@ -944,14 +1100,34 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
       cloudEncryptionKeyRef.current = null;
       cloudEncryptionEnvelopeRef.current = null;
       clearLocalContextState();
+      if (Platform.OS === 'web') {
+        webKeyFetchGenerationRef.current += 1;
+        clearWebGeminiKeyCookie();
+        webKeyFromCookieRef.current = false;
+      }
       await clearAllLocalStorage(uid);
 
       const freshSettings: AppSettings = {
         ...DEFAULT_SETTINGS,
+        ...(Platform.OS === 'web' ? { geminiApiKey: '' } : {}),
         nativeLanguage: detectSystemNativeLanguage(),
         enabledLanguages: [...DEFAULT_SETTINGS.enabledLanguages],
         levels: { ...DEFAULT_SETTINGS.levels },
       };
+      if (Platform.OS === 'web') {
+        configureSpeechEngine({
+          apiKey: '',
+          ttsModel: freshSettings.ttsModel,
+          useGeminiVoice: true,
+        });
+        configureWordLookup({
+          apiKey: '',
+          chatModel: freshSettings.chatModel,
+          nativeLanguage: freshSettings.nativeLanguage,
+          quotaSaverMode: Boolean(freshSettings.quotaSaverMode),
+        });
+        setWebSharedKeyStatus('idle');
+      }
       const freshConversations = ensureAllLanguageStarters([]);
       latestStateRef.current = {
         conversations: freshConversations,
@@ -1121,6 +1297,22 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         (field === 'activeLanguage' && activeLanguageFellBack) ||
         (field === 'autoPlayReply' && autoTurnOffAutoPlay),
     );
+    const hasManualGeminiKeyPatch = Object.prototype.hasOwnProperty.call(patch, 'geminiApiKey');
+    if (hasManualGeminiKeyPatch) {
+      webKeyFromCookieRef.current = false;
+      if (Platform.OS === 'web') {
+        const nextManualKey =
+          typeof patch.geminiApiKey === 'string' ? patch.geminiApiKey.trim() : '';
+        if (nextManualKey.length > 0) {
+          setWebSharedKeyStatus('loaded');
+        } else {
+          setWebSharedKeyStatus((prevStatus) =>
+            prevStatus === 'loaded' ? 'missing' : prevStatus,
+          );
+        }
+      }
+    }
+
     const next = stampUpdatedSettings(prev, sanitizedCandidate, changedFields, now);
     latestStateRef.current = { ...snapshot, settings: next };
     setSettings(next);
@@ -2204,6 +2396,18 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const effectiveWebSharedKeyStatus: WebSharedKeyStatus =
+    Platform.OS === 'web' &&
+    firebaseConfigured &&
+    hydrated &&
+    authReady &&
+    Boolean(user?.uid) &&
+    lastWebKeyUidRef.current !== user?.uid &&
+    webSharedKeyStatus === 'idle' &&
+    !settings.geminiApiKey.trim()
+      ? 'loading'
+      : webSharedKeyStatus;
+
   return (
     <PenpalContext.Provider
       value={{
@@ -2219,6 +2423,7 @@ export function PenpalProvider({ children }: { children: React.ReactNode }) {
         cloudSyncError,
         lastSyncedAt,
         cloudEncryptionState,
+        webSharedKeyStatus: effectiveWebSharedKeyStatus,
         syncNow,
         setupCloudEncryption,
         unlockCloudSync,

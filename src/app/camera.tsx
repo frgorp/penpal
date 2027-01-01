@@ -96,6 +96,25 @@ function extractBase64FromUri(uri: string): string {
   return '';
 }
 
+function detectImageMimeType(uri?: string | null, fallback = 'image/jpeg'): string {
+  if (!uri) return fallback;
+  const trimmed = uri.trim();
+  const dataMatch = trimmed.match(/^data:(image\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,/i);
+  if (dataMatch?.[1]) {
+    const normalized = dataMatch[1].toLowerCase();
+    return normalized === 'image/jpg' ? 'image/jpeg' : normalized;
+  }
+  const cleanPath = trimmed.split(/[?#]/)[0].toLowerCase();
+  if (cleanPath.endsWith('.png')) return 'image/png';
+  if (cleanPath.endsWith('.webp')) return 'image/webp';
+  if (cleanPath.endsWith('.gif')) return 'image/gif';
+  if (cleanPath.endsWith('.heic')) return 'image/heic';
+  if (cleanPath.endsWith('.heif')) return 'image/heif';
+  if (cleanPath.endsWith('.bmp')) return 'image/bmp';
+  if (cleanPath.endsWith('.jpg') || cleanPath.endsWith('.jpeg')) return 'image/jpeg';
+  return fallback;
+}
+
 function clampAspectRatio(width?: number, height?: number): number {
   if (!width || !height || width <= 0 || height <= 0) {
     return 0.75;
@@ -336,6 +355,7 @@ export default function CameraLensScreen() {
           base64: true,
           quality: 0.45,
           shutterSound: false,
+          imageType: 'jpg',
         });
         activeShutterPromiseRef.current = shutterPromise;
         const picture = await shutterPromise;
@@ -358,14 +378,15 @@ export default function CameraLensScreen() {
           return;
         }
 
+        const mimeType = detectImageMimeType(picture.uri, 'image/jpeg');
         const displayUri =
-          picture.uri || `data:image/jpeg;base64,${rawBase64}`;
+          picture.uri || `data:${mimeType};base64,${rawBase64}`;
 
         const result = await translateCameraImageWithGemini({
           apiKey: settings.geminiApiKey,
           model: settings.chatModel,
           imageBase64: rawBase64,
-          mimeType: 'image/jpeg',
+          mimeType,
           preferredLanguage: activeLanguage,
           mode: 'live',
           nativeLanguage: settings.nativeLanguage,
@@ -386,7 +407,7 @@ export default function CameraLensScreen() {
         setLastLiveFrame({
           uri: displayUri,
           base64: rawBase64,
-          mimeType: 'image/jpeg',
+          mimeType,
           width: picture.width,
           height: picture.height,
         });
@@ -508,6 +529,7 @@ export default function CameraLensScreen() {
       const shutterPromise = cameraRef.current.takePictureAsync({
         base64: true,
         quality: 0.72,
+        imageType: 'jpg',
       });
       activeShutterPromiseRef.current = shutterPromise;
       const picture = await shutterPromise;
@@ -518,8 +540,9 @@ export default function CameraLensScreen() {
       if (!picture || !isMountedRef.current) return;
 
       const rawBase64 = picture.base64 || extractBase64FromUri(picture.uri);
+      const mimeType = detectImageMimeType(picture.uri, 'image/jpeg');
       const displayUri =
-        picture.uri || (rawBase64 ? `data:image/jpeg;base64,${rawBase64}` : '');
+        picture.uri || (rawBase64 ? `data:${mimeType};base64,${rawBase64}` : '');
 
       if (!displayUri) {
         setErrorBanner(ui.camera.captureDataError);
@@ -529,7 +552,7 @@ export default function CameraLensScreen() {
       const photo: CapturedPhotoState = {
         uri: displayUri,
         base64: rawBase64,
-        mimeType: 'image/jpeg',
+        mimeType,
         width: picture.width,
         height: picture.height,
       };
@@ -593,7 +616,7 @@ export default function CameraLensScreen() {
       }
 
       const asset = result.assets[0];
-      const mimeType = asset.mimeType || 'image/jpeg';
+      const mimeType = asset.mimeType || detectImageMimeType(asset.uri, 'image/jpeg');
       const rawBase64 = asset.base64 || extractBase64FromUri(asset.uri);
       const displayUri =
         asset.uri || (rawBase64 ? `data:${mimeType};base64,${rawBase64}` : '');
